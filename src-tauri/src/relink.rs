@@ -1,14 +1,10 @@
 //! Keeps relative links and image paths pointing at the same files after
-//! notes, folders, or assets move inside the notes folder.
+//! pages, folders, or assets move inside the workspace.
 
+use crate::paths::{after_moves, page_file, page_files, relocate, Move};
 use regex::Regex;
 use std::path::Path;
 use std::sync::LazyLock;
-use walkdir::WalkDir;
-
-/// A file or folder that moved, as `(from, to)` paths relative to the notes
-/// folder with `/` separators: `("Note.md", "a/b/Note.md")` or `("Projects", "Archive/Projects")`.
-pub type Move = (String, String);
 
 static IMG_SRC: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"(?i)<img\s[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')"#).expect("valid regex")
@@ -21,28 +17,12 @@ static LINK_DEFINITION: LazyLock<Regex> =
 static LIST_ITEM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:[-+*]|\d{1,9}[.)])(?:\s|$)").expect("valid regex"));
 
-/// A note that moved: its paths relative to the notes folder before and
+/// A page that moved: its paths relative to the workspace before and
 /// after, and its markdown now.
 pub struct Moved {
     pub old_path: String,
     pub new_path: String,
     pub markdown: String,
-}
-
-/// Where `path` lands if `from` moved to `to`, or None when it is not inside `from`.
-fn relocate(path: &str, from: &str, to: &str) -> Option<String> {
-    if path == from {
-        return Some(to.to_string());
-    }
-    let rest = path.strip_prefix(from)?.strip_prefix('/')?;
-    Some(format!("{to}/{rest}"))
-}
-
-pub fn after_moves(path: &str, moves: &[Move]) -> String {
-    moves
-        .iter()
-        .find_map(|(from, to)| relocate(path, from, to))
-        .unwrap_or_else(|| path.to_string())
 }
 
 fn parent_dir(path: &str) -> Vec<&str> {
@@ -52,7 +32,7 @@ fn parent_dir(path: &str) -> Vec<&str> {
 }
 
 /// Joins a relative path onto `dir`, resolving `.` and `..`. None when it
-/// climbs above the notes folder.
+/// climbs above the workspace.
 fn resolve(dir: &[&str], relative: &str) -> Option<String> {
     let mut out: Vec<&str> = dir.to_vec();
     for part in relative.split(['/', '\\']) {
@@ -96,8 +76,8 @@ fn encode(path: &str) -> String {
     out
 }
 
-/// Link destination, as stored in markdown, from the note at `from` to the
-/// file `target`, both relative to the notes folder.
+/// Link destination, as stored in markdown, from the page at `from` to the
+/// file `target`, both relative to the workspace.
 pub fn link(from: &str, target: &str) -> String {
     encode(&relative_to(&parent_dir(from), target))
 }
@@ -199,14 +179,51 @@ fn code_spans(line: &str) -> Vec<(bool, &str)> {
     runs
 }
 
-/// The fence character and length when `line` opens or closes a fenced code
-/// block. A backtick fence's info string holds no backticks, so a line that
-/// starts with inline code such as "```js``` text" is not one.
-fn fence(line: &str) -> Option<(char, usize)> {
-    let body = line.trim_start_matches([' ', '\t', '>']);
-    let c = body.chars().next().filter(|c| *c == '`' || *c == '~')?;
-    let len = body.len() - body.trim_start_matches(c).len();
-    (len >= 3 && !(c == '`' && body[len..].contains('`'))).then_some((c, len))
+/// Tracks fenced code blocks line by line, as CommonMark reads them: a run
+/// of 3 or more backticks or tildes opens one (also inside a blockquote),
+/// and a run of the same character, at least as long and with nothing after
+/// it, closes it. A backtick fence's info string holds no backticks, so a
+/// line that starts with inline code such as "```js``` text" opens none.
+#[derive(Default)]
+pub struct CodeFence {
+    open: Option<(char, usize)>,
+}
+
+impl CodeFence {
+    fn run(line: &str) -> Option<(char, usize, &str)> {
+        let body = line.trim_start_matches([' ', '\t', '>']);
+        let c = body.chars().next().filter(|c| *c == '`' || *c == '~')?;
+        let len = body.len() - body.trim_start_matches(c).len();
+        (len >= 3).then(|| (c, len, &body[len..]))
+    }
+
+    /// Whether `line` opens a fenced code block.
+    fn opens(line: &str) -> bool {
+        Self::run(line).is_some_and(|(c, _, info)| !(c == '`' && info.contains('`')))
+    }
+
+    fn is_open(&self) -> bool {
+        self.open.is_some()
+    }
+
+    /// Whether `line`, the next line of the text, is fenced code, its fences
+    /// included.
+    pub fn is_code(&mut self, line: &str) -> bool {
+        match (self.open, Self::run(line)) {
+            (Some((open, len)), Some((c, n, rest))) => {
+                if c == open && n >= len && rest.trim().is_empty() {
+                    self.open = None;
+                }
+                true
+            }
+            (Some(_), None) => true,
+            (None, Some((c, n, _))) if Self::opens(line) => {
+                self.open = Some((c, n));
+                true
+            }
+            (None, _) => false,
+        }
+    }
 }
 
 /// Columns of leading whitespace, with a tab reaching the next multiple of 4.
@@ -222,9 +239,9 @@ fn indentation(line: &str) -> usize {
     columns
 }
 
-/// The file a link destination in a note in `dir` points to, relative to the
-/// notes folder, and its `?query#fragment`. None for URLs, absolute paths,
-/// anchors, and paths that climb above the notes folder.
+/// The file a link destination in a page in `dir` points to, relative to the
+/// workspace, and its `?query#fragment`. None for URLs, absolute paths,
+/// anchors, and paths that climb above the workspace.
 fn link_target<'a>(dir: &[&str], dest: &'a str) -> Option<(String, &'a str)> {
     let dest = dest
         .strip_prefix('<')
@@ -235,6 +252,14 @@ fn link_target<'a>(dir: &[&str], dest: &'a str) -> Option<(String, &'a str)> {
         return None;
     }
     Some((resolve(dir, &urlencoding::decode(path).ok()?)?, suffix))
+}
+
+/// The path, relative to the workspace, that link destination `dest` in a
+/// page in folder `dir` points to. None for URLs, absolute paths, anchors,
+/// and paths that climb above the workspace.
+pub fn resolve_link(dir: &str, dest: &str) -> Option<String> {
+    let dir: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
+    link_target(&dir, dest).map(|(path, _)| path)
 }
 
 /// Undoes the escaping of `escape_attribute`.
@@ -258,7 +283,7 @@ pub fn escape_attribute(value: &str) -> String {
 /// returns a new one. Destinations in code are skipped.
 fn map_destinations(markdown: &str, mut f: impl FnMut(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(markdown.len());
-    let mut open_fence: Option<(char, usize)> = None;
+    let mut fence = CodeFence::default();
     // An indented line is code after a blank line or more code, outside lists.
     // Lists are tracked roughly: from an item to the next unindented line
     // after a blank one.
@@ -266,13 +291,9 @@ fn map_destinations(markdown: &str, mut f: impl FnMut(&str) -> Option<String>) -
     let mut in_indented_code = false;
     let mut in_list = false;
     for line in markdown.split_inclusive('\n') {
-        if let Some((c, len)) = open_fence {
-            let closes = fence(line).is_some_and(|(c2, len2)| c2 == c && len2 >= len)
-                && line.trim_end().ends_with(c);
-            if closes {
-                open_fence = None;
-                after_blank = true;
-            }
+        if fence.is_open() {
+            fence.is_code(line);
+            after_blank = !fence.is_open();
             out.push_str(line);
             continue;
         }
@@ -288,8 +309,7 @@ fn map_destinations(markdown: &str, mut f: impl FnMut(&str) -> Option<String>) -
             out.push_str(line);
             continue;
         }
-        if let Some(opened) = fence(line) {
-            open_fence = Some(opened);
+        if fence.is_code(line) {
             out.push_str(line);
             continue;
         }
@@ -326,10 +346,10 @@ fn map_destinations(markdown: &str, mut f: impl FnMut(&str) -> Option<String>) -
     out
 }
 
-/// Rewrites the relative destinations in `markdown`, the content of a note
+/// Rewrites the relative destinations in `markdown`, the content of a page
 /// that moved from `old_path` to `new_path` (the same path when it stayed),
 /// so they point at the same files after `moves`. Links into a moved file or
-/// folder follow it, and a moved note's links to other files or folders under
+/// folder follow it, and a moved page's links to other files or folders under
 /// `root` keep pointing at them. Anything else (URLs without a scheme such as
 /// `example.com`, missing files, absolute paths, anchors, wikilinks, code) is
 /// left alone, and `?query#fragment`s are kept as written.
@@ -355,10 +375,10 @@ pub fn rewrite_links(
     })
 }
 
-/// Paths, relative to the notes folder, of the files that the relative links
-/// and images in `markdown`, the note at `note_path`, point to.
-pub fn linked_paths(markdown: &str, note_path: &str) -> Vec<String> {
-    let dir = parent_dir(note_path);
+/// Paths, relative to the workspace, of the files that the relative links
+/// and images in `markdown`, the page at `page_path`, point to.
+pub fn linked_paths(markdown: &str, page_path: &str) -> Vec<String> {
+    let dir = parent_dir(page_path);
     let mut paths = Vec::new();
     map_destinations(markdown, |dest| {
         paths.extend(link_target(&dir, dest).map(|(target, _)| target));
@@ -367,24 +387,17 @@ pub fn linked_paths(markdown: &str, note_path: &str) -> Vec<String> {
     paths
 }
 
-/// Applies `rewrite_links` to every note under `root` after `moves` have
-/// happened on disk. Returns the notes that moved. A note whose new links
+/// Applies `rewrite_links` to every page under `root` after `moves` have
+/// happened on disk. Returns the pages that moved. A page whose new links
 /// cannot be written keeps its old ones.
-pub fn relink_notes(root: &Path, moves: &[Move], ignored_dirs: &[String]) -> Vec<Moved> {
+pub fn relink_pages(root: &Path, moves: &[Move], ignored_dirs: &[String]) -> Vec<Moved> {
     let mut moved = Vec::new();
-    let entries = WalkDir::new(root)
-        .into_iter()
-        .filter_entry(|e| super::is_visible_notes_entry(e, ignored_dirs))
-        .flatten();
-    for entry in entries {
-        let Some(id) = super::id_from_abs_path(root, entry.path(), ignored_dirs) else {
-            continue;
-        };
-        // Not UTF-8, so not a note Aether can edit.
+    for (id, entry) in page_files(root, ignored_dirs) {
+        // Not UTF-8, so not a page Aether can edit.
         let Ok(markdown) = std::fs::read_to_string(entry.path()) else {
             continue;
         };
-        let new_path = format!("{id}.md");
+        let new_path = page_file(&id);
         let old_path = moves
             .iter()
             .find_map(|(from, to)| relocate(&new_path, to, from))

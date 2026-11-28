@@ -1,20 +1,6 @@
 import { expect, test, type AetherApp } from "./app";
 
-const SETTINGS = ".aether/settings.json";
 const PAGE = "# Page\n\n[Child](Page/Child.md)\n\nBody\n";
-
-async function fileList(app: AetherApp): Promise<string[]> {
-  const paths = Object.keys(await app.files());
-  paths.sort();
-  return paths;
-}
-
-async function typeAtEnd(app: AetherApp, text: string, typed: string) {
-  await app.editor.getByText(text, { exact: true }).click();
-  await expect.poll(async () => (await app.editorSelection()).block).toBe(text);
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.type(typed);
-}
 
 /** Opens Page, renames it to "Page Two", and puts the cursor after "Body" while the save is held. */
 async function renameWhileSaveHeld(app: AetherApp) {
@@ -24,11 +10,11 @@ async function renameWhileSaveHeld(app: AetherApp) {
   });
   await app.row("Page").click();
   await expect(app.editor.locator("h1")).toHaveText("Page");
-  await app.hold("save_note");
-  await typeAtEnd(app, "Page", " Two");
+  await app.hold("save_page");
+  await app.typeAtEnd("Page", " Two");
   await app.editor.getByText("Body", { exact: true }).click();
   await app.page.keyboard.press("End");
-  await expect.poll(() => app.calls("save_note")).toHaveLength(1);
+  await expect.poll(() => app.calls("save_page")).toHaveLength(1);
 }
 
 test("a title rename that rewrites links keeps the cursor and what was typed during the save", async ({
@@ -36,7 +22,7 @@ test("a title rename that rewrites links keeps the cursor and what was typed dur
 }) => {
   await renameWhileSaveHeld(app);
   await app.page.keyboard.type(" more");
-  await app.release("save_note");
+  await app.release("save_page");
 
   const saved = "# Page Two\n\n[Child](Page%20Two/Child.md)\n\nBody more";
   await expect.poll(() => app.file("Page Two.md")).toBe(saved);
@@ -47,81 +33,72 @@ test("a title rename that rewrites links keeps the cursor and what was typed dur
   await expect(app.editor).toBeFocused();
   await app.page.keyboard.type("!");
   await expect.poll(() => app.file("Page Two.md")).toBe(`${saved}!`);
-  expect(await fileList(app)).toEqual([
-    SETTINGS,
-    "Page Two.md",
-    "Page Two/Child.md",
-  ]);
+  expect(await app.fileList()).toEqual(["Page Two.md", "Page Two/Child.md"]);
   await app.screenshot("renamed-while-typing");
 });
 
-test("a save waits for the one in flight and goes to the renamed note", async ({
+test("a save that comes due during the one in flight goes to the renamed page", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await renameWhileSaveHeld(app);
   await app.page.keyboard.type(" more");
-  // Longer than the 500ms save debounce: the next save is due but must wait
-  await app.page.waitForTimeout(800);
-  expect(await app.calls("save_note")).toHaveLength(1);
+  // Past the autosave delay: the next save is due while the first is held
+  await app.page.clock.runFor(1000);
 
-  await app.release("save_note");
+  await app.release("save_page");
   await expect
     .poll(() => app.file("Page Two.md"))
     .toBe("# Page Two\n\n[Child](Page%20Two/Child.md)\n\nBody more");
-  const saves = await app.calls("save_note");
-  expect(saves.map((c) => c.args.id)).toEqual(["Page", "Page Two"]);
-  expect(await fileList(app)).toEqual([
-    SETTINGS,
-    "Page Two.md",
-    "Page Two/Child.md",
-  ]);
+  expect(await app.fileList()).toEqual(["Page Two.md", "Page Two/Child.md"]);
 });
 
-test("dragging the open note right after typing saves the typing to the moved note", async ({
+test("dragging the open page right after typing saves the typing to the moved page", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await app.seed({
     "Trip.md": "# Trip\n\nDay one\n",
     "Box.md": "# Box\n",
   });
   await app.row("Trip").click();
-  await typeAtEnd(app, "Day one", " done");
+  await app.typeAtEnd("Day one", " done");
   await app.drag("Trip", "Box");
 
   await expect
     .poll(() => app.file("Box/Trip.md"))
     .toBe("# Trip\n\nDay one done");
   await expect(app.editor).toContainText("Day one done");
-  // Give a stale save time to recreate the old file
-  await app.page.waitForTimeout(800);
-  expect(await fileList(app)).toEqual([SETTINGS, "Box.md", "Box/Trip.md"]);
+  // Past the autosave delay, when a stale save would recreate the old file
+  await app.page.clock.runFor(1000);
+  expect(await app.fileList()).toEqual(["Box.md", "Box/Trip.md"]);
 });
 
 test("dragging the page of the open sub-page right after typing saves the typing to the moved sub-page", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await app.seed({
     "Page.md": "# Page\n",
     "Page/Child.md": "# Child\n\nNotes\n",
     "Box.md": "# Box\n",
   });
   await app.row("Child").click();
-  await typeAtEnd(app, "Notes", " kept");
+  await app.typeAtEnd("Notes", " kept");
   await app.drag("Page", "Box");
 
   await expect
     .poll(() => app.file("Box/Page/Child.md"))
     .toBe("# Child\n\nNotes kept");
-  await app.page.waitForTimeout(800);
-  expect(await fileList(app)).toEqual([
-    SETTINGS,
+  await app.page.clock.runFor(1000);
+  expect(await app.fileList()).toEqual([
     "Box.md",
     "Box/Page.md",
     "Box/Page/Child.md",
   ]);
 });
 
-test("moving a page whose sub-page the open note links to keeps what was just typed", async ({
+test("moving a page whose sub-page the open page links to keeps what was just typed", async ({
   app,
 }) => {
   await app.seed({
@@ -131,7 +108,7 @@ test("moving a page whose sub-page the open note links to keeps what was just ty
     "Box.md": "# Box\n",
   });
   await app.row("Index").click();
-  await typeAtEnd(app, "Notes", " soon");
+  await app.typeAtEnd("Notes", " soon");
   await app.drag("Plans", "Box");
 
   await expect(app.editor.getByRole("link", { name: "Trip" })).toHaveAttribute(

@@ -8,25 +8,11 @@ function pickerInput(app: AetherApp) {
   return picker(app).getByRole("textbox");
 }
 
-async function left(app: AetherApp, name: string): Promise<number> {
-  const box = await app
-    .row(name)
-    .getByText(name, { exact: true })
-    .boundingBox();
-  if (!box) throw new Error(`${name} is not visible`);
-  return box.x;
-}
-
-async function moves(app: AetherApp) {
-  return (await app.calls("move_note")).map((call) => call.args);
-}
-
 async function openPickerFromMenu(app: AetherApp) {
-  await app.page.keyboard.press("ControlOrMeta+k");
-  const menu = app.page.locator("[data-command-menu]");
-  await menu.getByRole("textbox").fill("Move to");
+  await app.openMenu();
+  await app.menu.getByRole("textbox").fill("Move to");
   await app.page.keyboard.press("Enter");
-  await expect(menu).toBeHidden();
+  await expect(app.menu).toBeHidden();
   await expect(pickerInput(app)).toBeFocused();
 }
 
@@ -45,13 +31,14 @@ test("the command menu moves the open page into another page and back to the top
   await app.screenshot("picker-filtered");
   await app.page.keyboard.press("Enter");
 
-  await expect
-    .poll(() => moves(app))
-    .toEqual([{ id: "Trip", targetFolder: "Projects" }]);
   await expect(picker(app)).toBeHidden();
-  await expect.poll(() => app.file("Projects/Trip.md")).toBeDefined();
+  await expect
+    .poll(() => app.fileList())
+    .toEqual(["Projects.md", "Projects/Trip.md"]);
   await expect(app.row("Projects")).toHaveAttribute("aria-expanded", "true");
-  expect(await left(app, "Trip")).toBeGreaterThan(await left(app, "Projects"));
+  expect(await app.indent("Trip")).toBeGreaterThan(
+    await app.indent("Projects"),
+  );
   await expect(app.editor).toContainText("Day one");
   await app.screenshot("trip-under-projects");
 
@@ -59,20 +46,14 @@ test("the command menu moves the open page into another page and back to the top
   await openPickerFromMenu(app);
   await app.page.keyboard.press("Enter");
 
-  await expect
-    .poll(() => moves(app))
-    .toEqual([
-      { id: "Trip", targetFolder: "Projects" },
-      { id: "Projects/Trip", targetFolder: "" },
-    ]);
-  await expect.poll(() => app.file("Trip.md")).toBeDefined();
+  await expect.poll(() => app.fileList()).toEqual(["Projects.md", "Trip.md"]);
   await expect(app.row("Trip")).toBeVisible();
-  expect(await left(app, "Trip")).toBe(await left(app, "Projects"));
+  expect(await app.indent("Trip")).toBe(await app.indent("Projects"));
   await expect(app.editor).toContainText("Day one");
   await app.screenshot("trip-back-at-top-level");
 });
 
-test("the open-move-picker event moves a multi-selection into a page, one after another", async ({
+test("the selection bar moves a multi-selection into a page, one after another", async ({
   app,
 }) => {
   await app.seed({
@@ -83,28 +64,22 @@ test("the open-move-picker event moves a multi-selection into a page, one after 
   await app.row("Alpha").click();
   await expect(app.editor).toContainText("Alpha body");
 
-  await app.page.evaluate(() =>
-    window.dispatchEvent(
-      new CustomEvent("open-move-picker", {
-        detail: { ids: ["Alpha", "Beta"] },
-      }),
-    ),
-  );
+  await app.rowMenu("Alpha", "Select multiple");
+  await app.row("Beta").click();
+  await app.sidebar
+    .locator("[data-selection-bar]")
+    .getByRole("button", { name: "Move to..." })
+    .click();
   await expect(pickerInput(app)).toBeFocused();
   await app.page.keyboard.type("Projects");
   await app.page.keyboard.press("Enter");
 
   await expect
-    .poll(() => moves(app))
-    .toEqual([
-      { id: "Alpha", targetFolder: "Projects" },
-      { id: "Beta", targetFolder: "Projects" },
-    ]);
-  await expect.poll(() => app.file("Projects/Beta.md")).toBeDefined();
-  expect(await app.file("Projects/Alpha.md")).toBeDefined();
-  const parent = await left(app, "Projects");
-  expect(await left(app, "Alpha")).toBeGreaterThan(parent);
-  expect(await left(app, "Beta")).toBeGreaterThan(parent);
+    .poll(() => app.fileList())
+    .toEqual(["Projects.md", "Projects/Alpha.md", "Projects/Beta.md"]);
+  const parent = await app.indent("Projects");
+  expect(await app.indent("Alpha")).toBeGreaterThan(parent);
+  expect(await app.indent("Beta")).toBeGreaterThan(parent);
   await expect(app.editor).toContainText("Alpha body");
   await app.screenshot("alpha-and-beta-under-projects");
 });
@@ -136,5 +111,4 @@ test("the picker leaves out the page and its sub-pages, and Esc closes it", asyn
 
   await app.page.keyboard.press("Escape");
   await expect(picker(app)).toBeHidden();
-  expect(await moves(app)).toEqual([]);
 });

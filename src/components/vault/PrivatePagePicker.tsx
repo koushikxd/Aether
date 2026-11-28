@@ -1,8 +1,8 @@
 import { memo, useCallback, useMemo, useState } from "react";
-import { useNotesData } from "../../context/NotesContext";
+import { usePagesData } from "../../context/PagesContext";
 import { useVault } from "../../context/VaultContext";
-import { cleanTitle } from "../../lib/utils";
-import type { NoteMetadata } from "../../types/note";
+import { parentOf } from "../../lib/pageIds";
+import type { PageMetadata } from "../../types/page";
 import { ChevronDownIcon, ChevronRightIcon } from "../icons";
 import { AlertDialogFooter, Button, Input } from "../ui";
 
@@ -12,15 +12,15 @@ interface PageNode {
   children: PageNode[];
 }
 
-/** The notes in `ids`, each under its nearest ancestor page. */
-function buildTree(notes: NoteMetadata[], ids: string[]): PageNode[] {
+/** The pages in `ids`, each under its nearest ancestor page. */
+function buildTree(pages: PageMetadata[], ids: string[]): PageNode[] {
   const offered = new Set(ids);
   const nodes = new Map<string, PageNode>();
-  for (const note of notes) {
-    if (offered.has(note.id)) {
-      nodes.set(note.id, {
-        id: note.id,
-        title: cleanTitle(note.title),
+  for (const page of pages) {
+    if (offered.has(page.id)) {
+      nodes.set(page.id, {
+        id: page.id,
+        title: page.title,
         children: [],
       });
     }
@@ -28,12 +28,8 @@ function buildTree(notes: NoteMetadata[], ids: string[]): PageNode[] {
   const roots: PageNode[] = [];
   for (const node of nodes.values()) {
     let parent: PageNode | undefined;
-    for (
-      let at = node.id.lastIndexOf("/");
-      !parent && at > 0;
-      at = node.id.lastIndexOf("/", at - 1)
-    ) {
-      parent = nodes.get(node.id.slice(0, at));
+    for (let at = parentOf(node.id); !parent && at; at = parentOf(at)) {
+      parent = nodes.get(at);
     }
     (parent?.children ?? roots).push(node);
   }
@@ -153,14 +149,14 @@ export function PrivatePagePicker({
   onBack,
   onDone,
 }: PrivatePagePickerProps) {
-  const { notes } = useNotesData();
+  const { pages } = usePagesData();
   const { makePrivate } = useVault();
   const [query, setQuery] = useState("");
   const [checked, setChecked] = useState<Set<string>>(() => new Set());
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
 
-  const roots = useMemo(() => buildTree(notes, pageIds), [notes, pageIds]);
+  const roots = useMemo(() => buildTree(pages, pageIds), [pages, pageIds]);
   const search = query.trim().toLowerCase();
   const visible = useMemo(
     () => (search ? matchingIds(roots, search) : null),

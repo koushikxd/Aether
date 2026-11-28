@@ -1,24 +1,31 @@
 import { useId } from "react";
-import { useTheme, defaultThemeColors } from "../../context/ThemeContext";
-import { Button, CodeCopyButton, IconButton, Input, Select } from "../ui";
+import { useTheme } from "../../context/ThemeContext";
+import { useSettings } from "../../context/SettingsContext";
+import {
+  DEFAULT_THEME_COLORS,
+  EDITOR_WIDTH_PX,
+  FONT_SIZE_PX,
+  hasCustomAppearance,
+  LINE_HEIGHT,
+  ZOOM,
+} from "../../lib/settings";
+import { Button, IconButton, Input, Select } from "../ui";
+import { CodeCopyButton } from "../editor/CodeCopyButton";
 import { ColorPicker } from "../ui/ColorPicker";
 import type {
   FontFamily,
   TextDirection,
   EditorWidth,
   ThemeColorKey,
-} from "../../types/note";
+} from "../../types/page";
 import { ChevronRightIcon, EyeIcon, MinusIcon, PlusIcon } from "../icons";
 import { cn } from "../../lib/utils";
 
-// Human-readable labels for theme color keys, grouped logically
 const colorLabels: { key: ThemeColorKey; label: string; group: string }[] = [
-  // Surfaces
   { key: "bg", label: "Background", group: "Surfaces" },
   { key: "bg-secondary", label: "Sidebar", group: "Surfaces" },
   { key: "bg-muted", label: "Hover & Subtle Fill", group: "Surfaces" },
   { key: "bg-emphasis", label: "Strong Fill", group: "Surfaces" },
-  // Text & UI
   { key: "text", label: "Text", group: "Text & UI" },
   { key: "text-muted", label: "Secondary Text", group: "Text & UI" },
   { key: "accent", label: "Primary & Buttons", group: "Text & UI" },
@@ -26,14 +33,12 @@ const colorLabels: { key: ThemeColorKey; label: string; group: string }[] = [
   { key: "selection", label: "Selection Highlight", group: "Text & UI" },
 ];
 
-// Text direction options
 const textDirectionOptions: { value: TextDirection; label: string }[] = [
   { value: "auto", label: "Auto" },
   { value: "ltr", label: "LTR" },
   { value: "rtl", label: "RTL" },
 ];
 
-// Page width options
 const editorWidthOptions: { value: EditorWidth; label: string }[] = [
   { value: "narrow", label: "Narrow" },
   { value: "normal", label: "Normal" },
@@ -42,14 +47,12 @@ const editorWidthOptions: { value: EditorWidth; label: string }[] = [
   { value: "custom", label: "Custom" },
 ];
 
-// Font family options
 const fontFamilyOptions: { value: FontFamily; label: string }[] = [
   { value: "system-sans", label: "Sans" },
   { value: "serif", label: "Serif" },
   { value: "monospace", label: "Mono" },
 ];
 
-// Bold weight options (medium excluded for monospace)
 const boldWeightOptions = [
   { value: 500, label: "Medium", excludeForMonospace: true },
   { value: 600, label: "Semibold", excludeForMonospace: false },
@@ -71,7 +74,7 @@ export function AppearanceSettingsSection() {
     setTheme,
     editorFontSettings,
     setEditorFontSetting,
-    resetEditorFontSettings,
+    resetAppearance,
     textDirection,
     setTextDirection,
     editorWidth,
@@ -86,9 +89,9 @@ export function AppearanceSettingsSection() {
     resetCustomColor,
     resetAllCustomColors,
   } = useTheme();
+  const { settings } = useSettings();
   const idPrefix = useId();
 
-  // Validated numeric change handler
   const handleNumericChange = (
     field: "baseFontSize" | "lineHeight",
     value: string,
@@ -101,26 +104,13 @@ export function AppearanceSettingsSection() {
     setEditorFontSetting(field, clamped);
   };
 
-  // Check if settings differ from defaults
-  const hasCustomFonts =
-    editorFontSettings.baseFontFamily !== "system-sans" ||
-    editorFontSettings.baseFontSize !== 16 ||
-    editorFontSettings.boldWeight !== 600 ||
-    editorFontSettings.lineHeight !== 1.6 ||
-    textDirection !== "auto" ||
-    editorWidth !== "normal" ||
-    Math.round(interfaceZoom * 100) !== 100;
-
-  // Filter weight options based on font family
   const isMonospace = editorFontSettings.baseFontFamily === "monospace";
   const availableWeightOptions = boldWeightOptions.filter(
     (opt) => !isMonospace || !opt.excludeForMonospace,
   );
 
-  // Handle font family change - bump up weight if needed
   const handleFontFamilyChange = (newFamily: FontFamily) => {
     setEditorFontSetting("baseFontFamily", newFamily);
-    // If switching to monospace and current weight is medium, bump to semibold
     if (newFamily === "monospace" && editorFontSettings.boldWeight === 500) {
       setEditorFontSetting("boldWeight", 600);
     }
@@ -128,7 +118,6 @@ export function AppearanceSettingsSection() {
 
   return (
     <div className="space-y-8 py-8">
-      {/* Theme Section */}
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-3">Theme</h2>
         <div className="flex gap-2 p-1 rounded-[10px] border border-border">
@@ -150,7 +139,6 @@ export function AppearanceSettingsSection() {
           </p>
         )}
 
-        {/* Customize Colors */}
         {theme === "system" ? (
           <div className="mt-4 space-y-2">
             <ColorsExpandable
@@ -185,22 +173,19 @@ export function AppearanceSettingsSection() {
         )}
       </section>
 
-      {/* Divider */}
       <div className="border-t border-border border-dashed" />
 
-      {/* Typography Section */}
       <section>
         <div className="flex items-baseline justify-between mb-3">
           <h2 className="text-xl font-medium">Typography</h2>
-          {hasCustomFonts && (
-            <Button onClick={resetEditorFontSettings} variant="ghost" size="sm">
+          {hasCustomAppearance(settings) && (
+            <Button onClick={resetAppearance} variant="ghost" size="sm">
               Reset to defaults
             </Button>
           )}
         </div>
 
         <div className="rounded-[10px] border border-border pl-4 py-3 pr-3 space-y-2">
-          {/* Font Family */}
           <div className="flex items-center justify-between">
             <label
               htmlFor={`${idPrefix}-font`}
@@ -228,7 +213,6 @@ export function AppearanceSettingsSection() {
             </Select>
           </div>
 
-          {/* Base Font Size */}
           <div className="flex items-center justify-between">
             <label
               htmlFor={`${idPrefix}-size`}
@@ -240,18 +224,22 @@ export function AppearanceSettingsSection() {
               <Input
                 id={`${idPrefix}-size`}
                 type="number"
-                min="12"
-                max="24"
+                min={FONT_SIZE_PX.min}
+                max={FONT_SIZE_PX.max}
                 value={editorFontSettings.baseFontSize}
                 onChange={(e) =>
-                  handleNumericChange("baseFontSize", e.target.value, 12, 24)
+                  handleNumericChange(
+                    "baseFontSize",
+                    e.target.value,
+                    FONT_SIZE_PX.min,
+                    FONT_SIZE_PX.max,
+                  )
                 }
                 className="w-full h-9 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
           </div>
 
-          {/* Bold Weight */}
           <div className="flex items-center justify-between">
             <label
               htmlFor={`${idPrefix}-bold-weight`}
@@ -275,7 +263,6 @@ export function AppearanceSettingsSection() {
             </Select>
           </div>
 
-          {/* Line Height */}
           <div className="flex items-center justify-between">
             <label
               htmlFor={`${idPrefix}-line-height`}
@@ -287,19 +274,23 @@ export function AppearanceSettingsSection() {
               <Input
                 id={`${idPrefix}-line-height`}
                 type="number"
-                min="1.0"
-                max="2.5"
+                min={LINE_HEIGHT.min}
+                max={LINE_HEIGHT.max}
                 step="0.1"
                 value={editorFontSettings.lineHeight}
                 onChange={(e) =>
-                  handleNumericChange("lineHeight", e.target.value, 1.0, 2.5)
+                  handleNumericChange(
+                    "lineHeight",
+                    e.target.value,
+                    LINE_HEIGHT.min,
+                    LINE_HEIGHT.max,
+                  )
                 }
                 className="w-full h-9 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               />
             </div>
           </div>
 
-          {/* Text Direction */}
           <div className="flex items-center justify-between">
             <label
               htmlFor={`${idPrefix}-text-direction`}
@@ -327,7 +318,6 @@ export function AppearanceSettingsSection() {
             </Select>
           </div>
 
-          {/* Page Width */}
           <div className="flex items-center justify-between">
             <label
               htmlFor={`${idPrefix}-page-width`}
@@ -366,16 +356,14 @@ export function AppearanceSettingsSection() {
                 <Input
                   id={`${idPrefix}-custom-width`}
                   type="number"
-                  min="480"
-                  max="3840"
+                  min={EDITOR_WIDTH_PX.min}
+                  max={EDITOR_WIDTH_PX.max}
                   step="10"
                   value={customEditorWidthPx}
                   onChange={(e) => {
                     const parsed = parseInt(e.target.value, 10);
                     if (Number.isFinite(parsed)) {
-                      setCustomEditorWidthPx(
-                        Math.min(Math.max(parsed, 480), 3840),
-                      );
+                      setCustomEditorWidthPx(parsed);
                     }
                   }}
                   className="w-full h-9 text-center [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -385,7 +373,6 @@ export function AppearanceSettingsSection() {
             </div>
           )}
 
-          {/* Interface Zoom */}
           <div className="flex items-center justify-between">
             <span className="text-sm text-text font-medium">
               Interface Zoom
@@ -394,8 +381,8 @@ export function AppearanceSettingsSection() {
               <IconButton
                 variant="outline"
                 size="md"
-                onClick={() => setInterfaceZoom((prev) => prev - 0.05)}
-                disabled={interfaceZoom <= 0.7}
+                onClick={() => setInterfaceZoom((prev) => prev - ZOOM.step)}
+                disabled={interfaceZoom <= ZOOM.min}
                 title="Zoom out"
               >
                 <MinusIcon className="w-4 h-4" />
@@ -406,8 +393,8 @@ export function AppearanceSettingsSection() {
               <IconButton
                 variant="outline"
                 size="md"
-                onClick={() => setInterfaceZoom((prev) => prev + 0.05)}
-                disabled={interfaceZoom >= 1.5}
+                onClick={() => setInterfaceZoom((prev) => prev + ZOOM.step)}
+                disabled={interfaceZoom >= ZOOM.max}
                 title="Zoom in"
               >
                 <PlusIcon className="w-4 h-4" />
@@ -416,7 +403,6 @@ export function AppearanceSettingsSection() {
           </div>
         </div>
 
-        {/* Preview */}
         <div className="mt-3 relative">
           <div className="absolute top-3 left-4 flex items-center text-sm font-medium text-text-muted/70 gap-1">
             <EyeIcon className="w-4.5 h-4.5 stroke-[1.5]" />
@@ -513,7 +499,6 @@ export function AppearanceSettingsSection() {
               </p>
             </div>
           </div>
-          {/* Fade overlay - content to muted background */}
           <div className="absolute bottom-0 left-0 right-0 h-40 bg-linear-to-t from-bg to-transparent pointer-events-none" />
         </div>
       </section>
@@ -521,7 +506,6 @@ export function AppearanceSettingsSection() {
   );
 }
 
-// Expandable subsection for customizing colors for a single theme mode
 function ColorsExpandable({
   label,
   mode,
@@ -543,7 +527,7 @@ function ColorsExpandable({
   resetAllCustomColors: (mode: "light" | "dark") => void;
   className?: string;
 }) {
-  const defaults = defaultThemeColors[mode];
+  const defaults = DEFAULT_THEME_COLORS[mode];
   const hasAnyCustom = Object.keys(customColors).length > 0;
 
   return (

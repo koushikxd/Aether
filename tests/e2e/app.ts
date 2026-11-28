@@ -7,7 +7,21 @@ import {
   type TestInfo,
 } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
+import type { BackendEvents } from "../../src/types/events";
 import type { FakeBackend, FakeCall, FakeFiles } from "./fake-backend";
+import type { FakeVaultSeed } from "./fake-vault";
+
+/** Where a workspace keeps its settings, relative to its root. */
+export const SETTINGS = ".aether/settings.json";
+
+/** A vault key the fake accepts: 32 bytes, as Rust's Key::parse requires. */
+export const VAULT_KEY =
+  "aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY";
+
+/** What mockConvertFileSrc("macos") gives for a file in the fake workspace. */
+export function displayUrl(path: string): string {
+  return `asset://localhost/${encodeURIComponent(`/fake/workspace/${path}`)}`;
+}
 
 // A dev server that reloaded after an edit adds `?t=<time>` to the src
 const APP_ENTRY = /<script type="module" src="\/src\/main\.tsx(?:\?t=\d+)?">/;
@@ -16,10 +30,26 @@ const FAKE_BACKEND =
 
 type FakeState = Pick<FakeBackend, "files" | "calls" | "unhandled">;
 
+// Booting is not what a spec tests. Parallel workers on a busy machine, or
+// a dev server re-transforming edited modules, can keep the first paint
+// past the default 5 s.
+const BOOT_TIMEOUT = 20_000;
+
+// Under load the dev server can reset a connection the browser reuses
+// (seen as ECONNRESET in full runs); a second request opens a new one.
+async function fetchIndex(route: Route) {
+  try {
+    return await route.fetch();
+  } catch (error) {
+    if (!String(error).includes("ECONNRESET")) throw error;
+    return route.fetch();
+  }
+}
+
 // Module scripts run in document order, so the fake is installed before the
 // app's first invoke(). Nothing in src/ references the fake.
 async function injectFakeBackend(route: Route) {
-  const response = await route.fetch();
+  const response = await fetchIndex(route);
   const html = await response.text();
   if (!APP_ENTRY.test(html)) {
     throw new Error(`index.html no longer matches ${APP_ENTRY}`);
@@ -37,6 +67,8 @@ function setSeed(files: FakeFiles) {
 export class AetherApp {
   readonly editor: Locator;
   readonly sidebar: Locator;
+  /** The command menu (Cmd+K). */
+  readonly menu: Locator;
   private booted = false;
 
   constructor(
@@ -45,32 +77,44 @@ export class AetherApp {
   ) {
     this.editor = page.locator(".ProseMirror");
     this.sidebar = page.locator("[data-sidebar]");
+    this.menu = page.locator("[data-command-menu]");
   }
 
-  /** Fills the fake notes folder (keys like `a/b/Note.md`) and boots the app. */
+  /** Gives the fake workspace a vault; call before `seed`. */
+  async seedVault(vault: FakeVaultSeed) {
+    await this.page.addInitScript((seed) => {
+      window.aetherFakeVault = seed;
+    }, vault);
+  }
+
+  /** Fills the fake workspace (keys like `a/b/Note.md`) and boots the app. */
   async seed(files: FakeFiles) {
     await this.page.route((url) => url.pathname === "/", injectFakeBackend);
     await this.page.addInitScript(setSeed, files);
     await this.page.goto("/");
     this.booted = true;
-    await expect(this.sidebar).toBeVisible();
+    await expect(this.sidebar).toBeVisible({ timeout: BOOT_TIMEOUT });
   }
 
-  /** Boots with no notes folder chosen, on the welcome screen. */
-  async bootWithoutFolder() {
+  /**
+   * Boots with no workspace chosen, on the welcome screen. `files` are what
+   * any folder the user then picks holds.
+   */
+  async bootWithoutWorkspace(files: FakeFiles = {}) {
     await this.page.route((url) => url.pathname === "/", injectFakeBackend);
+    await this.page.addInitScript(setSeed, files);
     await this.page.addInitScript(() => {
-      window.aetherFakeNoFolder = true;
+      window.aetherFakeNoWorkspace = true;
     });
     await this.page.goto("/");
     this.booted = true;
   }
 
-  /** Reloads the page; the fake folder keeps its current files. */
+  /** Reloads the page; the fake workspace keeps its current files. */
   async reload() {
     await this.page.addInitScript(setSeed, await this.files());
     await this.page.reload();
-    await expect(this.sidebar).toBeVisible();
+    await expect(this.sidebar).toBeVisible({ timeout: BOOT_TIMEOUT });
   }
 
   /** A page's row in the sidebar tree (not its Pinned copy) by its exact label. */
@@ -78,6 +122,36 @@ export class AetherApp {
     return this.sidebar
       .locator("[data-page-tree]")
       .getByRole("button", { name, exact: true });
+  }
+
+  /** Clicks a sidebar row and waits for its page's title in the editor. */
+  async openRow(name: string) {
+    await this.row(name).click();
+    await expect(this.editor.locator("h1").first()).toHaveText(name);
+  }
+
+  /** Right-clicks a sidebar row and picks `item` from its menu. */
+  async rowMenu(name: string, item: string) {
+    await this.row(name).click({ button: "right" });
+    await this.page.getByRole("menuitem", { name: item, exact: true }).click();
+  }
+
+  /** How far a row's label sits from the left: a sub-page's is further in. */
+  async indent(name: string): Promise<number> {
+    const box = await this.row(name)
+      .getByText(name, { exact: true })
+      .boundingBox();
+    if (!box) throw new Error(`${name} is not visible`);
+    return box.x;
+  }
+
+  async openMenu() {
+    await this.page.keyboard.press("ControlOrMeta+k");
+    await expect(this.menu.getByRole("textbox")).toBeFocused();
+  }
+
+  async openSettings() {
+    await this.page.getByRole("button", { name: /^Settings/ }).click();
   }
 
   /** Drags a sidebar row onto another with the pointer, as dnd-kit expects. */
@@ -95,11 +169,17 @@ export class AetherApp {
     await mouse.up();
   }
 
-  /** Opens a note by id, the way the backend does for CLI and drag-drop. */
+  /** Opens a page by id, the way the backend does for CLI and drag-drop. */
   async open(id: string) {
-    await this.emit("select-note", id);
+    await this.emit("select-page", id);
   }
 
+  async emit<K extends keyof BackendEvents>(
+    event: K,
+    payload: BackendEvents[K],
+  ): Promise<void>;
+  /** Tauri's own events, such as `tauri://drag-drop`. */
+  async emit(event: `tauri://${string}`, payload: unknown): Promise<void>;
   async emit(event: string, payload: unknown) {
     await this.page.evaluate(
       ([name, data]) => window.aetherFake?.emit(name, data),
@@ -107,7 +187,10 @@ export class AetherApp {
     );
   }
 
-  /** Writes a note's file as another program (the CLI) would, and reports it like the watcher. */
+  /**
+   * Writes a file as another program (the CLI) would, and reports it like
+   * the watcher: a page as `file-change`, the settings file as `settings-changed`.
+   */
   async writeExternally(path: string, content: string) {
     await this.page.evaluate(
       ([file, text]) => window.aetherFake?.writeExternally(file, text),
@@ -132,6 +215,14 @@ export class AetherApp {
     await this.page.evaluate((name) => window.aetherFake?.release(name), cmd);
   }
 
+  /** Makes later calls to `cmd` reject with `message`. */
+  async fail(cmd: string, message: string) {
+    await this.page.evaluate(
+      ([name, text]) => window.aetherFake?.fail(name, text),
+      [cmd, message] as const,
+    );
+  }
+
   /** Answers the latest held call to `cmd` while the earlier ones keep waiting. */
   async releaseLatest(cmd: string) {
     await this.page.evaluate(
@@ -146,19 +237,31 @@ export class AetherApp {
     return cmd ? calls.filter((c) => c.cmd === cmd) : calls;
   }
 
-  /** Markdown of the latest `save_note` call for this note id. */
+  /** The text last copied to the clipboard. */
+  async clipboard(): Promise<unknown> {
+    return (await this.calls("copy_to_clipboard")).pop()?.args.text;
+  }
+
+  /** Markdown of the latest `save_page` call for this page id. */
   async savedMarkdown(id: string): Promise<string | undefined> {
-    const saves = await this.calls("save_note");
+    const saves = await this.calls("save_page");
     const content = saves.filter((c) => c.args.id === id).pop()?.args.content;
     return typeof content === "string" ? content : undefined;
   }
 
   /**
-   * The selection as the editor sees it: the selected text and the text of the
-   * block it starts in. The editor takes in page selection changes
-   * asynchronously, so wait for this before acting on a new selection.
+   * The selection as the editor sees it: the selected text, the text of the
+   * block it starts in, and its offset there. The editor takes in page
+   * selection changes asynchronously, so wait for this before acting on a new
+   * selection, a caret moved by arrow keys included.
    */
-  async editorSelection(): Promise<{ text: string; block: string }> {
+  async editorSelection(): Promise<{
+    text: string;
+    block: string;
+    offset: number;
+    /** The type of a whole selected node, such as an image; null for text. */
+    node: string | null;
+  }> {
     return this.page.evaluate(() => {
       // TipTap keeps the editor on its editable element
       const editor = document.querySelector<HTMLElement & { editor?: Editor }>(
@@ -169,6 +272,11 @@ export class AetherApp {
       return {
         text: doc.textBetween(selection.from, selection.to),
         block: selection.$from.parent.textContent,
+        offset: selection.$from.parentOffset,
+        node:
+          selection.toJSON().type === "node"
+            ? (doc.nodeAt(selection.from)?.type.name ?? null)
+            : null,
       };
     });
   }
@@ -191,16 +299,35 @@ export class AetherApp {
       .toBe(text);
   }
 
-  /**
-   * Types a character at the end of the block whose text is `block` and
-   * deletes it again, so the editor saves the note without changing it.
-   */
-  async resave(block: string) {
+  /** Puts the caret at the end of the block whose text is `block`. */
+  async caretAtEnd(block: string) {
     await this.editor.getByText(block, { exact: true }).click();
     await expect
       .poll(async () => (await this.editorSelection()).block)
       .toBe(block);
     await this.page.keyboard.press("End");
+  }
+
+  /** Types `typed` at the end of the block whose text is `block`. */
+  async typeAtEnd(block: string, typed: string) {
+    await this.caretAtEnd(block);
+    await this.page.keyboard.type(typed);
+  }
+
+  /** Runs the slash menu entry `query` in a new block below `block`. */
+  async slash(block: string, query: string) {
+    await this.caretAtEnd(block);
+    await this.page.keyboard.press("Enter");
+    await this.page.keyboard.type(`/${query}`);
+    await this.page.keyboard.press("Enter");
+  }
+
+  /**
+   * Types a character at the end of the block whose text is `block` and
+   * deletes it again, so the editor saves the page without changing it.
+   */
+  async resave(block: string) {
+    await this.caretAtEnd(block);
     await this.page.keyboard.type("x");
     await this.page.keyboard.press("Backspace");
   }
@@ -211,6 +338,38 @@ export class AetherApp {
 
   async files(): Promise<FakeFiles> {
     return (await this.state()).files;
+  }
+
+  /** The workspace's file paths, sorted, without Aether's own `.aether/` folder. */
+  async fileList(): Promise<string[]> {
+    const paths = Object.keys(await this.files()).filter(
+      (path) => !path.startsWith(".aether/"),
+    );
+    paths.sort();
+    return paths;
+  }
+
+  /** The workspace's settings file, parsed (`{}` when there is none). */
+  async settings(): Promise<Record<string, unknown>> {
+    return JSON.parse((await this.file(SETTINGS)) ?? "{}");
+  }
+
+  /** Whether the window's bottom-left corner, under the sidebar, is drawn dark. */
+  async isDark(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      let el = document.elementFromPoint(1, window.innerHeight - 1);
+      while (el) {
+        const rgba = getComputedStyle(el)
+          .backgroundColor.match(/[\d.]+/g)
+          ?.map(Number);
+        if (rgba && (rgba[3] ?? 1) > 0) {
+          const [r, g, b] = rgba;
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128;
+        }
+        el = el.parentElement;
+      }
+      throw new Error("nothing paints a background under the window's corner");
+    });
   }
 
   async screenshot(name: string) {

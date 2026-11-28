@@ -14,9 +14,10 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { useNotes } from "../../context/NotesContext";
-import { tabNoteId, useTabs } from "../../context/TabsContext";
-import { cleanTitle, cn } from "../../lib/utils";
+import { usePages } from "../../context/PagesContext";
+import { tabPageId, useTabs } from "../../context/TabsContext";
+import { leafOf } from "../../lib/pageIds";
+import { cn } from "../../lib/utils";
 import { Tooltip } from "../ui";
 import { XIcon } from "../icons";
 
@@ -101,23 +102,23 @@ const SortableTab = memo(function SortableTab({
  */
 export function TabStrip() {
   const { tabs, activeTabId, activateTab, closeTab, moveTab } = useTabs();
-  const { notes, currentNote } = useNotes();
+  const { pages, currentPage } = usePages();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
 
   const titles = useMemo(() => {
-    const byId = new Map(notes.map((n) => [n.id, n.title]));
-    // A just-created or just-renamed note may not be in the list yet
-    if (currentNote) byId.set(currentNote.id, currentNote.title);
+    const byId = new Map(pages.map((n) => [n.id, n.title]));
+    // A just-created or just-renamed page may not be in the list yet
+    if (currentPage) byId.set(currentPage.id, currentPage.title);
     return new Map(
       tabs.map((t) => {
-        const noteId = tabNoteId(t);
-        const title = byId.get(noteId) ?? noteId.split("/").pop() ?? noteId;
-        return [t.id, cleanTitle(title)];
+        const pageId = tabPageId(t);
+        const title = byId.get(pageId) ?? leafOf(pageId);
+        return [t.id, title];
       }),
     );
-  }, [tabs, notes, currentNote]);
+  }, [tabs, pages, currentPage]);
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over) return;
@@ -138,7 +139,7 @@ export function TabStrip() {
       >
         <div
           role="tablist"
-          aria-label="Open notes"
+          aria-label="Open pages"
           data-tauri-drag-region
           className="flex-1 min-w-0 h-full flex items-center gap-0.5 overflow-x-auto scrollbar-none"
         >

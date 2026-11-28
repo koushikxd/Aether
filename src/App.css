@@ -4,7 +4,6 @@
 /* Use class-based dark mode instead of media query */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Theme color tokens - Light mode (default) */
 :root {
   --color-bg: #f8f8f8;
   --color-bg-secondary: #ffffff;
@@ -17,7 +16,7 @@
   --color-accent: #171717;
   --color-selection: rgba(250, 204, 21, 0.4); /* Tailwind yellow-400 */
 
-  /* Editor font settings - simplified (overridden by ThemeContext) */
+  /* ThemeContext overrides these from the editor settings */
   --editor-font-family:
     "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
@@ -45,11 +44,9 @@
   --color-syntax-operator: #d73a49;
   --color-syntax-attr: #005cc5;
 
-  /* Inline code color */
   --color-code: #d73a49;
 }
 
-/* Theme color tokens - Dark mode */
 .dark {
   --color-bg: #141414;
   --color-bg-secondary: #101010;
@@ -73,11 +70,9 @@
   --color-syntax-operator: #ea4a5a;
   --color-syntax-attr: #79b8ff;
 
-  /* Inline code color */
   --color-code: #ea4a5a;
 }
 
-/* Register theme colors with Tailwind */
 @theme {
   --font-sans:
     "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
@@ -89,7 +84,6 @@
     "Geist Mono Variable", ui-monospace, "SF Mono", SFMono-Regular, Menlo,
     Monaco, "Courier New", monospace;
 
-  /* Custom font sizes */
   --text-2xs: 0.8125rem; /* 13px */
   --text-2xs--line-height: 1.125rem;
   --text-xs: 0.875rem; /* 14px */
@@ -97,25 +91,20 @@
   --text-sm: 0.9375rem; /* 15px */
   --text-sm--line-height: 1.375rem;
 
-  /* Background colors */
   --color-bg: var(--color-bg);
   --color-bg-secondary: var(--color-bg-secondary);
   --color-bg-muted: var(--color-bg-muted);
   --color-bg-emphasis: var(--color-bg-emphasis);
 
-  /* Text colors */
   --color-text: var(--color-text);
   --color-text-muted: var(--color-text-muted);
   --color-text-inverse: var(--color-text-inverse);
 
-  /* Border colors */
   --color-border: var(--color-border);
 
-  /* Accent colors */
   --color-accent: var(--color-accent);
 }
 
-/* Base styles */
 html,
 body,
 #root {
@@ -132,11 +121,6 @@ body,
   border-top: 1px solid var(--color-border);
 }
 
-/* macOS transparent title bar support */
-.titlebar-drag-region {
-  -webkit-app-region: drag;
-}
-
 .titlebar-no-drag {
   -webkit-app-region: no-drag;
 }
@@ -147,7 +131,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Text and image selection highlight */
 ::selection {
   background-color: var(--color-selection);
 }
@@ -156,7 +139,6 @@ body {
   background-color: var(--color-selection);
 }
 
-/* Hide scrollbar while allowing scroll */
 .scrollbar-none {
   scrollbar-width: none; /* Firefox */
   -ms-overflow-style: none; /* IE/Edge */
@@ -166,7 +148,6 @@ body {
   display: none; /* Chrome, Safari, Opera */
 }
 
-/* Keep layout width stable when vertical scrollbar appears */
 .scrollbar-gutter-stable {
   scrollbar-gutter: stable;
 }
@@ -176,7 +157,8 @@ body {
   position: relative;
 }
 
-.prose a::after {
+/* Only web and mail links need the modifier: page links open on a plain click */
+.prose a:is([href^="http:" i], [href^="https:" i], [href^="mailto:" i])::after {
   content: "Ctrl + click to open";
   position: absolute;
   bottom: 100%;
@@ -196,8 +178,9 @@ body {
   z-index: 50;
 }
 
-/* Mac-specific tooltip */
-.platform-mac .prose a::after {
+.platform-mac
+  .prose
+  a:is([href^="http:" i], [href^="https:" i], [href^="mailto:" i])::after {
   content: "⌘ + click to open";
 }
 
@@ -205,7 +188,7 @@ body {
   opacity: 1;
 }
 
-/* Smooth theme transitions */
+/* Native scrollbars and form controls follow the theme */
 html {
   color-scheme: light;
 }
@@ -214,7 +197,6 @@ html.dark {
   color-scheme: dark;
 }
 
-/* Command palette animations */
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -318,7 +300,6 @@ html.dark {
   margin-right: auto;
 }
 
-/* Editor font customization - simplified */
 .prose {
   font-family: var(--editor-font-family);
   font-size: var(--editor-base-font-size);
@@ -342,7 +323,6 @@ html.dark {
   color: var(--color-text);
 }
 
-/* Headings - all use the same font family with computed sizes */
 .prose h1 {
   font-family: var(--editor-font-family);
   font-size: var(--editor-h1-size);
@@ -352,7 +332,7 @@ html.dark {
   margin-bottom: 0.35em;
 }
 
-/* The empty title's "Untitled", drawn without being text in the note */
+/* The empty title's "Untitled", drawn without being text in the page */
 .prose h1.title-empty::before {
   content: attr(data-title-placeholder);
   color: var(--color-text-muted);
@@ -406,7 +386,6 @@ html.dark {
   color: var(--color-text);
 }
 
-/* Code blocks and inline code */
 .prose :where(code):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   color: var(--color-code);
   background-color: var(--color-bg-muted);
@@ -450,7 +429,6 @@ html.dark {
   font-weight: 400;
 }
 
-/* Language selector */
 .code-block-language-selector {
   position: absolute;
   top: 0.375rem;
@@ -468,7 +446,6 @@ html.dark {
   opacity: 1;
 }
 
-/* Mermaid diagram */
 .mermaid-wrapper {
   margin: 1em 0;
   position: relative;
@@ -479,7 +456,6 @@ html.dark {
   height: auto;
 }
 
-/* Syntax highlighting tokens */
 .hljs-keyword,
 .hljs-selector-tag,
 .hljs-built_in {
@@ -616,7 +592,7 @@ html.dark {
   font-family: var(--font-mono);
 }
 
-/* Frontmatter block (YAML metadata) — must follow generic pre rules */
+/* Frontmatter block (YAML metadata): must follow generic pre rules */
 .prose
   :where(pre.frontmatter):not(
     :where([class~="not-prose"], [class~="not-prose"] *)
@@ -630,7 +606,6 @@ html.dark {
   overflow-x: auto;
 }
 
-/* Links - solid bottom border, muted at rest */
 .prose :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   color: var(--color-text);
   text-decoration: none;
@@ -656,7 +631,6 @@ html.dark {
   color: var(--color-text-muted);
 }
 
-/* Blockquotes */
 .prose
   :where(blockquote):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   color: var(--color-text-muted);
@@ -664,7 +638,6 @@ html.dark {
   border-inline-start-color: var(--color-border);
 }
 
-/* Callouts */
 .prose .callout {
   display: flex;
   gap: 0.5em;
@@ -764,7 +737,6 @@ html.dark {
   outline: 2px solid var(--color-selection);
 }
 
-/* File cards */
 .prose .file-card {
   margin-bottom: var(--editor-paragraph-spacing);
 }
@@ -796,7 +768,6 @@ html.dark {
   color: var(--color-text-muted);
 }
 
-/* Search match highlighting - uses the selection color */
 .search-match {
   background-color: color-mix(in srgb, var(--color-selection), transparent 50%);
 }
@@ -804,14 +775,12 @@ html.dark {
   background-color: var(--color-selection);
 }
 
-/* Horizontal rules */
 .prose :where(hr):not(:where([class~="not-prose"], [class~="not-prose"] *)) {
   border-color: color-mix(in srgb, var(--color-text) 15%, transparent);
   margin-top: 1.75em;
   margin-bottom: 1.75em;
 }
 
-/* Prose spacing - fixed paragraph spacing */
 .prose p {
   margin-top: 0;
   margin-bottom: var(--editor-paragraph-spacing);
@@ -825,7 +794,6 @@ html.dark {
   padding-inline-start: 1.25em;
 }
 
-/* Remove extra margins from nested lists */
 .prose li > ul,
 .prose li > ol {
   margin-top: 0;
@@ -839,7 +807,6 @@ html.dark {
   padding-inline-start: 0.25em;
 }
 
-/* List markers - use muted stone color */
 .prose :where(ul > li)::marker {
   color: var(--color-text-muted);
 }
@@ -883,7 +850,7 @@ ul[data-type="taskList"] li > label {
   user-select: none;
   display: flex;
   align-items: center;
-  height: 1.6em; /* Match text line height */
+  height: 1.6em; /* The default editor line height */
 }
 
 ul[data-type="taskList"] li > label input[type="checkbox"] {
@@ -941,19 +908,16 @@ ul[data-type="taskList"] li[data-checked="true"] > div {
   opacity: 0.6;
 }
 
-/* Task list spacing - breathing room between items */
 ul[data-type="taskList"] > li {
   padding-top: 0.125em;
   padding-bottom: 0.125em;
 }
 
-/* Space around nested task lists */
 ul[data-type="taskList"] ul[data-type="taskList"] {
-  margin-top: 0.2em; /* Space between parent text and first child */
-  margin-bottom: 0em; /* Small space after last child */
+  margin-top: 0.2em;
+  margin-bottom: 0em;
 }
 
-/* Table styles */
 .prose table,
 table.not-prose {
   display: block;
@@ -1034,8 +998,6 @@ table.not-prose th > * {
   pointer-events: none;
 }
 
-/* stylelint-disable selector-class-pattern */
-
 /* Table wrapper - scrollable container with border (class name generated by TipTap) */
 .tableWrapper {
   margin: 1em 0;
@@ -1060,8 +1022,6 @@ table.not-prose th > * {
   max-width: 100% !important;
   min-width: 0 !important;
 }
-
-/* stylelint-enable selector-class-pattern */
 
 .prose table td,
 .prose table th,
@@ -1263,7 +1223,6 @@ table.not-prose th {
     padding: 0 !important;
   }
 
-  /* Hide sidebar when printing */
   [data-sidebar] {
     display: none !important;
   }
@@ -1284,7 +1243,6 @@ table.not-prose th {
     display: none !important;
   }
 
-  /* Make editor container expand for printing */
   .flex-1 {
     overflow: visible !important;
     height: auto !important;
@@ -1304,7 +1262,6 @@ table.not-prose th {
     height: auto !important;
   }
 
-  /* Make editor full width for printing and remove editor padding */
   .ProseMirror {
     max-width: 100% !important;
     padding: 0 !important;
@@ -1321,7 +1278,6 @@ table.not-prose th {
     overflow-wrap: break-word !important;
   }
 
-  /* Ensure page breaks work well */
   h1,
   h2,
   h3,
@@ -1340,25 +1296,22 @@ table.not-prose th {
     break-inside: avoid;
   }
 
-  /* Preserve code block background for printing */
   .code-block-wrapper pre {
     background: #f5f5f5 !important;
     color: black !important;
   }
 
-  /* Hide language selector in print */
   .code-block-language-selector,
   .code-block-mermaid-btn {
     display: none !important;
   }
 
-  /* Mermaid diagrams: avoid page breaks */
   .mermaid-diagram svg {
     max-width: 100% !important;
     break-inside: avoid;
   }
 
-  /* Ensure links are underlined and show URL */
+  /* Links print underlined */
   a {
     text-decoration: underline !important;
     color: black !important;
@@ -1369,7 +1322,6 @@ table.not-prose th {
     display: none !important;
   }
 
-  /* Render wikilinks as regular text when printing */
   .prose span[data-wikilink],
   .prose span[data-wikilink]:hover {
     border-bottom: none !important;
@@ -1378,7 +1330,6 @@ table.not-prose th {
     text-decoration: none !important;
   }
 
-  /* Make code blocks readable */
   code,
   pre {
     background: #f5f5f5 !important;
@@ -1386,7 +1337,6 @@ table.not-prose th {
     color: black !important;
   }
 
-  /* Table borders for printing - subtle styling with outer border */
   table {
     border: 1px solid #d0d0d0 !important;
     border-collapse: collapse !important;
@@ -1407,12 +1357,11 @@ table.not-prose th {
     border-bottom: 1px solid #d0d0d0 !important;
   }
 
-  /* Remove border from last row */
   tr:last-child td {
     border-bottom: none !important;
   }
 
-  /* Remove task list checkboxes for printing (show as bullet list) */
+  /* Task checkboxes do not print, and the list has no markers, so tasks print as plain lines */
   ul[data-type="taskList"] input[type="checkbox"] {
     display: none !important;
   }
@@ -1437,7 +1386,6 @@ table.not-prose th {
     margin-bottom: var(--editor-paragraph-spacing);
   }
 
-  /* Ensure images fit on page */
   img {
     max-width: 100% !important;
     page-break-inside: avoid;

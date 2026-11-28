@@ -1,19 +1,10 @@
 import { useState, useEffect } from "react";
 import { getVersion } from "@tauri-apps/api/app";
-import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
-import { showUpdateToast } from "../../App";
+import { showUpdateToast } from "./UpdateToast";
 import { Button } from "../ui";
 import { RefreshCwIcon, SpinnerIcon, GithubIcon } from "../icons";
-
-async function handleOpenUrl(url: string) {
-  try {
-    await invoke("open_url_safe", { url });
-  } catch (err) {
-    console.error("Failed to open URL:", err);
-    toast.error(err instanceof Error ? err.message : "Failed to open URL");
-  }
-}
+import { openInBrowser } from "../editor/links";
 
 export function AboutSettingsSection() {
   const [appVersion, setAppVersion] = useState<string>("");
@@ -22,7 +13,7 @@ export function AboutSettingsSection() {
   useEffect(() => {
     getVersion()
       .then(setAppVersion)
-      .catch(() => {});
+      .catch(() => setAppVersion("unknown"));
   }, []);
 
   const handleCheckForUpdates = async () => {
@@ -38,7 +29,6 @@ export function AboutSettingsSection() {
 
   return (
     <div className="space-y-8 py-8">
-      {/* Version */}
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">Version</h2>
         <p className="text-sm text-text-muted mb-4">
@@ -65,10 +55,8 @@ export function AboutSettingsSection() {
         </Button>
       </section>
 
-      {/* Divider */}
       <div className="border-t border-border border-dashed" />
 
-      {/* About Section */}
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-1">About Aether</h2>
         <p className="text-sm text-text-muted mb-4">
@@ -79,7 +67,7 @@ export function AboutSettingsSection() {
         </p>
         <div className="flex items-center gap-1">
           <Button
-            onClick={() => handleOpenUrl("https://github.com/koushikxd/Aether")}
+            onClick={() => openInBrowser("https://github.com/koushikxd/Aether")}
             variant="outline"
             size="md"
             className="gap-1.25"
@@ -89,7 +77,7 @@ export function AboutSettingsSection() {
           </Button>
           <Button
             onClick={() =>
-              handleOpenUrl("https://github.com/koushikxd/Aether/issues")
+              openInBrowser("https://github.com/koushikxd/Aether/issues")
             }
             variant="ghost"
             size="md"

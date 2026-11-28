@@ -1,4 +1,4 @@
-import { expect, test, type AetherApp } from "./app";
+import { expect, SETTINGS, test, type AetherApp } from "./app";
 
 const PAGE = "# Page\n\nBody\n";
 const FROM_CLI = "# Page\n\nBody\n\nAdded by the CLI\n";
@@ -11,24 +11,17 @@ async function openPage(app: AetherApp) {
 
 /** Types at the end of Body and lets the CLI write the page before the autosave fires. */
 async function typeThenWriteExternally(app: AetherApp) {
-  await app.editor.getByText("Body", { exact: true }).click();
-  await expect
-    .poll(async () => (await app.editorSelection()).block)
-    .toBe("Body");
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.type(" mine");
+  await app.typeAtEnd("Body", " mine");
   await app.writeExternally("Page.md", FROM_CLI);
   await expect(app.page.getByRole("button", { name: "Refresh" })).toBeVisible();
 }
 
-test("an external change to the open note with no pending edits reloads it in place", async ({
+test("an external change to the open page with no pending edits reloads it in place", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await openPage(app);
-  await app.editor.getByText("Body", { exact: true }).click();
-  await expect
-    .poll(async () => (await app.editorSelection()).block)
-    .toBe("Body");
+  await app.caretAtEnd("Body");
 
   await app.writeExternally("Page.md", FROM_CLI);
 
@@ -37,27 +30,28 @@ test("an external change to the open note with no pending edits reloads it in pl
     0,
   );
   expect((await app.editorSelection()).block).toBe("Body");
-  expect(await app.calls("save_note")).toEqual([]);
+  // Past the autosave delay: the reload writes nothing back
+  await app.page.clock.runFor(1000);
+  expect(await app.file("Page.md")).toBe(FROM_CLI);
   await app.screenshot("external-change-reloaded");
 });
 
 test("with pending edits, Refresh shows and autosave does not overwrite the external change", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await openPage(app);
   await typeThenWriteExternally(app);
   await app.screenshot("external-change-pending-edits");
 
-  // Longer than the 500 ms autosave
-  await app.page.waitForTimeout(1000);
-  expect(await app.calls("save_note")).toEqual([]);
+  await app.page.clock.runFor(1000);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
 
   await app.page.getByRole("button", { name: "Refresh" }).click();
   await expect(app.editor).toContainText("Added by the CLI");
   await expect(app.editor).not.toContainText("mine");
-  await app.page.waitForTimeout(1000);
-  expect(await app.calls("save_note")).toEqual([]);
+  await app.page.clock.runFor(1000);
+  expect(await app.file("Page.md")).toBe(FROM_CLI);
 });
 
 test("with pending edits, Overwrite saves the editor over the external change", async ({
@@ -79,9 +73,7 @@ test("in source mode, an external change with no pending edits reloads the sourc
   app,
 }) => {
   await openPage(app);
-  await app.page.evaluate(() =>
-    window.dispatchEvent(new Event("toggle-source-mode")),
-  );
+  await app.page.keyboard.press("ControlOrMeta+Shift+m");
   const source = app.page.locator("textarea");
   await expect(source).toHaveValue(/Body/);
 
@@ -98,9 +90,7 @@ test("in source mode, Refresh right after typing drops the draft instead of savi
 }) => {
   await app.page.clock.install();
   await openPage(app);
-  await app.page.evaluate(() =>
-    window.dispatchEvent(new Event("toggle-source-mode")),
-  );
+  await app.page.keyboard.press("ControlOrMeta+Shift+m");
   const source = app.page.locator("textarea");
   await expect(source).toHaveValue(/Body/);
 
@@ -115,34 +105,34 @@ test("in source mode, Refresh right after typing drops the draft instead of savi
   await expect(source).toHaveValue(/Added by the CLI/);
 
   await app.page.clock.runFor(1000);
-  expect(await app.calls("save_note")).toEqual([]);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
   await app.screenshot("external-change-source-refresh");
 });
 
-test("a reload that answers after another note is opened does not replace that note", async ({
+test("a reload that answers after another page is opened does not replace that page", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await app.seed({ "Page.md": PAGE, "Other.md": "# Other\n\nOther body\n" });
   await app.row("Page").click();
   await expect(app.editor.locator("h1")).toHaveText("Page");
 
-  await app.hold("read_note");
-  const reads = (await app.calls("read_note")).length;
+  await app.hold("read_page");
+  const reads = (await app.calls("read_page")).length;
   await app.writeExternally("Page.md", FROM_CLI);
   await expect
-    .poll(async () => (await app.calls("read_note")).length)
+    .poll(async () => (await app.calls("read_page")).length)
     .toBe(reads + 1);
   await app.row("Other").click();
-  await app.releaseLatest("read_note");
+  await app.releaseLatest("read_page");
   await expect(app.editor.locator("h1")).toHaveText("Other");
 
-  await app.release("read_note");
-  await app.page.waitForTimeout(500);
+  await app.release("read_page");
+  // Past the autosave delay, when a stale reload would also save over Other
+  await app.page.clock.runFor(1000);
   await expect(app.editor.locator("h1")).toHaveText("Other");
   await expect(app.editor).not.toContainText("Added by the CLI");
-  await app.page.waitForTimeout(1000);
-  expect(await app.calls("save_note")).toEqual([]);
+  expect(await app.file("Other.md")).toBe("# Other\n\nOther body\n");
   await app.screenshot("stale-reload-dropped");
 
   await app.row("Page").click();
@@ -152,24 +142,17 @@ test("a reload that answers after another note is opened does not replace that n
 test("pins the CLI writes to the settings file show in the sidebar", async ({
   app,
 }) => {
-  const settings = ".aether/settings.json";
   await app.seed({
     "A.md": "# A\n",
     "B.md": "# B\n",
-    [settings]: JSON.stringify({ pinnedNoteIds: ["A"] }),
+    [SETTINGS]: JSON.stringify({ pinnedPageIds: ["A"] }),
   });
   const pinned = app.sidebar.getByRole("region", { name: "Pinned" });
   await expect(
     pinned.getByRole("button", { name: "A", exact: true }),
   ).toBeVisible();
 
-  // The backend reports a settings file another program wrote
-  await app.page.evaluate(async (path) => {
-    const fake = window.aetherFake;
-    if (!fake) throw new Error("Fake backend missing");
-    fake.files[path] = JSON.stringify({ pinnedNoteIds: ["B"] });
-    await fake.emit("settings-changed", null);
-  }, settings);
+  await app.writeExternally(SETTINGS, JSON.stringify({ pinnedPageIds: ["B"] }));
 
   await expect(
     pinned.getByRole("button", { name: "B", exact: true }),

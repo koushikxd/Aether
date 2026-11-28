@@ -76,7 +76,6 @@ mod copy {
         target.with_file_name(APP_PATH_FILE)
     }
 
-    /// True when `target` matches `cli` byte for byte and names `app`.
     pub fn installed(target: &Path, cli: &Path, app: &Path) -> bool {
         let names_app = fs::read_to_string(app_file(target)).is_ok_and(|p| Path::new(&p) == app);
         names_app && matches!((fs::read(target), fs::read(cli)), (Ok(a), Ok(b)) if a == b)
@@ -139,7 +138,6 @@ mod unix {
             .ok_or_else(|| "Cannot find the home folder".to_string())
     }
 
-    /// True when `target` is a symlink to `cli`.
     pub fn cli_installed(target: &Path, cli: &Path) -> bool {
         fs::read_link(target).is_ok_and(|dest| dest == cli)
     }
@@ -152,7 +150,6 @@ mod unix {
         }
     }
 
-    /// Removes `target` if Aether put it there; refuses to touch anything else.
     fn remove_ours(target: &Path) -> Result<(), String> {
         if target.symlink_metadata().is_err() {
             return Ok(());
@@ -207,7 +204,11 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
     /// `aether.exe` in a per-user folder that holds only the CLI copy.
     pub fn cli_target() -> Result<PathBuf, String> {
         dirs::data_local_dir()
-            .map(|dir| dir.join("com.aether.app").join("bin").join("aether.exe"))
+            .map(|dir| {
+                dir.join(crate::agent_git::APP_IDENTIFIER)
+                    .join("bin")
+                    .join("aether.exe")
+            })
             .ok_or_else(|| "Cannot find the local app data folder".to_string())
     }
 
@@ -270,11 +271,10 @@ mod tests {
         install_skill(home.path()).unwrap();
 
         assert_eq!(skill_status(home.path()), SkillStatus::Installed);
-        for file in skill_files(home.path()) {
-            assert_eq!(read(&file).as_deref(), Some(SKILL));
+        for dir in [".claude", ".agents"] {
+            let file = home.path().join(dir).join("skills/aether/SKILL.md");
+            assert_eq!(read(&file).as_deref(), Some(SKILL), "{dir}");
         }
-        assert!(home.path().join(".claude/skills/aether/SKILL.md").exists());
-        assert!(home.path().join(".agents/skills/aether/SKILL.md").exists());
     }
 
     #[test]

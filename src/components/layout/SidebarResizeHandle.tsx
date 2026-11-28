@@ -1,30 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "../../context/ThemeContext";
+import { clamp, SIDEBAR_WIDTH_PX } from "../../lib/settings";
 import { cn } from "../../lib/utils";
-import {
-  SIDEBAR_DEFAULT_PX,
-  SIDEBAR_MIN_PX,
-  SIDEBAR_MAX_PX,
-} from "../../lib/sidebar";
 
 /** Pointer movement below this many px counts as a click, not a drag. */
 const DRAG_THRESHOLD_PX = 3;
-
-/** Applies the `--sidebar-width` override; `null` falls back to the CSS default. */
-function applyWidthVar(px: number | null) {
-  if (px === null) {
-    document.documentElement.style.removeProperty("--sidebar-width");
-  } else {
-    document.documentElement.style.setProperty("--sidebar-width", `${px}px`);
-  }
-}
 
 /**
  * Drag handle rendered on the right edge of the sidebar.
  * Supports pointer drag to resize, keyboard arrow keys (Shift = large step), and double-click to reset width.
  */
 export function SidebarResizeHandle() {
-  const { sidebarWidthPx, setSidebarWidthPx, setSidebarWidthLive } = useTheme();
+  const { sidebarWidthPx, setSidebarWidthPx, previewSidebarWidth } = useTheme();
 
   const [isDragging, setIsDragging] = useState(false);
   const [currentWidth, setCurrentWidth] = useState(0);
@@ -35,25 +22,18 @@ export function SidebarResizeHandle() {
     moved: boolean;
   } | null>(null);
 
-  // Latest persisted width, readable from the unmount cleanup below
-  const persistedWidthRef = useRef(sidebarWidthPx);
-  useEffect(() => {
-    persistedWidthRef.current = sidebarWidthPx;
-  }, [sidebarWidthPx]);
-
   // If unmounted mid-drag (e.g. focus mode toggled via shortcut), restore the
   // transition class and the persisted width so the live drag value doesn't stick
   useEffect(
     () => () => {
       if (dragState.current) {
         document.documentElement.classList.remove("sidebar-no-transition");
-        applyWidthVar(persistedWidthRef.current);
+        previewSidebarWidth(null);
       }
     },
-    [],
+    [previewSidebarWidth],
   );
 
-  /** Captures the pointer and records the drag start position and initial width. */
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       e.preventDefault();
@@ -75,7 +55,6 @@ export function SidebarResizeHandle() {
     [sidebarWidthPx],
   );
 
-  /** Updates the CSS variable live during drag without persisting. */
   const handlePointerMove = useCallback(
     (e: React.PointerEvent) => {
       if (!dragState.current) return;
@@ -86,17 +65,14 @@ export function SidebarResizeHandle() {
       dragState.current.moved = true;
 
       const newWidth = initialWidth + delta;
-      const clamped = Math.round(
-        Math.min(Math.max(newWidth, SIDEBAR_MIN_PX), SIDEBAR_MAX_PX),
-      );
+      const clamped = Math.round(clamp(newWidth, SIDEBAR_WIDTH_PX));
 
-      setSidebarWidthLive(clamped);
+      previewSidebarWidth(clamped);
       setCurrentWidth(clamped);
     },
-    [setSidebarWidthLive],
+    [previewSidebarWidth],
   );
 
-  /** Releases pointer capture and persists the final width to settings. */
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!dragState.current) return;
@@ -115,21 +91,18 @@ export function SidebarResizeHandle() {
     [currentWidth, setSidebarWidthPx],
   );
 
-  /** Aborts the drag on pointer cancel, restoring the last persisted width. */
   const handlePointerCancel = useCallback(() => {
     if (!dragState.current) return;
     document.documentElement.classList.remove("sidebar-no-transition");
-    applyWidthVar(sidebarWidthPx);
+    previewSidebarWidth(null);
     dragState.current = null;
     setIsDragging(false);
-  }, [sidebarWidthPx]);
+  }, [previewSidebarWidth]);
 
-  /** Resets the sidebar to its default width (removes the override). */
   const handleDoubleClick = useCallback(() => {
     setSidebarWidthPx(null);
   }, [setSidebarWidthPx]);
 
-  /** Adjusts width with arrow keys (16 px step, 64 px with Shift); Home/End jump to bounds. */
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const step = e.shiftKey ? 64 : 16;
@@ -144,10 +117,10 @@ export function SidebarResizeHandle() {
           next = base + step;
           break;
         case "Home":
-          next = SIDEBAR_MIN_PX;
+          next = SIDEBAR_WIDTH_PX.min;
           break;
         case "End":
-          next = SIDEBAR_MAX_PX;
+          next = SIDEBAR_WIDTH_PX.max;
           break;
         default:
           return;
@@ -165,9 +138,9 @@ export function SidebarResizeHandle() {
       role="separator"
       aria-orientation="vertical"
       aria-label="Resize sidebar width"
-      aria-valuenow={sidebarWidthPx ?? SIDEBAR_DEFAULT_PX}
-      aria-valuemin={SIDEBAR_MIN_PX}
-      aria-valuemax={SIDEBAR_MAX_PX}
+      aria-valuenow={sidebarWidthPx ?? SIDEBAR_WIDTH_PX.default}
+      aria-valuemin={SIDEBAR_WIDTH_PX.min}
+      aria-valuemax={SIDEBAR_WIDTH_PX.max}
       tabIndex={0}
       className={cn(
         "absolute top-0 right-0 h-full w-1.5 cursor-col-resize pointer-events-auto group outline-none",

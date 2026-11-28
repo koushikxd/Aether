@@ -1,42 +1,18 @@
-import { expect, test, type AetherApp } from "./app";
-import type { FakeVaultSeed } from "./fake-vault";
+import { expect, test, VAULT_KEY as KEY, type AetherApp } from "./app";
 
-const KEY = "aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY3";
-
-/** Gives the fake notes folder a vault; call before `app.seed`. */
-async function seedVault(app: AetherApp, vault: FakeVaultSeed) {
-  await app.page.addInitScript((seed) => {
-    window.aetherFakeVault = seed;
-  }, vault);
-}
+// 32 bytes, as Rust's Key::parse requires, but not the workspace's key.
+const OTHER_KEY = "aether-key-YS1kaWZmZXJlbnQta2V5LWZvci10ZXN0cy0xMjM0NTY";
 
 function lockIcon(app: AetherApp, row: string) {
   return app.row(row).locator("[data-private-icon]");
 }
 
-async function openSettings(app: AetherApp) {
-  await app.page.getByRole("button", { name: /^Settings/ }).click();
-}
-
-test("the Notion hint says which export to pick before the file picker opens", async ({
-  app,
-}) => {
-  await app.seed({ "Plan.md": "# Plan\n" });
-  await openSettings(app);
-
-  await expect(app.page.getByText(/^In Notion, export as HTML/)).toHaveText(
-    "In Notion, export as HTML with Include subpages and Create folders for subpages turned on. Then pick every .zip file it gives you.",
-  );
-  expect(await app.calls("plugin:dialog|open")).toEqual([]);
-  await app.screenshot("notion-hint");
-});
-
 test("Select private pages: search, parent cascade, and Make private sends the top-most pages", async ({
   app,
 }) => {
-  await seedVault(app, { key: KEY, unlocked: true });
+  await app.seedVault({ key: KEY, unlocked: true });
   await app.seed({ "Plan.md": "# Plan\n" });
-  await openSettings(app);
+  await app.openSettings();
   await app.pickFile(["/Users/me/Downloads/Export.zip"]);
   await app.page.getByRole("button", { name: "Import from Notion" }).click();
   const dialog = app.page.getByRole("alertdialog");
@@ -111,7 +87,7 @@ test("Select private pages: search, parent cascade, and Make private sends the t
 test("sidebar: lock icons, Make private, Make public only on roots with a confirmation", async ({
   app,
 }) => {
-  await seedVault(app, { key: KEY, unlocked: true, privateRoots: ["Finance"] });
+  await app.seedVault({ key: KEY, unlocked: true, privateRoots: ["Finance"] });
   await app.seed({
     "Finance.md": "# Finance\n",
     "Finance/Bank.md": "# Bank\n",
@@ -127,8 +103,7 @@ test("sidebar: lock icons, Make private, Make public only on roots with a confir
   await expect(inherited).toContainText("Finance is private");
   await app.page.keyboard.press("Escape");
 
-  await app.row("Ideas").click({ button: "right" });
-  await app.page.getByRole("menuitem", { name: "Make private" }).click();
+  await app.rowMenu("Ideas", "Make private");
   await expect(lockIcon(app, "Ideas")).toBeVisible();
 
   await app.row("Finance").click({ button: "right" });
@@ -146,43 +121,32 @@ test("sidebar: lock icons, Make private, Make public only on roots with a confir
   await confirm.getByRole("button", { name: "Make public" }).click();
   await expect(lockIcon(app, "Finance")).toHaveCount(0);
   await expect(lockIcon(app, "Bank")).toHaveCount(0);
-  expect(
-    (await app.calls("vault_set_private")).map((call) => call.args),
-  ).toEqual([
-    { ids: ["Ideas"], isPrivate: true },
-    { ids: ["Finance"], isPrivate: false },
-  ]);
+  await expect(lockIcon(app, "Ideas")).toBeVisible();
 });
 
 test("Make private without a key generates one first, then marks the page", async ({
   app,
 }) => {
-  await app.seed({ "Ideas.md": "# Ideas\n" });
-  const ideas = app.sidebar.getByText("Ideas", { exact: true });
-  await ideas.click({ button: "right" });
-  await app.page.getByRole("menuitem", { name: "Make private" }).click();
+  await app.seed({ "Ideas.md": "# Ideas\n", "Plan.md": "# Plan\n" });
+  await app.rowMenu("Ideas", "Make private");
 
   const dialog = app.page.getByRole("alertdialog");
   await dialog.getByRole("button", { name: "Generate key" }).click();
   await expect(dialog.locator("[data-vault-key]")).toHaveText(/^aether-key-/);
-  expect(await app.calls("vault_set_private")).toEqual([]);
+  await expect(lockIcon(app, "Ideas")).toHaveCount(0);
   await dialog.getByLabel("I saved this key somewhere safe").check();
   await app.screenshot("inline-generate-key");
   await dialog.getByRole("button", { name: "Done" }).click();
 
-  await expect.poll(() => app.calls("vault_set_private")).toHaveLength(1);
-  expect((await app.calls("vault_set_private"))[0].args).toEqual({
-    ids: ["Ideas"],
-    isPrivate: true,
-  });
-  await expect(app.sidebar.locator("[data-private-icon]")).toHaveCount(1);
+  await expect(lockIcon(app, "Ideas")).toBeVisible();
+  await expect(lockIcon(app, "Plan")).toHaveCount(0);
 });
 
 test("settings card: Done waits for the saved-key checkbox, then Show key shows it", async ({
   app,
 }) => {
   await app.seed({ "Plan.md": "# Plan\n" });
-  await openSettings(app);
+  await app.openSettings();
   const card = app.page.locator("section", {
     has: app.page.getByRole("heading", { name: "Private Pages" }),
   });
@@ -196,9 +160,7 @@ test("settings card: Done waits for the saved-key checkbox, then Show key shows 
     "Store this key somewhere safe, like a password manager. Without it, private pages cannot be opened on another device or recovered.",
   );
   await dialog.getByRole("button", { name: "Copy" }).click();
-  await expect
-    .poll(() => app.calls("copy_to_clipboard"))
-    .toEqual([{ cmd: "copy_to_clipboard", args: { text: generated } }]);
+  await expect.poll(() => app.clipboard()).toBe(generated);
 
   const done = dialog.getByRole("button", { name: "Done" });
   await expect(done).toBeDisabled();
@@ -217,7 +179,7 @@ test("settings card: Done waits for the saved-key checkbox, then Show key shows 
 test("a sync that brings another device's private pages shows the locked banner", async ({
   app,
 }) => {
-  await seedVault(app, {
+  await app.seedVault({
     key: KEY,
     unlocked: false,
     arrivesOnPull: true,
@@ -239,7 +201,7 @@ test("a sync that brings another device's private pages shows the locked banner"
 test("a locked device shows one banner, and entering the key unlocks the pages", async ({
   app,
 }) => {
-  await seedVault(app, {
+  await app.seedVault({
     key: KEY,
     unlocked: false,
     lockedFiles: {
@@ -261,7 +223,12 @@ test("a locked device shows one banner, and entering the key unlocks the pages",
   await dialog.getByLabel("Key").fill("aether-key-wrong");
   await dialog.getByRole("button", { name: "Unlock" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "That key does not match this folder's private pages",
+    "That is not a valid key. Paste the whole key, starting with aether-key-",
+  );
+  await dialog.getByLabel("Key").fill(OTHER_KEY);
+  await dialog.getByRole("button", { name: "Unlock" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "That key does not match this workspace's private pages",
   );
 
   await dialog.getByLabel("Key").fill(KEY);
@@ -275,9 +242,9 @@ test("a locked device shows one banner, and entering the key unlocks the pages",
 test("Export Workspace asks whether to include private pages, off by default", async ({
   app,
 }) => {
-  await seedVault(app, { key: KEY, unlocked: true, privateRoots: ["Finance"] });
+  await app.seedVault({ key: KEY, unlocked: true, privateRoots: ["Finance"] });
   await app.seed({ "Finance.md": "# Finance\n", "Ideas.md": "# Ideas\n" });
-  await openSettings(app);
+  await app.openSettings();
 
   const exportButton = app.page.getByRole("button", {
     name: "Export Workspace",
@@ -295,11 +262,48 @@ test("Export Workspace asks whether to include private pages, off by default", a
   await include.check();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
 
-  await expect.poll(() => app.calls("export_folder_zip")).toHaveLength(2);
+  await expect.poll(() => app.calls("export_workspace_zip")).toHaveLength(2);
   expect(
-    (await app.calls("export_folder_zip")).map((call) => call.args),
+    (await app.calls("export_workspace_zip")).map((call) => call.args),
   ).toEqual([
-    { folder: "", includePrivate: false, dest: "/Users/me/Desktop/notes.zip" },
-    { folder: "", includePrivate: true, dest: "/Users/me/Desktop/notes.zip" },
+    {
+      includePrivate: false,
+      dest: "/Users/me/Desktop/workspace.zip",
+    },
+    {
+      includePrivate: true,
+      dest: "/Users/me/Desktop/workspace.zip",
+    },
   ]);
+});
+
+test("Edit with AI is offered on public pages only, since AI tools send the page off the device", async ({
+  app,
+}) => {
+  await app.page.addInitScript(() => {
+    window.aetherFakeIntegrations = { aiClis: ["claude"] };
+  });
+  await app.seedVault({ key: KEY, unlocked: true, privateRoots: ["Finance"] });
+  await app.seed({
+    "Finance.md": "# Finance\n",
+    "Finance/Bank.md": "# Bank\n",
+    "Ideas.md": "# Ideas\n",
+  });
+  const editWithAi = app.menu
+    .getByRole("button")
+    .filter({ hasText: "Edit with AI" });
+
+  await app.openRow("Ideas");
+  await app.openMenu();
+  await expect(editWithAi).toBeVisible();
+  await app.page.keyboard.press("Escape");
+
+  for (const row of ["Finance", "Bank"]) {
+    await app.openRow(row);
+    await app.openMenu();
+    await expect(app.menu.getByRole("button").first()).toBeVisible();
+    await expect(editWithAi).toHaveCount(0);
+    await app.screenshot(`no-ai-on-private-${row}`);
+    await app.page.keyboard.press("Escape");
+  }
 });

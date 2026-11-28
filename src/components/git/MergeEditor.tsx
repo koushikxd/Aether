@@ -3,6 +3,7 @@ import type {
   ConflictChunk,
   ConflictFile,
   ConflictResolution,
+  ResolvedFile,
 } from "../../services/git";
 import {
   AlertDialog,
@@ -20,11 +21,6 @@ import { cn } from "../../lib/utils";
 
 type Pick = "ours" | "theirs" | "both";
 type ConflictPart = Extract<ConflictChunk, { kind: "conflict" }>;
-
-export interface ResolvedFile {
-  path: string;
-  resolution: ConflictResolution;
-}
 
 interface Draft {
   /** The pick of each conflict, by chunk index. */
@@ -240,14 +236,14 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
           <AlertDialogHeader className="border-b border-border px-5 py-4">
             <AlertDialogTitle>Resolve conflicts</AlertDialogTitle>
             <AlertDialogDescription>
-              These notes changed on this device and on another one. Pick what
+              These pages changed on this device and on another one. Pick what
               to keep in each.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <div className="flex min-h-0 flex-1">
             <ul
-              aria-label="Conflicting notes"
+              aria-label="Conflicting pages"
               className="w-56 shrink-0 space-y-0.5 overflow-y-auto border-r border-border p-2"
             >
               {files.map((f) => {
@@ -454,7 +450,7 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
                 <AlertDialogHeader>
                   <AlertDialogTitle>Cancel sync?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Your notes go back to how they were before the sync. The
+                    Your pages go back to how they were before the sync. The
                     other device's changes stay on the remote.
                   </AlertDialogDescription>
                 </AlertDialogHeader>

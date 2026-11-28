@@ -17,7 +17,6 @@ dependencies = [
  "keyring",
  "notify",
  "objc2-foundation",
- "open",
  "rand",
  "regex",
  "same-file",
@@ -30,7 +29,6 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-dialog",
- "tauri-plugin-fs",
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
@@ -5558,6 +5556,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "windows-sys 0.61.2",
 ]

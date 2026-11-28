@@ -9,12 +9,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useNotes } from "./NotesContext";
-import { onNoteEvent } from "../lib/noteEvents";
+import { usePagesActions, usePagesData } from "./PagesContext";
+import { usePersisted } from "./usePersisted";
+import { onPageEvent } from "../lib/pageEvents";
 
 export interface Tab {
   id: string;
-  /** Notes opened in this tab; the open one is `ids[index]`. */
+  /** Pages opened in this tab; the open one is `ids[index]`. */
   history: { ids: string[]; index: number };
 }
 
@@ -22,14 +23,14 @@ interface TabsState {
   tabs: Tab[];
   activeTabId: string | null;
   /** Closed tabs, newest last, for Cmd+Shift+T. Not saved. */
-  closed: { noteId: string; index: number }[];
+  closed: { pageId: string; index: number }[];
 }
 
 interface TabsContextValue {
   tabs: Tab[];
   activeTabId: string | null;
-  /** Focuses the note's tab, or opens the note in a new tab. */
-  openInNewTab: (noteId: string) => void;
+  /** Focuses the page's tab, or opens the page in a new tab. */
+  openInNewTab: (pageId: string) => void;
   activateTab: (tabId: string) => void;
   /** Index into the strip; -1 is the last tab. Out of range does nothing. */
   activateIndex: (index: number) => void;
@@ -44,19 +45,21 @@ interface TabsContextValue {
   /** Unset when the active tab has nothing to go forward to. */
   goForward?: () => void;
   /**
-   * The editor calls this when it shows a note. Returns the scroll position
+   * The editor calls this when it shows a page. Returns the scroll position
    * to restore for it, once, after a tab switch.
    */
-  takeScrollRestore: (noteId: string) => number | undefined;
+  takeScrollRestore: (pageId: string) => number | undefined;
+  /** The editor calls this as its page scrolls. */
+  reportScroll: (top: number) => void;
 }
 
 const TabsContext = createContext<TabsContextValue | null>(null);
 
-export const tabNoteId = (tab: Tab) => tab.history.ids[tab.history.index];
+export const tabPageId = (tab: Tab) => tab.history.ids[tab.history.index];
 
-const newTab = (noteId: string): Tab => ({
+const newTab = (pageId: string): Tab => ({
   id: crypto.randomUUID(),
-  history: { ids: [noteId], index: 0 },
+  history: { ids: [pageId], index: 0 },
 });
 
 const EMPTY: TabsState = { tabs: [], activeTabId: null, closed: [] };
@@ -64,21 +67,23 @@ const EMPTY: TabsState = { tabs: [], activeTabId: null, closed: [] };
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-function loadTabs(key: string | null): TabsState {
-  if (!key) return EMPTY;
-  try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (!isRecord(saved) || !Array.isArray(saved.tabs)) return EMPTY;
-    const tabs = saved.tabs.flatMap((t: unknown): Tab[] =>
-      isRecord(t) && typeof t.id === "string" && typeof t.noteId === "string"
-        ? [{ id: t.id, history: { ids: [t.noteId], index: 0 } }]
-        : [],
-    );
-    const active = tabs.find((t) => t.id === saved.activeTabId) ?? tabs[0];
-    return { tabs, activeTabId: active?.id ?? null, closed: [] };
-  } catch {
-    return EMPTY;
-  }
+function parseTabs(saved: unknown): TabsState {
+  if (!isRecord(saved) || !Array.isArray(saved.tabs)) return EMPTY;
+  const tabs = saved.tabs.flatMap((t: unknown): Tab[] =>
+    isRecord(t) && typeof t.id === "string" && typeof t.pageId === "string"
+      ? [{ id: t.id, history: { ids: [t.pageId], index: 0 } }]
+      : [],
+  );
+  const active = tabs.find((t) => t.id === saved.activeTabId) ?? tabs[0];
+  return { tabs, activeTabId: active?.id ?? null, closed: [] };
+}
+
+/** Each tab's page and the active tab; histories and closed tabs are not saved. */
+function savedTabs(state: TabsState) {
+  return {
+    tabs: state.tabs.map((t) => ({ id: t.id, pageId: tabPageId(t) })),
+    activeTabId: state.activeTabId,
+  };
 }
 
 /** Removes tabs, activating the right neighbor of a removed active tab, else the left. */
@@ -99,24 +104,24 @@ function removeTabs(
   return { ...state, tabs, activeTabId: next?.id ?? null };
 }
 
-/** Shows `noteId`: in its own tab if it has one, else in a new or the active tab. */
-function placeNote(
+/** Shows `pageId`: in its own tab if it has one, else in a new or the active tab. */
+function placePage(
   state: TabsState,
-  noteId: string,
+  pageId: string,
   inNewTab: boolean,
 ): TabsState {
-  const existing = state.tabs.find((t) => tabNoteId(t) === noteId);
+  const existing = state.tabs.find((t) => tabPageId(t) === pageId);
   if (existing) return { ...state, activeTabId: existing.id };
   const at = state.tabs.findIndex((t) => t.id === state.activeTabId);
   if (inNewTab || at < 0) {
-    const tab = newTab(noteId);
+    const tab = newTab(pageId);
     const tabs = [...state.tabs];
     tabs.splice(at + 1, 0, tab);
     return { ...state, tabs, activeTabId: tab.id };
   }
   const tabs = state.tabs.map((t, i) => {
     if (i !== at) return t;
-    const ids = [...t.history.ids.slice(0, t.history.index + 1), noteId];
+    const ids = [...t.history.ids.slice(0, t.history.index + 1), pageId];
     return { ...t, history: { ids, index: ids.length - 1 } };
   });
   return { ...state, tabs };
@@ -135,85 +140,68 @@ function nearest(
   return -1;
 }
 
-function scrollTop() {
-  return document.querySelector("[data-editor-scroll]")?.scrollTop ?? 0;
-}
-
 /**
  * Open tabs, each with its own back/forward history. The active tab follows
- * the selected note: a plain open replaces the active tab's note, and the
- * active tab's note is selected when tabs change. Saved per notes folder.
+ * the selected page: a plain open replaces the active tab's page, and the
+ * active tab's page is selected when tabs change. Saved per workspace.
  */
 export function TabsProvider({ children }: { children: ReactNode }) {
-  const { notes, notesFolder, selectedNoteId, selectNote } = useNotes();
-  const storageKey = notesFolder && `aether:tabs:${notesFolder}`;
-  const [state, setState] = useState(() => loadTabs(storageKey));
-  // The id of a note just created, which opens in a new tab
+  const { pages, selectedPageId } = usePagesData();
+  const { selectPage } = usePagesActions();
+  const [state, setState] = usePersisted("tabs", parseTabs, savedTabs);
+  // The id of a page just created, which opens in a new tab
   const [createdId, setCreatedId] = useState<string | null>(null);
   const scrollsRef = useRef(new Map<string, number>());
-  const restoreRef = useRef<{ noteId: string; top: number } | null>(null);
-  // The note the editor shows, which can lag the active tab while it loads
-  const shownNoteRef = useRef<string | null>(null);
+  const restoreRef = useRef<{ pageId: string; top: number } | null>(null);
+  // The page the editor shows, which can lag the active tab while it loads,
+  // and how far it is scrolled
+  const shownPageRef = useRef<string | null>(null);
+  const lastScrollRef = useRef(0);
 
   // Updates during render are functional: one render can apply several
-  const [prevKey, setPrevKey] = useState(storageKey);
-  if (storageKey !== prevKey) {
-    setPrevKey(storageKey);
-    setState(loadTabs(storageKey));
-  }
-
-  const [prevSelectedId, setPrevSelectedId] = useState(selectedNoteId);
-  if (selectedNoteId !== prevSelectedId) {
-    setPrevSelectedId(selectedNoteId);
-    if (selectedNoteId) {
-      const inNewTab = selectedNoteId === createdId;
-      setState((s) => placeNote(s, selectedNoteId, inNewTab));
+  const [prevSelectedId, setPrevSelectedId] = useState(selectedPageId);
+  if (selectedPageId !== prevSelectedId) {
+    setPrevSelectedId(selectedPageId);
+    if (selectedPageId) {
+      const inNewTab = selectedPageId === createdId;
+      setState((s) => placePage(s, selectedPageId, inNewTab));
     }
     if (createdId) setCreatedId(null);
   }
 
-  // Notes deleted outside the app lose their tabs. The selected note keeps
-  // its tab: a just-renamed or just-created note may be missing from a stale list.
-  const notesById = useMemo(
-    () => new Map(notes.map((note) => [note.id, note])),
-    [notes],
+  // Pages deleted outside the app lose their tabs. The selected page keeps
+  // its tab: a just-renamed or just-created page may be missing from a stale list.
+  const pagesById = useMemo(
+    () => new Map(pages.map((page) => [page.id, page])),
+    [pages],
   );
-  const [prevNotes, setPrevNotes] = useState(notes);
-  if (notes !== prevNotes) {
-    setPrevNotes(notes);
+  const [prevPages, setPrevPages] = useState(pages);
+  if (pages !== prevPages) {
+    setPrevPages(pages);
     setState((s) =>
       removeTabs(s, (t) => {
-        const id = tabNoteId(t);
-        return id !== selectedNoteId && !notesById.has(id);
+        const id = tabPageId(t);
+        return id !== selectedPageId && !pagesById.has(id);
       }),
     );
   }
 
-  useEffect(() => {
-    if (!storageKey) return;
-    const saved = {
-      tabs: state.tabs.map((t) => ({ id: t.id, noteId: tabNoteId(t) })),
-      activeTabId: state.activeTabId,
-    };
-    localStorage.setItem(storageKey, JSON.stringify(saved));
-  }, [storageKey, state]);
-
-  // Tab changes (switch, close, open, back) select the active tab's note
+  // Tab changes (switch, close, open, back) select the active tab's page
   const activeTab = state.tabs.find((t) => t.id === state.activeTabId);
-  const activeNoteId = activeTab ? tabNoteId(activeTab) : null;
+  const activePageId = activeTab ? tabPageId(activeTab) : null;
   useEffect(() => {
     if (
-      activeNoteId &&
-      activeNoteId !== selectedNoteId &&
-      notesById.has(activeNoteId)
+      activePageId &&
+      activePageId !== selectedPageId &&
+      pagesById.has(activePageId)
     ) {
-      void selectNote(activeNoteId);
+      void selectPage(activePageId);
     }
-  }, [activeNoteId, selectedNoteId, notesById, selectNote]);
+  }, [activePageId, selectedPageId, pagesById, selectPage]);
 
   useEffect(
     () =>
-      onNoteEvent((event) => {
+      onPageEvent((event) => {
         if (event.type === "created") {
           setCreatedId(event.id);
         } else if (event.type === "moved") {
@@ -224,37 +212,37 @@ export function TabsProvider({ children }: { children: ReactNode }) {
               ...t,
               history: { ...t.history, ids: t.history.ids.map(newIdOf) },
             })),
-            closed: s.closed.map((c) => ({ ...c, noteId: newIdOf(c.noteId) })),
+            closed: s.closed.map((c) => ({ ...c, pageId: newIdOf(c.pageId) })),
           }));
         } else {
           const { isDeleted } = event;
-          setState((s) => removeTabs(s, (t) => isDeleted(tabNoteId(t))));
+          setState((s) => removeTabs(s, (t) => isDeleted(tabPageId(t))));
         }
       }),
-    [],
+    [setState],
   );
 
   // Every tab switch, from a tab action or a selection, lands here before the
-  // editor loads the entering note, so the editor still shows the tab left behind
+  // editor loads the entering page, so the editor still shows the tab left behind
   const leftTabRef = useRef(state.activeTabId);
   useLayoutEffect(() => {
     const leaving = leftTabRef.current;
     leftTabRef.current = state.activeTabId;
     if (!leaving || leaving === state.activeTabId) return;
     const left = state.tabs.find((t) => t.id === leaving);
-    if (left && tabNoteId(left) === shownNoteRef.current) {
-      scrollsRef.current.set(leaving, scrollTop());
+    if (left && tabPageId(left) === shownPageRef.current) {
+      scrollsRef.current.set(leaving, lastScrollRef.current);
     }
     const top = state.activeTabId && scrollsRef.current.get(state.activeTabId);
     restoreRef.current =
-      activeNoteId && typeof top === "number"
-        ? { noteId: activeNoteId, top }
+      activePageId && typeof top === "number"
+        ? { pageId: activePageId, top }
         : null;
-  }, [state.activeTabId, state.tabs, activeNoteId]);
+  }, [state.activeTabId, state.tabs, activePageId]);
 
   const openInNewTab = useCallback(
-    (noteId: string) => setState((s) => placeNote(s, noteId, true)),
-    [],
+    (pageId: string) => setState((s) => placePage(s, pageId, true)),
+    [setState],
   );
 
   const activateTab = useCallback(
@@ -262,7 +250,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       setState((s) =>
         s.tabs.some((t) => t.id === tabId) ? { ...s, activeTabId: tabId } : s,
       ),
-    [],
+    [setState],
   );
 
   const activateIndex = useCallback(
@@ -283,17 +271,20 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     [state, activateTab],
   );
 
-  const closeTab = useCallback((tabId: string) => {
-    scrollsRef.current.delete(tabId);
-    setState((s) => {
-      const index = s.tabs.findIndex((t) => t.id === tabId);
-      if (index < 0 || s.tabs.length < 2) return s;
-      return {
-        ...removeTabs(s, (t) => t.id === tabId),
-        closed: [...s.closed, { noteId: tabNoteId(s.tabs[index]), index }],
-      };
-    });
-  }, []);
+  const closeTab = useCallback(
+    (tabId: string) => {
+      scrollsRef.current.delete(tabId);
+      setState((s) => {
+        const index = s.tabs.findIndex((t) => t.id === tabId);
+        if (index < 0 || s.tabs.length < 2) return s;
+        return {
+          ...removeTabs(s, (t) => t.id === tabId),
+          closed: [...s.closed, { pageId: tabPageId(s.tabs[index]), index }],
+        };
+      });
+    },
+    [setState],
+  );
 
   const closeActiveTab = useCallback(() => {
     if (!state.activeTabId || state.tabs.length < 2) return false;
@@ -301,14 +292,14 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     return true;
   }, [state, closeTab]);
 
-  // Skips closed tabs whose note is gone or open again
+  // Skips closed tabs whose page is gone or open again
   const reopenClosedTab = useCallback(() => {
     setState((s) => {
-      const open = new Set(s.tabs.map(tabNoteId));
+      const open = new Set(s.tabs.map(tabPageId));
       const closed = [...s.closed];
       for (let entry = closed.pop(); entry; entry = closed.pop()) {
-        if (notesById.has(entry.noteId) && !open.has(entry.noteId)) {
-          const tab = newTab(entry.noteId);
+        if (pagesById.has(entry.pageId) && !open.has(entry.pageId)) {
+          const tab = newTab(entry.pageId);
           const tabs = [...s.tabs];
           tabs.splice(Math.min(entry.index, tabs.length), 0, tab);
           return { tabs, activeTabId: tab.id, closed };
@@ -316,23 +307,26 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       }
       return s.closed.length ? { ...s, closed } : s;
     });
-  }, [notesById]);
+  }, [pagesById, setState]);
 
-  const moveTab = useCallback((tabId: string, toIndex: number) => {
-    setState((s) => {
-      const from = s.tabs.findIndex((t) => t.id === tabId);
-      if (from < 0 || from === toIndex) return s;
-      const tabs = [...s.tabs];
-      tabs.splice(toIndex, 0, ...tabs.splice(from, 1));
-      return { ...s, tabs };
-    });
-  }, []);
-
-  // Back and forward skip notes that are gone or open in another tab
-  const openElsewhere = new Set(
-    state.tabs.filter((t) => t !== activeTab).map(tabNoteId),
+  const moveTab = useCallback(
+    (tabId: string, toIndex: number) => {
+      setState((s) => {
+        const from = s.tabs.findIndex((t) => t.id === tabId);
+        if (from < 0 || from === toIndex) return s;
+        const tabs = [...s.tabs];
+        tabs.splice(toIndex, 0, ...tabs.splice(from, 1));
+        return { ...s, tabs };
+      });
+    },
+    [setState],
   );
-  const canVisit = (id: string) => notesById.has(id) && !openElsewhere.has(id);
+
+  // Back and forward skip pages that are gone or open in another tab
+  const openElsewhere = new Set(
+    state.tabs.filter((t) => t !== activeTab).map(tabPageId),
+  );
+  const canVisit = (id: string) => pagesById.has(id) && !openElsewhere.has(id);
   const history = activeTab?.history;
   const backIndex = history
     ? nearest(history.ids, history.index - 1, -1, canVisit)
@@ -351,15 +345,21 @@ export function TabsProvider({ children }: { children: ReactNode }) {
             : t,
         ),
       })),
-    [],
+    [setState],
   );
 
-  const takeScrollRestore = useCallback((noteId: string) => {
-    shownNoteRef.current = noteId;
+  const takeScrollRestore = useCallback((pageId: string) => {
+    shownPageRef.current = pageId;
     const restore = restoreRef.current;
-    if (restore?.noteId !== noteId) return undefined;
-    restoreRef.current = null;
-    return restore.top;
+    const top = restore?.pageId === pageId ? restore.top : undefined;
+    if (top !== undefined) restoreRef.current = null;
+    // The editor scrolls the page there; a scroll event follows only if it moved
+    lastScrollRef.current = top ?? 0;
+    return top;
+  }, []);
+
+  const reportScroll = useCallback((top: number) => {
+    lastScrollRef.current = top;
   }, []);
 
   const value = useMemo<TabsContextValue>(
@@ -377,6 +377,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       goBack: backIndex >= 0 ? () => goTo(backIndex) : undefined,
       goForward: forwardIndex >= 0 ? () => goTo(forwardIndex) : undefined,
       takeScrollRestore,
+      reportScroll,
     }),
     [
       state,
@@ -392,6 +393,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       forwardIndex,
       goTo,
       takeScrollRestore,
+      reportScroll,
     ],
   );
 

@@ -1,14 +1,13 @@
-import { ClaudeIcon, CodexIcon, OpenCodeIcon, OllamaIcon } from "../icons";
-import { mod } from "../../lib/platform";
+import { mod, shortcut } from "../../lib/platform";
+import { AI_PROVIDERS } from "./providers";
 import type { AiProvider } from "../../services/ai";
-import { CodeCopyButton } from "../ui";
+import { CodeCopyButton } from "../editor/CodeCopyButton";
 
 interface AiResponseToastProps {
   output: string;
   provider: AiProvider;
 }
 
-// Simple markdown-to-React converter for basic formatting
 function parseMarkdown(text: string): React.ReactNode {
   const lines = text.split("\n");
   const elements: React.ReactNode[] = [];
@@ -42,7 +41,6 @@ function parseMarkdown(text: string): React.ReactNode {
   };
 
   lines.forEach((line, index) => {
-    // Code blocks
     if (line.trim().startsWith("```")) {
       if (inCodeBlock) {
         const codeText = codeBlockContent.join("\n");
@@ -73,7 +71,6 @@ function parseMarkdown(text: string): React.ReactNode {
       return;
     }
 
-    // Unordered list items
     if (line.match(/^\s*[-*]\s+/)) {
       if (listType !== "ul") {
         flushList(index);
@@ -83,7 +80,6 @@ function parseMarkdown(text: string): React.ReactNode {
       return;
     }
 
-    // Ordered list items
     if (line.match(/^\s*\d+\.\s+/)) {
       if (listType !== "ol") {
         flushList(index);
@@ -93,7 +89,6 @@ function parseMarkdown(text: string): React.ReactNode {
       return;
     }
 
-    // Headers - render as bold text
     const headerMatch = line.match(/^(#{1,6})\s+(.+)$/);
     if (headerMatch) {
       flushList(index);
@@ -106,7 +101,6 @@ function parseMarkdown(text: string): React.ReactNode {
       return;
     }
 
-    // Regular line
     flushList(index);
     if (line.trim()) {
       elements.push(
@@ -115,12 +109,10 @@ function parseMarkdown(text: string): React.ReactNode {
         </p>,
       );
     } else if (elements.length > 0) {
-      // Empty line adds spacing
       elements.push(<div key={`space-${index}`} className="h-1" />);
     }
   });
 
-  // Flush any unclosed code block
   if (inCodeBlock && codeBlockContent.length > 0) {
     const codeText = codeBlockContent.join("\n");
     elements.push(
@@ -151,7 +143,6 @@ function parseInlineMarkdown(text: string): React.ReactNode {
   // Order matters: code first (to avoid processing markdown inside code)
   const patterns = [
     {
-      // Inline code: `code`
       regex: /`([^`]+)`/g,
       render: (match: string) => (
         <code
@@ -163,7 +154,6 @@ function parseInlineMarkdown(text: string): React.ReactNode {
       ),
     },
     {
-      // Bold: **text** or __text__
       regex: /(\*\*|__)(.+?)\1/g,
       render: (match: string) => (
         <strong key={key++} className="font-semibold">
@@ -199,7 +189,6 @@ function parseInlineMarkdown(text: string): React.ReactNode {
         if (match.index > lastIndex) {
           newParts.push(part.slice(lastIndex, match.index));
         }
-        // Extract the captured group (content without markers)
         const content = match[2] || match[1];
         newParts.push(render(content));
         lastIndex = match.index + match[0].length;
@@ -217,14 +206,7 @@ function parseInlineMarkdown(text: string): React.ReactNode {
 }
 
 export function AiResponseToast({ output, provider }: AiResponseToastProps) {
-  const Icon =
-    provider === "codex"
-      ? CodexIcon
-      : provider === "opencode"
-        ? OpenCodeIcon
-        : provider === "ollama"
-          ? OllamaIcon
-          : ClaudeIcon;
+  const { Icon } = AI_PROVIDERS[provider];
 
   return (
     <div className="flex gap-3 items-start">
@@ -235,7 +217,7 @@ export function AiResponseToast({ output, provider }: AiResponseToastProps) {
           {parseMarkdown(output)}
         </div>
         <div className="text-xs text-text-muted mt-2 pt-2.5 border-t border-border border-dashed">
-          Use {mod}+Z to undo changes
+          Use {shortcut(mod, "Z")} to undo changes
         </div>
       </div>
     </div>

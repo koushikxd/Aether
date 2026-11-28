@@ -1,27 +1,36 @@
 import {
   createContext,
-  useContext,
-  useState,
-  useEffect,
   useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useState,
   type ReactNode,
 } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { getSettings, updateSettings } from "../services/notes";
-import { SIDEBAR_MIN_PX, SIDEBAR_MAX_PX } from "../lib/sidebar";
-import type {
-  ThemeSettings,
-  EditorFontSettings,
-  FontFamily,
-  TextDirection,
-  EditorWidth,
-  CustomColors,
-  ThemeColorKey,
-} from "../types/note";
+import { setTitleBarTheme } from "../services/system";
+import { toast } from "sonner";
+import {
+  APPEARANCE_RESET,
+  clamp,
+  clampZoom,
+  EDITOR_WIDTH_PX,
+  SIDEBAR_WIDTH_PX,
+  type EditorFont,
+} from "../lib/settings";
+import { errorMessage } from "../lib/errors";
+import {
+  THEME_COLOR_KEYS,
+  type CustomColors,
+  type EditorWidth,
+  type FontFamily,
+  type SettingsPatch,
+  type TextDirection,
+  type ThemeColorKey,
+  type ThemeMode,
+} from "../types/page";
+import { useSettings } from "./SettingsContext";
 
-type ThemeMode = "light" | "dark" | "system";
-
-// Font family CSS values
 const fontFamilyMap: Record<FontFamily, string> = {
   "system-sans":
     '"Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
@@ -30,7 +39,6 @@ const fontFamilyMap: Record<FontFamily, string> = {
     "'Geist Mono Variable', ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Monaco, 'Courier New', monospace",
 };
 
-// Editor width CSS values for presets
 const editorWidthMap: Record<Exclude<EditorWidth, "custom">, string> = {
   narrow: "36rem",
   normal: "48rem",
@@ -38,52 +46,11 @@ const editorWidthMap: Record<Exclude<EditorWidth, "custom">, string> = {
   full: "100%",
 };
 
-// Default custom width in px
-const DEFAULT_CUSTOM_WIDTH_PX = 768;
-
-// Default editor font settings (simplified)
-const defaultEditorFontSettings: Required<EditorFontSettings> = {
-  baseFontFamily: "system-sans",
-  baseFontSize: 16,
-  boldWeight: 600,
-  lineHeight: 1.6,
-};
-
-// Default theme colors (must match App.css :root / .dark values)
-const defaultThemeColors: Record<
-  "light" | "dark",
-  Record<ThemeColorKey, string>
-> = {
-  light: {
-    bg: "#f8f8f8",
-    "bg-secondary": "#ffffff",
-    "bg-muted": "rgba(0, 0, 0, 0.045)",
-    "bg-emphasis": "rgba(0, 0, 0, 0.07)",
-    text: "#0a0a0a",
-    "text-muted": "#737373",
-    border: "#e5e5e5",
-    accent: "#171717",
-    selection: "rgba(250, 204, 21, 0.4)",
-  },
-  dark: {
-    bg: "#141414",
-    "bg-secondary": "#101010",
-    "bg-muted": "rgba(255, 255, 255, 0.06)",
-    "bg-emphasis": "rgba(255, 255, 255, 0.085)",
-    text: "#f4f4f4",
-    "text-muted": "#a0a0a0",
-    border: "rgba(255, 255, 255, 0.06)",
-    accent: "#d4d4d4",
-    selection: "rgba(253, 224, 71, 0.35)",
-  },
-};
-
-export { defaultThemeColors };
+type ColorMode = "light" | "dark";
 
 // Normalize any CSS color string (hex, rgb(), rgba(), hsl(), named) to an RGB
 // triple by letting the browser parse it via getComputedStyle.
 function parseCssColorToRgb(value: string): [number, number, number] | null {
-  if (typeof document === "undefined") return null;
   const probe = document.createElement("div");
   probe.style.color = value;
   probe.style.display = "none";
@@ -97,38 +64,37 @@ function parseCssColorToRgb(value: string): [number, number, number] | null {
 
 interface ThemeContextType {
   theme: ThemeMode;
-  resolvedTheme: "light" | "dark";
+  resolvedTheme: ColorMode;
   setTheme: (theme: ThemeMode) => void;
-  cycleTheme: () => void;
-  editorFontSettings: Required<EditorFontSettings>;
-  setEditorFontSetting: <K extends keyof EditorFontSettings>(
+  editorFontSettings: EditorFont;
+  setEditorFontSetting: <K extends keyof EditorFont>(
     key: K,
-    value: EditorFontSettings[K],
+    value: EditorFont[K],
   ) => void;
-  resetEditorFontSettings: () => void;
-  reloadSettings: () => Promise<void>;
+  /** Resets every appearance setting: fonts, layout, zoom, sidebar width, colors. */
+  resetAppearance: () => void;
   textDirection: TextDirection;
   setTextDirection: (dir: TextDirection) => void;
   editorWidth: EditorWidth;
   setEditorWidth: (width: EditorWidth) => void;
   interfaceZoom: number;
+  /** Clamps to the zoom range in whole steps and returns the zoom set. */
   setInterfaceZoom: (
     zoomOrUpdater: number | ((prev: number) => number),
-  ) => void;
+  ) => number;
   customEditorWidthPx: number;
   setCustomEditorWidthPx: (px: number) => void;
+  /** Null when the sidebar has its default width. */
   sidebarWidthPx: number | null;
+  /** Saves the width, clamped; null goes back to the default. */
   setSidebarWidthPx: (px: number | null) => void;
-  setSidebarWidthLive: (px: number) => void;
+  /** Shows a width without saving it, as during a drag; null shows the saved one. */
+  previewSidebarWidth: (px: number | null) => void;
   customColorsLight: CustomColors;
   customColorsDark: CustomColors;
-  setCustomColor: (
-    mode: "light" | "dark",
-    key: ThemeColorKey,
-    value: string,
-  ) => void;
-  resetCustomColor: (mode: "light" | "dark", key: ThemeColorKey) => void;
-  resetAllCustomColors: (mode: "light" | "dark") => void;
+  setCustomColor: (mode: ColorMode, key: ThemeColorKey, value: string) => void;
+  resetCustomColor: (mode: ColorMode, key: ThemeColorKey) => void;
+  resetAllCustomColors: (mode: ColorMode) => void;
 }
 
 const ThemeContext = createContext<ThemeContextType | null>(null);
@@ -141,25 +107,18 @@ export function useTheme() {
   return context;
 }
 
-interface ThemeProviderProps {
-  children: ReactNode;
-}
-
-// Apply editor font CSS variables (with computed values)
-function applyFontCSSVariables(fonts: Required<EditorFontSettings>) {
+function applyFontCSSVariables(fonts: EditorFont) {
   const root = document.documentElement;
-  const fontFamily = fontFamilyMap[fonts.baseFontFamily];
   const baseSize = fonts.baseFontSize;
-  const boldWeight = fonts.boldWeight;
-  const lineHeight = fonts.lineHeight;
 
-  // Base font settings
-  root.style.setProperty("--editor-font-family", fontFamily);
+  root.style.setProperty(
+    "--editor-font-family",
+    fontFamilyMap[fonts.baseFontFamily],
+  );
   root.style.setProperty("--editor-base-font-size", `${baseSize}px`);
-  root.style.setProperty("--editor-bold-weight", String(boldWeight));
-  root.style.setProperty("--editor-line-height", String(lineHeight));
+  root.style.setProperty("--editor-bold-weight", String(fonts.boldWeight));
+  root.style.setProperty("--editor-line-height", String(fonts.lineHeight));
 
-  // Computed header sizes (based on base)
   root.style.setProperty("--editor-h1-size", `${baseSize * 2.25}px`);
   root.style.setProperty("--editor-h2-size", `${baseSize * 1.75}px`);
   root.style.setProperty("--editor-h3-size", `${baseSize * 1.5}px`);
@@ -167,130 +126,48 @@ function applyFontCSSVariables(fonts: Required<EditorFontSettings>) {
   root.style.setProperty("--editor-h5-size", `${baseSize}px`);
   root.style.setProperty("--editor-h6-size", `${baseSize}px`);
 
-  // Fixed value for paragraph spacing
   root.style.setProperty("--editor-paragraph-spacing", "0.875em");
 }
 
-// Apply editor layout width CSS variables
-function applyLayoutCSSVariables(width: EditorWidth, customWidthPx?: number) {
+function applyEditorWidth(width: EditorWidth, customWidthPx: number) {
+  document.documentElement.style.setProperty(
+    "--editor-max-width",
+    width === "custom" ? `${customWidthPx}px` : editorWidthMap[width],
+  );
+}
+
+// The one writer of --sidebar-width; App.css falls back to the default
+function applySidebarWidth(px: number | null) {
   const root = document.documentElement;
-  if (width === "custom" && customWidthPx) {
-    root.style.setProperty("--editor-max-width", `${customWidthPx}px`);
-  } else if (width !== "custom") {
-    root.style.setProperty("--editor-max-width", editorWidthMap[width]);
-  }
+  if (px === null) root.style.removeProperty("--sidebar-width");
+  else root.style.setProperty("--sidebar-width", `${px}px`);
 }
 
-function isTextDirection(value: unknown): value is TextDirection {
-  return value === "auto" || value === "ltr" || value === "rtl";
-}
+/**
+ * Applies the appearance settings to the document (theme class, colors,
+ * fonts, widths, zoom) and offers setters for them. The values live in
+ * SettingsContext.
+ */
+export function ThemeProvider({ children }: { children: ReactNode }) {
+  const { settings, current, update } = useSettings();
+  const {
+    themeMode: theme,
+    editorFont: editorFontSettings,
+    textDirection,
+    editorWidth,
+    interfaceZoom,
+    customEditorWidthPx,
+    sidebarWidthPx,
+    customColorsLight,
+    customColorsDark,
+  } = settings;
 
-export function ThemeProvider({ children }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<ThemeMode>("system");
-  const [editorFontSettings, setEditorFontSettings] = useState<
-    Required<EditorFontSettings>
-  >(defaultEditorFontSettings);
-  const [textDirection, setTextDirectionState] =
-    useState<TextDirection>("auto");
-  const [editorWidth, setEditorWidthState] = useState<EditorWidth>("normal");
-  const [interfaceZoom, setInterfaceZoomState] = useState(1.0);
-  const [customEditorWidthPx, setCustomEditorWidthPxState] = useState<number>(
-    DEFAULT_CUSTOM_WIDTH_PX,
-  );
-  const [sidebarWidthPx, setSidebarWidthPxState] = useState<number | null>(
-    null,
-  );
-  const [customColorsLight, setCustomColorsLightState] = useState<CustomColors>(
-    {},
-  );
-  const [customColorsDark, setCustomColorsDarkState] = useState<CustomColors>(
-    {},
-  );
-  const [isInitialized, setIsInitialized] = useState(false);
-
-  const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() => {
-    return window.matchMedia("(prefers-color-scheme: dark)").matches
+  const [systemTheme, setSystemTheme] = useState<ColorMode>(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches
       ? "dark"
-      : "light";
-  });
+      : "light",
+  );
 
-  // Function to load settings from backend
-  const loadSettingsFromBackend = useCallback(async () => {
-    try {
-      const settings = await getSettings();
-      if (settings.theme) {
-        const mode = settings.theme.mode;
-        if (mode === "light" || mode === "dark" || mode === "system") {
-          setThemeState(mode);
-        }
-      }
-      if (settings.editorFont) {
-        // Filter out null/undefined values to preserve defaults
-        const fontSettings = Object.fromEntries(
-          Object.entries(settings.editorFont).filter(([, v]) => v != null),
-        ) as Partial<EditorFontSettings>;
-        setEditorFontSettings({
-          ...defaultEditorFontSettings,
-          ...fontSettings,
-        });
-      }
-      if (isTextDirection(settings.textDirection)) {
-        setTextDirectionState(settings.textDirection);
-      }
-      if (
-        settings.editorWidth === "narrow" ||
-        settings.editorWidth === "normal" ||
-        settings.editorWidth === "wide" ||
-        settings.editorWidth === "full" ||
-        settings.editorWidth === "custom"
-      ) {
-        setEditorWidthState(settings.editorWidth);
-      }
-      if (
-        typeof settings.interfaceZoom === "number" &&
-        settings.interfaceZoom >= 0.7 &&
-        settings.interfaceZoom <= 1.5
-      ) {
-        setInterfaceZoomState(settings.interfaceZoom);
-      }
-      if (
-        typeof settings.customEditorWidthPx === "number" &&
-        settings.customEditorWidthPx >= 480
-      ) {
-        setCustomEditorWidthPxState(settings.customEditorWidthPx);
-      }
-      if (
-        typeof settings.sidebarWidthPx === "number" &&
-        settings.sidebarWidthPx >= SIDEBAR_MIN_PX &&
-        settings.sidebarWidthPx <= SIDEBAR_MAX_PX
-      ) {
-        setSidebarWidthPxState(settings.sidebarWidthPx);
-      }
-      if (settings.customColorsLight) {
-        setCustomColorsLightState(settings.customColorsLight);
-      }
-      if (settings.customColorsDark) {
-        setCustomColorsDarkState(settings.customColorsDark);
-      }
-    } catch {
-      // If settings can't be loaded, use defaults
-    }
-  }, []);
-
-  // Reload settings from backend (exposed to context consumers)
-  const reloadSettings = useCallback(async () => {
-    await loadSettingsFromBackend();
-  }, [loadSettingsFromBackend]);
-
-  // Load settings from backend on mount
-  useEffect(() => {
-    // oxlint-disable-next-line react/set-state-in-effect -- false positive: every setState in loadSettingsFromBackend runs after `await getSettings()`
-    void loadSettingsFromBackend().finally(() => {
-      setIsInitialized(true);
-    });
-  }, [loadSettingsFromBackend]);
-
-  // Listen for system theme changes
   useEffect(() => {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handler = (e: MediaQueryListEvent) => {
@@ -300,74 +177,35 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     return () => mediaQuery.removeEventListener("change", handler);
   }, []);
 
-  // Resolve the actual theme to use
   const resolvedTheme = theme === "system" ? systemTheme : theme;
 
-  // Apply theme to document (just toggle dark class)
-  useEffect(() => {
-    const root = document.documentElement;
-    if (resolvedTheme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [resolvedTheme]);
-
-  // Save theme mode to backend
-  const saveThemeSettings = useCallback(async (newMode: ThemeMode) => {
-    try {
-      const settings = await getSettings();
-      const themeSettings: ThemeSettings = {
-        mode: newMode,
-      };
-      await updateSettings({
-        ...settings,
-        theme: themeSettings,
-      });
-    } catch (error) {
-      console.error("Failed to save theme settings:", error);
-    }
-  }, []);
-
-  const setTheme = useCallback(
-    (newTheme: ThemeMode) => {
-      setThemeState(newTheme);
-      void saveThemeSettings(newTheme);
+  const save = useCallback(
+    (patch: SettingsPatch) => {
+      update(patch).catch((error: unknown) =>
+        toast.error(errorMessage(error, "Could not save the setting")),
+      );
     },
-    [saveThemeSettings],
+    [update],
   );
 
-  const cycleTheme = useCallback(() => {
-    const order: ThemeMode[] = ["light", "dark", "system"];
-    const currentIndex = order.indexOf(theme);
-    const nextIndex = (currentIndex + 1) % order.length;
-    setTheme(order[nextIndex]);
-  }, [theme, setTheme]);
+  // Layout effects, so the first paint already has them
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
+  }, [resolvedTheme]);
 
-  // Apply font CSS variables whenever font settings change
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyFontCSSVariables(editorFontSettings);
   }, [editorFontSettings]);
 
-  // Apply layout CSS variables whenever width changes
-  useEffect(() => {
-    applyLayoutCSSVariables(editorWidth, customEditorWidthPx);
+  useLayoutEffect(() => {
+    applyEditorWidth(editorWidth, customEditorWidthPx);
   }, [editorWidth, customEditorWidthPx]);
 
-  // Apply sidebar width CSS variable whenever it changes (null = no override, fallback to 16rem)
-  useEffect(() => {
-    if (sidebarWidthPx === null) {
-      document.documentElement.style.removeProperty("--sidebar-width");
-    } else {
-      document.documentElement.style.setProperty(
-        "--sidebar-width",
-        `${sidebarWidthPx}px`,
-      );
-    }
+  useLayoutEffect(() => {
+    applySidebarWidth(sidebarWidthPx);
   }, [sidebarWidthPx]);
 
-  // Apply interface zoom whenever it changes (suppress transitions during zoom)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.add("zoom-no-transition");
     root.style.zoom = String(interfaceZoom);
@@ -377,289 +215,181 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     return () => cancelAnimationFrame(raf);
   }, [interfaceZoom]);
 
-  // Save font settings to backend
-  const saveFontSettings = useCallback(
-    async (newFontSettings: Required<EditorFontSettings>) => {
-      try {
-        const settings = await getSettings();
-        await updateSettings({
-          ...settings,
-          editorFont: newFontSettings,
-        });
-      } catch (error) {
-        console.error("Failed to save font settings:", error);
-      }
-    },
-    [],
-  );
-
-  // Update a single font setting
-  const setEditorFontSetting = useCallback(
-    <K extends keyof EditorFontSettings>(
-      key: K,
-      value: EditorFontSettings[K],
-    ) => {
-      setEditorFontSettings((prev) => {
-        const updated = { ...prev, [key]: value };
-        void saveFontSettings(updated);
-        return updated;
-      });
-    },
-    [saveFontSettings],
-  );
-
-  // Reset font settings to defaults (single atomic save to avoid race conditions)
-  const resetEditorFontSettings = useCallback(async () => {
-    setEditorFontSettings(defaultEditorFontSettings);
-    setTextDirectionState("auto");
-    setEditorWidthState("normal");
-    setInterfaceZoomState(1.0);
-    setCustomEditorWidthPxState(DEFAULT_CUSTOM_WIDTH_PX);
-    setSidebarWidthPxState(null);
-    setCustomColorsLightState({});
-    setCustomColorsDarkState({});
-    try {
-      const settings = await getSettings();
-      await updateSettings({
-        ...settings,
-        editorFont: defaultEditorFontSettings,
-        textDirection: "auto",
-        editorWidth: "normal",
-        interfaceZoom: 1.0,
-        customEditorWidthPx: undefined,
-        sidebarWidthPx: undefined,
-        customColorsLight: undefined,
-        customColorsDark: undefined,
-      });
-    } catch (error) {
-      console.error("Failed to reset editor settings:", error);
-    }
-  }, []);
-
-  // Save and set text direction
-  const setTextDirection = useCallback(async (dir: TextDirection) => {
-    setTextDirectionState(dir);
-    try {
-      const settings = await getSettings();
-      await updateSettings({ ...settings, textDirection: dir });
-    } catch (error) {
-      console.error("Failed to save text direction:", error);
-    }
-  }, []);
-
-  // Save and set editor width
-  const setEditorWidth = useCallback(async (width: EditorWidth) => {
-    setEditorWidthState(width);
-    try {
-      const settings = await getSettings();
-      await updateSettings({ ...settings, editorWidth: width });
-    } catch (error) {
-      console.error("Failed to save editor width:", error);
-    }
-  }, []);
-
-  // Save and set interface zoom (accepts absolute value or updater function)
-  const setInterfaceZoom = useCallback(
-    (zoomOrUpdater: number | ((prev: number) => number)) => {
-      setInterfaceZoomState((prev) => {
-        const raw =
-          typeof zoomOrUpdater === "function"
-            ? zoomOrUpdater(prev)
-            : zoomOrUpdater;
-        return Math.round(Math.min(Math.max(raw, 0.7), 1.5) * 20) / 20;
-      });
-    },
-    [],
-  );
-
-  // Persist interface zoom changes to backend
-  useEffect(() => {
-    if (!isInitialized) return;
-    getSettings()
-      .then((settings) => updateSettings({ ...settings, interfaceZoom }))
-      .catch((error) => console.error("Failed to save interface zoom:", error));
-  }, [interfaceZoom, isInitialized]);
-
-  // Set custom width in px (persists to settings)
-  const setCustomEditorWidthPx = useCallback(async (px: number) => {
-    setEditorWidthState("custom");
-    setCustomEditorWidthPxState(px);
-    try {
-      const settings = await getSettings();
-      await updateSettings({
-        ...settings,
-        editorWidth: "custom",
-        customEditorWidthPx: px,
-      });
-    } catch (error) {
-      console.error("Failed to save custom editor width:", error);
-    }
-  }, []);
-
-  /**
-   * Persists the clamped sidebar width to settings.
-   * Pass `null` to remove the override and fall back to the CSS default.
-   */
-  const setSidebarWidthPx = useCallback(async (px: number | null) => {
-    if (px === null) {
-      setSidebarWidthPxState(null);
-      try {
-        const settings = await getSettings();
-        await updateSettings({ ...settings, sidebarWidthPx: undefined });
-      } catch (error) {
-        console.error("Failed to reset sidebar width:", error);
-      }
-    } else {
-      const clamped = Math.round(
-        Math.min(Math.max(px, SIDEBAR_MIN_PX), SIDEBAR_MAX_PX),
-      );
-      setSidebarWidthPxState(clamped);
-      try {
-        const settings = await getSettings();
-        await updateSettings({ ...settings, sidebarWidthPx: clamped });
-      } catch (error) {
-        console.error("Failed to save sidebar width:", error);
-      }
-    }
-  }, []);
-
-  // Apply custom color CSS variable overrides whenever theme or colors change
-  useEffect(() => {
+  // Only overrides go on the element; App.css holds each mode's defaults
+  useLayoutEffect(() => {
     const root = document.documentElement;
-    const activeColors =
+    const colors =
       resolvedTheme === "dark" ? customColorsDark : customColorsLight;
-    const defaults = defaultThemeColors[resolvedTheme];
-    const keys: ThemeColorKey[] = [
-      "bg",
-      "bg-secondary",
-      "bg-muted",
-      "bg-emphasis",
-      "text",
-      "text-muted",
-      "border",
-      "accent",
-      "selection",
-    ];
-    for (const key of keys) {
-      const value = activeColors[key] ?? defaults[key];
-      root.style.setProperty(`--color-${key}`, value);
+    for (const key of THEME_COLOR_KEYS) {
+      const value = colors[key];
+      if (value) root.style.setProperty(`--color-${key}`, value);
+      else root.style.removeProperty(`--color-${key}`);
     }
 
-    // Sync the Windows title bar to match bg-secondary (no-op on other OSes).
-    const captionColor =
-      activeColors["bg-secondary"] ?? defaults["bg-secondary"];
-    const rgb = parseCssColorToRgb(captionColor);
+    const caption = getComputedStyle(root).getPropertyValue(
+      "--color-bg-secondary",
+    );
+    const rgb = parseCssColorToRgb(caption);
     if (rgb) {
-      invoke("set_title_bar_theme", {
-        isDark: resolvedTheme === "dark",
-        r: rgb[0],
-        g: rgb[1],
-        b: rgb[2],
-      }).catch(() => {});
+      setTitleBarTheme(resolvedTheme === "dark", rgb).catch((error: unknown) =>
+        console.error("Failed to color the title bar:", error),
+      );
     }
   }, [resolvedTheme, customColorsLight, customColorsDark]);
 
-  // Set a single custom color for a given mode
+  const setTheme = useCallback(
+    (mode: ThemeMode) => save({ theme: { mode } }),
+    [save],
+  );
+
+  const setEditorFontSetting = useCallback(
+    <K extends keyof EditorFont>(key: K, value: EditorFont[K]) =>
+      save({ editorFont: { ...current().editorFont, [key]: value } }),
+    [save, current],
+  );
+
+  const resetAppearance = useCallback(() => save(APPEARANCE_RESET), [save]);
+
+  const setTextDirection = useCallback(
+    (dir: TextDirection) => save({ textDirection: dir }),
+    [save],
+  );
+
+  const setEditorWidth = useCallback(
+    (width: EditorWidth) => save({ editorWidth: width }),
+    [save],
+  );
+
+  const setInterfaceZoom = useCallback(
+    (zoomOrUpdater: number | ((prev: number) => number)) => {
+      const prev = current().interfaceZoom;
+      const zoom = clampZoom(
+        typeof zoomOrUpdater === "function"
+          ? zoomOrUpdater(prev)
+          : zoomOrUpdater,
+      );
+      if (zoom !== prev) save({ interfaceZoom: zoom });
+      return zoom;
+    },
+    [save, current],
+  );
+
+  const setCustomEditorWidthPx = useCallback(
+    (px: number) =>
+      save({
+        editorWidth: "custom",
+        customEditorWidthPx: Math.round(clamp(px, EDITOR_WIDTH_PX)),
+      }),
+    [save],
+  );
+
+  const setSidebarWidthPx = useCallback(
+    (px: number | null) =>
+      save({
+        sidebarWidthPx:
+          px === null ? null : Math.round(clamp(px, SIDEBAR_WIDTH_PX)),
+      }),
+    [save],
+  );
+
+  const previewSidebarWidth = useCallback(
+    (px: number | null) => applySidebarWidth(px ?? current().sidebarWidthPx),
+    [current],
+  );
+
+  // Each mode's colors are one settings field
+  const setCustomColors = useCallback(
+    (mode: ColorMode, colors: CustomColors) => {
+      const value = Object.keys(colors).length === 0 ? null : colors;
+      save(
+        mode === "light"
+          ? { customColorsLight: value }
+          : { customColorsDark: value },
+      );
+    },
+    [save],
+  );
+
+  const colorsOf = useCallback(
+    (mode: ColorMode) =>
+      mode === "light"
+        ? current().customColorsLight
+        : current().customColorsDark,
+    [current],
+  );
+
   const setCustomColor = useCallback(
-    async (mode: "light" | "dark", key: ThemeColorKey, value: string) => {
-      const setter =
-        mode === "light" ? setCustomColorsLightState : setCustomColorsDarkState;
-      const settingsKey =
-        mode === "light" ? "customColorsLight" : "customColorsDark";
-      setter((prev) => {
-        const updated = { ...prev, [key]: value };
-        // Persist in background
-        getSettings()
-          .then((settings) =>
-            updateSettings({ ...settings, [settingsKey]: updated }),
-          )
-          .catch((err) => console.error("Failed to save custom color:", err));
-        return updated;
-      });
-    },
-    [],
+    (mode: ColorMode, key: ThemeColorKey, value: string) =>
+      setCustomColors(mode, { ...colorsOf(mode), [key]: value }),
+    [colorsOf, setCustomColors],
   );
 
-  // Reset a single custom color back to theme default
   const resetCustomColor = useCallback(
-    async (mode: "light" | "dark", key: ThemeColorKey) => {
-      const setter =
-        mode === "light" ? setCustomColorsLightState : setCustomColorsDarkState;
-      const settingsKey =
-        mode === "light" ? "customColorsLight" : "customColorsDark";
-      setter((prev) => {
-        const updated = { ...prev };
-        delete updated[key];
-        getSettings()
-          .then((settings) =>
-            updateSettings({
-              ...settings,
-              [settingsKey]:
-                Object.keys(updated).length > 0 ? updated : undefined,
-            }),
-          )
-          .catch((err) => console.error("Failed to reset custom color:", err));
-        return updated;
-      });
+    (mode: ColorMode, key: ThemeColorKey) => {
+      const colors = { ...colorsOf(mode) };
+      delete colors[key];
+      setCustomColors(mode, colors);
     },
-    [],
+    [colorsOf, setCustomColors],
   );
 
-  // Reset all custom colors for a given mode
-  const resetAllCustomColors = useCallback(async (mode: "light" | "dark") => {
-    const setter =
-      mode === "light" ? setCustomColorsLightState : setCustomColorsDarkState;
-    const settingsKey =
-      mode === "light" ? "customColorsLight" : "customColorsDark";
-    setter({});
-    try {
-      const settings = await getSettings();
-      await updateSettings({ ...settings, [settingsKey]: undefined });
-    } catch (err) {
-      console.error("Failed to reset all custom colors:", err);
-    }
-  }, []);
+  const resetAllCustomColors = useCallback(
+    (mode: ColorMode) => setCustomColors(mode, {}),
+    [setCustomColors],
+  );
 
-  /** Updates `--sidebar-width` CSS variable immediately during drag without writing to settings. */
-  const setSidebarWidthLive = useCallback((px: number) => {
-    document.documentElement.style.setProperty("--sidebar-width", `${px}px`);
-  }, []);
-
-  // Don't render until initialized to prevent flash
-  if (!isInitialized) {
-    return null;
-  }
+  const value = useMemo<ThemeContextType>(
+    () => ({
+      theme,
+      resolvedTheme,
+      setTheme,
+      editorFontSettings,
+      setEditorFontSetting,
+      resetAppearance,
+      textDirection,
+      setTextDirection,
+      editorWidth,
+      setEditorWidth,
+      interfaceZoom,
+      setInterfaceZoom,
+      customEditorWidthPx,
+      setCustomEditorWidthPx,
+      sidebarWidthPx,
+      setSidebarWidthPx,
+      previewSidebarWidth,
+      customColorsLight,
+      customColorsDark,
+      setCustomColor,
+      resetCustomColor,
+      resetAllCustomColors,
+    }),
+    [
+      theme,
+      resolvedTheme,
+      setTheme,
+      editorFontSettings,
+      setEditorFontSetting,
+      resetAppearance,
+      textDirection,
+      setTextDirection,
+      editorWidth,
+      setEditorWidth,
+      interfaceZoom,
+      setInterfaceZoom,
+      customEditorWidthPx,
+      setCustomEditorWidthPx,
+      sidebarWidthPx,
+      setSidebarWidthPx,
+      previewSidebarWidth,
+      customColorsLight,
+      customColorsDark,
+      setCustomColor,
+      resetCustomColor,
+      resetAllCustomColors,
+    ],
+  );
 
   return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        resolvedTheme,
-        setTheme,
-        cycleTheme,
-        editorFontSettings,
-        setEditorFontSetting,
-        resetEditorFontSettings,
-        reloadSettings,
-        textDirection,
-        setTextDirection,
-        editorWidth,
-        setEditorWidth,
-        interfaceZoom,
-        setInterfaceZoom,
-        customEditorWidthPx,
-        setCustomEditorWidthPx,
-        sidebarWidthPx,
-        setSidebarWidthPx,
-        setSidebarWidthLive,
-        customColorsLight,
-        customColorsDark,
-        setCustomColor,
-        resetCustomColor,
-        resetAllCustomColors,
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );
 }

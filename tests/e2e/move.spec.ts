@@ -1,30 +1,9 @@
-import { expect, test, type AetherApp } from "./app";
-
-const SETTINGS = ".aether/settings.json";
-
-function displayUrl(rootPath: string): string {
-  return `asset://localhost/${encodeURIComponent(`/fake/notes/${rootPath}`)}`;
-}
-
-async function left(app: AetherApp, name: string): Promise<number> {
-  const box = await app
-    .row(name)
-    .getByText(name, { exact: true })
-    .boundingBox();
-  if (!box) throw new Error(`${name} is not visible`);
-  return box.x;
-}
-
-async function typeAtEnd(app: AetherApp, text: string, typed: string) {
-  await app.editor.getByText(text).click();
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.type(typed);
-}
+import { displayUrl, expect, SETTINGS, test, type AetherApp } from "./app";
 
 /** Drags a sidebar row onto the empty area below the tree. */
 async function dragToTopLevel(app: AetherApp, source: string) {
   const from = await app.row(source).boundingBox();
-  const area = await app.sidebar.locator("[data-note-list]").boundingBox();
+  const area = await app.sidebar.locator("[data-page-list]").boundingBox();
   if (!from || !area) throw new Error("drag rows are not visible");
   const { mouse } = app.page;
   await mouse.move(from.x + from.width / 2, from.y + from.height / 2);
@@ -42,7 +21,7 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
   app,
 }) => {
   await app.seed({
-    [SETTINGS]: JSON.stringify({ pinnedNoteIds: ["Trip"] }),
+    [SETTINGS]: JSON.stringify({ pinnedPageIds: ["Trip"] }),
     "Trip.md":
       "# Trip\n\n![](assets/beach.png)\n\n[Packing](Lists/Packing.md)\n\nDay one\n",
     "Lists.md": "# Lists\n",
@@ -61,12 +40,12 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
 
   await expect.poll(() => app.file("Plans/Travel/Trip.md")).toBeDefined();
   await expect(app.row("Travel")).toHaveAttribute("aria-expanded", "true");
-  expect(await left(app, "Trip")).toBeGreaterThan(await left(app, "Travel"));
+  expect(await app.indent("Trip")).toBeGreaterThan(await app.indent("Travel"));
   await expect(app.editor.locator("img")).toHaveAttribute(
     "src",
     displayUrl("assets/beach.png"),
   );
-  await typeAtEnd(app, "Day one", " done");
+  await app.typeAtEnd("Day one", " done");
   await expect
     .poll(() => app.savedMarkdown("Plans/Travel/Trip"))
     .toBe(
@@ -76,9 +55,7 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
     "# Packing\n\n[Back to trip](../Plans/Travel/Trip.md)\n",
   );
 
-  expect(JSON.parse((await app.file(SETTINGS)) ?? "{}").pinnedNoteIds).toEqual([
-    "Plans/Travel/Trip",
-  ]);
+  expect((await app.settings()).pinnedPageIds).toEqual(["Plans/Travel/Trip"]);
   await app.row("Trip").click({ button: "right" });
   await expect(app.page.getByRole("menuitem", { name: "Unpin" })).toBeVisible();
   await app.page.keyboard.press("Escape");
@@ -90,7 +67,7 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
   await app.screenshot("pinned-page-nested-under-travel");
 });
 
-test("the open note reloads when a move rewrites its links", async ({
+test("the open page reloads when a move rewrites its links", async ({
   app,
 }) => {
   await app.seed({
@@ -108,7 +85,7 @@ test("the open note reloads when a move rewrites its links", async ({
     "Plans/Travel/Trip.md",
   );
 
-  await typeAtEnd(app, "Plans", " soon");
+  await app.typeAtEnd("Plans", " soon");
   await expect
     .poll(() => app.savedMarkdown("Index"))
     .toBe("# Index\n\n[Trip](Plans/Travel/Trip.md)\n\nPlans soon");
@@ -131,7 +108,7 @@ test("dropping a sub-page below the tree moves it to the top level", async ({
 
   await expect.poll(() => app.file("Trip.md")).toBe("# Trip\n\nTrip body\n");
   expect(await app.file("Index.md")).toBe("# Index\n\n[Trip](Trip.md)\n");
-  expect(await left(app, "Trip")).toBe(await left(app, "Plans"));
+  expect(await app.indent("Trip")).toBe(await app.indent("Plans"));
   await app.row("Index").click();
   await app.editor.getByRole("link", { name: "Trip" }).click();
   await expect(app.editor).toContainText("Trip body");
@@ -152,16 +129,22 @@ test("a page dropped on itself, its own sub-page, or its own parent stays put", 
   await app.drag("Plans", "Trip");
   await app.drag("Trip", "Travel");
   await dragToTopLevel(app, "Index");
-  // Give a move time to reach the backend
-  await app.page.waitForTimeout(300);
+  // A real move last: once it lands, the drops before it have been handled
+  await app.drag("Index", "Plans");
+  await expect.poll(() => app.file("Plans/Index.md")).toBe("# Index\n");
 
-  expect(await app.calls("move_note")).toEqual([]);
-  await expect(app.row("Trip")).toBeVisible();
-  expect(await left(app, "Trip")).toBeGreaterThan(await left(app, "Travel"));
+  expect(await app.fileList()).toEqual([
+    "Plans.md",
+    "Plans/Index.md",
+    "Plans/Travel.md",
+    "Plans/Travel/Trip.md",
+  ]);
+  await expect(app.page.getByText(/Cannot move/)).toHaveCount(0);
+  expect(await app.indent("Trip")).toBeGreaterThan(await app.indent("Travel"));
   await app.screenshot("page-dropped-into-itself");
 });
 
-test("clicking a relative link to a note opens that note", async ({ app }) => {
+test("clicking a relative link to a page opens that page", async ({ app }) => {
   await app.seed({
     "a/Note.md":
       "# Note\n\n[Other note](../Other%20Note.md#part) and [Gone](Gone.md)\n",
@@ -173,12 +156,12 @@ test("clicking a relative link to a note opens that note", async ({ app }) => {
 
   await app.editor.getByRole("link", { name: "Gone" }).click();
   await expect(
-    app.page.getByText('Note "a/Gone" does not exist'),
+    app.page.getByText('Page "a/Gone" does not exist'),
   ).toBeVisible();
 
   await app.editor.getByRole("link", { name: "Other note" }).click();
   await expect(app.editor).toContainText("The other body.");
-  expect(popups, "clicking a note link must not open a window").toEqual([]);
+  expect(popups, "clicking a page link must not open a window").toEqual([]);
   expect(app.page.context().pages()).toHaveLength(1);
   await app.screenshot("internal-link-opened");
 });

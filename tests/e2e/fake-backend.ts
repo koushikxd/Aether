@@ -1,6 +1,16 @@
 // Runs in the browser before the app (injected by tests/e2e/app.ts).
-// Fakes the Tauri backend with an in-memory notes folder.
-import { emit } from "@tauri-apps/api/event";
+// Fakes the Tauri backend with an in-memory workspace.
+import { emit as emitEvent } from "@tauri-apps/api/event";
+import type { GitResult, GitStatus } from "../../src/services/git";
+import type { SearchResult, SubPageCounts } from "../../src/services/pages";
+import type { BackendEvents } from "../../src/types/events";
+import type {
+  Page,
+  PageInfo,
+  PageMetadata,
+  Settings,
+} from "../../src/types/page";
+import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
 import { integrationsHandlers } from "./fake-integrations";
 import { mergeHandlers } from "./fake-merge";
 import { vaultHandlers } from "./fake-vault";
@@ -10,7 +20,15 @@ import {
   mockWindows,
 } from "@tauri-apps/api/mocks";
 
-const NOTES_ROOT = "/fake/notes";
+const WORKSPACE_ROOT = "/fake/workspace";
+
+/** Emits a backend event with the payload the app expects for it. */
+function emit<K extends keyof BackendEvents>(
+  event: K,
+  payload: BackendEvents[K],
+): Promise<void> {
+  return emitEvent(event, payload);
+}
 
 /** Relative path (with extension, `/` separators) to file content. */
 export type FakeFiles = Record<string, string>;
@@ -33,12 +51,14 @@ export interface FakeBackend {
   release: (cmd: string) => void;
   /** Answers only the most recent held call to `cmd`, ahead of earlier ones. */
   releaseLatest: (cmd: string) => void;
+  /** Makes every later call to `cmd` reject with `message`, as a Rust Err(String) does. */
+  fail: (cmd: string, message: string) => void;
   emit: (event: string, payload: unknown) => Promise<void>;
-  /** Birth time `get_note_info` reports for every note (null = the platform has none). */
-  noteCreated: number | null;
-  /** Ms `move_note` takes after the watcher reports the move (0 = no report). */
+  /** Birth time `get_page_info` reports for every page (null = the platform has none). */
+  pageCreated: number | null;
+  /** Ms `move_page` takes after the watcher reports the move (0 = no report). */
   moveLag: number;
-  /** Writes a note's file as another program would, and reports it like the watcher. */
+  /** Writes a file as another program would, and reports it like the watcher. */
   writeExternally: (path: string, content: string) => Promise<void>;
 }
 
@@ -48,21 +68,9 @@ declare global {
     aetherFake?: FakeBackend;
     /** Use Windows display URLs (`http://asset.localhost/...`), which a test can serve. */
     aetherFakeWindowsUrls?: boolean;
-    /** No notes folder chosen yet, as on first launch. */
-    aetherFakeNoFolder?: boolean;
+    /** No workspace chosen yet, as on first launch. */
+    aetherFakeNoWorkspace?: boolean;
   }
-}
-
-interface NoteMetadata {
-  id: string;
-  title: string;
-  preview: string;
-  modified: number;
-}
-
-interface Note extends NoteMetadata {
-  content: string;
-  path: string;
 }
 
 type Args = Record<string, unknown>;
@@ -89,24 +97,30 @@ const DEFAULT_IGNORED_DIRS = [
   ".turbo",
   ".parcel-cache",
 ];
-// EXCLUDED_DIRS + DEFAULT_IGNORED_DIRS from lib.rs (`ignoredPatterns` is not honored).
-const HIDDEN_DIRS = new Set([
+// paths.rs reserved dirs, which no case of the name escapes.
+const RESERVED_DIRS = new Set([
   ".git",
   ".aether",
   ".obsidian",
   ".trash",
   "assets",
-  ...DEFAULT_IGNORED_DIRS,
 ]);
-// Rust `Settings::default()` serialized: every Option is null.
-const DEFAULT_SETTINGS: Args = {
-  theme: { mode: "system", customLightColors: null, customDarkColors: null },
+
+/** Mirrors is_hidden_dir with the workspace's ignored dirs. */
+function isHiddenDir(name: string): boolean {
+  const ignored = readSettings().ignoredPatterns ?? DEFAULT_IGNORED_DIRS;
+  return RESERVED_DIRS.has(name.toLowerCase()) || ignored.includes(name);
+}
+// Rust `Settings::default()` serialized: every Option is null. Typed as the
+// app's Settings, so a field added there must be added here.
+const DEFAULT_SETTINGS: Settings = {
+  theme: { mode: "system" },
   editorFont: null,
   gitEnabled: null,
-  pinnedNoteIds: null,
+  pinnedPageIds: null,
   textDirection: null,
   editorWidth: null,
-  defaultNoteName: null,
+  defaultPageName: null,
   interfaceZoom: null,
   customEditorWidthPx: null,
   sidebarWidthPx: null,
@@ -117,6 +131,10 @@ const DEFAULT_SETTINGS: Args = {
 };
 
 const files: FakeFiles = { ...window.aetherFakeSeed };
+// Any folder opened holds `files`; file paths stay under WORKSPACE_ROOT.
+let workspace: string | null = window.aetherFakeNoWorkspace
+  ? null
+  : WORKSPACE_ROOT;
 const modified = new Map<string, number>();
 const calls: FakeCall[] = [];
 const unhandled: string[] = [];
@@ -158,9 +176,9 @@ function optStr(args: Args, key: string): string | null {
   return value === undefined || value === null ? null : str(args, key);
 }
 
-function isNoteFile(path: string): boolean {
+function isPageFile(path: string): boolean {
   const dirs = path.split("/").slice(0, -1);
-  return path.endsWith(".md") && !dirs.some((d) => HIDDEN_DIRS.has(d));
+  return path.endsWith(".md") && !dirs.some(isHiddenDir);
 }
 
 function stripFrontmatter(content: string): string {
@@ -168,7 +186,7 @@ function stripFrontmatter(content: string): string {
   return match ? content.slice(match[0].length) : content;
 }
 
-// Mirrors extract_title in src-tauri/src/lib.rs.
+// Mirrors extract_title in src-tauri/src/pages/text.rs.
 function extractTitle(content: string): string {
   for (const line of stripFrontmatter(content).split("\n")) {
     const trimmed = line.trim();
@@ -178,6 +196,45 @@ function extractTitle(content: string): string {
     if (trimmed) return trimmed.slice(0, 50);
   }
   return "Untitled";
+}
+
+// unwrap_pairs in src-tauri/src/pages/text.rs: each `marker`...`marker` pair
+// becomes what it encloses; with `nonEmpty`, an adjacent pair ends the search.
+function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
+  let result = text;
+  for (;;) {
+    const start = result.indexOf(marker);
+    const end = result.indexOf(marker, start + marker.length);
+    if (start < 0 || end < 0) return result;
+    if (nonEmpty && end === start + marker.length) return result;
+    result =
+      result.slice(0, start) +
+      result.slice(start + marker.length, end) +
+      result.slice(end + marker.length);
+  }
+}
+
+// display_title in src-tauri/src/pages/text.rs, step for step (strip_markdown,
+// then "Untitled"). display-titles.spec.ts runs both on the same cases.
+function displayTitle(title: string): string {
+  let result = title.trimStart().startsWith("#")
+    ? title.trimStart().replace(/^#+/, "").trimStart()
+    : title;
+  for (const marker of ["~~", "**", "__", "`"]) {
+    result = unwrapPairs(result, marker, false);
+  }
+  result = result
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+  result = unwrapPairs(result, "*", true);
+  result = unwrapPairs(result, "_", true);
+  result = result
+    .replace(/- \[[ xX]\] /g, "")
+    .replace(/^(\s*[-+*]|\s*\d+\.)\s+/, "")
+    .replace(/&nbsp;|\u00A0/g, " ")
+    .replace(/\u200B/g, "")
+    .trim();
+  return result || "Untitled";
 }
 
 // Simplified generate_preview: first non-empty line after the title.
@@ -199,27 +256,23 @@ function sanitizeFilename(title: string): string {
   return cleaned || "Untitled";
 }
 
-function leafName(id: string): string {
-  return id.split("/").pop() ?? id;
-}
-
 // Mirrors bare_page_dir: a visible folder with no page file of its own.
 function isBarePage(id: string): boolean {
-  const leaf = leafName(id);
+  const leaf = leafOf(id);
   return (
     !(`${id}.md` in files) &&
     !leaf.startsWith(".") &&
-    !HIDDEN_DIRS.has(leaf) &&
+    !isHiddenDir(leaf) &&
     hasFolder(id)
   );
 }
 
 // bare_page_markdown: what a bare page reads as until its file exists.
 function bareMarkdown(id: string): string {
-  return `# ${leafName(id)}\n`;
+  return `# ${leafOf(id)}\n`;
 }
 
-function metadata(id: string): NoteMetadata {
+function metadata(id: string): PageMetadata {
   const path = `${id}.md`;
   if (isBarePage(id)) {
     // Rust gives the folder's mtime; the newest file under it stands in.
@@ -228,7 +281,7 @@ function metadata(id: string): NoteMetadata {
       .map((p) => modified.get(p) ?? seededAt);
     return {
       id,
-      title: leafName(id),
+      title: leafOf(id),
       preview: "",
       modified: Math.max(...times),
     };
@@ -236,18 +289,18 @@ function metadata(id: string): NoteMetadata {
   const content = files[path];
   return {
     id,
-    title: extractTitle(content),
+    title: displayTitle(extractTitle(content)),
     preview: generatePreview(content),
     modified: modified.get(path) ?? seededAt,
   };
 }
 
-function note(id: string): Note {
+function page(id: string): Page {
   const path = `${id}.md`;
   return {
     ...metadata(id),
     content: files[path] ?? bareMarkdown(id),
-    path: `${NOTES_ROOT}/${path}`,
+    path: `${WORKSPACE_ROOT}/${path}`,
   };
 }
 
@@ -256,13 +309,143 @@ function createBarePageFile(id: string) {
   if (isBarePage(id)) writeFile(`${id}.md`, bareMarkdown(id));
 }
 
-function readSettings(): Args {
-  const raw = files[SETTINGS_PATH];
-  const stored: unknown = raw ? JSON.parse(raw) : {};
-  return { ...DEFAULT_SETTINGS, ...asArgs(stored) };
+type Check = (value: unknown) => boolean;
+const optional =
+  (check: Check): Check =>
+  (value) =>
+    value === null || check(value);
+const isString: Check = (value) => typeof value === "string";
+const isNumber: Check = (value) => typeof value === "number";
+const isU32: Check = (value) =>
+  Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 0xffffffff;
+const isStringList: Check = (value) =>
+  Array.isArray(value) && value.every(isString);
+const isStringMap: Check = (value) =>
+  isArgs(value) && Object.values(value).every(isString);
+// A serde struct: a missing field defaults, an unknown one is ignored.
+const struct =
+  (fields: Record<string, Check>): Check =>
+  (value) =>
+    isArgs(value) &&
+    Object.entries(fields).every(
+      ([key, check]) => !(key in value) || check(value[key]),
+    );
+
+// The types of Rust's Settings fields. Only an Option field may be null.
+const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
+  theme: struct({ mode: isString }),
+  editorFont: optional(
+    struct({
+      baseFontFamily: optional(isString),
+      baseFontSize: optional(isNumber),
+      boldWeight: optional(Number.isInteger),
+      lineHeight: optional(isNumber),
+    }),
+  ),
+  gitEnabled: optional((value) => typeof value === "boolean"),
+  pinnedPageIds: optional(isStringList),
+  textDirection: optional((value) =>
+    ["auto", "ltr", "rtl"].includes(String(value)),
+  ),
+  editorWidth: optional(isString),
+  customEditorWidthPx: optional(isU32),
+  sidebarWidthPx: optional(isU32),
+  defaultPageName: optional(isString),
+  interfaceZoom: optional(isNumber),
+  ollamaModel: optional(isString),
+  ignoredPatterns: optional(isStringList),
+  customColorsLight: optional(isStringMap),
+  customColorsDark: optional(isStringMap),
+};
+
+/**
+ * Mirrors serde's parse of Settings: a missing field takes its default, and
+ * a mistyped one fails the whole parse. Unknown keys are kept.
+ */
+function parseSettings(stored: unknown): Settings | { invalid: string } {
+  if (!isArgs(stored)) return { invalid: "expected an object" };
+  for (const [key, check] of Object.entries(SETTINGS_FIELDS)) {
+    if (key in stored && !check(stored[key])) {
+      return { invalid: `invalid value for "${key}"` };
+    }
+  }
+  const font = isArgs(stored.editorFont) ? stored.editorFont : null;
+  return {
+    ...DEFAULT_SETTINGS,
+    ...stored,
+    theme: { ...DEFAULT_SETTINGS.theme, ...asArgs(stored.theme) },
+    editorFont: font && {
+      baseFontFamily: null,
+      baseFontSize: null,
+      boldWeight: null,
+      lineHeight: null,
+      ...font,
+    },
+  };
 }
 
-// ALLOWED_IMAGE_EXTENSIONS in copy_image_to_assets.
+/** Mirrors settings::load_for_update: refuses a file that does not parse. */
+function settingsForUpdate(): Settings {
+  const raw = files[SETTINGS_PATH];
+  if (raw === undefined) return structuredClone(DEFAULT_SETTINGS);
+  let parsed: ReturnType<typeof parseSettings>;
+  try {
+    parsed = parseSettings(JSON.parse(raw));
+  } catch (error) {
+    parsed = { invalid: String(error) };
+  }
+  if ("invalid" in parsed) {
+    // Commands reject with a string, as Tauri does for Err(String)
+    throw `Aether cannot read .aether/settings.json (${parsed.invalid}). Fix or delete that file, then try again.`;
+  }
+  return parsed;
+}
+
+/** Mirrors settings::load: the defaults while the file does not parse. */
+function readSettings(): Settings {
+  try {
+    return settingsForUpdate();
+  } catch {
+    return structuredClone(DEFAULT_SETTINGS);
+  }
+}
+
+function writeSettings(settings: Settings) {
+  writeFile(SETTINGS_PATH, JSON.stringify(settings, null, 2));
+}
+
+/** Mirrors settings::update: writes only when `change` changed something. */
+function updateSettings(change: (settings: Settings) => Settings): Settings {
+  const before = settingsForUpdate();
+  const after = change(structuredClone(before));
+  if (JSON.stringify(after) !== JSON.stringify(before)) writeSettings(after);
+  return after;
+}
+
+// Mirrors patch_settings: only the fields in the patch change.
+function patchSettings(args: Args): Settings {
+  return updateSettings((settings) => {
+    const patched = parseSettings({ ...settings, ...asArgs(args.patch) });
+    if ("invalid" in patched) {
+      throw `Those settings are not valid: ${patched.invalid}`;
+    }
+    return patched;
+  });
+}
+
+// Mirrors set_page_pinned: a new pin goes last, and pinning a pinned page
+// keeps it where it is.
+function setPagePinned(args: Args): Settings {
+  const id = str(args, "id");
+  return updateSettings((settings) => {
+    let pinned = settings.pinnedPageIds ?? [];
+    if (args.pinned !== true) pinned = pinned.filter((pin) => pin !== id);
+    else if (!pinned.includes(id)) pinned = [...pinned, id];
+    return { ...settings, pinnedPageIds: pinned };
+  });
+}
+
+// IMAGE_EXTENSIONS in commands/assets.rs.
 const IMAGE_EXTENSIONS = new Set([
   "jpg",
   "jpeg",
@@ -276,7 +459,7 @@ const IMAGE_EXTENSIONS = new Set([
   "ico",
   "avif",
 ]);
-// Leading bytes per type, as sniffed by image_extension in lib.rs.
+// Leading bytes per type, as sniffed by image_extension in commands/assets.rs.
 const IMAGE_SIGNATURES: [string, string][] = [
   ["\x89PNG", "png"],
   ["\xff\xd8\xff", "jpg"],
@@ -305,9 +488,17 @@ function copyImageToAssets(args: Args): Promise<string> | string {
   return path;
 }
 
-// Mirrors copy_file_to_assets: any file, by its sanitized name.
-function copyFileToAssets(args: Args): string {
+// Mirrors copy_file_to_assets: any file, by its sanitized name. Paths outside
+// the workspace are files unless they end in a separator.
+function copyFileToAssets(args: Args): Promise<never> | string {
   const source = str(args, "sourcePath");
+  const prefix = `${WORKSPACE_ROOT}/`;
+  if (
+    /[\\/]$/.test(source) ||
+    (source.startsWith(prefix) && hasFolder(source.slice(prefix.length)))
+  ) {
+    return Promise.reject("Only files can be attached");
+  }
   const name = source.split(/[\\/]/).pop() ?? "";
   const dot = name.lastIndexOf(".");
   const [stem, ext] =
@@ -320,9 +511,9 @@ function copyFileToAssets(args: Args): string {
   return path;
 }
 
-/** Mirrors asset_file: the `path` arg as a file in the notes folder's assets/, or null. */
+/** Mirrors asset_file: the `path` arg as a file in the workspace's assets/, or null. */
 function assetFile(args: Args): string | null {
-  const prefix = `${NOTES_ROOT}/`;
+  const prefix = `${WORKSPACE_ROOT}/`;
   const path = str(args, "path");
   const rel = path.startsWith(prefix) ? path.slice(prefix.length) : "";
   return rel.startsWith("assets/") && rel in files ? rel : null;
@@ -334,10 +525,25 @@ function getAssetSize(args: Args): Promise<number> | number {
   return files[rel].length;
 }
 
+// commands/assets.rs EXECUTABLE_EXTENSIONS.
+const EXECUTABLE_EXTENSIONS = new Set(
+  "exe com bat cmd msi msp scr pif cpl hta lnk url reg vbs vbe js jse wsf wsh ps1 psm1 jar app command tool terminal workflow action pkg mpkg sh bash zsh csh ksh fish py pyw pl rb desktop appimage run".split(
+    " ",
+  ),
+);
+
+// Mirrors openable_asset.
 function openAsset(args: Args): Promise<never> | null {
-  return assetFile(args)
-    ? null
-    : Promise.reject("Not a file in the assets folder");
+  const rel = assetFile(args);
+  if (!rel) return Promise.reject("Not a file in the assets folder");
+  const name = leafOf(rel);
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  return EXECUTABLE_EXTENSIONS.has(ext)
+    ? Promise.reject(
+        "Aether won't open executable files. Open it from your file manager instead.",
+      )
+    : null;
 }
 
 function saveClipboardImage(args: Args): Promise<string> | string {
@@ -390,8 +596,9 @@ function relativeTo(dir: string[], target: string): string {
     .replace(/[\s%<>()#?]/g, encodeURIComponent);
 }
 
-// relink_notes in src-tauri/src/relink.rs, without its code-block and
-// angle-bracket handling: re-points relative links after files moved.
+// relink_pages in src-tauri/src/relink.rs, without its code-block,
+// angle-bracket, reference-definition, and single-quoted src handling:
+// re-points relative links after files moved.
 function relink(moves: Move[]) {
   const moved = (path: string, back = false) =>
     moves
@@ -399,7 +606,7 @@ function relink(moves: Move[]) {
         back ? relocate(path, to, from) : relocate(path, from, to),
       )
       .find((p) => p !== null) ?? path;
-  for (const path of Object.keys(files).filter(isNoteFile)) {
+  for (const path of Object.keys(files).filter(isPageFile)) {
     const oldDir = parentDir(moved(path, true));
     const newDir = parentDir(path);
     const content = files[path].replace(
@@ -428,6 +635,11 @@ function hasFolder(path: string): boolean {
   return Object.keys(files).some((p) => p.startsWith(`${path}/`));
 }
 
+/** Mirrors name_taken: a page's file or its folder exists, or its name is a hidden folder's. */
+function nameTaken(id: string): boolean {
+  return `${id}.md` in files || hasFolder(id) || isHiddenDir(leafOf(id));
+}
+
 /** Moves a file, or every file under a folder, keeping modified times. */
 function moveFiles(from: string, to: string) {
   for (const path of Object.keys(files)) {
@@ -439,32 +651,34 @@ function moveFiles(from: string, to: string) {
   }
 }
 
-// follow_moved_ids: pinned ids follow their notes; settings are written only on change.
+// settings::follow_moves: pinned ids follow their pages. A settings file that
+// does not parse is left alone, as Rust logs and goes on.
 function followPins(moves: Move[]) {
-  const settings = readSettings();
-  const pinned = settings.pinnedNoteIds;
-  if (!Array.isArray(pinned)) return;
-  const followed = pinned.map((id: unknown) => {
-    if (typeof id !== "string") return id;
+  const follow = (id: string) => {
     const path = moves
       .map(([from, to]) => relocate(`${id}.md`, from, to))
       .find((p) => p !== null);
     return path ? path.slice(0, -3) : id;
-  });
-  if (followed.every((id, i) => id === pinned[i])) return;
-  settings.pinnedNoteIds = followed;
-  writeFile(SETTINGS_PATH, JSON.stringify(settings, null, 2));
+  };
+  try {
+    updateSettings((settings) => ({
+      ...settings,
+      pinnedPageIds: settings.pinnedPageIds?.map(follow) ?? null,
+    }));
+  } catch {
+    // Pins stay as they were
+  }
 }
 
-// Mirrors move_note: keeps the leaf name, takes the sub-page folder along,
+// Mirrors move_page: keeps the leaf name, takes the sub-page folder along,
 // follows pins, rewrites links.
-function moveNote(args: Args): Promise<string> | string {
+function movePage(args: Args): Promise<string> | string {
   const id = str(args, "id");
-  const target = str(args, "targetFolder");
+  const target = str(args, "parentId");
   const leaf = id.split("/").pop() ?? id;
   const newId = target ? `${target}/${leaf}` : leaf;
   if (!(`${id}.md` in files) && !isBarePage(id)) {
-    return Promise.reject("Note not found");
+    return Promise.reject("Page not found");
   }
   if (newId === id) return id;
   if (target === id || target.startsWith(`${id}/`)) {
@@ -472,9 +686,7 @@ function moveNote(args: Args): Promise<string> | string {
   }
   const subPages = hasFolder(id);
   if (`${newId}.md` in files || (subPages && hasFolder(newId))) {
-    return Promise.reject(
-      "A note with that name already exists in the target folder",
-    );
+    return Promise.reject("A page with that name already exists there");
   }
   createBarePageFile(id);
   const moves: Move[] = [[`${id}.md`, `${newId}.md`]];
@@ -484,24 +696,21 @@ function moveNote(args: Args): Promise<string> | string {
   relink(moves);
   if (!fake.moveLag) return newId;
   // The real watcher reports the rename at once, while relinking still runs
-  return emit("file-change", { changed_ids: [id, newId] }).then(
+  return emit("file-change", { changedIds: [id, newId] }).then(
     () => new Promise((done) => setTimeout(() => done(newId), fake.moveLag)),
   );
 }
 
-// Mirrors save_note: the file is named after the H1 and renamed, with its
+// Mirrors save_page: the file is named after the H1 and renamed, with its
 // sub-page folder, when it changes.
-function saveNote(args: Args): Note {
+function savePage(args: Args): Page {
   const id = optStr(args, "id");
   const content = str(args, "content");
   const leaf = sanitizeFilename(extractTitle(content));
-  const slash = id?.lastIndexOf("/") ?? -1;
-  const prefix = id && slash >= 0 ? `${id.slice(0, slash)}/` : "";
+  const prefix = id && parentOf(id) ? `${parentOf(id)}/` : "";
   const subPages = id !== null && hasFolder(id);
-  const taken = (candidate: string) =>
-    `${candidate}.md` in files || (subPages && hasFolder(candidate));
   let newId = `${prefix}${leaf}`;
-  for (let n = 1; newId !== id && taken(newId); n += 1) {
+  for (let n = 1; newId !== id && nameTaken(newId); n += 1) {
     newId = `${prefix}${leaf}-${n}`;
   }
   writeFile(`${newId}.md`, content);
@@ -515,43 +724,72 @@ function saveNote(args: Args): Note {
     followPins(moves);
     relink(moves);
   }
-  return note(newId);
+  return page(newId);
 }
 
-// Mirrors create_note with the default "Untitled" name template, which leaves
+// Mirrors create_page with the default "Untitled" name template, which leaves
 // the title empty for the editor to show as a placeholder.
-function createNote(args: Args): Note {
-  const folder = optStr(args, "targetFolder");
-  const hidden = folder?.split("/").find((dir) => HIDDEN_DIRS.has(dir));
+function createPage(args: Args): Page {
+  const folder = optStr(args, "parentId");
+  const hidden = folder?.split("/").find(isHiddenDir);
   if (hidden) {
     // Commands reject with a string, as Tauri does for Err(String)
-    throw `The sidebar hides notes in a folder named "${hidden}". Rename the page first.`;
+    throw `The sidebar hides pages in a folder named "${hidden}". Rename the page first.`;
   }
   const base = folder ? `${folder}/Untitled` : "Untitled";
   let id = base;
-  for (let n = 1; `${id}.md` in files; n += 1) id = `${base}-${n}`;
+  for (let n = 1; nameTaken(id); n += 1) id = `${base}-${n}`;
   writeFile(`${id}.md`, "");
-  return note(id);
+  return page(id);
 }
 
-// Mirrors delete_note: a page takes its sub-page folder with it.
-function deleteNote(args: Args): null {
+// Mirrors delete_page: a page takes its sub-page folder, and their pins, with it.
+function deletePage(args: Args): null {
   const id = str(args, "id");
   delete files[`${id}.md`];
   for (const path of Object.keys(files)) {
     if (path.startsWith(`${id}/`)) delete files[path];
   }
+  try {
+    updateSettings((settings) => ({
+      ...settings,
+      pinnedPageIds:
+        settings.pinnedPageIds?.filter((pin) => !isInside(pin, id)) ?? null,
+    }));
+  } catch {
+    // As settings::unpin_deleted's failure: logged, and the delete stands
+  }
   return null;
 }
 
-// Mirrors sub_page_counts: what deleteNote takes along besides the note.
-function subPageCounts(args: Args): { subPages: number; otherFiles: number } {
+// Mirrors duplicate_page: a copy next to the page, named like a save, with
+// " (Copy)" after an H1 title. Sub-pages are not copied.
+function duplicatePage(args: Args): Promise<PageMetadata> | PageMetadata {
+  const id = str(args, "id");
+  if (!(`${id}.md` in files) && !isBarePage(id)) {
+    return Promise.reject("Page not found");
+  }
+  const content = page(id).content;
+  const body = stripFrontmatter(content);
+  const lines = body.split("\n");
+  const at = lines.findIndex((line) => line.trim());
+  if (at >= 0 && /^# \S/.test(lines[at].trim())) {
+    lines[at] = `# ${extractTitle(content)} (Copy)`;
+  }
+  const copy =
+    content.slice(0, content.length - body.length) + lines.join("\n");
+  const created = createPage({ parentId: parentOf(id) || null });
+  return metadata(savePage({ id: created.id, content: copy }).id);
+}
+
+// Mirrors sub_page_counts: what deletePage takes along besides the page.
+function subPageCounts(args: Args): SubPageCounts {
   const id = str(args, "id");
   const counts = { subPages: 0, otherFiles: 0 };
-  if (HIDDEN_DIRS.has(id.split("/").pop() ?? "")) return counts;
+  if (isHiddenDir(leafOf(id))) return counts;
   for (const path of Object.keys(files)) {
     if (!path.startsWith(`${id}/`)) continue;
-    if (isNoteFile(path)) counts.subPages += 1;
+    if (isPageFile(path)) counts.subPages += 1;
     else counts.otherFiles += 1;
   }
   return counts;
@@ -559,10 +797,10 @@ function subPageCounts(args: Args): { subPages: number; otherFiles: number } {
 
 // Case-insensitive substring match over each line, title line included (the
 // Rust phrase matching has its own tests). `preview` is the first matching line.
-function searchNotes(args: Args) {
+function searchPages(args: Args): SearchResult[] {
   const query = str(args, "query").trim().toLowerCase();
   return Object.keys(files)
-    .filter(isNoteFile)
+    .filter(isPageFile)
     .flatMap((path) => {
       const lines = stripFrontmatter(files[path]).split("\n");
       const line = lines.find((l) => l.toLowerCase().includes(query));
@@ -574,6 +812,7 @@ function searchNotes(args: Args) {
 
 // Calls waiting on a held command, run in order on release.
 const held = new Map<string, (() => void)[]>();
+const failing = new Map<string, string>();
 
 const fake: FakeBackend = {
   files,
@@ -592,70 +831,91 @@ const fake: FakeBackend = {
   releaseLatest: (cmd) => {
     held.get(cmd)?.pop()?.();
   },
-  emit,
+  fail: (cmd, message) => {
+    failing.set(cmd, message);
+  },
+  emit: emitEvent,
   // 2026-03-15 12:00 UTC: the same calendar day in every time zone.
-  noteCreated: 1773576000,
+  pageCreated: 1773576000,
   moveLag: 0,
   writeExternally: (path, content) => {
     writeFile(path, content);
-    return emit("file-change", { changed_ids: [path.replace(/\.md$/, "")] });
+    return path === SETTINGS_PATH
+      ? emit("settings-changed", null)
+      : emit("file-change", { changedIds: [path.replace(/\.md$/, "")] });
   },
 };
 
+// Mirrors paths::scan: page files, then bare pages.
+function pageIds(): string[] {
+  const folders = new Set<string>();
+  for (const path of Object.keys(files)) {
+    const dirs = parentDir(path);
+    const hidden = dirs.findIndex(isHiddenDir);
+    const visible = hidden < 0 ? dirs : dirs.slice(0, hidden);
+    visible.forEach((_, i) => folders.add(visible.slice(0, i + 1).join("/")));
+  }
+  return [
+    ...Object.keys(files)
+      .filter(isPageFile)
+      .map((path) => path.slice(0, -3)),
+    ...[...folders].filter(isBarePage),
+  ];
+}
+
+const context = {
+  files,
+  writeFile,
+  createBarePageFile,
+  readSettings,
+  settingsForUpdate,
+  pageIds,
+};
+
 const handlers: Record<string, Handler> = {
-  get_notes_folder: () => (window.aetherFakeNoFolder ? null : NOTES_ROOT),
-  start_file_watcher: () => null,
-  list_notes: () => {
-    const ids = readSettings().pinnedNoteIds;
-    const pinned = new Set<unknown>(Array.isArray(ids) ? ids : []);
-    const folders = new Set<string>();
-    for (const path of Object.keys(files)) {
-      const dirs = parentDir(path);
-      const hidden = dirs.findIndex((d) => HIDDEN_DIRS.has(d));
-      const visible = hidden < 0 ? dirs : dirs.slice(0, hidden);
-      visible.forEach((_, i) => folders.add(visible.slice(0, i + 1).join("/")));
-    }
-    const notes = [
-      ...Object.keys(files)
-        .filter(isNoteFile)
-        .map((path) => path.slice(0, -3)),
-      ...[...folders].filter(isBarePage),
-    ].map(metadata);
-    notes.sort(
-      (a, b) =>
-        Number(pinned.has(b.id)) - Number(pinned.has(a.id)) ||
-        b.modified - a.modified,
-    );
-    return notes;
+  get_workspace: () => workspace,
+  set_workspace: (args) => {
+    workspace = str(args, "path");
   },
-  read_note: (args) => {
+  list_pages: () => pageIds().map(metadata),
+  read_page: (args) => {
     const id = str(args, "id");
     if (!(`${id}.md` in files) && !isBarePage(id)) {
-      return Promise.reject("Note not found");
+      return Promise.reject("Page not found");
     }
-    return note(id);
+    return page(id);
   },
-  get_note_info: (args) => {
+  // Mirrors pages::on_disk: the page's file, or a bare page's folder.
+  page_path: (args) => {
+    const id = str(args, "id");
+    if (`${id}.md` in files) return `${WORKSPACE_ROOT}/${id}.md`;
+    if (isBarePage(id)) return `${WORKSPACE_ROOT}/${id}`;
+    return Promise.reject("Page not found");
+  },
+  get_page_info: (args): Promise<never> | PageInfo => {
     const id = str(args, "id");
     if (!(`${id}.md` in files) && !isBarePage(id)) {
-      return Promise.reject("Note not found");
+      return Promise.reject("Page not found");
     }
-    return { created: fake.noteCreated };
+    return { created: fake.pageCreated };
   },
-  save_note: saveNote,
-  search_notes: searchNotes,
-  create_note: createNote,
-  delete_note: deleteNote,
+  save_page: savePage,
+  search_pages: searchPages,
+  create_page: createPage,
+  delete_page: deletePage,
   sub_page_counts: subPageCounts,
-  move_note: moveNote,
-  get_settings: readSettings,
-  update_settings: (args) => {
-    writeFile(SETTINGS_PATH, JSON.stringify(args.newSettings, null, 2));
-    return null;
-  },
+  move_page: movePage,
+  // With no workspace, Rust's Settings::default().
+  get_settings: () =>
+    workspace === null ? structuredClone(DEFAULT_SETTINGS) : readSettings(),
+  patch_settings: patchSettings,
+  set_page_pinned: setPagePinned,
+  duplicate_page: duplicatePage,
   git_is_available: () => false,
-  // git::GitStatus::default(): the folder is not a repository.
-  git_get_status: () => ({
+  // Mirrors git_is_enabled: the setting, else whether the workspace is a repo (it is not).
+  git_is_enabled: () => readSettings().gitEnabled ?? false,
+  // git::GitStatus::default(): the workspace is not a repository.
+  git_get_status: (): GitStatus => ({
     isRepo: false,
     hasRemote: false,
     hasUpstream: false,
@@ -664,31 +924,41 @@ const handlers: Record<string, Handler> = {
     aheadCount: 0,
     behindCount: 0,
     currentBranch: null,
+  }),
+  // GitContext fetches every 60 s while the workspace has a remote, which
+  // only the merge and vault fakes give it. git::fetch's success, GitResult.
+  git_fetch: (): GitResult => ({
+    message: "Fetched successfully",
     error: null,
   }),
   set_title_bar_theme: () => null,
   // Settings page. Template tags are not expanded.
   get_default_ignored_patterns: () => DEFAULT_IGNORED_DIRS,
-  preview_note_name: (args) => sanitizeFilename(str(args, "template")),
+  rebuild_search_index: () => null,
+  preview_page_name: (args) => sanitizeFilename(str(args, "template")),
   copy_to_clipboard: () => null,
+  // Mirrors open_url_safe's scheme allowlist.
+  open_url_safe: (args) => {
+    const url = str(args, "url");
+    if (/^(https?|mailto):/i.test(url)) return null;
+    const scheme = url.split(":")[0];
+    return Promise.reject(
+      `URL scheme '${scheme}' is not allowed. Only http, https, and mailto are permitted.`,
+    );
+  },
   copy_image_to_assets: copyImageToAssets,
   save_clipboard_image: saveClipboardImage,
   copy_file_to_assets: copyFileToAssets,
   get_asset_size: getAssetSize,
   open_asset: openAsset,
-  // The command palette asks which AI CLIs are installed: none are.
-  ai_check_claude_cli: () => false,
-  ai_check_codex_cli: () => false,
-  ai_check_opencode_cli: () => false,
-  ai_check_ollama_cli: () => false,
   "plugin:dialog|open": () => fake.pickedFile,
   // The user accepts the suggested file name on the Desktop.
   "plugin:dialog|save": (args) =>
     `/Users/me/Desktop/${str(asArgs(args.options), "defaultPath")}`,
-  // Writes outside the notes folder (exports); the call log is the record.
+  // Writes outside the workspace (exports); the call log is the record.
   write_file: () => null,
-  export_note_zip: () => null,
-  export_folder_zip: () => null,
+  export_page_zip: () => null,
+  export_workspace_zip: () => null,
   import_zip: () => 3,
   // Pending until the test calls finishNotionImport; the test emits progress.
   import_notion: () =>
@@ -700,7 +970,8 @@ const handlers: Record<string, Handler> = {
         finish(summary);
       };
     }),
-  // Mirrors read_asset_base64: a file in the notes folder, by its relative path.
+  // read_asset_base64 without its image-only check: any file in the workspace,
+  // by its relative path.
   read_asset_base64: (args) => {
     const path = str(args, "path");
     return path in files
@@ -710,10 +981,29 @@ const handlers: Record<string, Handler> = {
   "plugin:updater|check": () => null,
   // Cmd+W on the last tab; the call log is the record.
   "plugin:window|close": () => null,
-  ...vaultHandlers({ files, writeFile, createBarePageFile }),
-  ...mergeHandlers({ files, writeFile, createBarePageFile }),
+  ...vaultHandlers(context),
+  ...mergeHandlers(context),
   ...integrationsHandlers(),
 };
+
+// The commands that run with no workspace open. The rest reject, as
+// require_workspace does.
+const WORKSPACE_FREE = new Set([
+  "get_workspace",
+  "set_workspace",
+  "get_settings",
+  "git_is_available",
+  "set_title_bar_theme",
+  "get_default_ignored_patterns",
+  "preview_page_name",
+  "copy_to_clipboard",
+  "open_url_safe",
+  "write_file",
+  "ai_check_claude_cli",
+  "ai_check_codex_cli",
+  "ai_check_opencode_cli",
+  "ai_check_ollama_cli",
+]);
 
 mockWindows("main");
 mockConvertFileSrc(window.aetherFakeWindowsUrls ? "windows" : "macos");
@@ -726,6 +1016,15 @@ mockIPC(
       unhandled.push(cmd);
       throw new Error(`[fake-backend] unhandled command: ${cmd}`);
     }
+    if (
+      workspace === null &&
+      !WORKSPACE_FREE.has(cmd) &&
+      !cmd.startsWith("plugin:")
+    ) {
+      return Promise.reject("Open a workspace first.");
+    }
+    const failure = failing.get(cmd);
+    if (failure !== undefined) return Promise.reject(failure);
     const waiting = held.get(cmd);
     if (!waiting) return handler(args);
     return new Promise((done) => {

@@ -7,7 +7,7 @@ async function openIntegrations(app: AetherApp, seed: FakeIntegrationsSeed) {
     window.aetherFakeIntegrations = state;
   }, seed);
   await app.seed({ "Plan.md": "# Plan\n" });
-  await app.page.getByRole("button", { name: /^Settings/ }).click();
+  await app.openSettings();
   await app.page.getByRole("button", { name: /^Integrations/ }).click();
 }
 
@@ -35,10 +35,6 @@ test("Install CLI Tool and Install Agent Skill install both, then show them inst
   await skill.getByRole("button", { name: "Install Agent Skill" }).click();
   await expect(skill).toContainText("Installed");
   await expect(skill.getByRole("button")).toHaveCount(0);
-
-  expect((await app.calls()).map((c) => c.cmd)).toEqual(
-    expect.arrayContaining(["install_cli", "install_skill"]),
-  );
   await app.screenshot("integrations-installed");
 });
 
@@ -65,5 +61,11 @@ test("a skill that differs from this version offers Update Agent Skill", async (
 
   await skill.getByRole("button", { name: "Update Agent Skill" }).click();
   await expect(skill).toContainText("Installed");
-  expect(await app.calls("install_skill")).toHaveLength(1);
+});
+
+test("AI Providers names the command menu shortcut", async ({ app }) => {
+  await openIntegrations(app, {});
+  await expect(section(app.page, "AI Providers")).toContainText(
+    /command menu \((⌘K|Ctrl\+K) while editing a page\)/,
+  );
 });

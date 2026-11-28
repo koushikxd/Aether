@@ -13,20 +13,48 @@ Each covers one feature end to end: behavior, then implementation.
 | [cli.md](cli.md)                     | the `aether` CLI, the agent request mailbox, install, agent skill |
 | [tabs.md](tabs.md)                   | tabs, per-tab history, saved tabs                                 |
 | [export-import.md](export-import.md) | copy, PDF, HTML, zip export, zip import                           |
-| [notion-import.md](notion-import.md) | Notion HTML export to notes                                       |
+| [notion-import.md](notion-import.md) | Notion HTML export to pages                                       |
 
 ## Repository layout
 
 ```
 src-tauri/src/
-  lib.rs            Tauri commands, AppState, settings, note ids, search index, file watcher, setup
-  notes.rs          note core with no Tauri types (list, read, save, create, move, search), shared with the CLI
+  lib.rs            module list, command-line arguments, setup, the generate_handler! list
+  state.rs          AppState (workspace, settings, search index, file watcher, locks) and the
+                    search index updates every command makes after a change
+  window.rs         the main window (show and focus) and preview windows; opening a markdown
+                    file from the OS as its page or in a preview
+  commands/         the Tauri commands, one file per area: pages, settings, workspace, git,
+                    vault, assets, files, transfer, ai, system. They parse, call the core,
+                    update the search index, and emit events
+  paths.rs          the leaf every module builds on, importing nothing from the crate: ids and
+                    paths (`page_file`, `page_id`, `abs_path_from_id`, `id_from_abs_path`),
+                    the reserved folder names (`ASSETS_DIR`, `APP_DIR`, `GIT_DIR`), hidden
+                    folders, exact spelling on disk, modification times, the one walker
+                    (`walk`, `page_files`, `scan`), sub-page folders, bare pages, moves
+  pages.rs          page core with no Tauri types, shared with the CLI, and the one
+                    orchestrator above vault, settings, relink and search: list, read, create,
+                    duplicate, import, save, move, delete, search, set_private. Each op does
+                    its follow-ups (links, private marks, pins)
+  pages/            layout.rs (bare page files, free names, renames with sub-pages), names.rs
+                    (file names, name templates, first free name), text.rs (title, preview
+                    line, new page markdown; a leaf module)
+  settings.rs       `.aether/settings.json`: load, save, update, patch, pins and their split
+                    with the private pins
+  workspace.rs      opening a workspace (startup, folder picker, command line) and the app config
+  watcher.rs        the file watcher: `file-change { changedIds }` and `settings-changed`
+  search.rs         the Tantivy index and `SearchResult`
   bin/aether-cli.rs the `aether` CLI
   install.rs        puts the CLI on PATH and installs the agent skill
-  git.rs            git CLI wrappers (status, commit_all, pull, push, merge helpers)
-  vault.rs          private pages: encryption, exclude block, hooks, commit/pull integration
+  git.rs            git CLI wrappers (one runner; status, commit, pull, push, push_if_ahead,
+                    remotes, merge helpers)
+  git/sync.rs       commit, pull, merge finish and abort, and the whole sync, for the app and
+                    the CLI
+  git/conflict_markers.rs  finds git conflict markers outside fenced code
+  vault.rs          private pages: encryption, the private set, exclude block, hooks, and the
+                    vault steps `git::sync` calls
   merge.rs          conflicts of an unfinished merge, public and private, for the merge editor
-  agent_git.rs      CLI git requests: the mailbox, the handler the app runs for them, and `status`
+  agent_git.rs      CLI git requests: both halves of the mailbox (`ask`, `serve`), `answer`, and `status`
   relink.rs         rewrites relative links and image paths after moves
   export.rs         zip export (page with its sub-pages, workspace) and zip import
   notion_import.rs  Notion HTML export import
@@ -36,69 +64,102 @@ src-tauri/capabilities/default.json         Tauri permissions
 skills/aether/SKILL.md                      the agent skill, embedded in the app
 src/
   App.tsx           providers, global key handlers, view switching, preview window mode
-  context/          NotesContext, GitContext, VaultContext, ThemeContext
-  services/         thin invoke() wrappers, one file per area (notes, git, vault, export, ai, ...)
-  components/       editor/, layout/, notes/, settings/, command-palette/, git/, vault/, ui/, icons/
-  lib/              shortcuts list, note navigation, page tree, asset paths, platform helpers
+  context/          SettingsContext, PagesContext, GitContext, VaultContext, TabsContext, ThemeContext,
+                    useTauriEvent.ts (one listen/cleanup for backend events),
+                    usePersisted.ts (per-workspace localStorage state),
+                    usePageNavigation.ts (recent pages, back and forward)
+  services/         thin invoke() and dialog wrappers, one file per area (pages, settings, git,
+                    vault, export, ai, ...). No toasts, DOM, or rendering.
+  types/page.ts     Page, PageMetadata, Settings, as the commands return them
+  types/events.ts   the backend events and their payloads
+  components/       actions/, editor/, layout/, pages/, settings/, command-palette/, git/, vault/,
+                    ui/, icons/
+  lib/              pageIds.ts (parentOf, leafOf, isInside), errors.ts (errorMessage),
+                    settings.ts (every setting's default and range, resolveSettings,
+                    DEFAULT_OLLAMA_MODEL, APPEARANCE_RESET, hasCustomAppearance),
+                    pageEvents.ts, pageTree.ts (page tree), handle.ts (typed handles),
+                    shortcuts, asset paths, platform helpers
 tests/e2e/          Playwright specs plus the fake backend
 ```
 
+### Module graph
+
+No module cycles. `paths` and `pages::text` import nothing from the crate; `relink` imports only `paths`. `pages` is the one module that combines `vault`, `settings`, `relink`, and `search` for a page operation, as `git::sync` combines `vault`, `settings`, and `merge` for git work. Commands import `state`, never `lib.rs`.
+
 ## Backend
 
-- `lib.rs` registers every command in `tauri::generate_handler![...]` near the end of `run()`. Blocking work (git, walking the folder, zips, encryption) runs in `tauri::async_runtime::spawn_blocking`.
-- `AppState` holds the app config (notes folder path), the per-folder `Settings`, a notes cache, the file watcher, the Tantivy `SearchIndex`, a watcher debounce map, `git_lock`, and the `key_store` (OS keychain, or an in-memory store under `cfg(test)`).
-- Note ids are paths relative to the notes folder, with `/` separators and no `.md`. `id_from_abs_path` and `abs_path_from_id` convert, and the latter rejects path traversal. `EXCLUDED_DIRS` (`.git`, `.aether`, `.obsidian`, `.trash`, `assets`) and the user's ignored folders never hold notes.
+- The commands live in `commands/<area>.rs`, and `lib.rs` registers each one in `tauri::generate_handler![...]` near the end of `run()`. Blocking work (git, walking the workspace, zips, encryption) runs off the async runtime through `commands::blocking`, or `commands::git::with_git` / `with_vault`, which also hold `git_lock`.
+- `AppState` (`state.rs`) holds the open workspace (`workspace`), the settings as last seen on disk, the file watcher, the Tantivy `SearchIndex`, a watcher debounce map, `git_lock`, and the `key_store` (OS keychain, or an in-memory store under `cfg(test)`). `require_workspace()` gives the open workspace, or the error "Open a workspace first.", which every command that needs one returns when none is open. Commands update the search index through `AppState::index_page`, `unindex_pages`, `reindex_moved` and `reindex_all`, which log a failure: the files are the truth and the change already happened. Only `rebuild_search_index`, which the user asks for, reports its failure. Tauri's builder manages `AppState` before any plugin, so every handler finds it.
+- `pages.rs` holds the page rules, and the app's commands and the CLI both call it. `PageError` types its failures (`NotFound` reads "Page not found").
+- Titles: `pages::text::display_title` is the title the app shows, without markdown syntax (`**Bold** plan` reads `Bold plan`), `&nbsp;` or zero-width spaces, and "Untitled" when nothing is left. `pages::list`, `read`, save and `search` return it, so the frontend has no copy of the rule. A bare page's title is its folder name as is. The file name follows the heading as written (`extract_title`). The fake backend's `displayTitle` mirrors it; `src-tauri/src/pages/display_titles.json` holds the cases both the cargo test and `display-titles.spec.ts` run.
+- `page_path(id)` returns a page's absolute path: its file, or a bare page's folder (`pages::on_disk`). The sidebar's Copy file path and the info panel both copy it (`components/pages/copyPagePath.ts`).
+- `create_page(parentId)` and `move_page(id, parentId)` take the parent page's id (`""` or none for the top level). `import_file_to_workspace` copies a markdown file into the workspace as a top-level page, for the preview window's Add to workspace.
+- Page ids are paths relative to the workspace, with `/` separators and no `.md`. `paths::id_from_abs_path` and `paths::abs_path_from_id` convert, and the latter rejects path traversal. App folders (`.git`, `.aether`, `.obsidian`, `.trash`, `assets`) and the user's ignored folders never hold pages. `paths::page_files` is the one walker over page files.
 - A sub-page folder is `Page/` next to `Page.md` (`sub_page_dir`). Renames and deletes move or remove both. After a delete or move, `remove_empty_sub_page_dir` removes the old parent's `Page/` when it is empty and `Page.md` exists.
-- A bare page is a folder with no matching `.md` (`bare_page_dir`). `list_notes` lists it with its folder name as title and the folder's mtime. `read_note` returns `# <name>` without writing. `save_note` writes the file on the first save, and `create_bare_page_file` writes it first in `move_note` and `vault_set_private`. `delete_note` removes the folder.
-- Search: Tantivy index in `{APP_DATA}/search_index`, rebuilt when a folder opens and updated on save, create, delete, and watcher events. Queries are phrase-prefix over the title, then the content. A substring search is the fallback.
-- File watcher (`notify`): debounces 500 ms per path, updates the index, and emits `file-change`. When another program changes `.aether/settings.json`, it reloads the settings in `AppState` and emits `settings-changed`, so the app does not write old pins back.
+- A bare page is a folder with no matching `.md` (`bare_page_dir`). `list_pages` lists it with its folder name as title and the folder's mtime. `read_page` returns `# <name>` without writing. `save_page` writes the file on the first save, and `create_bare_page_file` writes it first in `move_page` and `pages::set_private`. `delete_page` removes the folder.
+- Settings: `settings.rs` reads `.aether/settings.json` on every `get_settings` and never creates `.aether/` to read. Writes go through `settings::update`, which serializes read-modify-write. The frontend writes partial patches (`patch_settings`) and pins (`set_page_pinned`). `move_page`, `delete_page`, and a renaming `save_page` update the pins themselves. Pins of private pages are split out to `.git/aether-pins.json` on save (`settings.rs` asks `vault::private_pages` which pins are private) and merged back on load. `pages::set_private` and `git::sync::commit` re-split them (`settings::resplit_pins`). Keys this version does not know are kept through load, patch, and save (`Settings::other`). A missing field takes its default and keeps every other field; only a mistyped field or broken JSON makes the file unreadable. A write refuses, with a sentence naming the file, when `.aether/settings.json` or `.git/aether-pins.json` exists but does not parse (a typo, or a value from a newer version): `settings::update` and `resplit_pins` read through `load_for_update`, so a write never replaces a file this version cannot read. For `.aether/settings.json` the sentence is "Aether cannot read .aether/settings.json (...). Fix or delete that file, then try again." `settings::load`, for showing and using the settings, falls back to the defaults meanwhile.
+- `list_pages` returns the pages in no order. The frontend sorts them (see Frontend).
+- Search: an in-memory Tantivy index (`Index::create_in_ram`), since it holds private pages' text, rebuilt when a workspace opens (`search::open`) and updated on save, create, delete, and watcher events. Nothing of it is written to disk. Queries are phrase-prefix over the title, then the content. `pages::search` asks the index and falls back to a substring search over the files when the index finds nothing or fails (it also finds parts of words inside a word). The CLI calls it without an index.
+- File watcher (`notify`): debounces 500 ms per path, updates the index, and emits `file-change` with payload `{ changedIds: string[] }` (page ids; nothing else). When another program changes `.aether/settings.json`, it reloads the settings in `AppState` and emits `settings-changed`, so the app does not write old pins back.
+- `open_url_safe`, `open_in_file_manager`, and `open_asset` open through `tauri_plugin_opener`'s free functions (`open_url`, `open_path`). The plugin is not initialized and has no JS permissions; the free functions need neither.
+- AI: `execute_ai_cli` (`commands/ai.rs`) runs the CLI with `tokio::process`, writes the prompt to stdin in its own task while `wait_with_output` drains stdout and stderr, decodes both lossily, and kills the CLI (`kill_on_drop`) after 5 minutes. The Ollama model is `settings.ollamaModel`, resolved to `DEFAULT_OLLAMA_MODEL` in `lib/settings.ts` when unset; Rust has no default. The Edit with AI dialog passes the model to run, and an emptied model field unsets the setting.
 - `git_lock` serializes git work for the app and CLI agent requests (see [git-sync.md](git-sync.md)).
-- Other events: `set-notes-folder` (from `aether open`), `git-state-changed` (after an agent request), and `notion-import-progress`.
+- Other events: `set-workspace` (from `aether open`), `select-page` (open a page the OS or the CLI handed the app), `git-state-changed` (after an agent request), and `notion-import-progress`.
 
 ## Frontend
 
-- Provider order in `App.tsx`: `ThemeProvider` > `TooltipProvider` > `NotesProvider` > `GitProvider` > `VaultProvider` > `TabsProvider`. Preview windows (`?mode=preview&file=...`) render `PreviewApp` without the notes providers.
-- `NotesContext` splits data and actions into two contexts (`useNotesData`, `useNotesActions`, or `useNotes` for both), so action consumers do not re-render on data changes.
-- `GitContext` owns git status, commit, pull, sync, push, and the merge editor. It refreshes status 1000 ms after a `file-change` event and fetches every 60 s when a remote exists.
-- `VaultContext` holds the private pages status (`privateIds`, `privateRoots`), the key dialogs, and `makePrivate` / `makePublic`. It refetches status when the notes list or git status changes.
-- `TabsContext` holds the open tabs and each tab's history, and keeps the active tab and `NotesContext`'s selected note in step. NotesContext tells it about created, moved, and deleted notes through `src/lib/noteEvents.ts`. See [tabs.md](tabs.md).
-- `ThemeContext` holds theme, fonts, page width, text direction, and zoom, persisted through the per-folder settings.
-- The editor (`components/editor/Editor.tsx`) saves 500 ms after the last edit (300 ms in source mode) through `save_note`. On a `file-change` for the open note it reloads the note, unless it has unsaved edits. Then it holds them (`heldRef`) and saves nothing until Refresh, Overwrite, or another note.
-- The command menu is `components/command-palette/CommandPalette.tsx`. The shortcut reference is `src/lib/shortcuts.ts`. Global key handlers are in `App.tsx`, editor ones in `Editor.tsx`.
-- The sidebar tree is `components/notes/FolderTreeView.tsx`. `buildPageTree` in `src/lib/folderTree.ts` nests each page under its parent, newest first at every level. `App.tsx` turns `Up` and `Down` pressed outside the tree into `step-note-list` events, which the tree answers by selecting the next visible row. Drops are handled in `components/layout/Sidebar.tsx`. `components/notes/MovePageDialog.tsx` opens on the `open-move-picker` event (from the row menu, the selection bar, and the command menu) and calls `move_note` for each page.
-- Recent notes, open tabs (`aether:tabs:<folder>`), and collapsed pages (`aether:collapsedFolders`) are in `localStorage`. Tab state never goes in `.aether/settings.json`, which is committed.
+- Provider order in `App.tsx`: `SettingsProvider` > `ThemeProvider` > `TooltipProvider` > `PagesProvider` > `GitProvider` > `VaultProvider` > `TabsProvider`. Preview windows (`?mode=preview&file=...`) render `PreviewApp` without the workspace providers.
+- Contexts hold state and actions and render no components. Backend events go through `useTauriEvent` with types from `src/types/events.ts`.
+- `SettingsContext` is the one settings store. It loads the workspace's settings once per workspace (PagesContext reloads it when a workspace opens and with each page list) and on `settings-changed`, and hands out `settings`, every field resolved by `resolveSettings` in `src/lib/settings.ts`, where each default and range (zoom 0.7 to 1.5 in 0.05 steps, editor width from 480 px, sidebar width, font size, line height, theme colors) is defined once. Writes (`update`, `setPinned`) show at once and are confirmed by the command's reply. A reload that started before a write does not undo it, and a field that did not change keeps its identity, so effects keyed on one field skip unrelated writes.
+- `PagesContext` splits data and actions into two contexts (`usePagesData`, `usePagesActions`, or `usePages` for both), so action consumers do not re-render on data changes. Its `pages` are sorted there, pinned first and then newest first, from the listed pages and `pinnedIds`, so a pin or unpin reorders them without listing again. Pins come from SettingsContext, which reloads with every list. When `ignoredPatterns` changes it lists the pages again, after the write lands. Its own saves are marked for `OWN_WRITE_MS` (1000 ms, longer than the watcher's 500 ms debounce), so the `file-change` they cause does not reload the open page. Actions that change pages wait for the editor's pending save, show their failure as a toast (`errorMessage` from `src/lib/errors.ts`), and resolve to false then.
+- `GitContext` owns git status, commit, sync, and the merge editor's state. A sync is `git_sync`, which returns a `SyncOutcome`; `conflicts` opens the merge editor. `git_finish_merge` finishes the merge and pushes, and returns the same shape. It reads `gitEnabled` from SettingsContext and asks `git_is_enabled` only while the setting is unset. Its actions share one runner (busy flag, error, status refresh). It exposes `conflicts`, `finishMerge`, and `abortMerge`; App renders the merge editor. Each action (`commit`, `initRepo`, `setGitEnabled`, the remote actions) resolves to its failure sentence or null, so callers toast the backend's reason. It refreshes status 1000 ms after a `file-change` event and fetches every 60 s when a remote exists.
+- `VaultContext` holds the private pages status (`privateIds`, `privateRoots`), which key dialog to show (`dialog`) and its actions, and `makePrivate` / `makePublic`. `isPrivate(id)` (under a private mark) and `containsPrivate(id)` are the one place the editor and the row menu ask. A failed status read shows one toast. `VaultDialogs` in `components/vault/KeyDialogs.tsx`, mounted by App, renders the dialogs. It refetches status when the page list or git status changes.
+- `TabsContext` holds the open tabs and each tab's history, and keeps the active tab and `PagesContext`'s selected page in step. PagesContext tells it about created, moved, and deleted pages through `src/lib/pageEvents.ts`. See [tabs.md](tabs.md).
+- `ThemeContext` applies the appearance settings from SettingsContext to the document (theme class, fonts, widths, zoom, title bar color) and offers their setters. It is the one writer of `--sidebar-width`; the resize handle previews a drag through `previewSidebarWidth`. App.css keeps the default theme colors for first paint, and the context sets only the colors the user changed; `DEFAULT_THEME_COLORS` in `lib/settings.ts` repeats them for the color settings, which show both modes at once. Reset appearance writes `APPEARANCE_RESET` (every appearance field null), so a reset leaves `.aether/settings.json` without them; the Reset button shows while any of them resolves to other than its default (`hasCustomAppearance`). A failed appearance write shows its sentence as a toast.
+- The editor (`components/editor/Editor.tsx`) saves 500 ms after the last edit (300 ms in source mode) through `save_page`. On a `file-change` for the open page it reloads the page, unless it has unsaved edits. Then it holds them (`heldRef`) and saves nothing until Refresh, Overwrite, or another page.
+- App renders the Home view (`components/layout/Home.tsx`) when no page is open, and the editor otherwise. The editor's markdown helpers (`editorMarkdown`, `changedTargets`, `withChangedTargets`) are in `components/editor/markdown.ts`; `lib/assetPaths.ts` holds only path logic and imports no components. `components/ui/` holds primitives that import no context or service; the toaster is `components/layout/Toaster.tsx` and the code copy button `components/editor/CodeCopyButton.tsx`.
+- Cmd+click on a web link opens it through `open_url_safe` (services/system `openUrl`), so Rust's http/https/mailto allowlist is the only one.
+- Every command is an `AppAction` (`src/components/actions/actions.ts`): `label`, `icon`, `shortcut` (an id in `src/lib/shortcuts.ts`), `view` (the command menu sub-view it shows in), `opens` (a sub-view it opens), `scope`, `takesKey`, `enabled`, `run`. `useAppActions` (`components/actions/useAppActions.tsx`) lists the main window's actions in command menu order; `editorActions(hasPage)` there are the editor's (find, replace, add link, source mode, the copy and export menu and each of its entries) and the preview window reuses them. `useShortcutKeys` (`components/actions/useShortcutKeys.ts`) is the one key dispatcher for both windows: on a keydown it runs the first action whose shortcut matches, whose scope allows the place, and whose `takesKey` accepts it. The command menu lists every action with a label whose `view` is the open sub-view. A label is all an action needs for a menu row; a shortcut id is all it needs for a key. `src/lib/shortcuts.ts` holds every key combo and description and drives both shortcut lists; widgets with their own keys (the command menu list, the move picker, the find bar, suggestion lists) keep them local.
+- Components reach one another through typed handles (`createHandle` in `src/lib/handle.ts`), not window events or DOM queries:
+  - `pageList` (`components/pages/pageList.ts`, provided by `PageTree`): `step`, `focus`, `blur`, `hasFocus`, `contains`, `expand`
+  - `editorHandle` (`components/editor/editorHandle.ts`, provided by `Editor`): `focus`, `contains`, `inFindBar`, `find(replace)`, `openLink`, `toggleSourceMode`, `openExportMenu`, `runExport(id)`
+  - `settingsTabs` (`components/settings/tabs.ts`, provided by `SettingsPage`): show a settings section by index
+  - `openMovePicker(ids)` in `MovePageDialog`; `confirmDeletePages(ids)` in `DeletePagesDialog`, the one delete confirmation
+- The sidebar tree is `components/pages/PageTree.tsx`. `buildPageTree` in `src/lib/pageTree.ts` nests each page under its parent, newest first at every level. The tree expands to show the selected page. `Up` and `Down` pressed outside the tree call `pageList.step`, which selects the next visible row. `useMovePages` in `components/pages/MovePageDialog.tsx` moves pages for both a drop in the sidebar and the Move to picker: it calls `move_page` for each page `pagesToMove` (in `lib/pageIds.ts`) keeps, then `pageList.expand` on the target, so the moved pages stay visible.
+- Recent pages, open tabs, and collapsed pages are in `localStorage`, per workspace, under `aether:<name>:<workspace>` (`src/context/usePersisted.ts`). Tab state never goes in `.aether/settings.json`, which is committed.
 
 ## Data on disk
 
-| Location                                            | What                                                              | Committed to git          |
-| --------------------------------------------------- | ----------------------------------------------------------------- | ------------------------- |
-| `{APP_DATA}/config.json`                            | notes folder path                                                 | n/a                       |
-| `{APP_DATA}/search_index/`                          | Tantivy index                                                     | n/a                       |
-| `{APP_DATA}/agent/requests/`, `responses/`          | CLI git requests and the app's replies, `<id>.json`               | n/a                       |
-| `{NOTES}/**/*.md`, `{NOTES}/assets/`                | notes and their assets                                            | yes, except private files |
-| `{NOTES}/.aether/settings.json`                     | per-folder settings (pins of private pages removed)               | yes                       |
-| `{NOTES}/.aether/vault/vault.json`                  | vault id and key check                                            | yes                       |
-| `{NOTES}/.aether/vault/files/<id>.enc`              | one encrypted private file each                                   | yes                       |
-| `{NOTES}/.aether/vault/roots/<id>.enc`              | one encrypted private mark each                                   | yes                       |
-| `{NOTES}/.aether/vault/.gitattributes`              | `*.enc binary`                                                    | yes                       |
-| `{NOTES}/.git/aether-vault.json`                    | marks and per-file cache for this device                          | no                        |
-| `{NOTES}/.git/aether-pins.json`                     | pins of private pages                                             | no                        |
-| `{NOTES}/.git/info/exclude`                         | block between `# aether-private-begin` and `# aether-private-end` | no                        |
-| `{NOTES}/.git/aether-stash/`                        | private plaintext held aside during a pull                        | no                        |
-| `{NOTES}/.git/hooks/pre-commit`, `pre-merge-commit` | Aether's leak guard                                               | no                        |
+| Location                                                | What                                                              | Committed to git          |
+| ------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------- |
+| `{APP_DATA}/config.json`                                | workspace path                                                    | n/a                       |
+| `{APP_DATA}/agent/requests/`, `responses/`              | CLI git requests and the app's replies, `<id>.json`               | n/a                       |
+| `{WORKSPACE}/**/*.md`, `{WORKSPACE}/assets/`            | pages and their assets                                            | yes, except private files |
+| `{WORKSPACE}/.aether/settings.json`                     | per-workspace settings (pins of private pages removed)            | yes                       |
+| `{WORKSPACE}/.aether/vault/vault.json`                  | vault id and key check                                            | yes                       |
+| `{WORKSPACE}/.aether/vault/files/<id>.enc`              | one encrypted private file each                                   | yes                       |
+| `{WORKSPACE}/.aether/vault/roots/<id>.enc`              | one encrypted private mark each                                   | yes                       |
+| `{WORKSPACE}/.aether/vault/.gitattributes`              | `*.enc binary`                                                    | yes                       |
+| `{WORKSPACE}/.git/aether-vault.json`                    | marks and per-file cache for this device                          | no                        |
+| `{WORKSPACE}/.git/aether-pins.json`                     | pins of private pages                                             | no                        |
+| `{WORKSPACE}/.git/info/exclude`                         | block between `# aether-private-begin` and `# aether-private-end` | no                        |
+| `{WORKSPACE}/.git/aether-stash/`                        | private plaintext held aside during a pull                        | no                        |
+| `{WORKSPACE}/.git/hooks/pre-commit`, `pre-merge-commit` | Aether's leak guard                                               | no                        |
 
 ## Main flows
 
-### Open a folder
+### Open a workspace
 
-`set_notes_folder` (or app startup) loads `.aether/settings.json`, runs `vault::decrypt` (which calls `sync_plaintext` when this device has the key), rebuilds the search index, and allows the folder in the asset protocol scope. The frontend then lists notes and starts the watcher.
+`workspace::open` runs for `set_workspace`, for a folder on the command line, and at startup (`workspace::restore`). It loads `.aether/settings.json`, runs `vault::decrypt` (which calls `sync_plaintext` when this device has the key), allows the workspace in the asset protocol scope, builds the search index in memory, and starts the file watcher. The frontend then lists pages and reads the settings.
 
 ### Save and rename
 
-`save_note` derives the file name from the first heading. When the name changes, it writes in place first, then renames the file and its sub-page folder, then `relink::relink_notes` rewrites links across the folder and `vault::follow_moves` updates private marks. `vault::page_saved` refreshes the exclude block when a private page starts using a new asset. Moves (`move_note`) use the same relink path. Deletes call `vault::prune_marks`.
+`pages::save` derives the file name from the first heading. When the name changes, it writes in place first, then renames the file and its sub-page folder, then `relink::relink_pages` rewrites links across the workspace, `vault::follow_moves` updates private marks, and `settings::follow_moves` updates pins. `vault::page_saved` refreshes the exclude block when a private page starts using a new asset. Moves (`pages::move_page`) use the same path. Deletes (`pages::delete`) call `vault::prune_marks` and `settings::unpin_deleted`. The watcher then reports the settings file change as `settings-changed`, and SettingsContext reloads.
+
+A follow-up runs after the files changed. When a private-page follow-up fails (`vault::page_saved`, `follow_moves`, `prune_marks`), save, move and delete return an error such as "The page moved, but its private-page marks could not follow it: ...", since plaintext could otherwise reach git. A pin that fails to follow is only logged.
 
 ## Tests
 
-- `pnpm test:e2e`: Playwright against `pnpm dev` on port 1420. `tests/e2e/app.ts` injects `fake-backend.ts`, which mocks IPC with an in-memory notes folder. `fake-vault.ts` (seeded via `window.aetherFakeVault`) and `fake-merge.ts` (`window.aetherFakeConflicts`) add the vault and conflict commands. An unhandled command fails the test.
-- `pnpm test:rust`: `cargo test`. `tests.rs` covers commands through `test_support::TestNotes`. `src-tauri/tests/cli.rs` runs the built CLI against temp notes folders and writes each transcript to `test-results/cli/`. `vault_tests.rs` runs real git repos and clones in temp dirs with the in-memory key store.
+- `pnpm test:e2e`: Playwright against `pnpm dev` on port 1420. `tests/e2e/app.ts` injects `fake-backend.ts`, which mocks IPC with an in-memory workspace. `fake-vault.ts` (seeded via `window.aetherFakeVault`) and `fake-merge.ts` (`window.aetherFakeConflicts`) add the vault and conflict commands. An unhandled command fails the test. With no workspace (`app.bootWithoutWorkspace()`), the commands that need one reject with "Open a workspace first.", as the backend does. `app.fail(cmd, message)` makes later calls to a command reject with `message`.
+- `pnpm test:rust`: `cargo test`. `tests.rs` covers commands through `test_support::TestWorkspace`. `src-tauri/tests/cli.rs` runs the built CLI against temp workspaces and writes each transcript to `test-results/cli/`. `vault_tests.rs` runs real git repos and clones in temp dirs with the in-memory key store.
 - `pnpm test` runs both. See `tests/README.md` for helpers and artifacts.

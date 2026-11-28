@@ -17,7 +17,7 @@ async function expectSvgMask(illustration: Locator) {
 for (const scheme of ["light", "dark"] as const) {
   test(`welcome screen shows a stack of books (${scheme})`, async ({ app }) => {
     await app.page.emulateMedia({ colorScheme: scheme });
-    await app.bootWithoutFolder();
+    await app.bootWithoutWorkspace();
     await expectSvgMask(app.page.getByRole("img", { name: "Stack of books" }));
     // The welcome screen fades in
     await app.page.evaluate(() =>

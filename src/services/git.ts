@@ -9,11 +9,9 @@ export interface GitStatus {
   aheadCount: number;
   behindCount: number;
   currentBranch: string | null;
-  error: string | null;
 }
 
 export interface GitResult {
-  success: boolean;
   message: string | null;
   error: string | null;
 }
@@ -34,16 +32,27 @@ export async function gitCommit(message: string): Promise<GitResult> {
   return invoke("git_commit", { message });
 }
 
-export async function gitPush(): Promise<GitResult> {
-  return invoke("git_push");
-}
-
 export async function gitFetch(): Promise<GitResult> {
   return invoke("git_fetch");
 }
 
-export async function gitPull(): Promise<GitResult> {
-  return invoke("git_pull");
+/** How a sync, or the finished merge that continues one, ended. */
+export type SyncOutcome =
+  /** `pulled`: changes from the remote landed. `pushed`: local commits went up. */
+  | { kind: "synced"; pulled: boolean; pushed: boolean }
+  /** The pull stopped on conflicts; a merge is in progress. */
+  | { kind: "conflicts" }
+  /** `pulled` true: the pull or merge landed and only the push failed. */
+  | { kind: "failed"; pulled: boolean; error: string };
+
+/** Pulls (private pages included), then pushes if the branch is ahead. */
+export async function gitSync(): Promise<SyncOutcome> {
+  return invoke("git_sync");
+}
+
+/** The workspace's git setting, or when unset, whether it is a git repo. */
+export async function isGitEnabled(): Promise<boolean> {
+  return invoke("git_is_enabled");
 }
 
 export async function addRemote(url: string): Promise<GitResult> {
@@ -68,7 +77,7 @@ export type ConflictChunk =
   | { kind: "conflict"; ours: string; theirs: string };
 
 export interface ConflictFile {
-  /** Path relative to the notes folder, e.g. `Finance/Bank.md`. */
+  /** Path relative to the workspace, e.g. `Finance/Bank.md`. */
   path: string;
   isPrivate: boolean;
   /**
@@ -87,6 +96,11 @@ export type ConflictResolution =
   | { kind: "ours" }
   | { kind: "theirs" };
 
+export interface ResolvedFile {
+  path: string;
+  resolution: ConflictResolution;
+}
+
 /** Conflicting files of an unfinished merge. Empty when no merge is in progress. */
 export async function getConflicts(): Promise<ConflictFile[]> {
   return invoke("git_conflicts");
@@ -100,8 +114,8 @@ export async function resolveConflict(
   return invoke("git_resolve_conflict", { path, resolution });
 }
 
-/** Commits the merge once every file is resolved. */
-export async function finishMerge(): Promise<GitResult> {
+/** Commits the merge once every file is resolved, then pushes if ahead. */
+export async function finishMerge(): Promise<SyncOutcome> {
   return invoke("git_finish_merge");
 }
 

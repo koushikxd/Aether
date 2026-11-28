@@ -1,6 +1,6 @@
 //! The conflicts of an unfinished merge, public and private, for the merge editor.
 
-use crate::git;
+use crate::git::{self, conflict_markers};
 use crate::vault::{self, Key};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -159,10 +159,18 @@ fn find(root: &Path, key: Option<&Key>) -> Result<Vec<Conflict>, String> {
     Ok(found)
 }
 
-/// Whether the merge in progress gave two blobs the same path.
+/// Whether the merge in progress has a conflict left to resolve.
+pub fn has_conflicts(root: &Path, key: Option<&Key>) -> Result<bool, String> {
+    Ok(!find(root, key)?.is_empty())
+}
+
 pub fn has_duplicates(root: &Path, key: &Key) -> Result<bool, String> {
     Ok(!duplicates(root, key, &unmerged_paths(root)?)?.is_empty())
 }
+
+/// The labels `merge_chunks` gives `git merge-file` for the two sides.
+const OURS: &str = "ours";
+const THEIRS: &str = "theirs";
 
 /// Splits `git merge-file` output into shared text and conflicts.
 fn parse_chunks(merged: &str) -> Vec<ConflictChunk> {
@@ -173,11 +181,15 @@ fn parse_chunks(merged: &str) -> Vec<ConflictChunk> {
     }
     let mut chunks = Vec::new();
     let (mut same, mut ours, mut theirs) = (String::new(), String::new(), String::new());
+    let (opening, closing) = (
+        conflict_markers::opening(OURS),
+        conflict_markers::closing(THEIRS),
+    );
     let mut side = Side::Same;
     for line in merged.split_inclusive('\n') {
         let bare = line.trim_end_matches(['\n', '\r']);
         match side {
-            Side::Same if bare == "<<<<<<< ours" => {
+            Side::Same if bare == opening => {
                 if !same.is_empty() {
                     chunks.push(ConflictChunk::Same {
                         text: std::mem::take(&mut same),
@@ -185,8 +197,8 @@ fn parse_chunks(merged: &str) -> Vec<ConflictChunk> {
                 }
                 side = Side::Ours;
             }
-            Side::Ours if bare == "=======" => side = Side::Theirs,
-            Side::Theirs if bare == ">>>>>>> theirs" => {
+            Side::Ours if bare == conflict_markers::SEPARATOR => side = Side::Theirs,
+            Side::Theirs if bare == closing => {
                 chunks.push(ConflictChunk::Conflict {
                     ours: std::mem::take(&mut ours),
                     theirs: std::mem::take(&mut theirs),
@@ -205,14 +217,14 @@ fn parse_chunks(merged: &str) -> Vec<ConflictChunk> {
 }
 
 /// Merges the three texts with `git merge-file`, in temp files inside
-/// `.git` so private text stays in the notes folder.
+/// `.git` so private text stays in the workspace.
 fn merge_chunks(
     root: &Path,
     base: &str,
     ours: &str,
     theirs: &str,
 ) -> Result<Vec<ConflictChunk>, String> {
-    let dir = tempfile::tempdir_in(root.join(".git")).map_err(|e| e.to_string())?;
+    let dir = tempfile::tempdir_in(root.join(crate::paths::GIT_DIR)).map_err(|e| e.to_string())?;
     let mut paths = Vec::new();
     for (name, text) in [("ours", ours), ("base", base), ("theirs", theirs)] {
         let path = dir.path().join(name);
@@ -220,7 +232,7 @@ fn merge_chunks(
         paths.push(path.to_string_lossy().into_owned());
     }
     let mut args = vec!["-c", "merge.conflictStyle=merge", "merge-file", "-p"];
-    args.extend(["-L", "ours", "-L", "base", "-L", "theirs"]);
+    args.extend(["-L", OURS, "-L", "base", "-L", THEIRS]);
     args.extend(paths.iter().map(String::as_str));
     // merge-file exits with the number of conflicts, so only stdout tells.
     let out = git::output(root, &args, b"")?;
@@ -257,7 +269,6 @@ fn to_file(root: &Path, c: Conflict) -> Result<ConflictFile, String> {
     })
 }
 
-/// The conflicting files of the merge in progress; empty when there is none.
 pub fn conflicts(root: &Path, store: &dyn vault::KeyStore) -> Result<Vec<ConflictFile>, String> {
     let key = vault::key_for(root, store)?;
     find(root, key.as_ref())?
@@ -266,8 +277,9 @@ pub fn conflicts(root: &Path, store: &dyn vault::KeyStore) -> Result<Vec<Conflic
         .collect()
 }
 
-fn stage_path(root: &Path, path: &str) -> Result<(), String> {
-    git::run(root, &["--literal-pathspecs", "add", "--", path]).map(drop)
+/// Stages `path` as it is on disk, a removed file as deleted.
+pub fn stage_resolved(root: &Path, path: &str) -> Result<(), String> {
+    git::run(root, &["--literal-pathspecs", "add", "-A", "--", path]).map(drop)
 }
 
 fn remove_path(root: &Path, path: &str) -> Result<(), String> {
@@ -285,8 +297,6 @@ fn remove_path(root: &Path, path: &str) -> Result<(), String> {
     .map(drop)
 }
 
-/// Writes and stages the resolution of the conflict at `path`, encrypting it
-/// when the file is private.
 pub fn resolve(
     root: &Path,
     store: &dyn vault::KeyStore,
@@ -307,16 +317,16 @@ pub fn resolve(
     let key = || key.as_ref().expect("private conflicts need the key");
     match (conflict.source, content) {
         (Source::Public, Some(content)) => {
-            let target = crate::dir_from_id(root, path);
+            let target = crate::paths::abs_path(root, path);
             std::fs::create_dir_all(target.parent().expect("file has a parent"))
                 .map_err(|e| e.to_string())?;
             std::fs::write(target, content).map_err(|e| e.to_string())?;
-            stage_path(root, path)
+            stage_resolved(root, path)
         }
         (Source::Public, None) => remove_path(root, path),
         (Source::Blob(id), Some(content)) => {
             vault::write_private(root, key(), &id, path, &content)?;
-            stage_path(root, &vault::file_blob_path(&id))
+            stage_resolved(root, &vault::file_blob_path(&id))
         }
         (Source::Blob(id), None) => {
             remove_path(root, &vault::file_blob_path(&id))?;
@@ -325,41 +335,9 @@ pub fn resolve(
         (Source::Duplicate { ours, theirs }, content) => {
             if let Some(content) = content {
                 vault::write_private(root, key(), &ours, path, &content)?;
-                stage_path(root, &vault::file_blob_path(&ours))?;
+                stage_resolved(root, &vault::file_blob_path(&ours))?;
             }
             remove_path(root, &vault::file_blob_path(&theirs))
         }
     }
-}
-
-/// Commits the merge once nothing is left to resolve, then decrypts it.
-pub fn finish(
-    root: &Path,
-    ignored: &[String],
-    store: &dyn vault::KeyStore,
-) -> Result<git::GitResult, String> {
-    let key = vault::key_for(root, store)?;
-    if !find(root, key.as_ref())?.is_empty() {
-        return Ok(git::GitResult {
-            success: false,
-            message: None,
-            error: Some("Resolve every conflict first".to_string()),
-        });
-    }
-    let result = vault::commit_merge(root, ignored, key.as_ref())?;
-    if let Some(key) = key {
-        vault::sync_plaintext(root, ignored, &key)?;
-    }
-    Ok(result)
-}
-
-/// `git merge --abort`, then the private plaintext from before the pull.
-pub fn abort(
-    root: &Path,
-    ignored: &[String],
-    store: &dyn vault::KeyStore,
-) -> Result<git::GitResult, String> {
-    let result = git::abort_merge(root);
-    vault::decrypt(root, ignored, store)?;
-    Ok(result)
 }

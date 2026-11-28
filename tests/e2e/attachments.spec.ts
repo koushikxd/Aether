@@ -1,12 +1,12 @@
 import { expect, test, type AetherApp } from "./app";
 
-const NOTE = "a/b/Note";
+const PAGE = "a/b/Note";
 const PHOTO = "https://example.test/photo.svg";
 
-async function openNote(app: AetherApp, markdown: string) {
+async function openPage(app: AetherApp, markdown: string) {
   await app.page.emulateMedia({ colorScheme: "light" });
-  await app.seed({ [`${NOTE}.md`]: markdown });
-  await app.open(NOTE);
+  await app.seed({ [`${PAGE}.md`]: markdown });
+  await app.open(PAGE);
   await expect(app.editor.locator("h1")).toHaveText("Note");
 }
 
@@ -19,7 +19,7 @@ test("dragging an image's resize handle saves its width as an img tag", async ({
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#4a90d9"/></svg>',
     }),
   );
-  await openNote(app, `# Note\n\n![a photo](${PHOTO})\n\nEnd`);
+  await openPage(app, `# Note\n\n![a photo](${PHOTO})\n\nEnd`);
   const img = app.editor.locator('img[alt="a photo"]');
   await expect(img).toHaveJSProperty("naturalWidth", 200);
   await expect(img).toHaveCSS("width", "200px");
@@ -38,56 +38,50 @@ test("dragging an image's resize handle saves its width as an img tag", async ({
 
   await expect(img).toHaveCSS("width", "300px");
   const expected = `# Note\n\n<img src="${PHOTO}" alt="a photo" width="300">\n\nEnd`;
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(expected);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
   await app.screenshot("resized-image");
 
   await app.reload();
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(img).toHaveCSS("width", "300px");
   await expect(img).toHaveCSS("height", "150px");
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(expected);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
 });
 
 test("a file from the slash menu becomes a card that shows its size and opens the file", async ({
   app,
 }) => {
-  await openNote(app, "# Note\n\nBody\n\nEnd");
+  await openPage(app, "# Note\n\nBody\n\nEnd");
   await app.pickFile("/Users/me/Documents/Q3 report.pdf");
-  await app.editor.getByText("Body", { exact: true }).click();
-  await expect
-    .poll(async () => (await app.editorSelection()).block)
-    .toBe("Body");
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.press("Enter");
-  await app.page.keyboard.type("/file");
-  await app.page.keyboard.press("Enter");
+  await app.slash("Body", "file");
 
   const card = app.editor.locator("[data-file-card]");
-  const size = `${(await app.files())["assets/Q3 report.pdf"]?.length} B`;
+  // The fake copies the text "copied from <source path>": 45 bytes
+  const size = "45 B";
   await expect(card).toContainText("Q3 report.pdf");
   await expect(card).toContainText(size);
   const expected =
     "# Note\n\nBody\n\n[Q3 report.pdf](../../assets/Q3%20report.pdf)\n\nEnd";
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(expected);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
   await app.screenshot("file-card");
 
   await app.reload();
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(card).toContainText("Q3 report.pdf");
   await expect(card).toContainText(size);
   await card.getByRole("button", { name: /Q3 report\.pdf/ }).click();
   await expect
     .poll(async () => (await app.calls("open_asset"))[0]?.args)
-    .toEqual({ path: "/fake/notes/assets/Q3 report.pdf" });
+    .toEqual({ path: "/fake/workspace/assets/Q3 report.pdf" });
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(expected);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
 });
 
-test("files dropped from the OS become images and file cards; dropped notes are left to the backend", async ({
+test("files dropped from the OS become images and file cards; dropped pages are left to the backend", async ({
   app,
 }) => {
-  await openNote(app, "# Note\n\nBody\n\nEnd");
+  await openPage(app, "# Note\n\nBody\n\nEnd");
   const box = await app.editor.getByText("Body").boundingBox();
   if (!box) throw new Error("paragraph not rendered");
 
@@ -104,15 +98,14 @@ test("files dropped from the OS become images and file cards; dropped notes are 
     "manual.pdf",
   );
   await expect
-    .poll(() => app.savedMarkdown(NOTE))
+    .poll(() => app.savedMarkdown(PAGE))
     .toBe(
       "# Note\n\nBody\n\n![](../../assets/diagram.png)\n\n[manual.pdf](../../assets/manual.pdf)\n\nEnd",
     );
-  expect(
-    (await app.calls("copy_image_to_assets")).map((c) => c.args.sourcePath),
-  ).toEqual(["/Users/me/Desktop/diagram.png"]);
-  expect(
-    (await app.calls("copy_file_to_assets")).map((c) => c.args.sourcePath),
-  ).toEqual(["/Users/me/Desktop/manual.pdf"]);
+  expect(await app.fileList()).toEqual([
+    "a/b/Note.md",
+    "assets/diagram.png",
+    "assets/manual.pdf",
+  ]);
   await app.screenshot("dropped-files");
 });
