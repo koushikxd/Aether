@@ -1,17 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNotesActions } from "../../context/NotesContext";
-import { outermostIds, useDeleteNotesWarning } from "../../lib/folderTree";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  Button,
-} from "../ui";
+import { useEffect, useState } from "react";
+import { confirmDeletePages } from "../pages/DeletePagesDialog";
+import { openMovePicker } from "../pages/MovePageDialog";
+import { Button } from "../ui";
 
 function isEditable(target: EventTarget | null): boolean {
   return (
@@ -29,12 +19,7 @@ interface SelectionBarProps {
 
 /** Shown in selection mode: the count, bulk move and delete, and Done. */
 export function SelectionBar({ ids, onExit }: SelectionBarProps) {
-  const { deleteNote } = useNotesActions();
   const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  // A page takes its sub-pages along, so selected sub-pages are skipped
-  const targets = useMemo(() => outermostIds(ids), [ids]);
-  const warning = useDeleteNotesWarning(confirming ? targets : null);
 
   // Capture phase, so this runs before the dialog's own Esc closes it
   useEffect(() => {
@@ -48,15 +33,14 @@ export function SelectionBar({ ids, onExit }: SelectionBarProps) {
 
   const handleMove = () => {
     onExit();
-    window.dispatchEvent(
-      new CustomEvent("open-move-picker", { detail: { ids: targets } }),
-    );
+    openMovePicker([...ids]);
   };
 
   const handleDelete = async () => {
-    setDeleting(true);
-    for (const id of targets) await deleteNote(id);
-    onExit();
+    setConfirming(true);
+    const deleted = await confirmDeletePages([...ids]);
+    setConfirming(false);
+    if (deleted) onExit();
   };
 
   return (
@@ -73,34 +57,13 @@ export function SelectionBar({ ids, onExit }: SelectionBarProps) {
         <Button size="xs" variant="outline" onClick={handleMove}>
           Move to...
         </Button>
-        <Button size="xs" variant="outline" onClick={() => setConfirming(true)}>
+        <Button size="xs" variant="outline" onClick={() => void handleDelete()}>
           Delete
         </Button>
         <Button size="xs" onClick={onExit}>
           Done
         </Button>
       </div>
-
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{warning.title}</AlertDialogTitle>
-            <AlertDialogDescription>{warning.text}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleting || !warning.ready}
-              onClick={(e) => {
-                e.preventDefault();
-                void handleDelete();
-              }}
-            >
-              {deleting ? "Deleting…" : "Delete"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }

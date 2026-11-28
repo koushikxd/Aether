@@ -35,6 +35,7 @@ import {
   TurnIntoItems,
   type DomBlock,
 } from "./blocks";
+import { menuSeparatorClass } from "../ui/menu";
 
 interface Hovered extends DomBlock {
   /** Handle position in the container: middle of the first line, block's left edge. */
@@ -293,7 +294,7 @@ export const BlockHandle = memo(function BlockHandle({
                         </DropdownMenu.SubContent>
                       </DropdownMenu.Portal>
                     </DropdownMenu.Sub>
-                    <DropdownMenu.Separator className="h-px bg-border my-1" />
+                    <DropdownMenu.Separator className={menuSeparatorClass} />
                   </>
                 )}
                 <DropdownMenu.Item
@@ -326,7 +327,7 @@ export const BlockHandle = memo(function BlockHandle({
                   <ArrowDownIcon className="w-4 h-4 stroke-[1.6]" />
                   Move down
                 </DropdownMenu.Item>
-                <DropdownMenu.Separator className="h-px bg-border my-1" />
+                <DropdownMenu.Separator className={menuSeparatorClass} />
                 <DropdownMenu.Item
                   className={MENU_ITEM_CLASS}
                   onSelect={run(() => deleteBlock(editor, hovered))}

@@ -17,15 +17,15 @@ export const SlashCommandList = forwardRef<
     ref={ref}
     items={items}
     command={command}
-    itemKey={(item) => item.title}
+    itemKey={(item) => item.label}
     renderItem={(item) => (
       <div className="flex items-center gap-3">
         <div className="shrink-0 text-text-muted [&_svg]:stroke-[1.5]">
-          {item.icon}
+          <item.icon />
         </div>
         <div className="flex flex-col min-w-0">
           <span className="text-sm leading-snug font-medium truncate">
-            {item.title}
+            {item.label}
           </span>
         </div>
       </div>

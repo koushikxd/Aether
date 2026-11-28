@@ -1,15 +1,12 @@
 // Fake CLI and agent skill install commands (Settings, Integrations). Wired into fake-backend.ts.
-type Handler = (args: Record<string, unknown>) => unknown;
+import type { CliStatus, SkillStatus } from "../../src/services/cli";
 
-export type FakeSkillStatus =
-  | "installed"
-  | "update_available"
-  | "not_installed";
+type Handler = (args: Record<string, unknown>) => unknown;
 
 /** What is installed at boot, set as `window.aetherFakeIntegrations`. */
 export interface FakeIntegrationsSeed {
   cli?: boolean;
-  skill?: FakeSkillStatus;
+  skill?: SkillStatus;
 }
 
 declare global {
@@ -26,7 +23,10 @@ export function integrationsHandlers(): Record<string, Handler> {
   let skill = window.aetherFakeIntegrations?.skill ?? "not_installed";
 
   return {
-    get_cli_status: () => ({ installed: cli, path: cli ? CLI_PATH : null }),
+    get_cli_status: (): CliStatus => ({
+      installed: cli,
+      path: cli ? CLI_PATH : null,
+    }),
     install_cli: () => {
       cli = true;
       return CLI_PATH;
@@ -35,7 +35,7 @@ export function integrationsHandlers(): Record<string, Handler> {
       cli = false;
       return null;
     },
-    get_skill_status: () => skill,
+    get_skill_status: (): SkillStatus => skill,
     install_skill: () => {
       skill = "installed";
       return null;

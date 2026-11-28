@@ -1,5 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useVault } from "../../context/VaultContext";
+import { isInside, leafOf } from "../../lib/pageIds";
 import { LockIcon } from "../icons";
 
 interface PrivacyMenuItemProps {
@@ -14,7 +15,7 @@ export function PrivacyMenuItem({
   title,
   className,
 }: PrivacyMenuItemProps) {
-  const { privateIds, privateRoots, makePrivate, makePublic } = useVault();
+  const { privateRoots, isPrivate, makePrivate, makePublic } = useVault();
   const icon = <LockIcon className="w-4 h-4 stroke-[1.6]" />;
 
   if (privateRoots.has(id)) {
@@ -28,8 +29,8 @@ export function PrivacyMenuItem({
       </ContextMenu.Item>
     );
   }
-  if (privateIds.has(id)) {
-    const root = [...privateRoots].find((r) => id.startsWith(`${r}/`));
+  if (isPrivate(id)) {
+    const root = [...privateRoots].find((r) => isInside(id, r));
     return (
       <ContextMenu.Item
         disabled
@@ -40,7 +41,7 @@ export function PrivacyMenuItem({
           Make public
           {root && (
             <span className="text-2xs text-text-muted">
-              {root.split("/").pop()} is private, so this page is too
+              {leafOf(root)} is private, so this page is too
             </span>
           )}
         </span>

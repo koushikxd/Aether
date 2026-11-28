@@ -25,7 +25,7 @@ test("the sidebar toggle sits beside the window dots, open or collapsed", async 
 }) => {
   await app.seed({ "Welcome.md": "# Welcome\n\nHello\n" });
 
-  // No note open: the Home view has no header of its own
+  // No page open: the Home view has no header of its own
   await expectBesideWindowDots(app, /^Hide sidebar/);
   await app.page.getByRole("button", { name: /^Hide sidebar/ }).click();
   await expect(app.sidebar).toBeHidden();
@@ -33,7 +33,7 @@ test("the sidebar toggle sits beside the window dots, open or collapsed", async 
   await app.page.getByRole("button", { name: /^Show sidebar/ }).click();
   await expect(app.sidebar).toBeVisible();
 
-  // A note open: collapsed, the editor header starts after the toggle
+  // A page open: collapsed, the editor header starts after the toggle
   await app.sidebar.getByText("Welcome").click();
   await expect(app.editor).toContainText("Hello");
   await expectBesideWindowDots(app, /^Hide sidebar/);

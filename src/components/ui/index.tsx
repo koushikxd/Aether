@@ -4,24 +4,12 @@ import { cn } from "../../lib/utils";
 import { Tooltip } from "./Tooltip";
 import { ChevronRightIcon } from "../icons";
 
-// Re-export components
-export {
-  Tooltip,
-  TooltipProvider,
-  TooltipRoot,
-  TooltipTrigger,
-  TooltipContent,
-} from "./Tooltip";
+export { Tooltip, TooltipProvider } from "./Tooltip";
 export { Button } from "./Button";
-export { CodeCopyButton } from "./CodeCopyButton";
 export { Input } from "./Input";
 export { Select } from "./Select";
-export { Toaster } from "./Toaster";
 export {
   AlertDialog,
-  AlertDialogPortal,
-  AlertDialogOverlay,
-  AlertDialogTrigger,
   AlertDialogContent,
   AlertDialogHeader,
   AlertDialogFooter,
@@ -31,7 +19,6 @@ export {
   AlertDialogCancel,
 } from "./AlertDialog";
 
-// Toolbar button with active state and tooltip
 interface ToolbarButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   isActive?: boolean;
   children: ReactNode;
@@ -70,7 +57,6 @@ export function ToolbarButton({
   return button;
 }
 
-// Icon button (for sidebar actions, etc.)
 export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   children: ReactNode;
   size?: "xs" | "sm" | "md" | "lg" | "xl";
@@ -79,11 +65,11 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
 }
 
 const iconButtonSizes = {
-  xs: "w-6 h-6", // 24px
-  sm: "w-7 h-7", // 28px
-  md: "w-8 h-8", // 32px
-  lg: "w-9 h-9", // 36px
-  xl: "w-10 h-10", // 40px
+  xs: "w-6 h-6",
+  sm: "w-7 h-7",
+  md: "w-8 h-8",
+  lg: "w-9 h-9",
+  xl: "w-10 h-10",
 };
 
 const iconButtonVariants = {
@@ -128,7 +114,6 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
 );
 IconButton.displayName = "IconButton";
 
-// Command palette item
 interface CommandItemProps {
   label: string;
   subtitle?: ReactNode;
@@ -137,7 +122,7 @@ interface CommandItemProps {
   subView?: boolean;
   icon?: ReactNode;
   iconText?: string;
-  variant?: "note" | "command";
+  variant?: "page" | "command";
   isSelected?: boolean;
   onClick?: () => void;
 }
@@ -168,7 +153,7 @@ export function CommandItem({
           <div
             className={cn(
               "shrink-0 flex items-center justify-center text-text-muted",
-              variant === "note" &&
+              variant === "page" &&
                 "w-9 h-9 rounded-md bg-bg-emphasis flex items-center justify-center",
             )}
           >

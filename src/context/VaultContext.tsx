@@ -10,18 +10,13 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { useGit } from "./GitContext";
-import { useNotesActions, useNotesData } from "./NotesContext";
-import { errorMessage } from "../services/export";
+import { usePagesActions, usePagesData } from "./PagesContext";
+import { errorMessage } from "../lib/errors";
+import { isInside } from "../lib/pageIds";
 import * as vault from "../services/vault";
 import type { VaultStatus } from "../services/vault";
-import {
-  EnterKeyDialog,
-  GenerateKeyDialog,
-  MakePublicDialog,
-  ShowKeyDialog,
-} from "../components/vault/KeyDialogs";
-
-type Dialog =
+/** The key or confirmation dialog to show; `key` null: not generated yet. */
+export type VaultDialog =
   | { kind: "generate"; key: string | null }
   | { kind: "enter" }
   | { kind: "show"; key: string }
@@ -29,10 +24,14 @@ type Dialog =
 
 interface VaultContextValue {
   status: VaultStatus | null;
-  /** Every private note id. */
+  /** Every private page id. */
   privateIds: Set<string>;
-  /** The marked note ids; their sub-pages are private through them. */
+  /** The marked page ids; their sub-pages are private through them. */
   privateRoots: Set<string>;
+  /** Whether page `id` is under a private mark, as a page created there since the last status is. */
+  isPrivate: (id: string) => boolean;
+  /** Whether page `id` or a page inside it is private. */
+  containsPrivate: (id: string) => boolean;
   generateKey: () => Promise<void>;
   enterKey: () => void;
   showKey: () => Promise<void>;
@@ -40,36 +39,51 @@ interface VaultContextValue {
   makePrivate: (ids: string[]) => Promise<boolean>;
   /** Asks for confirmation, then unmarks `id`. */
   makePublic: (id: string, title: string) => void;
+  dialog: VaultDialog | null;
+  /** A key is being generated in the generate dialog. */
+  generating: boolean;
+  /** `keyReady`: a key is now there, so a waiting makePrivate goes on. */
+  closeDialog: (keyReady: boolean) => void;
+  /** Checks and saves an entered key. Returns an error to show in the dialog. */
+  unlock: (key: string) => Promise<string | null>;
+  /** Unmarks the page the make-public dialog asked about. */
+  confirmMakePublic: () => void;
 }
 
 const VaultContext = createContext<VaultContextValue | null>(null);
 
 export function VaultProvider({ children }: { children: ReactNode }) {
-  const { notes, notesFolder } = useNotesData();
-  const { refreshNotes } = useNotesActions();
+  const { pages, workspace } = usePagesData();
+  const { refreshPages } = usePagesActions();
   const { status: gitStatus } = useGit();
   const [status, setStatus] = useState<VaultStatus | null>(null);
-  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [dialog, setDialog] = useState<VaultDialog | null>(null);
   const [generating, setGenerating] = useState(false);
   // Resolves the pending makePrivate once its key dialog closes.
   const keyWaiterRef = useRef<((ready: boolean) => void) | null>(null);
 
-  // Decrypting after a sync writes notes, and a sync can bring vault blobs
-  // without any note, so a notes or git status change can change the status.
+  // Decrypting after a sync writes pages, and a sync can bring vault blobs
+  // without any page, so a pages or git status change can change the status.
   useEffect(() => {
-    if (!notesFolder) return undefined;
+    if (!workspace) return undefined;
     let cancelled = false;
     vault
       .getVaultStatus()
       .then((next) => {
         if (!cancelled) setStatus(next);
       })
-      .catch((error) => console.error("Failed to load vault status:", error));
+      // One toast, however many refetches fail
+      .catch((error: unknown) =>
+        toast.error(
+          errorMessage(error, "Could not read which pages are private"),
+          { id: "vault-status" },
+        ),
+      );
     return () => {
       cancelled = true;
     };
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- notes and gitStatus are intentional refetch triggers: a sync or the backend's decrypt step can change the vault
-  }, [notesFolder, notes, gitStatus]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- pages and gitStatus are intentional refetch triggers: a sync or the backend's decrypt step can change the vault
+  }, [workspace, pages, gitStatus]);
 
   const closeDialog = useCallback((keyReady: boolean) => {
     setDialog(null);
@@ -108,16 +122,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         return errorMessage(error, "That key could not be checked");
       }
       closeDialog(true);
-      await refreshNotes();
+      await refreshPages();
       return null;
     },
-    [closeDialog, refreshNotes],
+    [closeDialog, refreshPages],
   );
 
   const setPrivate = useCallback(
     async (ids: string[], isPrivate: boolean): Promise<boolean> => {
       try {
-        setStatus(await vault.setNotesPrivate(ids, isPrivate));
+        setStatus(await vault.setPagesPrivate(ids, isPrivate));
         return true;
       } catch (error) {
         toast.error(
@@ -157,64 +171,63 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const privateIds = useMemo(() => new Set(status?.privateNoteIds), [status]);
+  const confirmMakePublic = useCallback(() => {
+    if (dialog?.kind !== "make-public") return;
+    closeDialog(false);
+    void setPrivate([dialog.id], false);
+  }, [dialog, closeDialog, setPrivate]);
+
+  const privateIds = useMemo(() => new Set(status?.privatePageIds), [status]);
   const privateRoots = useMemo(() => new Set(status?.privateRoots), [status]);
+  const isPrivate = useCallback(
+    (id: string) => [...privateRoots].some((root) => isInside(id, root)),
+    [privateRoots],
+  );
+  const containsPrivate = useCallback(
+    (id: string) =>
+      isPrivate(id) || [...privateIds].some((page) => isInside(page, id)),
+    [isPrivate, privateIds],
+  );
 
   const value = useMemo<VaultContextValue>(
     () => ({
       status,
       privateIds,
       privateRoots,
+      isPrivate,
+      containsPrivate,
       generateKey,
       enterKey,
       showKey,
       makePrivate,
       makePublic,
+      dialog,
+      generating,
+      closeDialog,
+      unlock,
+      confirmMakePublic,
     }),
     [
       status,
       privateIds,
       privateRoots,
+      isPrivate,
+      containsPrivate,
       generateKey,
       enterKey,
       showKey,
       makePrivate,
       makePublic,
+      dialog,
+      generating,
+      closeDialog,
+      unlock,
+      confirmMakePublic,
     ],
   );
 
   return (
-    <VaultContext.Provider value={value}>
-      {children}
-      {dialog?.kind === "generate" && (
-        <GenerateKeyDialog
-          keyText={dialog.key}
-          generating={generating}
-          onGenerate={generateKey}
-          onCancel={() => closeDialog(false)}
-          onDone={() => closeDialog(true)}
-        />
-      )}
-      {dialog?.kind === "enter" && (
-        <EnterKeyDialog onUnlock={unlock} onCancel={() => closeDialog(false)} />
-      )}
-      {dialog?.kind === "show" && (
-        <ShowKeyDialog
-          keyText={dialog.key}
-          onClose={() => closeDialog(false)}
-        />
-      )}
-      {dialog?.kind === "make-public" && (
-        <MakePublicDialog
-          title={dialog.title}
-          onCancel={() => closeDialog(false)}
-          onConfirm={() => {
-            closeDialog(false);
-            void setPrivate([dialog.id], false);
-          }}
-        />
-      )}
-    </VaultContext.Provider>
+    <VaultContext.Provider value={value}>{children}</VaultContext.Provider>
   );
 }
 
@@ -222,4 +235,9 @@ export function useVault() {
   const context = useContext(VaultContext);
   if (!context) throw new Error("useVault must be used within a VaultProvider");
   return context;
+}
+
+// Returns null outside a VaultProvider (preview mode)
+export function useOptionalVault() {
+  return useContext(VaultContext);
 }

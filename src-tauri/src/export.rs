@@ -1,27 +1,20 @@
-//! Zip export of notes with the assets they use, and import of such zips.
+//! Zip export of pages with the assets they use, and import of such zips.
 
+use crate::paths::{self, Move};
 use crate::relink;
-use crate::vault::PrivateSet;
+use crate::vault::{self, PrivateSet};
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
-use zip::write::SimpleFileOptions;
 use zip::read::ZipFile;
+use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
 type Zip = ZipWriter<File>;
 
 fn message(e: impl std::fmt::Display) -> String {
     e.to_string()
-}
-
-fn relative(root: &Path, path: &Path) -> String {
-    path.strip_prefix(root)
-        .unwrap_or(path)
-        .to_string_lossy()
-        .replace('\\', "/")
 }
 
 fn add_file(zip: &mut Zip, name: &str, mut content: impl Read) -> Result<(), String> {
@@ -32,66 +25,82 @@ fn add_file(zip: &mut Zip, name: &str, mut content: impl Read) -> Result<(), Str
 }
 
 fn add_asset(zip: &mut Zip, root: &Path, path: &str) -> Result<(), String> {
-    add_file(zip, path, File::open(root.join(path)).map_err(message)?)
+    add_file(
+        zip,
+        path,
+        File::open(paths::abs_path(root, path)).map_err(message)?,
+    )
 }
 
-/// The files in `assets/` that `markdown`, the note at `note_path`, links to.
-fn used_assets(root: &Path, markdown: &str, note_path: &str) -> Vec<String> {
-    relink::linked_paths(markdown, note_path)
+fn used_assets(root: &Path, markdown: &str, page_path: &str) -> Vec<String> {
+    relink::linked_paths(markdown, page_path)
         .into_iter()
-        .filter(|path| path.starts_with("assets/") && root.join(path).is_file())
+        .filter(|path| paths::in_assets(path) && paths::abs_path(root, path).is_file())
         .collect()
 }
 
-/// Writes a zip to `dest` with `fill`, removing it again if that fails.
+/// The pages an export leaves out: none when the user opted into private
+/// pages, else the private set.
+fn left_out(
+    root: &Path,
+    ignored_dirs: &[String],
+    include_private: bool,
+) -> Result<PrivateSet, String> {
+    if include_private {
+        Ok(PrivateSet::default())
+    } else {
+        vault::current_private_set(root, ignored_dirs)
+    }
+}
+
 fn write_zip(dest: &Path, fill: impl FnOnce(&mut Zip) -> Result<(), String>) -> Result<(), String> {
     let mut zip = ZipWriter::new(File::create(dest).map_err(message)?);
     let result = fill(&mut zip).and_then(|()| zip.finish().map(drop).map_err(message));
     if result.is_err() {
         let _ = std::fs::remove_file(dest);
     }
-    result
+    result.map_err(|e| format!("Failed to export zip: {e}"))
 }
 
-/// Adds the notes under `folder` (`""` for the whole notes folder) and its
-/// subfolders, at the paths `moves` gives them. With `assets`, each note's
+/// Adds the pages under `folder` (`""` for the whole workspace) and its
+/// subfolders, at the paths `moves` gives them. With `assets`, each page's
 /// relative paths are rewritten for its zipped path and the files in
-/// `assets/` it links to go into `assets`; without, notes go byte for byte.
-/// App and ignored folders, files other than notes, and the files in
+/// `assets/` it links to go into `assets`; without, pages go byte for byte.
+/// App and ignored folders, files other than pages, and the files in
 /// `private` are left out.
-fn add_notes_under(
+fn add_pages_under(
     zip: &mut Zip,
     root: &Path,
     folder: &str,
     ignored_dirs: &[String],
     private: &PrivateSet,
-    moves: &[relink::Move],
+    moves: &[Move],
     mut assets: Option<&mut BTreeSet<String>>,
 ) -> Result<(), String> {
-    let entries = WalkDir::new(root.join(folder))
-        .min_depth(1)
-        .into_iter()
-        .filter_entry(|e| {
-            crate::is_visible_notes_entry(e, ignored_dirs)
-                && !(e.file_type().is_dir() && private.contains_dir(&relative(root, e.path())))
-        });
+    let entries = paths::walk(&paths::abs_path(root, folder), ignored_dirs, |e| {
+        !(e.file_type().is_dir()
+            && paths::rel_path(root, e.path()).is_some_and(|dir| private.contains_dir(&dir)))
+    });
     for entry in entries {
         let entry = entry.map_err(message)?;
-        let path = relative(root, entry.path());
-        let zipped = relink::after_moves(&path, moves);
+        // Names that are not UTF-8 are no pages and could not be linked to.
+        let Some(path) = paths::rel_path(root, entry.path()).filter(|_| entry.depth() > 0) else {
+            continue;
+        };
+        let zipped = paths::after_moves(&path, moves);
         if entry.file_type().is_dir() {
             zip.add_directory(zipped, SimpleFileOptions::default())
                 .map_err(message)?;
             continue;
         }
-        if crate::id_from_abs_path(root, entry.path(), ignored_dirs).is_none()
+        if paths::id_from_abs_path(root, entry.path(), ignored_dirs).is_none()
             || private.contains(&path)
         {
             continue;
         }
         let mut bytes = std::fs::read(entry.path()).map_err(message)?;
         if let Some(assets) = assets.as_deref_mut() {
-            // Notes that are not UTF-8 are not ones Aether edits; they go as they are.
+            // Pages that are not UTF-8 are not ones Aether edits; they go as they are.
             if let Ok(markdown) = std::str::from_utf8(&bytes) {
                 assets.extend(used_assets(root, markdown, &path));
                 bytes = relink::rewrite_links(root, markdown, &path, &zipped, moves).into_bytes();
@@ -102,33 +111,32 @@ fn add_notes_under(
     Ok(())
 }
 
-/// Zips the note `id` as `<name>.md` at the zip root and its sub-pages in
+/// Zips the page `id` as `<name>.md` at the zip root and its sub-pages in
 /// `<name>/`, with the files in `assets/` they link to beside them. Their
-/// relative paths are rewritten for the new location. Ignored folders and
-/// the files in `private` are left out.
-pub fn export_note(
+/// relative paths are rewritten for the new location. Ignored folders are
+/// left out, and so are private pages unless `include_private`.
+pub fn export_page(
     root: &Path,
     id: &str,
     markdown: &str,
     ignored_dirs: &[String],
-    private: &PrivateSet,
+    include_private: bool,
     dest: &Path,
 ) -> Result<(), String> {
-    let note_path = format!("{id}.md");
-    let name = id.rsplit('/').next().unwrap_or(id);
-    let moves = [
-        (note_path.clone(), format!("{name}.md")),
-        (id.to_string(), name.to_string()),
-    ];
+    paths::abs_path_from_id(root, id)?;
+    let private = &left_out(root, ignored_dirs, include_private)?;
+    let page_path = paths::page_file(id);
+    let name = paths::leaf_of(id);
+    let moves = paths::page_moves(id, name, true);
     let mut assets = BTreeSet::new();
     write_zip(dest, |zip| {
-        if !private.contains(&note_path) {
-            assets.extend(used_assets(root, markdown, &note_path));
-            let rewritten = relink::rewrite_links(root, markdown, &note_path, &moves[0].1, &moves);
+        if !private.contains(&page_path) {
+            assets.extend(used_assets(root, markdown, &page_path));
+            let rewritten = relink::rewrite_links(root, markdown, &page_path, &moves[0].1, &moves);
             add_file(zip, &moves[0].1, rewritten.as_bytes())?;
         }
-        if crate::sub_page_dir(root, id, ignored_dirs).is_some() && !private.contains_dir(id) {
-            add_notes_under(
+        if paths::sub_page_dir(root, id, ignored_dirs).is_some() && !private.contains_dir(id) {
+            add_pages_under(
                 zip,
                 root,
                 id,
@@ -144,46 +152,27 @@ pub fn export_note(
     })
 }
 
-/// Zips `folder` (`""` for the whole notes folder): its notes and subfolders,
-/// under the folder's own name, plus `assets/`. The whole notes folder takes
-/// all of `assets/` and is zipped byte for byte. A subfolder takes only the
-/// assets its notes link to, and its notes' relative paths are rewritten for
-/// the shallower location. App and ignored folders, files other than notes,
-/// and the files in `private` are left out.
-pub fn export_folder(
+/// Zips the whole workspace byte for byte: its pages and folders, and all
+/// of `assets/`. App and ignored folders and files other than pages are left
+/// out, and so are private pages unless `include_private`.
+pub fn export_workspace(
     root: &Path,
-    folder: &str,
     ignored_dirs: &[String],
-    private: &PrivateSet,
+    include_private: bool,
     dest: &Path,
 ) -> Result<(), String> {
-    let name = folder.rsplit('/').next().unwrap_or(folder);
-    let moves = [(folder.to_string(), name.to_string())];
-    let mut assets = BTreeSet::new();
+    let private = &left_out(root, ignored_dirs, include_private)?;
     write_zip(dest, |zip| {
-        if folder.is_empty() {
-            add_notes_under(zip, root, folder, ignored_dirs, private, &moves, None)?;
-        } else {
-            add_notes_under(
-                zip,
-                root,
-                folder,
-                ignored_dirs,
-                private,
-                &moves,
-                Some(&mut assets),
-            )?;
-            return assets
-                .iter()
-                .try_for_each(|path| add_asset(zip, root, path));
-        }
-        let assets_dir = root.join("assets");
+        add_pages_under(zip, root, "", ignored_dirs, private, &[], None)?;
+        let assets_dir = root.join(paths::ASSETS_DIR);
         if !assets_dir.is_dir() {
             return Ok(());
         }
-        for entry in WalkDir::new(&assets_dir) {
+        for entry in walkdir::WalkDir::new(&assets_dir) {
             let entry = entry.map_err(message)?;
-            let path = relative(root, entry.path());
+            let Some(path) = paths::rel_path(root, entry.path()) else {
+                continue;
+            };
             if entry.file_type().is_dir() {
                 zip.add_directory(path, SimpleFileOptions::default())
                     .map_err(message)?;
@@ -229,11 +218,9 @@ pub fn import(root: &Path, zip_path: &Path) -> Result<usize, String> {
         let rel = safe_entry_path(&entry, &name).ok_or_else(|| {
             format!("Nothing was imported: the zip holds an unsafe path, \"{name}\"")
         })?;
-        let in_app_dir = rel.components().any(|c| {
-            c.as_os_str()
-                .to_str()
-                .is_some_and(|dir| crate::is_reserved_dir(dir) && !dir.eq_ignore_ascii_case("assets"))
-        });
+        let in_app_dir = rel
+            .components()
+            .any(|c| c.as_os_str().to_str().is_some_and(paths::is_app_dir));
         if in_app_dir {
             continue;
         }

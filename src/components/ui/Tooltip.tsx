@@ -29,7 +29,6 @@ const TooltipContent = React.forwardRef<
 ));
 TooltipContent.displayName = TooltipPrimitive.Content.displayName;
 
-// Simple Tooltip wrapper for common use case
 interface TooltipProps {
   children: React.ReactNode;
   content: React.ReactNode;
@@ -51,4 +50,4 @@ export function Tooltip({
   );
 }
 
-export { TooltipProvider, TooltipRoot, TooltipTrigger, TooltipContent };
+export { TooltipProvider };

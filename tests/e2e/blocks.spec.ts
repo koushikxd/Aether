@@ -1,51 +1,39 @@
 import { expect, test, type AetherApp } from "./app";
 
-const NOTE = "a/b/Note";
+const PAGE = "a/b/Note";
 
-async function openNote(app: AetherApp, markdown: string) {
+async function openPage(app: AetherApp, markdown: string) {
   await app.page.emulateMedia({ colorScheme: "light" });
-  await app.seed({ [`${NOTE}.md`]: markdown });
-  await app.open(NOTE);
+  await app.seed({ [`${PAGE}.md`]: markdown });
+  await app.open(PAGE);
   await expect(app.editor.locator("h1")).toHaveText("Note");
 }
 
-/** Opens a new block under "Body" with the slash menu entry `query`. */
-async function slash(app: AetherApp, query: string) {
-  await app.editor.getByText("Body", { exact: true }).click();
-  await expect
-    .poll(async () => (await app.editorSelection()).block)
-    .toBe("Body");
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.press("Enter");
-  await app.page.keyboard.type(`/${query}`);
-  await app.page.keyboard.press("Enter");
-}
-
-/** Reloads the app on the saved files and opens the note again. */
+/** Reloads the app on the saved files and opens the page again. */
 async function reopen(app: AetherApp) {
   await app.reload();
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(app.editor.locator("h1")).toHaveText("Note");
 }
 
 test("callout from the slash menu holds blocks, changes its icon, and round-trips", async ({
   app,
 }) => {
-  await openNote(app, "# Note\n\nBody\n\nEnd");
-  await slash(app, "callout");
+  await openPage(app, "# Note\n\nBody\n\nEnd");
+  await app.slash("Body", "callout");
   await app.page.keyboard.type("Inside callout");
   await app.page.keyboard.press("Enter");
   await app.page.keyboard.type("- item");
 
   const expected =
     "# Note\n\nBody\n\n> [!note] 💡\n> Inside callout\n>\n> - item\n\nEnd";
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(expected);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
 
   const callout = app.editor.locator("[data-callout]");
   await callout.getByRole("button", { name: "Change icon" }).click();
   await app.page.getByRole("menuitem", { name: "⚠️" }).click();
   const withIcon = expected.replace("💡", "⚠️");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(withIcon);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(withIcon);
   await app.screenshot("callout");
 
   await reopen(app);
@@ -55,14 +43,14 @@ test("callout from the slash menu holds blocks, changes its icon, and round-trip
   await expect(callout.locator("p").first()).toHaveText("Inside callout");
   await expect(callout.locator("li")).toHaveText("item");
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(withIcon);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(withIcon);
 });
 
 test("toggle from the slash menu opens, closes, and round-trips", async ({
   app,
 }) => {
-  await openNote(app, "# Note\n\nBody\n\nEnd");
-  await slash(app, "toggle");
+  await openPage(app, "# Note\n\nBody\n\nEnd");
+  await app.slash("Body", "toggle");
   await app.page.keyboard.type("Title");
 
   const toggle = app.editor.locator('[data-type="details"]');
@@ -75,7 +63,7 @@ test("toggle from the slash menu opens, closes, and round-trips", async ({
 
   const expected =
     "# Note\n\nBody\n\n<details><summary>Title</summary>\n\nHidden body\n\n</details>\n\nEnd";
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(expected);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
   await app.screenshot("toggle-open");
 
   await reopen(app);
@@ -85,7 +73,7 @@ test("toggle from the slash menu opens, closes, and round-trips", async ({
   await toggle.getByRole("button", { name: "Expand details content" }).click();
   await expect(body).toHaveText("Hidden body");
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(expected);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
 });
 
 test("hand-written callouts, quotes, toggles, marks, images and files save unchanged", async ({
@@ -105,7 +93,7 @@ test("hand-written callouts, quotes, toggles, marks, images and files save uncha
     "[inline link](../../assets/report.pdf) in a sentence",
     "End",
   ].join("\n\n");
-  await openNote(app, markdown);
+  await openPage(app, markdown);
 
   const callouts = app.editor.locator("[data-callout]");
   await expect(callouts).toHaveCount(3);
@@ -138,7 +126,7 @@ test("hand-written callouts, quotes, toggles, marks, images and files save uncha
   await app.page.emulateMedia({ media: "screen" });
 
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(markdown);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(markdown);
 });
 
 test("hand-written toggles keep their summary HTML, open attribute and entities", async ({
@@ -151,19 +139,19 @@ test("hand-written toggles keep their summary HTML, open attribute and entities"
     "<details><summary>Fish&nbsp;&amp;&nbsp;chips</summary>\n\nThird body\n\n</details>",
     "End",
   ].join("\n\n");
-  await openNote(app, markdown);
+  await openPage(app, markdown);
   const summaries = app.editor.locator("summary");
   await expect(summaries).toHaveText(["Click me", "Open one", "Fish & chips"]);
   await app.screenshot("hand-written-toggles");
 
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(markdown);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(markdown);
 
   await summaries.first().click();
   await app.page.keyboard.press("End");
   await app.page.keyboard.type("!");
   await expect
-    .poll(() => app.savedMarkdown(NOTE))
+    .poll(() => app.savedMarkdown(PAGE))
     .toBe(markdown.replace("<b>Click</b> me", "Click me!"));
 });
 
@@ -178,7 +166,7 @@ test("hand-written Obsidian callouts keep their titles, and a picked icon goes b
     "> [!note]\n> No title",
     "End",
   ].join("\n\n");
-  await openNote(app, markdown);
+  await openPage(app, markdown);
   const callouts = app.editor.locator("[data-callout]");
   const icon = (n: number) =>
     callouts.nth(n).getByRole("button", { name: "Change icon" });
@@ -190,20 +178,20 @@ test("hand-written Obsidian callouts keep their titles, and a picked icon goes b
   await app.screenshot("hand-written-callouts");
 
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(markdown);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(markdown);
 
   await icon(0).click();
   await app.page.getByRole("menuitem", { name: "⚠️" }).click();
   await expect(callouts.nth(0)).toContainText("Read before deploying");
   await expect
-    .poll(() => app.savedMarkdown(NOTE))
+    .poll(() => app.savedMarkdown(PAGE))
     .toBe(markdown.replace("[!warning] Read", "[!warning] ⚠️ Read"));
 });
 
 test("a callout keeps lazy continuation lines in its paragraph, as a quote does", async ({
   app,
 }) => {
-  await openNote(
+  await openPage(
     app,
     "# Note\n\n> Quote\nlazy quote\n\n> [!note] 💡\n> Callout\nlazy callout\n\nEnd",
   );
@@ -216,14 +204,14 @@ test("a callout keeps lazy continuation lines in its paragraph, as a quote does"
 
   await app.resave("End");
   await expect
-    .poll(() => app.savedMarkdown(NOTE))
+    .poll(() => app.savedMarkdown(PAGE))
     .toBe(
       "# Note\n\n> Quote\n> lazy quote\n\n> [!note] 💡\n> Callout\n> lazy callout\n\nEnd",
     );
 });
 
-test("raw HTML in a note cannot make a file card", async ({ app }) => {
-  await openNote(
+test("raw HTML in a page cannot make a file card", async ({ app }) => {
+  await openPage(
     app,
     '# Note\n\n<div data-file-card data-href="asset://localhost/%2FApplications%2FCalculator.app" data-name="Calculator"></div>\n\n[report.pdf](../../assets/report.pdf)\n\nEnd',
   );
@@ -237,11 +225,11 @@ test("a code block holding a fence keeps its longer fence on save", async ({
   app,
 }) => {
   const markdown = "# Note\n\n````md\n```js\nconst a = 1;\n```\n````\n\nEnd";
-  await openNote(app, markdown);
+  await openPage(app, markdown);
   await expect(app.editor.locator("pre")).toHaveCount(1);
 
   await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(markdown);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toBe(markdown);
 
   await reopen(app);
   await expect(app.editor.locator("pre")).toHaveCount(1);

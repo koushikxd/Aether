@@ -1,5 +1,6 @@
-// Block-level editing shared by the selection toolbar and the block handle:
-// the "Turn into" types and the duplicate, move, delete and insert actions.
+// Block-level editing shared by the selection toolbar, the block handle, and
+// the slash menu: the block types and the duplicate, move, delete and insert
+// actions.
 // A block is a top-level node, or a list item when it sits in a list.
 import type { ComponentType } from "react";
 import {
@@ -24,6 +25,7 @@ import {
   Heading1Icon,
   Heading2Icon,
   Heading3Icon,
+  Heading4Icon,
   ListIcon,
   ListOrderedIcon,
   PilcrowIcon,
@@ -31,13 +33,39 @@ import {
   ToggleIcon,
 } from "../icons";
 import { wrapInToggle } from "./Toggle";
+import { menuItemClass } from "../ui/menu";
 
 export interface BlockType {
   label: string;
   icon: ComponentType<{ className?: string }>;
+  /** What the slash menu also matches, besides the label. */
+  description: string;
+  aliases: string[];
   isActive: (state: EditorState) => boolean;
-  /** Runs after the selected blocks were turned into plain paragraphs. */
+  /**
+   * Makes the blocks at the selection this type. Turn into first clears them
+   * to paragraphs; the slash menu runs it on the block the `/` was typed in,
+   * so it stays inside its list, quote, or callout.
+   */
   apply: (chain: ChainedCommands) => ChainedCommands;
+  /** In the slash menu but not in Turn into. */
+  slashOnly?: true;
+}
+
+function heading(
+  level: 1 | 2 | 3 | 4,
+  icon: BlockType["icon"],
+  description: string,
+  aliases: string[] = [],
+): BlockType {
+  return {
+    label: `Heading ${level}`,
+    icon,
+    description,
+    aliases: [`h${level}`, "heading", ...aliases],
+    isActive: (state) => isActive(state, "heading", { level }),
+    apply: (chain) => chain.toggleHeading({ level }),
+  };
 }
 
 // Menu order. Wrappers come after the textblocks they hold, so the last
@@ -46,61 +74,80 @@ export const BLOCK_TYPES: BlockType[] = [
   {
     label: "Text",
     icon: PilcrowIcon,
+    description: "Plain body text",
+    aliases: ["paragraph", "body", "plain", "normal"],
     isActive: (state) => isActive(state, "paragraph"),
-    apply: (chain) => chain,
+    apply: (chain) => chain.setParagraph(),
   },
-  ...([1, 2, 3] as const).map((level) => ({
-    label: `Heading ${level}`,
-    icon: [Heading1Icon, Heading2Icon, Heading3Icon][level - 1],
-    isActive: (state: EditorState) => isActive(state, "heading", { level }),
-    apply: (chain: ChainedCommands) => chain.setHeading({ level }),
-  })),
+  heading(1, Heading1Icon, "Large section heading", ["title"]),
+  heading(2, Heading2Icon, "Medium section heading", ["subtitle"]),
+  heading(3, Heading3Icon, "Small section heading"),
+  {
+    ...heading(4, Heading4Icon, "Smallest section heading"),
+    slashOnly: true,
+  },
   {
     label: "Bullet list",
     icon: ListIcon,
+    description: "Unordered list",
+    aliases: ["ul", "unordered", "list"],
     isActive: (state) => isActive(state, "bulletList"),
     apply: (chain) => chain.toggleBulletList(),
   },
   {
     label: "Numbered list",
     icon: ListOrderedIcon,
+    description: "Ordered list",
+    aliases: ["ol", "ordered", "list", "numbered"],
     isActive: (state) => isActive(state, "orderedList"),
     apply: (chain) => chain.toggleOrderedList(),
   },
   {
     label: "To-do list",
     icon: CheckSquareIcon,
+    description: "List with checkboxes",
+    aliases: ["task", "todo", "checklist", "checkbox"],
     isActive: (state) => isActive(state, "taskList"),
     apply: (chain) => chain.toggleTaskList(),
   },
   {
     label: "Quote",
     icon: QuoteIcon,
+    description: "Block quotation",
+    aliases: ["blockquote"],
     isActive: (state) => isActive(state, "blockquote"),
-    apply: (chain) => chain.setBlockquote(),
+    apply: (chain) => chain.toggleBlockquote(),
   },
   {
     label: "Code",
     icon: CodeIcon,
+    description: "Fenced code block",
+    aliases: ["fenced", "pre"],
     isActive: (state) => isActive(state, "codeBlock"),
-    apply: (chain) => chain.setCodeBlock(),
+    apply: (chain) => chain.toggleCodeBlock(),
   },
   {
     label: "Callout",
     icon: CalloutIcon,
+    description: "Highlighted box with an icon",
+    aliases: ["info", "tip", "warning"],
     isActive: (state) => isActive(state, "callout"),
     apply: (chain) => chain.wrapIn("callout"),
   },
   {
     label: "Toggle",
     icon: ToggleIcon,
+    description: "Collapsible section",
+    aliases: ["details", "collapse", "fold"],
     isActive: (state) => isActive(state, "details"),
     apply: (chain) => chain.command(wrapInToggle),
   },
 ];
 
+const TURN_INTO_TYPES = BLOCK_TYPES.filter((type) => !type.slashOnly);
+
 export function currentBlockType(state: EditorState): BlockType | undefined {
-  return BLOCK_TYPES.filter((type) => type.isActive(state)).pop();
+  return TURN_INTO_TYPES.filter((type) => type.isActive(state)).pop();
 }
 
 /** Turns the selection, or `block` when given, into `type`. */
@@ -123,8 +170,7 @@ export function turnInto(editor: Editor, type: BlockType, block?: Block) {
   chain.run();
 }
 
-export const MENU_ITEM_CLASS =
-  "px-3 py-1.5 text-sm text-text cursor-pointer outline-none hover:bg-bg-muted focus:bg-bg-muted data-disabled:opacity-40 data-disabled:pointer-events-none flex items-center gap-2";
+export const MENU_ITEM_CLASS = `${menuItemClass} data-disabled:opacity-40 data-disabled:pointer-events-none`;
 
 /** Radio items for every block type; picking the current one does nothing. */
 export function TurnIntoItems({
@@ -138,11 +184,11 @@ export function TurnIntoItems({
     <DropdownMenu.RadioGroup
       value={current ?? ""}
       onValueChange={(label) => {
-        const type = BLOCK_TYPES.find((t) => t.label === label);
+        const type = TURN_INTO_TYPES.find((t) => t.label === label);
         if (type) onSelect(type);
       }}
     >
-      {BLOCK_TYPES.map(({ label, icon: Icon }) => (
+      {TURN_INTO_TYPES.map(({ label, icon: Icon }) => (
         <DropdownMenu.RadioItem
           key={label}
           value={label}
@@ -159,7 +205,7 @@ export function TurnIntoItems({
   );
 }
 
-export interface Block {
+interface Block {
   /** Position right before the node. */
   pos: number;
   node: PMNode;
@@ -195,7 +241,7 @@ export function stateWithBlockSelected(
 }
 
 /** The block that holds a position: the innermost list item, else the top-level node. */
-export function blockAt($pos: ResolvedPos): Block | null {
+function blockAt($pos: ResolvedPos): Block | null {
   if ($pos.depth === 0) {
     const node = $pos.nodeAfter;
     return node && !isFixed(node) ? { pos: $pos.pos, node } : null;

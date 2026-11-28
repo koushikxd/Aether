@@ -1,7 +1,6 @@
-import { expect, test, type AetherApp } from "./app";
-import type { FakeVaultSeed } from "./fake-vault";
+import { expect, test, VAULT_KEY, type AetherApp } from "./app";
 
-const NOTE = "Work/Projects/Plan";
+const PAGE = "Work/Projects/Plan";
 // An 8x8 red PNG, stored the way the fake keeps files: one char per byte.
 const PNG = atob(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGN4YGeHFTEMLQkAJ0ZXAYV2vaYAAAAASUVORK5CYII=",
@@ -45,12 +44,12 @@ const answer = 42;
 
 async function openPlan(app: AetherApp, dot = { name: "dot.png", data: PNG }) {
   await app.seed({
-    [`${NOTE}.md`]: PLAN.replace("dot.png", dot.name),
+    [`${PAGE}.md`]: PLAN.replace("dot.png", dot.name),
     "assets/chart.svg": SVG,
     [`assets/${dot.name}`]: dot.data,
     "assets/spec.pdf": "%PDF-1.7",
   });
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(app.editor).toContainText("Inside the toggle");
 }
 
@@ -69,20 +68,22 @@ function imgSrcs(html: string): string[] {
 }
 
 async function exportMenu(app: AetherApp, item: string) {
-  await app.page.getByRole("button", { name: "Export", exact: true }).click();
+  await app.page
+    .getByRole("button", { name: "Copy and export", exact: true })
+    .click();
   await app.page.getByRole("menuitem", { name: item, exact: true }).click();
 }
 
-test("note menu exports a markdown zip of the note through the backend", async ({
+test("page menu exports a markdown zip of the page through the backend", async ({
   app,
 }) => {
   await openPlan(app);
 
-  await exportMenu(app, "Export Zip");
+  await exportMenu(app, "Export zip");
 
-  await expect.poll(() => app.calls("export_note_zip")).toHaveLength(1);
-  const [{ args }] = await app.calls("export_note_zip");
-  expect(args.id).toBe(NOTE);
+  await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);
+  const [{ args }] = await app.calls("export_page_zip");
+  expect(args.id).toBe(PAGE);
   expect(args.dest).toBe("/Users/me/Desktop/Plan.zip");
   expect(args.includePrivate).toBe(false);
   expect(args.markdown).toContain("![Chart](../../assets/chart.svg)");
@@ -91,7 +92,7 @@ test("note menu exports a markdown zip of the note through the backend", async (
 
   await exportMenu(app, "Copy Markdown");
   await expect
-    .poll(async () => (await app.calls("copy_to_clipboard")).pop()?.args.text)
+    .poll(async () => String(await app.clipboard()))
     .toContain('<img src="../../assets/dot.png" width="40">');
 });
 
@@ -141,11 +142,11 @@ test("HTML export keeps going when an image is missing, and says how many", asyn
   app,
 }) => {
   await app.seed({
-    [`${NOTE}.md`]:
+    [`${PAGE}.md`]:
       "# Plan\n\n![Chart](../../assets/chart.svg)\n\n![Gone](../../assets/gone.png)\n",
     "assets/chart.svg": SVG,
   });
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(app.editor.locator("img")).toHaveCount(2);
 
   await exportMenu(app, "Export HTML");
@@ -167,11 +168,11 @@ test("HTML export counts a web image as not embedded", async ({ app }) => {
     route.fulfill({ body: SVG, contentType: "image/svg+xml" }),
   );
   await app.seed({
-    [`${NOTE}.md`]:
+    [`${PAGE}.md`]:
       "# Plan\n\n![Chart](../../assets/chart.svg)\n\n![Web](https://example.com/web.svg)\n",
     "assets/chart.svg": SVG,
   });
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(app.editor.locator("img")).toHaveCount(2);
 
   await exportMenu(app, "Export HTML");
@@ -192,15 +193,14 @@ test("Copy HTML embeds images as data URLs", async ({ app }) => {
 
   await exportMenu(app, "Copy HTML");
 
-  await expect.poll(() => app.calls("copy_to_clipboard")).toHaveLength(1);
-  const [{ args }] = await app.calls("copy_to_clipboard");
-  if (typeof args.text !== "string") throw new Error("copied no text");
-  expect(imgSrcs(args.text)).toEqual([
+  await expect.poll(() => app.clipboard()).toBeDefined();
+  const html = String(await app.clipboard());
+  expect(imgSrcs(html)).toEqual([
     `data:image/svg+xml;base64,${btoa(SVG)}`,
     `data:image/png;base64,${btoa(PNG)}`,
   ]);
-  expect(args.text).not.toMatch(/asset:\/\/|asset\.localhost/);
-  expect(args.text).toContain("Inside the toggle");
+  expect(html).not.toMatch(/asset:\/\/|asset\.localhost/);
+  expect(html).toContain("Inside the toggle");
 });
 
 test("print shows relative images and the new blocks", async ({ app }) => {
@@ -216,7 +216,7 @@ test("print shows relative images and the new blocks", async ({ app }) => {
     const { pathname } = new URL(route.request().url());
     const path = decodeURIComponent(pathname.slice(1));
     await route.fulfill({
-      body: await app.file(path.replace("/fake/notes/", "")),
+      body: await app.file(path.replace("/fake/workspace/", "")),
       contentType: "image/svg+xml",
     });
   });
@@ -257,14 +257,11 @@ test("print shows relative images and the new blocks", async ({ app }) => {
 test("page Export Zip asks about private pages only when the page or a sub-page is private", async ({
   app,
 }) => {
-  const vault: FakeVaultSeed = {
-    key: "aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY3",
+  await app.seedVault({
+    key: VAULT_KEY,
     unlocked: true,
     privateRoots: ["Plan/Bank"],
-  };
-  await app.page.addInitScript((seed) => {
-    window.aetherFakeVault = seed;
-  }, vault);
+  });
   await app.seed({
     "Plan.md": "# Plan\n\nPlan body.",
     "Plan/Bank.md": "# Bank\n",
@@ -275,26 +272,26 @@ test("page Export Zip asks about private pages only when the page or a sub-page 
 
   await app.open("Ideas");
   await expect(app.editor).toContainText("Ideas body.");
-  await exportMenu(app, "Export Zip");
-  await expect.poll(() => app.calls("export_note_zip")).toHaveLength(1);
+  await exportMenu(app, "Export zip");
+  await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);
   await expect(dialog).toHaveCount(0);
 
   await app.open("Plan");
   await expect(app.editor).toContainText("Plan body.");
-  await exportMenu(app, "Export Zip");
+  await exportMenu(app, "Export zip");
   await expect(dialog).toContainText("Export Plan");
   await expect(include).not.toBeChecked();
   await app.screenshot("export-page-dialog");
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog).toBeHidden();
 
-  await exportMenu(app, "Export Zip");
+  await exportMenu(app, "Export zip");
   await include.check();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
 
-  await expect.poll(() => app.calls("export_note_zip")).toHaveLength(3);
+  await expect.poll(() => app.calls("export_page_zip")).toHaveLength(3);
   expect(
-    (await app.calls("export_note_zip")).map(({ args }) => [
+    (await app.calls("export_page_zip")).map(({ args }) => [
       args.id,
       args.includePrivate,
       args.dest,
@@ -309,21 +306,20 @@ test("page Export Zip asks about private pages only when the page or a sub-page 
 test("settings export the workspace zip and import one", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
 
-  await app.page.getByRole("button", { name: /^Settings/ }).click();
+  await app.openSettings();
   await app.page.getByRole("button", { name: "Export Workspace" }).click();
-  await expect.poll(() => app.calls("export_folder_zip")).toHaveLength(1);
-  expect((await app.calls("export_folder_zip"))[0].args).toEqual({
-    folder: "",
+  await expect.poll(() => app.calls("export_workspace_zip")).toHaveLength(1);
+  expect((await app.calls("export_workspace_zip"))[0].args).toEqual({
     includePrivate: false,
-    dest: "/Users/me/Desktop/notes.zip",
+    dest: "/Users/me/Desktop/workspace.zip",
   });
 
-  await app.pickFile("/Users/me/Desktop/notes.zip");
+  await app.pickFile("/Users/me/Desktop/workspace.zip");
   await app.page.getByRole("button", { name: "Import Zip" }).click();
   await expect
     .poll(() => app.calls("import_zip"))
     .toEqual([
-      { cmd: "import_zip", args: { path: "/Users/me/Desktop/notes.zip" } },
+      { cmd: "import_zip", args: { path: "/Users/me/Desktop/workspace.zip" } },
     ]);
   await expect(app.page.getByText("Imported 3 files")).toBeVisible();
   await app.screenshot("settings-export-import");
@@ -332,14 +328,11 @@ test("settings export the workspace zip and import one", async ({ app }) => {
 test("page Export Zip of a private page warns, then exports it with its sub-pages", async ({
   app,
 }) => {
-  const vault: FakeVaultSeed = {
-    key: "aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY3",
+  await app.seedVault({
+    key: VAULT_KEY,
     unlocked: true,
     privateRoots: ["Bank"],
-  };
-  await app.page.addInitScript((seed) => {
-    window.aetherFakeVault = seed;
-  }, vault);
+  });
   await app.seed({
     "Bank.md": "# Bank\n\nBank body.",
     "Bank/Loans.md": "# Loans\n",
@@ -348,7 +341,7 @@ test("page Export Zip of a private page warns, then exports it with its sub-page
 
   await app.open("Bank");
   await expect(app.editor).toContainText("Bank body.");
-  await exportMenu(app, "Export Zip");
+  await exportMenu(app, "Export zip");
   await expect(dialog).toContainText("This is a private page.");
   await expect(
     dialog.getByLabel("Include private pages (unencrypted)"),
@@ -356,22 +349,19 @@ test("page Export Zip of a private page warns, then exports it with its sub-page
   await app.screenshot("export-private-page-warning");
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
 
-  await expect.poll(() => app.calls("export_note_zip")).toHaveLength(1);
-  const [{ args }] = await app.calls("export_note_zip");
+  await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);
+  const [{ args }] = await app.calls("export_page_zip");
   expect([args.id, args.includePrivate]).toEqual(["Bank", true]);
 });
 
 test("page Export Zip of a bare page inside a private page warns too", async ({
   app,
 }) => {
-  const vault: FakeVaultSeed = {
-    key: "aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY3",
+  await app.seedVault({
+    key: VAULT_KEY,
     unlocked: true,
     privateRoots: ["Bank"],
-  };
-  await app.page.addInitScript((seed) => {
-    window.aetherFakeVault = seed;
-  }, vault);
+  });
   await app.seed({
     "Bank.md": "# Bank\n",
     "Bank/Old/Statement.md": "# Statement\n",
@@ -380,12 +370,12 @@ test("page Export Zip of a bare page inside a private page warns too", async ({
 
   await app.open("Bank/Old");
   await expect(app.editor).toContainText("Old");
-  await exportMenu(app, "Export Zip");
+  await exportMenu(app, "Export zip");
   await expect(dialog).toContainText("This is a private page.");
   await app.screenshot("export-private-bare-page-warning");
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
 
-  await expect.poll(() => app.calls("export_note_zip")).toHaveLength(1);
-  const [{ args }] = await app.calls("export_note_zip");
+  await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);
+  const [{ args }] = await app.calls("export_page_zip");
   expect([args.id, args.includePrivate]).toEqual(["Bank/Old", true]);
 });

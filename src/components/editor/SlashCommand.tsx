@@ -1,216 +1,103 @@
 import { Extension } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
-import { ReactRenderer } from "@tiptap/react";
 import { Suggestion } from "@tiptap/suggestion";
-import tippy, { type Instance as TippyInstance } from "tippy.js";
 import type { Editor as TiptapEditor } from "@tiptap/core";
-import type { ReactNode } from "react";
+import type { ComponentType } from "react";
 import {
-  PilcrowIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
-  Heading4Icon,
-  ListIcon,
-  ListOrderedIcon,
-  CheckSquareIcon,
-  QuoteIcon,
-  CodeIcon,
   BlockMathIcon,
   SeparatorIcon,
   ImageIcon,
   TableIcon,
   BracketsIcon,
   WorkflowIcon,
-  NoteIcon,
-  CalloutIcon,
-  ToggleIcon,
+  PageIcon,
   PaperclipIcon,
 } from "../icons";
-import { wrapInToggle } from "./Toggle";
-import { SlashCommandList, type SlashCommandListRef } from "./SlashCommandList";
+import { BLOCK_TYPES } from "./blocks";
+import { suggestionPopup } from "./popups";
+import { SlashCommandList } from "./SlashCommandList";
+
+/** Inserts that need the editor around this extension: a file picker, a popup, a new page. */
+export interface SlashCommandOptions {
+  onBlockMath: () => void;
+  onInlineMath: () => void;
+  onFile: () => void;
+  onImage: () => void;
+  onSubPage: () => void;
+}
 
 export interface SlashCommandItem {
-  title: string;
+  label: string;
   description: string;
-  icon: ReactNode;
+  icon: ComponentType<{ className?: string }>;
   aliases: string[];
-  command: (editor: TiptapEditor) => void;
+  run: (editor: TiptapEditor, options: SlashCommandOptions) => void;
 }
 
 const SLASH_COMMANDS: SlashCommandItem[] = [
+  ...BLOCK_TYPES.map(
+    ({ label, description, icon, aliases, apply }): SlashCommandItem => ({
+      label,
+      description,
+      icon,
+      aliases,
+      run: (editor) => {
+        apply(editor.chain().focus()).run();
+      },
+    }),
+  ),
   {
-    title: "Text",
-    description: "Plain body text",
-    icon: <PilcrowIcon />,
-    aliases: ["paragraph", "body", "plain", "normal"],
-    command: (editor) => {
-      editor.chain().focus().setParagraph().run();
-    },
-  },
-  {
-    title: "Heading 1",
-    description: "Large section heading",
-    icon: <Heading1Icon />,
-    aliases: ["h1", "heading", "title"],
-    command: (editor) => {
-      editor.chain().focus().toggleHeading({ level: 1 }).run();
-    },
-  },
-  {
-    title: "Heading 2",
-    description: "Medium section heading",
-    icon: <Heading2Icon />,
-    aliases: ["h2", "heading", "subtitle"],
-    command: (editor) => {
-      editor.chain().focus().toggleHeading({ level: 2 }).run();
-    },
-  },
-  {
-    title: "Heading 3",
-    description: "Small section heading",
-    icon: <Heading3Icon />,
-    aliases: ["h3", "heading"],
-    command: (editor) => {
-      editor.chain().focus().toggleHeading({ level: 3 }).run();
-    },
-  },
-  {
-    title: "Heading 4",
-    description: "Smallest section heading",
-    icon: <Heading4Icon />,
-    aliases: ["h4", "heading"],
-    command: (editor) => {
-      editor.chain().focus().toggleHeading({ level: 4 }).run();
-    },
-  },
-  {
-    title: "Bullet List",
-    description: "Unordered list",
-    icon: <ListIcon />,
-    aliases: ["ul", "unordered", "list"],
-    command: (editor) => {
-      editor.chain().focus().toggleBulletList().run();
-    },
-  },
-  {
-    title: "Numbered List",
-    description: "Ordered list",
-    icon: <ListOrderedIcon />,
-    aliases: ["ol", "ordered", "list", "numbered"],
-    command: (editor) => {
-      editor.chain().focus().toggleOrderedList().run();
-    },
-  },
-  {
-    title: "Task List",
-    description: "List with checkboxes",
-    icon: <CheckSquareIcon />,
-    aliases: ["todo", "checklist", "checkbox"],
-    command: (editor) => {
-      editor.chain().focus().toggleTaskList().run();
-    },
-  },
-  {
-    title: "Blockquote",
-    description: "Block quotation",
-    icon: <QuoteIcon />,
-    aliases: ["quote"],
-    command: (editor) => {
-      editor.chain().focus().toggleBlockquote().run();
-    },
-  },
-  {
-    title: "Code Block",
-    description: "Fenced code block",
-    icon: <CodeIcon />,
-    aliases: ["code", "fenced", "pre"],
-    command: (editor) => {
-      editor.chain().focus().toggleCodeBlock().run();
-    },
-  },
-  {
-    title: "Callout",
-    description: "Highlighted box with an icon",
-    icon: <CalloutIcon />,
-    aliases: ["callout", "info", "tip", "warning"],
-    command: (editor) => {
-      editor.chain().focus().wrapIn("callout").run();
-    },
-  },
-  {
-    title: "Toggle",
-    description: "Collapsible section",
-    icon: <ToggleIcon />,
-    aliases: ["toggle", "details", "collapse", "fold"],
-    command: (editor) => {
-      editor.chain().focus().command(wrapInToggle).run();
-    },
-  },
-  {
-    title: "Mermaid Diagram",
+    label: "Mermaid Diagram",
     description: "Mermaid diagram block",
-    icon: <WorkflowIcon />,
+    icon: WorkflowIcon,
     aliases: ["mermaid", "diagram", "flowchart", "chart"],
-    command: (editor) => {
+    run: (editor) => {
       editor.chain().focus().setCodeBlock({ language: "mermaid" }).run();
     },
   },
   {
-    title: "Block Math",
+    label: "Block Math",
     description: "Display math block",
-    icon: <BlockMathIcon />,
+    icon: BlockMathIcon,
     aliases: ["math", "equation"],
-    command: (editor) => {
-      editor.chain().focus().run();
-      window.dispatchEvent(new CustomEvent("slash-command-block-math"));
-    },
+    run: (_editor, options) => options.onBlockMath(),
   },
   {
-    title: "Inline Math",
+    label: "Inline Math",
     description: "Formula inside a line of text",
-    icon: <BlockMathIcon />,
+    icon: BlockMathIcon,
     aliases: ["math", "equation", "latex"],
-    command: (editor) => {
-      editor.chain().focus().run();
-      window.dispatchEvent(new CustomEvent("slash-command-inline-math"));
-    },
+    run: (_editor, options) => options.onInlineMath(),
   },
   {
-    title: "Horizontal Rule",
+    label: "Horizontal Rule",
     description: "Visual divider",
-    icon: <SeparatorIcon />,
+    icon: SeparatorIcon,
     aliases: ["divider", "separator", "hr", "line"],
-    command: (editor) => {
+    run: (editor) => {
       editor.chain().focus().setHorizontalRule().run();
     },
   },
   {
-    title: "File",
+    label: "File",
     description: "Attach a file",
-    icon: <PaperclipIcon />,
+    icon: PaperclipIcon,
     aliases: ["attachment", "attach", "pdf", "upload"],
-    command: (editor) => {
-      editor.chain().focus().run();
-      window.dispatchEvent(new CustomEvent("slash-command-file"));
-    },
+    run: (_editor, options) => options.onFile(),
   },
   {
-    title: "Image",
+    label: "Image",
     description: "Insert from file",
-    icon: <ImageIcon />,
+    icon: ImageIcon,
     aliases: ["picture", "photo", "img"],
-    command: (editor) => {
-      editor.chain().focus().run();
-      window.dispatchEvent(new CustomEvent("slash-command-image"));
-    },
+    run: (_editor, options) => options.onImage(),
   },
   {
-    title: "Table",
+    label: "Table",
     description: "Insert a 3×3 table",
-    icon: <TableIcon />,
+    icon: TableIcon,
     aliases: ["grid"],
-    command: (editor) => {
+    run: (editor) => {
       editor
         .chain()
         .focus()
@@ -219,21 +106,18 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
     },
   },
   {
-    title: "Sub-page",
+    label: "Sub-page",
     description: "New page inside this one",
-    icon: <NoteIcon />,
+    icon: PageIcon,
     aliases: ["page", "subpage", "child"],
-    command: (editor) => {
-      editor.chain().focus().run();
-      window.dispatchEvent(new CustomEvent("slash-command-sub-page"));
-    },
+    run: (_editor, options) => options.onSubPage(),
   },
   {
-    title: "Wikilink",
-    description: "Link to another note",
-    icon: <BracketsIcon />,
-    aliases: ["link", "note", "wikilink", "[["],
-    command: (editor) => {
+    label: "Wikilink",
+    description: "Link to another page",
+    icon: BracketsIcon,
+    aliases: ["link", "wikilink", "[["],
+    run: (editor) => {
       editor.chain().focus().insertContent("[[").run();
     },
   },
@@ -241,8 +125,20 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
 
 const slashCommandPluginKey = new PluginKey("slashCommand");
 
-export const SlashCommand = Extension.create({
+const none = () => {};
+
+export const SlashCommand = Extension.create<SlashCommandOptions>({
   name: "slashCommand",
+
+  addOptions() {
+    return {
+      onBlockMath: none,
+      onInlineMath: none,
+      onFile: none,
+      onImage: none,
+      onSubPage: none,
+    };
+  },
 
   addProseMirrorPlugins() {
     return [
@@ -263,7 +159,7 @@ export const SlashCommand = Extension.create({
           const q = query.toLowerCase();
           return SLASH_COMMANDS.filter(
             (item) =>
-              item.title.toLowerCase().includes(q) ||
+              item.label.toLowerCase().includes(q) ||
               item.description.toLowerCase().includes(q) ||
               item.aliases.some((alias) => alias.includes(q)),
           );
@@ -271,72 +167,10 @@ export const SlashCommand = Extension.create({
 
         command: ({ editor, range, props: item }) => {
           editor.chain().focus().deleteRange(range).run();
-          item.command(editor);
+          item.run(editor, this.options);
         },
 
-        render: () => {
-          let component: ReactRenderer<SlashCommandListRef> | null = null;
-          let popup: TippyInstance | null = null;
-
-          return {
-            onStart: (props) => {
-              component = new ReactRenderer(SlashCommandList, {
-                props: {
-                  items: props.items,
-                  command: props.command,
-                },
-                editor: props.editor,
-              });
-
-              popup = tippy(document.body, {
-                getReferenceClientRect: () =>
-                  props.clientRect?.() ?? new DOMRect(),
-                appendTo: () => document.body,
-                content: component.element,
-                showOnCreate: true,
-                interactive: true,
-                trigger: "manual",
-                placement: "bottom-start",
-                offset: [0, 4],
-                popperOptions: {
-                  modifiers: [
-                    {
-                      name: "flip",
-                      options: { fallbackPlacements: ["top-start"] },
-                    },
-                  ],
-                },
-              });
-            },
-
-            onUpdate: (props) => {
-              component?.updateProps({
-                items: props.items,
-                command: props.command,
-              });
-
-              popup?.setProps({
-                getReferenceClientRect: () =>
-                  props.clientRect?.() ?? new DOMRect(),
-              });
-            },
-
-            onKeyDown: (props) => {
-              if (props.event.key === "Escape") {
-                popup?.hide();
-                return true;
-              }
-              return component?.ref?.onKeyDown(props) ?? false;
-            },
-
-            onExit: () => {
-              popup?.destroy();
-              component?.destroy();
-              popup = null;
-              component = null;
-            },
-          };
-        },
+        render: suggestionPopup(SlashCommandList),
       }),
     ];
   },

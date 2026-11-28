@@ -5,10 +5,10 @@ import {
   ReactNodeViewRenderer,
   type ReactNodeViewProps,
 } from "@tiptap/react";
-import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { PaperclipIcon } from "../icons";
 import { assetFilePath } from "../../lib/assetPaths";
+import { getAssetSize, openAsset } from "../../services/assets";
 
 // Sizes by absolute path. Asset names are never reused, so a size stays right.
 const sizes = new Map<string, Promise<number | null>>();
@@ -16,7 +16,7 @@ const sizes = new Map<string, Promise<number | null>>();
 function assetSize(path: string): Promise<number | null> {
   let size = sizes.get(path);
   if (!size) {
-    size = invoke<number>("get_asset_size", { path }).catch(() => null);
+    size = getAssetSize(path).catch(() => null);
     sizes.set(path, size);
   }
   return size;
@@ -47,7 +47,7 @@ const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
 
   const open = () => {
     if (!path) return;
-    invoke("open_asset", { path }).catch((error: unknown) => {
+    openAsset(path).catch((error: unknown) => {
       console.error("Failed to open file:", error);
       // The backend says why, such as refusing to run an executable
       toast.error(

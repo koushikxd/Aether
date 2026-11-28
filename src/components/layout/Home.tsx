@@ -1,9 +1,11 @@
 import type { ComponentType, MouseEvent } from "react";
-import { useNotes } from "../../context/NotesContext";
+import { usePages } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
-import { NoteIcon, PlusIcon, SearchIcon } from "../icons";
+import { PageIcon, PlusIcon, SearchIcon } from "../icons";
 import { formatRelative } from "../../lib/dates";
-import { isWindows, mod, shift, shortcut } from "../../lib/platform";
+import { isWindows } from "../../lib/platform";
+import { parentTrail } from "../../lib/pageIds";
+import { shortcutHint } from "../../lib/shortcuts";
 
 const RECENT_COUNT = 5;
 
@@ -11,18 +13,18 @@ interface HomeProps {
   onOpenSearch?: () => void;
 }
 
-/** Shown in the editor area when no note is open. */
+/** Shown in the editor area when no page is open. */
 export function Home({ onOpenSearch }: HomeProps) {
-  const { notes, createNote, selectNote } = useNotes();
+  const { pages, createPage, selectPage } = usePages();
   const { openInNewTab } = useTabs();
-  // The notes list puts pinned pages first
-  const byModified = [...notes];
+  // The pages list puts pinned pages first
+  const byModified = [...pages];
   byModified.sort((a, b) => b.modified - a.modified);
   const recent = byModified.slice(0, RECENT_COUNT);
 
   const open = (id: string, event: MouseEvent) => {
     if (event.metaKey || event.ctrlKey) openInNewTab(id);
-    else void selectNote(id);
+    else void selectPage(id);
   };
 
   return (
@@ -40,15 +42,15 @@ export function Home({ onOpenSearch }: HomeProps) {
           <div className="mt-6 flex flex-col">
             <Row
               icon={PlusIcon}
-              label="New note"
-              hint={shortcut(mod, "N")}
-              onClick={() => void createNote()}
+              label="New page"
+              hint={shortcutHint("newPage")}
+              onClick={() => void createPage()}
             />
             {onOpenSearch && (
               <Row
                 icon={SearchIcon}
-                label="Search notes"
-                hint={shortcut(mod, shift, "F")}
+                label="Search pages"
+                hint={shortcutHint("searchPages")}
                 onClick={onOpenSearch}
               />
             )}
@@ -60,24 +62,17 @@ export function Home({ onOpenSearch }: HomeProps) {
                 Recent
               </h2>
               <ul aria-label="Recent pages" className="flex flex-col">
-                {recent.map((note) => {
-                  const slash = note.id.lastIndexOf("/");
-                  return (
-                    <li key={note.id}>
-                      <Row
-                        icon={NoteIcon}
-                        label={note.title}
-                        detail={
-                          slash === -1
-                            ? undefined
-                            : note.id.slice(0, slash).split("/").join(" / ")
-                        }
-                        hint={formatRelative(note.modified)}
-                        onClick={(event) => open(note.id, event)}
-                      />
-                    </li>
-                  );
-                })}
+                {recent.map((page) => (
+                  <li key={page.id}>
+                    <Row
+                      icon={PageIcon}
+                      label={page.title}
+                      detail={parentTrail(page.id) || undefined}
+                      hint={formatRelative(page.modified)}
+                      onClick={(event) => open(page.id, event)}
+                    />
+                  </li>
+                ))}
               </ul>
             </section>
           )}

@@ -1,7 +1,8 @@
-import { Extension, type JSONContent } from "@tiptap/core";
+import { Extension, type Editor, type JSONContent } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { UNTITLED } from "../../lib/utils";
 
 // The title is the first block, after the frontmatter if there is one.
 function titleIndex(doc: PMNode): number {
@@ -51,7 +52,7 @@ export const Title = Extension.create({
             return DecorationSet.create(state.doc, [
               Decoration.node(pos, pos + node.nodeSize, {
                 class: "title-empty",
-                "data-title-placeholder": "Untitled",
+                "data-title-placeholder": UNTITLED,
               }),
             ]);
           },
@@ -74,4 +75,18 @@ export function withoutEmptyTitle(doc: JSONContent): JSONContent {
     return doc;
   }
   return { ...doc, content: content.filter((_, i) => i !== index) };
+}
+
+/** Focuses the title with its text selected; false when there is none. */
+export function focusAndSelectTitle(editor: Editor): boolean {
+  const { node, pos } = titleAt(editor.state.doc);
+  if (!node || !isTitle(node)) return false;
+  const from = pos + 1;
+  const to = pos + node.nodeSize - 1;
+  editor
+    .chain()
+    .focus()
+    .setTextSelection(from === to ? from : { from, to })
+    .run();
+  return true;
 }

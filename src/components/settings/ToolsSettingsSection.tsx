@@ -1,20 +1,15 @@
 import { useState, useEffect, useReducer } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { Button } from "../ui";
-import {
-  SpinnerIcon,
-  CheckIcon,
-  ClaudeIcon,
-  CodexIcon,
-  OpenCodeIcon,
-  OllamaIcon,
-} from "../icons";
+import { SpinnerIcon, CheckIcon } from "../icons";
+import { AI_PROVIDERS } from "../ai/providers";
 import { AI_PROVIDER_ORDER, type AiProvider } from "../../services/ai";
 import * as aiService from "../../services/ai";
-import { mod } from "../../lib/platform";
+import { shortcutHint } from "../../lib/shortcuts";
+import { errorMessage } from "../../lib/errors";
 import * as cliService from "../../services/cli";
 import type { CliStatus, SkillStatus } from "../../services/cli";
+import { copyToClipboard } from "../../services/system";
 
 type CliState = {
   status: CliStatus | null;
@@ -55,7 +50,7 @@ function cliReducer(state: CliState, action: CliAction): CliState {
 function CliUsageHint() {
   return (
     <p className="text-sm text-text-muted font-mono">
-      aether file.md # open note
+      aether file.md # open page
       <br />
       aether . # open folder
       <br />
@@ -93,9 +88,7 @@ function AgentSkillSection() {
       setStatus(await cliService.getSkillStatus());
       toast.success("Agent skill installed.");
     } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to install agent skill",
-      );
+      toast.error(errorMessage(err, "Failed to install agent skill"));
     } finally {
       setInstalling(false);
     }
@@ -109,7 +102,7 @@ function AgentSkillSection() {
         <code className="font-mono text-xs bg-bg-muted px-1.5 py-0.5 rounded">
           aether
         </code>{" "}
-        command when you ask them to work with your notes. Needs the CLI tool.
+        command when you ask them to work with your pages. Needs the CLI tool.
       </p>
 
       {status === "error" ? (
@@ -163,36 +156,6 @@ function AgentSkillSection() {
   );
 }
 
-const AI_PROVIDER_INFO: Record<
-  AiProvider,
-  {
-    name: string;
-    icon: React.ComponentType<{ className?: string }>;
-    installUrl: string;
-  }
-> = {
-  claude: {
-    name: "Claude Code",
-    icon: ClaudeIcon,
-    installUrl: "https://code.claude.com/docs/en/quickstart",
-  },
-  codex: {
-    name: "OpenAI Codex",
-    icon: CodexIcon,
-    installUrl: "https://github.com/openai/codex",
-  },
-  opencode: {
-    name: "OpenCode",
-    icon: OpenCodeIcon,
-    installUrl: "https://opencode.ai",
-  },
-  ollama: {
-    name: "Ollama",
-    icon: OllamaIcon,
-    installUrl: "https://ollama.com",
-  },
-};
-
 export function ToolsSettingsSection() {
   const [cli, dispatchCli] = useReducer(cliReducer, cliInitialState);
   const [aiProviders, setAiProviders] = useState<AiProvider[]>([]);
@@ -225,9 +188,7 @@ export function ToolsSettingsSection() {
       toast.success("CLI tool installed. Open a new terminal to use `aether`.");
     } catch (err) {
       dispatchCli({ type: "operate_failed" });
-      toast.error(
-        err instanceof Error ? err.message : "Failed to install CLI tool",
-      );
+      toast.error(errorMessage(err, "Failed to install CLI tool"));
     }
   };
 
@@ -240,20 +201,17 @@ export function ToolsSettingsSection() {
       toast.success("CLI tool uninstalled.");
     } catch (err) {
       dispatchCli({ type: "operate_failed" });
-      toast.error(
-        err instanceof Error ? err.message : "Failed to uninstall CLI tool",
-      );
+      toast.error(errorMessage(err, "Failed to uninstall CLI tool"));
     }
   };
 
   return (
     <div className="space-y-8 py-8">
-      {/* AI Providers */}
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">AI Providers</h2>
         <p className="text-sm text-text-muted mb-4">
-          Edit notes with AI from the command palette ({mod}P while editing a
-          note)
+          Edit pages with AI from the command menu (
+          {shortcutHint("commandMenu")} while editing a page)
         </p>
 
         {aiProvidersLoading ? (
@@ -267,14 +225,14 @@ export function ToolsSettingsSection() {
           <div className="space-y-2">
             {AI_PROVIDER_ORDER.map((provider) => {
               const installed = aiProviders.includes(provider);
-              const info = AI_PROVIDER_INFO[provider];
+              const info = AI_PROVIDERS[provider];
               return (
                 <div
                   key={provider}
                   className="flex items-center justify-between p-3 rounded-[10px] border border-border"
                 >
                   <div className="flex items-center gap-2.5">
-                    <info.icon className="w-4.5 h-4.5 text-text-muted" />
+                    <info.Icon className="w-4.5 h-4.5 text-text-muted" />
                     <span className="text-sm font-medium">{info.name}</span>
                   </div>
                   {installed ? (
@@ -306,7 +264,7 @@ export function ToolsSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">CLI Tool</h2>
         <p className="text-sm text-text-muted mb-4">
-          Open, read, and edit notes from the terminal with the{" "}
+          Open, read, and edit pages from the terminal with the{" "}
           <code className="font-mono text-xs bg-bg-muted px-1.5 py-0.5 rounded">
             aether
           </code>{" "}
@@ -339,12 +297,12 @@ export function ToolsSettingsSection() {
                     title="Click to copy path"
                     onClick={async () => {
                       try {
-                        await invoke("copy_to_clipboard", {
-                          text: cli.status!.path!,
-                        });
+                        await copyToClipboard(cli.status!.path!);
                         toast.success("Path copied to clipboard");
-                      } catch {
-                        toast.error("Failed to copy path");
+                      } catch (error) {
+                        toast.error(
+                          errorMessage(error, "Could not copy the path"),
+                        );
                       }
                     }}
                   >

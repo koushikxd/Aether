@@ -1,85 +1,42 @@
-import { useState, useEffect } from "react";
-import {
-  ArrowLeftIcon,
-  FolderIcon,
-  SwatchIcon,
-  KeyboardIcon,
-  InfoIcon,
-  IntegrationsIcon,
-} from "../icons";
+import { useCallback, useState } from "react";
+import { ArrowLeftIcon } from "../icons";
 import { Button, IconButton } from "../ui";
 import { GeneralSettingsSection } from "./GeneralSettingsSection";
 import { AppearanceSettingsSection } from "./EditorSettingsSection";
 import { ShortcutsSettingsSection } from "./ShortcutsSettingsSection";
 import { AboutSettingsSection } from "./AboutSettingsSection";
 import { ToolsSettingsSection } from "./ToolsSettingsSection";
-import { mod, isMac, isWindows } from "../../lib/platform";
+import { mod, isWindows } from "../../lib/platform";
+import { shortcutHint } from "../../lib/shortcuts";
+import { SETTINGS_TABS, settingsTabs, type SettingsTab } from "./tabs";
+import { useProvideHandle } from "../../lib/handle";
 
 interface SettingsPageProps {
   onBack: () => void;
 }
 
-type SettingsTab = "general" | "tools" | "editor" | "shortcuts" | "about";
-
-const tabs: {
-  id: SettingsTab;
-  label: string;
-  icon: typeof FolderIcon;
-  shortcut: string;
-}[] = [
-  { id: "general", label: "Folder", icon: FolderIcon, shortcut: "1" },
-  { id: "tools", label: "Integrations", icon: IntegrationsIcon, shortcut: "2" },
-  { id: "editor", label: "Appearance", icon: SwatchIcon, shortcut: "3" },
-  { id: "shortcuts", label: "Shortcuts", icon: KeyboardIcon, shortcut: "4" },
-  { id: "about", label: "About", icon: InfoIcon, shortcut: "5" },
-];
-
 export function SettingsPage({ onBack }: SettingsPageProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey) {
-        if (e.key === "1") {
-          e.preventDefault();
-          setActiveTab("general");
-        } else if (e.key === "2") {
-          e.preventDefault();
-          setActiveTab("tools");
-        } else if (e.key === "3") {
-          e.preventDefault();
-          setActiveTab("editor");
-        } else if (e.key === "4") {
-          e.preventDefault();
-          setActiveTab("shortcuts");
-        } else if (e.key === "5") {
-          e.preventDefault();
-          setActiveTab("about");
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+  const showTabAt = useCallback((index: number) => {
+    const tab = SETTINGS_TABS[index];
+    if (tab) setActiveTab(tab.id);
   }, []);
+  useProvideHandle(settingsTabs, showTabAt);
 
   return (
     <div className="h-full flex bg-bg w-full">
-      {/* Sidebar - matches main Notes sidebar */}
       <div className="w-64 h-full bg-bg-secondary border-r border-border flex flex-col select-none">
-        {/* Drag region */}
         {!isWindows && (
           <div className="h-11 shrink-0" data-tauri-drag-region></div>
         )}
 
-        {/* Header with back button and Settings title */}
         <div
           className={`flex items-center justify-between px-3 pb-2 border-b border-border shrink-0${isWindows ? " pt-2" : ""}`}
         >
           <div className="flex items-center gap-1">
             <IconButton
               onClick={onBack}
-              title={`Back (${mod}${isMac ? "" : "+"},)`}
+              title={`Back (${shortcutHint("settings")})`}
             >
               <ArrowLeftIcon className="w-4.5 h-4.5 stroke-[1.5]" />
             </IconButton>
@@ -87,9 +44,8 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
           </div>
         </div>
 
-        {/* Navigation tabs */}
         <nav className="flex-1 p-2 flex flex-col gap-1">
-          {tabs.map((tab) => {
+          {SETTINGS_TABS.map((tab, index) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -106,7 +62,7 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
                 </div>
                 <div className="text-xs text-text-muted">
                   <span className="mr-0.5">{mod}</span>
-                  {tab.shortcut}
+                  {index + 1}
                 </div>
               </Button>
             );
@@ -114,14 +70,12 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
         </nav>
       </div>
 
-      {/* Main content area */}
       <div className="flex-1 flex flex-col bg-bg overflow-hidden">
-        {/* Drag region */}
         {!isWindows && (
           <div className="h-11 shrink-0" data-tauri-drag-region></div>
         )}
 
-        {/* Content - centered with max width. Keyed by tab so scroll resets on tab change */}
+        {/* Keyed by tab so scroll resets on tab change */}
         <div
           key={activeTab}
           className="flex-1 overflow-auto scrollbar-gutter-stable"

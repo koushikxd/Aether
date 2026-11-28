@@ -1,5 +1,5 @@
-//! `aether`: the command line for reading and writing an Aether notes
-//! folder with the app closed. Installed on PATH as `aether`.
+//! `aether`: the command line for reading and writing an Aether
+//! workspace with the app closed. Installed on PATH as `aether`.
 //!
 //! Private pages do not exist for the CLI: they never show in output, and
 //! any command that touches one fails with "path unavailable", naming
@@ -7,14 +7,17 @@
 
 use aether_lib::agent_git::{self, Action, Outcome, Reply, Request};
 use aether_lib::install;
-use aether_lib::notes::{self, PrivateSet};
+use aether_lib::pages::{self, PageError};
+use aether_lib::paths::{self, parent_of};
+use aether_lib::vault::{self, PrivateSet};
+use aether_lib::{relink, settings, workspace};
 use clap::{Parser, Subcommand};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 #[derive(Parser)]
 #[command(
@@ -22,16 +25,16 @@ use std::time::{Duration, Instant};
     bin_name = "aether",
     version,
     about = "Read and write Aether pages from the shell",
-    after_help = "A page is named by its id: its path in the notes folder, with / separators \
+    after_help = "A page is named by its id: its path in the workspace, with / separators \
 and no .md (for example Components/Buttons).\n\n\
 Exit codes: 0 ok, 1 error, 2 not found or unavailable, 3 conflict (a page changed \
 since it was read, or a sync stopped on conflicts), 4 handed to the app."
 )]
 struct Cli {
-    /// Notes folder. Default: the nearest folder above the current directory
+    /// Workspace folder. Default: the nearest folder above the current directory
     /// holding .aether/, else the folder open in the app.
     #[arg(long, global = true, value_name = "PATH")]
-    folder: Option<PathBuf>,
+    workspace: Option<PathBuf>,
 
     /// Print one JSON object on stdout. Errors too, as {"error": {"code", "message"}}.
     #[arg(long, global = true)]
@@ -45,14 +48,14 @@ struct Cli {
 enum Command {
     #[command(flatten)]
     Page(PageCommand),
-    /// Open a folder (as the notes folder) or a .md file in the app. `aether
+    /// Open a folder (as the workspace) or a .md file in the app. `aether
     /// <path>` does the same, and `aether` alone starts the app
     Open { path: PathBuf },
     #[command(external_subcommand)]
     Path(Vec<OsString>),
 }
 
-/// The commands that work on the notes folder.
+/// The commands that work on the workspace.
 #[derive(Subcommand)]
 enum PageCommand {
     /// List pages with their ids and titles
@@ -162,98 +165,85 @@ impl Failure {
     }
 }
 
+impl From<PageError> for Failure {
+    fn from(e: PageError) -> Self {
+        match e {
+            PageError::NotFound => Failure::NotFound,
+            PageError::Unavailable => Failure::Unavailable,
+            PageError::Invalid(message) | PageError::Failed(message) => Failure::Other(message),
+        }
+    }
+}
+
 /// What a command prints: `json` with `--json`, else `text`.
 struct Report {
     json: Value,
     text: String,
 }
 
-/// The notes folder and what every command needs to know about it.
-struct Folder {
+struct Workspace {
     root: PathBuf,
     ignored: Vec<String>,
     private: PrivateSet,
 }
 
-impl Folder {
+impl Workspace {
     fn open(flag: Option<PathBuf>) -> Result<Self, Failure> {
-        let root = notes_root(flag)?;
+        let root = workspace_root(flag)?;
         let root = dunce::canonicalize(&root).unwrap_or(root);
-        // Marks live at the notes folder's root, so a folder inside one would show its private pages.
+        // Marks live at the workspace's root, so a folder inside one would show its private pages.
         if let Some(outer) = root
             .ancestors()
             .skip(1)
-            .find(|d| d.join(".git/aether-vault.json").is_file())
+            .find(|d| vault::state_file(d).is_file())
         {
             return Err(Failure::Other(format!(
-                "{} is inside the notes folder {}: use that folder instead",
+                "{} is inside the workspace {}: use that folder instead",
                 root.display(),
                 outer.display()
             )));
         }
-        let ignored = notes::ignored_dirs(&root);
-        let private = notes::private_set(&root, &ignored).map_err(Failure::Other)?;
-        Ok(Folder {
+        let ignored = settings::ignored_dirs(&root);
+        let private = vault::current_private_set(&root, &ignored).map_err(Failure::Other)?;
+        Ok(Workspace {
             root,
             ignored,
             private,
         })
     }
 
-    /// Whether `id` is marked private, or reached through a symlink, which could
-    /// lead to a marked page here or in another notes folder.
+    /// Whether `id` is private, or reached through a symlink, which could
+    /// lead to a private page here or in another workspace.
     fn is_private(&self, id: &str) -> bool {
-        self.private.contains(&format!("{id}.md"))
-            || self.private.contains_dir(id)
-            || [format!("{id}.md"), id.to_string()].iter().any(|rel| {
-                let mut path = self.root.clone();
-                rel.split('/').any(|part| {
-                    path.push(part);
-                    path.symlink_metadata()
-                        .is_ok_and(|m| m.file_type().is_symlink())
-                })
-            })
+        self.private.hides_page(&self.root, id)
     }
 
-    /// Checks page id `id` names a public page that can exist: valid, not
-    /// private, and not in an app or ignored folder.
     fn check(&self, id: &str) -> Result<(), Failure> {
-        notes::check_id(&self.root, id).map_err(Failure::Invalid)?;
-        if !spelled_as_on_disk(&self.root, &format!("{id}.md"))
-            || !spelled_as_on_disk(&self.root, id)
+        paths::abs_path_from_id(&self.root, id).map_err(|e| Failure::Invalid(e.0))?;
+        if !paths::spelled_as_on_disk(&self.root, &paths::page_file(id))
+            || !paths::spelled_as_on_disk(&self.root, id)
         {
             return Err(Failure::NotFound);
         }
         if self.is_private(id) {
             return Err(Failure::Unavailable);
         }
-        if notes::in_hidden_folder(&self.ignored, id) {
+        if paths::in_hidden_folder(&self.ignored, id) {
             return Err(Failure::NotFound);
         }
         Ok(())
     }
 
-    fn read(&self, id: &str) -> Result<aether_lib::Note, Failure> {
+    fn read(&self, id: &str) -> Result<pages::Page, Failure> {
         self.check(id)?;
-        notes::read(&self.root, &self.ignored, id).map_err(|e| {
-            if e == "Note not found" {
-                Failure::NotFound
-            } else {
-                Failure::Other(e)
-            }
-        })
+        Ok(pages::read(&self.root, &self.ignored, id)?)
     }
 
-    /// Fails when any of `ids` is private, so a new or renamed page never
-    /// gives away a private name, even by taking the next free one after it.
-    fn check_names<'a>(&self, ids: impl IntoIterator<Item = &'a String>) -> Result<(), Failure> {
-        if ids
-            .into_iter()
-            .any(|id| self.is_private(id) || self.is_private(&self.as_on_disk(id)))
-        {
-            return Err(Failure::Unavailable);
-        }
-        Ok(())
+    /// Whether a new or renamed page may not take name `id`, nor pass over
+    /// it to the next free name: it is private, under this spelling or the
+    /// one the file system matches it to.
+    fn forbids(&self, id: &str) -> bool {
+        self.is_private(id) || self.is_private(&self.as_on_disk(id))
     }
 
     /// `id` respelled as the entries a case-insensitive file system matches
@@ -265,7 +255,7 @@ impl Folder {
             let found = std::fs::read_dir(&dir).ok().and_then(|entries| {
                 entries.flatten().find_map(|entry| {
                     let name = entry.file_name().into_string().ok()?;
-                    let stem = name.strip_suffix(".md").unwrap_or(&name);
+                    let stem = paths::id_or_path(&name);
                     (stem.to_lowercase() == part.to_lowercase()).then(|| stem.to_string())
                 })
             });
@@ -276,82 +266,46 @@ impl Folder {
         parts.join("/")
     }
 
-    /// Saves `content` to page `id`, renaming it when its first heading
-    /// changed. Returns the page's id and hash after the save.
     fn save(&self, id: &str, content: &str) -> Result<Report, Failure> {
-        let target =
-            notes::rename_target(&self.root, &self.ignored, id, content).map_err(Failure::Other)?;
-        if let Some((new_id, passed)) = &target {
-            self.check_names(passed.iter().chain([new_id]))?;
-        }
-        let saved =
-            notes::save(&self.root, &self.ignored, Some(id), content).map_err(Failure::Other)?;
-        notes::follow_pins(&self.root, &saved.moves);
-        Ok(written(&saved.note))
+        let forbids = |id: &str| self.forbids(id);
+        let saved = pages::save(&self.root, &self.ignored, Some(id), content, &forbids)?;
+        Ok(written(&saved.page))
     }
 
-    /// Every public page, sorted by id.
-    fn pages(&self) -> Vec<aether_lib::NoteMetadata> {
-        let mut pages: Vec<_> = notes::list(&self.root, &self.ignored)
+    fn pages(&self) -> Vec<pages::PageMetadata> {
+        let mut listed: Vec<_> = pages::list(&self.root, &self.ignored)
             .into_iter()
             .filter(|p| !self.is_private(&p.id))
             .collect();
-        pages.sort_by(|a, b| a.id.cmp(&b.id));
-        pages
+        listed.sort_by(|a, b| a.id.cmp(&b.id));
+        listed
     }
 }
 
-/// Whether each part of `rel` that exists on disk is spelled exactly as its
-/// entry there. Private marks match exact names, and a case-insensitive file
-/// system, `//`, or `.` would otherwise reach a marked page by another name.
-fn spelled_as_on_disk(root: &Path, rel: &str) -> bool {
-    let mut dir = root.to_path_buf();
-    for part in rel.split('/') {
-        let path = dir.join(part);
-        if path.symlink_metadata().is_err() {
-            return true;
-        }
-        let listed = std::fs::read_dir(&dir)
-            .is_ok_and(|mut entries| entries.any(|e| e.is_ok_and(|e| e.file_name() == part)));
-        if !listed {
-            return false;
-        }
-        dir = path;
-    }
-    true
-}
-
-/// `--folder`, else the nearest ancestor of the current directory holding
-/// `.aether/`, else the notes folder in the app's config.
-fn notes_root(flag: Option<PathBuf>) -> Result<PathBuf, Failure> {
+fn workspace_root(flag: Option<PathBuf>) -> Result<PathBuf, Failure> {
     if let Some(folder) = flag {
         return dunce::canonicalize(&folder)
             .ok()
             .filter(|f| f.is_dir())
-            .ok_or_else(|| {
-                Failure::Other(format!("notes folder not found: {}", folder.display()))
-            });
+            .ok_or_else(|| Failure::Other(format!("workspace not found: {}", folder.display())));
     }
     let cwd = std::env::current_dir().map_err(|e| Failure::Other(e.to_string()))?;
-    if let Some(dir) = cwd.ancestors().find(|d| d.join(".aether").is_dir()) {
+    if let Some(dir) = cwd.ancestors().find(|d| d.join(paths::APP_DIR).is_dir()) {
         return Ok(dir.to_path_buf());
     }
-    app_notes_folder().ok_or_else(|| {
+    app_workspace().ok_or_else(|| {
         Failure::Other(
-            "no notes folder: pass --folder, run inside a notes folder, or open one in the app"
+            "no workspace: pass --workspace, run inside a workspace, or open one in the app"
                 .to_string(),
         )
     })
 }
 
-/// The notes folder open in the app, from `{APP_DATA}/config.json`.
-fn app_notes_folder() -> Option<PathBuf> {
-    let config = dirs::data_dir()?
-        .join(agent_git::APP_IDENTIFIER)
-        .join("config.json");
-    let config: Value = serde_json::from_str(&std::fs::read_to_string(config).ok()?).ok()?;
-    let folder = PathBuf::from(config["notes_folder"].as_str()?);
-    folder.is_dir().then_some(folder)
+/// The workspace open in the app.
+fn app_workspace() -> Option<PathBuf> {
+    let saved = workspace::load_config(&agent_git::app_data_dir()?).workspace?;
+    let root = workspace::normalize_path(&saved).ok()?;
+    root.is_dir().then_some(root)
 }
 
 fn hash(text: &str) -> String {
@@ -365,15 +319,11 @@ fn depth(id: &str) -> usize {
     id.matches('/').count()
 }
 
-fn parent_of(id: &str) -> &str {
-    id.rsplit_once('/').map_or("", |(parent, _)| parent)
-}
-
-fn list(folder: &Folder, under: Option<&str>) -> Result<Report, Failure> {
-    let mut pages = folder.pages();
+fn list(workspace: &Workspace, under: Option<&str>) -> Result<Report, Failure> {
+    let mut pages = workspace.pages();
     let base = match under {
         Some(id) => {
-            folder.read(id)?;
+            workspace.read(id)?;
             pages.retain(|p| p.id.starts_with(&format!("{id}/")));
             depth(id) + 1
         }
@@ -395,7 +345,6 @@ fn list(folder: &Folder, under: Option<&str>) -> Result<Report, Failure> {
     Ok(Report { json, text })
 }
 
-/// The part of `line` around the first match of `query`, at most 200 characters.
 fn snippet(line: &str, query: &str) -> String {
     const MAX: usize = 200;
     let chars: Vec<char> = line.chars().collect();
@@ -417,9 +366,9 @@ fn snippet(line: &str, query: &str) -> String {
     out
 }
 
-fn search(folder: &Folder, query: &str, limit: usize) -> Report {
-    let mut results = notes::search(&folder.root, &folder.ignored, query, usize::MAX);
-    results.retain(|r| !folder.is_private(&r.id));
+fn search(workspace: &Workspace, query: &str, limit: usize) -> Report {
+    let mut results = pages::search(&workspace.root, &workspace.ignored, None, query, usize::MAX);
+    results.retain(|r| !workspace.is_private(&r.id));
     results.truncate(limit);
     let results: Vec<_> = results
         .into_iter()
@@ -438,10 +387,10 @@ fn search(folder: &Folder, query: &str, limit: usize) -> Report {
     Report { json, text }
 }
 
-fn read(folder: &Folder, id: &str) -> Result<Report, Failure> {
-    let note = folder.read(id)?;
-    let hash = hash(&note.content);
-    let sub_pages: Vec<String> = folder
+fn read(workspace: &Workspace, id: &str) -> Result<Report, Failure> {
+    let page = workspace.read(id)?;
+    let hash = hash(&page.content);
+    let sub_pages: Vec<String> = workspace
         .pages()
         .into_iter()
         .filter(|p| parent_of(&p.id) == id)
@@ -449,27 +398,26 @@ fn read(folder: &Folder, id: &str) -> Result<Report, Failure> {
         .collect();
     let text = format!(
         "id: {}\ntitle: {}\nhash: {hash}\nsub-pages: {}\n\n{}",
-        note.id,
-        note.title,
+        page.id,
+        page.title,
         sub_pages.join(", "),
-        note.content
+        page.content
     );
     let json = json!({
-        "id": note.id,
-        "title": note.title,
+        "id": page.id,
+        "title": page.title,
         "hash": hash,
-        "markdown": note.content,
+        "markdown": page.content,
         "subPages": sub_pages,
     });
     Ok(Report { json, text })
 }
 
-/// The id and hash of a page just written.
-fn written(note: &aether_lib::Note) -> Report {
-    let hash = hash(&note.content);
+fn written(page: &pages::Page) -> Report {
+    let hash = hash(&page.content);
     Report {
-        text: format!("{}\nhash: {hash}\n", note.id),
-        json: json!({ "id": note.id, "hash": hash }),
+        text: format!("{}\nhash: {hash}\n", page.id),
+        json: json!({ "id": page.id, "hash": hash }),
     }
 }
 
@@ -477,7 +425,6 @@ fn written(note: &aether_lib::Note) -> Report {
 /// it open and never write, and reading would wait forever.
 const STDIN_WAIT: Duration = Duration::from_secs(5);
 
-/// All of stdin, or nothing from a terminal.
 fn stdin() -> Result<String, Failure> {
     use std::io::{IsTerminal, Read};
     if std::io::stdin().is_terminal() {
@@ -507,7 +454,6 @@ fn stdin() -> Result<String, Failure> {
         .map_err(|_| Failure::Other("could not read stdin: it is not UTF-8".to_string()))
 }
 
-/// stdin, which must hold something.
 fn required_stdin() -> Result<String, Failure> {
     let text = stdin()?;
     if text.is_empty() {
@@ -516,112 +462,75 @@ fn required_stdin() -> Result<String, Failure> {
     Ok(text)
 }
 
-/// `text` with exactly one newline at the end.
 fn with_newline(text: &str) -> String {
     format!("{}\n", text.trim_end_matches(['\n', '\r']))
 }
 
-fn create(folder: &Folder, title: &str, under: Option<&str>) -> Result<Report, Failure> {
+fn create(workspace: &Workspace, title: &str, under: Option<&str>) -> Result<Report, Failure> {
     if let Some(parent) = under {
-        folder.read(parent)?;
+        workspace.read(parent)?;
     }
     let body = stdin()?;
-    let content = if body.trim().is_empty() {
-        format!("# {title}\n")
-    } else {
-        with_newline(&format!("# {title}\n\n{body}"))
-    };
-    let (id, passed) = notes::new_page_id(&folder.root, under, &content);
-    folder.check_names(passed.iter().chain([&id]))?;
-    let note =
-        notes::create(&folder.root, &folder.ignored, under, &content).map_err(Failure::Other)?;
-    Ok(written(&note))
+    let forbids = |id: &str| workspace.forbids(id);
+    let page = pages::create(
+        &workspace.root,
+        &workspace.ignored,
+        under,
+        title,
+        &body,
+        &forbids,
+    )?;
+    Ok(written(&page))
 }
 
-fn append(folder: &Folder, id: &str) -> Result<Report, Failure> {
+fn append(workspace: &Workspace, id: &str) -> Result<Report, Failure> {
     let text = required_stdin()?;
-    let note = folder.read(id)?;
+    let page = workspace.read(id)?;
     let content = format!(
         "{}\n\n{}",
-        note.content.trim_end_matches(['\n', '\r']),
+        page.content.trim_end_matches(['\n', '\r']),
         with_newline(&text)
     );
-    folder.save(id, &content)
+    workspace.save(id, &content)
 }
 
-fn edit(folder: &Folder, id: &str, if_match: &str) -> Result<Report, Failure> {
+fn edit(workspace: &Workspace, id: &str, if_match: &str) -> Result<Report, Failure> {
     let content = required_stdin()?;
-    let note = folder.read(id)?;
-    if hash(&note.content) != if_match {
+    let page = workspace.read(id)?;
+    if hash(&page.content) != if_match {
         return Err(Failure::Conflict);
     }
-    folder.save(id, &content)
+    workspace.save(id, &content)
 }
 
-fn move_page(folder: &Folder, id: &str, to: &str) -> Result<Report, Failure> {
-    folder.read(id)?;
+fn move_page(workspace: &Workspace, id: &str, to: &str) -> Result<Report, Failure> {
+    workspace.read(id)?;
     let target = if to == "/" {
         ""
     } else {
-        folder.read(to)?;
+        workspace.read(to)?;
         to
     };
-    let leaf = id.rsplit('/').next().unwrap_or(id);
-    let new_id = if target.is_empty() {
-        leaf.to_string()
-    } else {
-        format!("{target}/{leaf}")
-    };
-    folder.check_names([&new_id])?;
-    let (new_id, moves, _) =
-        notes::move_page(&folder.root, &folder.ignored, id, target).map_err(Failure::Other)?;
-    notes::follow_pins(&folder.root, &moves);
+    let forbids = |id: &str| workspace.forbids(id);
+    let (new_id, _) = pages::move_page(&workspace.root, &workspace.ignored, id, target, &forbids)?;
     Ok(Report {
         text: format!("{new_id}\n"),
         json: json!({ "id": new_id }),
     })
 }
 
-/// The line number of the first git conflict marker (`<<<<<<<` or
-/// `>>>>>>>`) outside fenced code. A lone `=======` is a setext heading.
-fn conflict_marker(markdown: &str) -> Option<usize> {
-    let mut fence: Option<(char, usize)> = None;
-    for (number, line) in markdown.lines().enumerate() {
-        let trimmed = line.trim_start();
-        let marker = trimmed.chars().next().filter(|c| *c == '`' || *c == '~');
-        let run = marker.map_or(0, |c| trimmed.chars().take_while(|x| *x == c).count());
-        match (fence, marker) {
-            (None, Some(c)) if run >= 3 => fence = Some((c, run)),
-            (Some((open, len)), Some(c))
-                if c == open && run >= len && trimmed[run..].trim().is_empty() =>
-            {
-                fence = None
-            }
-            (None, _) => {
-                let is_marker = |prefix: &str| {
-                    line.strip_prefix(prefix)
-                        .is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
-                };
-                if is_marker("<<<<<<<") || is_marker(">>>>>>>") {
-                    return Some(number + 1);
-                }
-            }
-            _ => {}
-        }
-    }
-    None
-}
-
-fn check(folder: &Folder) -> Result<Report, Failure> {
+fn check(workspace: &Workspace) -> Result<Report, Failure> {
     let mut problems: Vec<(String, &str, String)> = Vec::new();
-    for page in folder.pages() {
-        let path = format!("{}.md", page.id);
+    for page in workspace.pages() {
+        let path = paths::page_file(&page.id);
         // A bare page has no file to check.
-        let Ok(markdown) = std::fs::read_to_string(folder.root.join(&path)) else {
+        let Ok(markdown) = std::fs::read_to_string(paths::abs_path(&workspace.root, &path)) else {
             continue;
         };
-        for target in notes::linked_paths(&markdown, &path) {
-            if !folder.private.contains(&target) && !folder.root.join(&target).exists() {
+        for target in relink::linked_paths(&markdown, &path) {
+            if !workspace.private.contains(&target)
+                && !paths::abs_path(&workspace.root, &target).exists()
+            {
                 problems.push((
                     page.id.clone(),
                     "broken_link",
@@ -629,29 +538,27 @@ fn check(folder: &Folder) -> Result<Report, Failure> {
                 ));
             }
         }
-        if let Some(line) = conflict_marker(&markdown) {
+        if let Some(line) = aether_lib::git::conflict_markers::first_outside_code(&markdown) {
             problems.push((
                 page.id.clone(),
                 "conflict_markers",
                 format!("has a git conflict marker on line {line}"),
             ));
         }
-        if folder.private.linked_from_public(&path) {
+        if workspace.private.linked_from_public(&path) {
             problems.push((
                 page.id.clone(),
                 "links_to_unavailable_page",
                 "links to an unavailable page".to_string(),
             ));
         }
-        let renamed = notes::rename_target(&folder.root, &folder.ignored, &page.id, &markdown)
-            .map_err(Failure::Other)?;
-        if renamed.is_some() {
+        if !pages::follows_title(&workspace.root, &workspace.ignored, &page.id, &markdown)? {
             problems.push((
                 page.id.clone(),
                 "title_mismatch",
                 format!(
                     "the first heading is \"{}\", so the app renames the page on its next save",
-                    page.title
+                    pages::text::extract_title(&markdown)
                 ),
             ));
         }
@@ -677,10 +584,10 @@ fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{n} {}", if n == 1 { one } else { many })
 }
 
-fn status(folder: &Folder) -> Result<Report, Failure> {
+fn status(workspace: &Workspace) -> Result<Report, Failure> {
     // The app may be committing: a status that refreshed the index could get in its way.
     std::env::set_var("GIT_OPTIONAL_LOCKS", "0");
-    let status = agent_git::status(&folder.root, &folder.ignored).map_err(Failure::Other)?;
+    let status = agent_git::status(&workspace.root, &workspace.ignored).map_err(Failure::Other)?;
     let mut lines = vec![match (&status.branch, status.ahead, status.behind) {
         (Some(branch), Some(ahead), Some(behind)) => {
             format!("on {branch}, {ahead} ahead and {behind} behind")
@@ -752,7 +659,6 @@ fn app_executable() -> Result<PathBuf, Failure> {
         })
 }
 
-/// Starts the app with `path` (none: just the app).
 fn open(path: Option<&Path>) -> Result<Report, Failure> {
     let path = path
         .map(|p| {
@@ -792,34 +698,21 @@ fn spawn_app<I: AsRef<std::ffi::OsStr>>(args: impl IntoIterator<Item = I>) -> Re
         .map_err(|e| Failure::Other(format!("could not start the Aether app: {e}")))
 }
 
-/// How long to wait for the app's reply. A pull or push can be slow.
-const REPLY_WAIT: Duration = Duration::from_secs(600);
-
-/// `REPLY_WAIT`, or `AETHER_REPLY_TIMEOUT_MS`, which tests set so they need not wait ten minutes.
-fn reply_wait() -> Duration {
-    std::env::var("AETHER_REPLY_TIMEOUT_MS")
-        .ok()
-        .and_then(|ms| ms.parse().ok())
-        .map_or(REPLY_WAIT, Duration::from_millis)
-}
-
 /// Sends `action` to the app, which holds the key that private pages
 /// need, and waits for its reply.
-fn ask_app(folder: &Folder, action: Action, message: Option<String>) -> Result<Report, Failure> {
-    let mailbox = agent_git::mailbox().map_err(Failure::Other)?;
-    let id = agent_git::new_id();
-    let request_file = agent_git::request_file(&mailbox, &id);
+fn ask_app(
+    workspace: &Workspace,
+    action: Action,
+    message: Option<String>,
+) -> Result<Report, Failure> {
     let request = Request {
-        folder: folder.root.clone(),
+        workspace: workspace.root.clone(),
         action,
         message,
     };
-    agent_git::write_json(&request_file, &request).map_err(Failure::Other)?;
-    let reply = spawn_app(["--agent-request", id.as_str()])
-        .and_then(|()| wait_for_reply(&agent_git::reply_file(&mailbox, &id)));
-    // Still there when the app never took it.
-    let _ = std::fs::remove_file(&request_file);
-    match reply? {
+    let reply = agent_git::ask(&request, |args| spawn_app(args).map_err(|f| f.message()))
+        .map_err(Failure::Other)?;
+    match reply {
         Reply {
             outcome: Outcome::Ok,
             message,
@@ -834,23 +727,6 @@ fn ask_app(folder: &Folder, action: Action, message: Option<String>) -> Result<R
             ..
         } => Err(Failure::Other(message)),
         reply => Err(Failure::Sync(reply)),
-    }
-}
-
-fn wait_for_reply(file: &Path) -> Result<Reply, Failure> {
-    let deadline = Instant::now() + reply_wait();
-    loop {
-        if let Ok(text) = std::fs::read_to_string(file) {
-            let _ = std::fs::remove_file(file);
-            return serde_json::from_str(&text)
-                .map_err(|e| Failure::Other(format!("could not read Aether's reply: {e}")));
-        }
-        if Instant::now() >= deadline {
-            return Err(Failure::Other(
-                "Aether did not answer: check the app".to_string(),
-            ));
-        }
-        std::thread::sleep(Duration::from_millis(100));
     }
 }
 
@@ -882,26 +758,46 @@ fn run(cli: Cli) -> Result<Report, Failure> {
         Some(Command::Path(args)) => return open_bare(&args),
         Some(Command::Page(command)) => command,
     };
-    let folder = Folder::open(cli.folder)?;
-    match command {
-        PageCommand::List { under } => list(&folder, under.as_deref()),
-        PageCommand::Search { query, limit } => Ok(search(&folder, &query.join(" "), limit)),
-        PageCommand::Read { page } => read(&folder, &page),
-        PageCommand::Check => check(&folder),
-        PageCommand::Create { title, under } => create(&folder, &title, under.as_deref()),
-        PageCommand::Append { page } => append(&folder, &page),
-        PageCommand::Edit { page, if_match } => edit(&folder, &page, &if_match),
-        PageCommand::Move { page, to } => move_page(&folder, &page, &to),
-        PageCommand::Status => status(&folder),
-        PageCommand::Commit { message } => ask_app(&folder, Action::Commit, message),
+    let workspace = Workspace::open(cli.workspace)?;
+    let result = match command {
+        PageCommand::List { under } => list(&workspace, under.as_deref()),
+        PageCommand::Search { query, limit } => Ok(search(&workspace, &query.join(" "), limit)),
+        PageCommand::Read { page } => read(&workspace, &page),
+        PageCommand::Check => check(&workspace),
+        PageCommand::Create { title, under } => create(&workspace, &title, under.as_deref()),
+        PageCommand::Append { page } => append(&workspace, &page),
+        PageCommand::Edit { page, if_match } => edit(&workspace, &page, &if_match),
+        PageCommand::Move { page, to } => move_page(&workspace, &page, &to),
+        PageCommand::Status => status(&workspace),
+        PageCommand::Commit { message } => ask_app(&workspace, Action::Commit, message),
         PageCommand::Sync { resume, abort } => {
             let action = match (resume, abort) {
                 (true, _) => Action::SyncContinue,
                 (_, true) => Action::SyncAbort,
                 _ => Action::Sync,
             };
-            ask_app(&folder, action, None)
+            ask_app(&workspace, action, None)
         }
+    };
+    result.map_err(|failure| withhold_private(&workspace, failure))
+}
+
+/// `failure` with its message withheld when it names a private page or
+/// file, as git's errors from the vault can. Page commands refuse private
+/// pages, so the names after the command cover the ones before it.
+fn withhold_private(workspace: &Workspace, failure: Failure) -> Failure {
+    let Failure::Other(message) = failure else {
+        return failure;
+    };
+    let names = vault::private_names(&workspace.root, &workspace.ignored);
+    if agent_git::names_private(&message, &[names]) {
+        Failure::Other(
+            "Aether could not finish this, for a reason that names a private page. \
+             Do it in the app to see why."
+                .to_string(),
+        )
+    } else {
+        Failure::Other(message)
     }
 }
 

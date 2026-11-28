@@ -1,10 +1,8 @@
 import { useState } from "react";
-import { useNotes } from "../../context/NotesContext";
-import {
-  errorMessage,
-  importNotion,
-  type NotionImportSummary,
-} from "../../services/export";
+import { usePages } from "../../context/PagesContext";
+import { importNotion, type NotionImportSummary } from "../../services/export";
+import { errorMessage } from "../../lib/errors";
+import { plural } from "../../lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,12 +22,8 @@ type Status =
   | { step: "done"; summary: NotionImportSummary }
   | { step: "private"; summary: NotionImportSummary };
 
-function count(n: number, noun: string): string {
-  return `${n} ${noun}${n === 1 ? "" : "s"}`;
-}
-
 function summaryText({ pages, images, files }: NotionImportSummary) {
-  return `Imported ${count(pages, "page")}, ${count(images, "image")} and ${count(files, "file")}`;
+  return `Imported ${plural(pages, "page")}, ${plural(images, "image")} and ${plural(files, "file")}`;
 }
 
 interface NotionImportDialogProps {
@@ -42,7 +36,7 @@ export function NotionImportDialog({
   paths,
   onClose,
 }: NotionImportDialogProps) {
-  const { refreshNotes } = useNotes();
+  const { refreshPages } = usePages();
   const [status, setStatus] = useState<Status>({ step: "ready" });
   const importing = status.step === "importing";
 
@@ -61,8 +55,8 @@ export function NotionImportDialog({
         error: errorMessage(error, "Failed to import the Notion export"),
       });
     }
-    // A failed import can still have written some notes.
-    await refreshNotes();
+    // A failed import can still have written some pages.
+    await refreshPages();
   };
 
   return (
@@ -84,7 +78,7 @@ export function NotionImportDialog({
               ? "Checked pages and their sub-pages are encrypted before they sync."
               : status.step === "done"
                 ? summaryText(status.summary)
-                : "Notes, images and files from a Notion HTML export."}
+                : "Pages, images and files from a Notion HTML export."}
           </AlertDialogDescription>
         </AlertDialogHeader>
 

@@ -1,22 +1,24 @@
 import { expect, test, type AetherApp } from "./app";
 
-const NOTES = {
+const PAGES = {
   "Alpha.md": "# Alpha\n\nAlpha body.\n",
   "Beta.md": "# Beta\n\nBeta body.\n",
   "Gamma.md": "# Gamma\n\nGamma body.\n",
 };
 
 function strip(app: AetherApp) {
-  return app.page.getByRole("tablist", { name: "Open notes" });
+  return app.page.getByRole("tablist", { name: "Open pages" });
 }
 
 function tab(app: AetherApp, name: string) {
   return strip(app).getByRole("tab", { name, exact: true });
 }
 
-function menu(app: AetherApp) {
-  return app.page.locator("[data-command-menu]");
-}
+/** A page long enough to scroll. */
+const LONG = `# Long\n\nLong body.\n\n${Array.from(
+  { length: 150 },
+  (_, i) => `Line ${i}`,
+).join("\n\n")}\n`;
 
 /** Tab titles in strip order, and which one is active. */
 async function expectTabs(app: AetherApp, names: string[], active: string) {
@@ -25,61 +27,59 @@ async function expectTabs(app: AetherApp, names: string[], active: string) {
   await expect(app.editor).toContainText(`${active} body.`);
 }
 
-async function openFromSidebar(app: AetherApp, name: string) {
-  await app.row(name).click();
-  await expect(app.editor).toContainText(`${name} body.`);
-}
-
 async function newTabFromSidebar(app: AetherApp, name: string) {
   await app.row(name).click({ modifiers: ["ControlOrMeta"] });
   await expect(app.editor).toContainText(`${name} body.`);
 }
 
-/** Cmd+T, then pick a note from the Search Notes list by typing its title. */
+/** Cmd+T, then pick a page from the Search Pages list by typing its title. */
 async function newTabFromPalette(app: AetherApp, name: string) {
   await app.page.keyboard.press("ControlOrMeta+t");
-  const input = menu(app).getByRole("textbox");
+  const input = app.menu.getByRole("textbox");
   await expect(input).toBeFocused();
   await input.fill(name);
-  await expect(menu(app).getByRole("button").first()).toContainText(name);
+  await expect(app.menu.getByRole("button").first()).toContainText(name);
   await app.page.keyboard.press("Enter");
-  await expect(menu(app)).toBeHidden();
+  await expect(app.menu).toBeHidden();
   await expect(app.editor).toContainText(`${name} body.`);
 }
 
 test.describe("tab state", () => {
-  test("a plain open replaces the note in the active tab", async ({ app }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+  test("a plain open replaces the page in the active tab", async ({ app }) => {
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await expectTabs(app, ["Alpha"], "Alpha");
-    await openFromSidebar(app, "Beta");
+    await app.openRow("Beta");
     await expectTabs(app, ["Beta"], "Beta");
   });
 
-  test("Cmd+T lists recent notes and opens the pick in a new tab; Esc opens nothing", async ({
+  test("Cmd+T lists recent pages and opens the pick in a new tab; Esc opens nothing", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
-    await openFromSidebar(app, "Beta");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
+    await app.openRow("Beta");
 
     await app.page.keyboard.press("ControlOrMeta+t");
-    await expect(menu(app).getByRole("textbox")).toBeFocused();
-    await expect(menu(app).getByRole("button")).toHaveText([/Beta/, /Alpha/]);
-    await app.screenshot("cmd-t-recent-notes");
+    await expect(app.menu.getByRole("textbox")).toBeFocused();
+    await expect(app.menu.getByRole("button")).toHaveText([/Beta/, /Alpha/]);
+    await app.screenshot("cmd-t-recent-pages");
     await app.page.keyboard.press("Escape");
-    await expect(menu(app)).toBeHidden();
+    await expect(app.menu).toBeHidden();
+    // Closing hands focus back to the editor a frame later; a Cmd+T before
+    // that would see the editor take focus from the reopened menu.
+    await expect(app.editor).toBeFocused();
     await expectTabs(app, ["Beta"], "Beta");
 
     await newTabFromPalette(app, "Gamma");
     await expectTabs(app, ["Beta", "Gamma"], "Gamma");
   });
 
-  test("opening a note that has a tab focuses that tab", async ({ app }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+  test("opening a page that has a tab focuses that tab", async ({ app }) => {
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
-    await openFromSidebar(app, "Alpha");
+    await app.openRow("Alpha");
     await expectTabs(app, ["Alpha", "Beta"], "Alpha");
     await newTabFromPalette(app, "Beta");
     await expectTabs(app, ["Alpha", "Beta"], "Beta");
@@ -88,9 +88,9 @@ test.describe("tab state", () => {
   test("back and forward follow the active tab's own history", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
-    await openFromSidebar(app, "Beta");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
+    await app.openRow("Beta");
     await newTabFromPalette(app, "Gamma");
 
     // The new tab has nowhere to go back to
@@ -105,8 +105,8 @@ test.describe("tab state", () => {
   });
 
   test("tabs and the active tab survive a reload", async ({ app }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
     await tab(app, "Beta").click();
@@ -116,16 +116,15 @@ test.describe("tab state", () => {
     await expectTabs(app, ["Alpha", "Beta", "Gamma"], "Beta");
   });
 
-  test("a deleted note closes its tab and a renamed note keeps its tab", async ({
+  test("a deleted page closes its tab and a renamed page keeps its tab", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
 
-    await app.row("Beta").click({ button: "right" });
-    await app.page.getByRole("menuitem", { name: "Delete" }).click();
+    await app.rowMenu("Beta", "Delete");
     await app.page
       .getByRole("alertdialog")
       .getByRole("button", { name: "Delete" })
@@ -148,11 +147,11 @@ test.describe("tab state", () => {
 
   test("a moved page's tab follows it", async ({ app }) => {
     await app.seed({
-      ...NOTES,
+      ...PAGES,
       "Box.md": "# Box\n",
       "Box/Inside.md": "# Inside\n\nInside body.\n",
     });
-    await openFromSidebar(app, "Alpha");
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     // The list refresh the watcher starts must not drop the inactive tab
     await app.page.evaluate(() => {
@@ -166,14 +165,8 @@ test.describe("tab state", () => {
   });
 
   test("switching tabs restores the scroll position", async ({ app }) => {
-    const long = Array.from({ length: 150 }, (_, i) => `Line ${i}`).join(
-      "\n\n",
-    );
-    await app.seed({
-      ...NOTES,
-      "Long.md": `# Long\n\nLong body.\n\n${long}\n`,
-    });
-    await openFromSidebar(app, "Long");
+    await app.seed({ ...PAGES, "Long.md": LONG });
+    await app.openRow("Long");
     const scroller = app.page.locator("[data-editor-scroll]");
     await expect(app.editor).toContainText("Line 149");
     await scroller.evaluate((el) => el.scrollTo(0, 1500));
@@ -185,17 +178,11 @@ test.describe("tab state", () => {
       .toBe(1500);
   });
 
-  test("leaving a tab before its note loads keeps its saved scroll", async ({
+  test("leaving a tab before its page loads keeps its saved scroll", async ({
     app,
   }) => {
-    const long = Array.from({ length: 150 }, (_, i) => `Line ${i}`).join(
-      "\n\n",
-    );
-    await app.seed({
-      ...NOTES,
-      "Long.md": `# Long\n\nLong body.\n\n${long}\n`,
-    });
-    await openFromSidebar(app, "Long");
+    await app.seed({ ...PAGES, "Long.md": LONG });
+    await app.openRow("Long");
     const scroller = app.page.locator("[data-editor-scroll]");
     await expect(app.editor).toContainText("Line 149");
     await scroller.evaluate((el) => el.scrollTo(0, 1500));
@@ -204,11 +191,11 @@ test.describe("tab state", () => {
     await tab(app, "Alpha").click();
     await expect(app.editor).toContainText("Alpha body.");
 
-    // Long's note is still loading when Beta takes over
-    await app.hold("read_note");
+    // Long's page is still loading when Beta takes over
+    await app.hold("read_page");
     await tab(app, "Long").click();
     await tab(app, "Beta").click();
-    await app.release("read_note");
+    await app.release("read_page");
     await expect(app.editor).toContainText("Beta body.");
 
     await tab(app, "Long").click();
@@ -218,22 +205,16 @@ test.describe("tab state", () => {
       .toBe(1500);
   });
 
-  test("opening a tab's note from the sidebar restores its scroll", async ({
+  test("opening a tab's page from the sidebar restores its scroll", async ({
     app,
   }) => {
-    const long = Array.from({ length: 150 }, (_, i) => `Line ${i}`).join(
-      "\n\n",
-    );
-    await app.seed({
-      ...NOTES,
-      "Long.md": `# Long\n\nLong body.\n\n${long}\n`,
-    });
-    await openFromSidebar(app, "Long");
+    await app.seed({ ...PAGES, "Long.md": LONG });
+    await app.openRow("Long");
     const scroller = app.page.locator("[data-editor-scroll]");
     await expect(app.editor).toContainText("Line 149");
     await scroller.evaluate((el) => el.scrollTo(0, 1500));
     await newTabFromPalette(app, "Alpha");
-    await openFromSidebar(app, "Long");
+    await app.openRow("Long");
     await expectTabs(app, ["Long", "Alpha"], "Long");
     await expect(app.editor).toContainText("Long body.");
     await expect
@@ -246,8 +227,8 @@ test.describe("tab strip", () => {
   test("close activates the right neighbor, then the left; the last tab has no close button", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
     await tab(app, "Beta").click();
@@ -262,8 +243,8 @@ test.describe("tab strip", () => {
   });
 
   test("tabs reorder by drag", async ({ app }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
 
@@ -291,7 +272,7 @@ test.describe("tab strip", () => {
     ]);
   });
 
-  test("many tabs shrink, then scroll, with the sidebar open and closed", async ({
+  test("with more tabs than fit, the strip scrolls to the active tab", async ({
     app,
   }) => {
     const names = Array.from({ length: 12 }, (_, i) => `Note ${i + 1}`);
@@ -300,23 +281,24 @@ test.describe("tab strip", () => {
         names.map((n) => [`${n}.md`, `# ${n}\n\n${n} body.\n`]),
       ),
     );
-    await openFromSidebar(app, names[0]);
+    await app.openRow(names[0]);
     for (const name of names.slice(1)) await newTabFromPalette(app, name);
     await expect(strip(app).getByRole("tab")).toHaveCount(12);
+    await expect(tab(app, "Note 1")).not.toBeInViewport();
     await expect(tab(app, "Note 12")).toBeInViewport();
-    await app.screenshot("many-tabs-sidebar-open");
-    await app.page.keyboard.press("ControlOrMeta+Backslash");
-    await expect(app.sidebar).toHaveCSS("opacity", "0");
-    await app.screenshot("many-tabs-sidebar-closed");
-    const box = await tab(app, "Note 1").boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(99);
+    await app.screenshot("many-tabs");
+
+    await app.page.keyboard.press("ControlOrMeta+1");
+    await expect(app.editor).toContainText("Note 1 body.");
+    await expect(tab(app, "Note 1")).toBeInViewport();
+    await expect(tab(app, "Note 12")).not.toBeInViewport();
   });
 });
 
 test.describe("tab shortcuts", () => {
   test("Cmd+1..8 go to that tab and Cmd+9 to the last", async ({ app }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
 
@@ -334,19 +316,19 @@ test.describe("tab shortcuts", () => {
   test("with the command menu open, Cmd+1 runs its row instead", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await app.page.keyboard.press("ControlOrMeta+Shift+o");
-    await expect(menu(app).getByRole("textbox")).toBeFocused();
+    await expect(app.menu.getByRole("textbox")).toBeFocused();
     await app.page.keyboard.press("ControlOrMeta+1");
-    await expect(menu(app)).toBeHidden();
+    await expect(app.menu).toBeHidden();
     await expectTabs(app, ["Alpha", "Beta"], "Beta");
   });
 
   test("Ctrl+Tab and Ctrl+Shift+Tab cycle tabs, wrapping", async ({ app }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
 
@@ -361,8 +343,8 @@ test.describe("tab shortcuts", () => {
   test("Cmd+W closes the tab, Cmd+Shift+T reopens it, and the last Cmd+W closes the window", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
     await tab(app, "Beta").click();
@@ -384,33 +366,33 @@ test.describe("tab shortcuts", () => {
 });
 
 test.describe("opening in a new tab", () => {
-  test("Cmd+Enter on a command menu note opens it in a new tab", async ({
+  test("Cmd+Enter on a command menu page opens it in a new tab", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
-    await app.page.keyboard.press("ControlOrMeta+k");
-    await menu(app).getByRole("textbox").fill("Gamma");
-    await expect(menu(app).getByRole("button").first()).toContainText("Gamma");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
+    await app.openMenu();
+    await app.menu.getByRole("textbox").fill("Gamma");
+    await expect(app.menu.getByRole("button").first()).toContainText("Gamma");
     await app.page.keyboard.press("ControlOrMeta+Enter");
     await expectTabs(app, ["Alpha", "Gamma"], "Gamma");
   });
 
   test("Cmd+click on a sidebar row opens it in a new tab", async ({ app }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
     await newTabFromSidebar(app, "Beta");
     await expectTabs(app, ["Alpha", "Beta"], "Beta");
   });
 
-  test("Cmd+click on a note link or wikilink opens it in a new tab", async ({
+  test("Cmd+click on a page link or wikilink opens it in a new tab", async ({
     app,
   }) => {
     await app.seed({
-      ...NOTES,
+      ...PAGES,
       "Index.md": "# Index\n\nIndex body. [To Beta](Beta.md) and [[Gamma]]\n",
     });
-    await openFromSidebar(app, "Index");
+    await app.openRow("Index");
     await app.editor
       .getByRole("link", { name: "To Beta" })
       .click({ modifiers: ["ControlOrMeta"] });
@@ -420,7 +402,7 @@ test.describe("opening in a new tab", () => {
       .locator("[data-wikilink]")
       .click({ modifiers: ["ControlOrMeta"] });
     await expectTabs(app, ["Index", "Gamma", "Beta"], "Gamma");
-    // A plain click on a link to a note with a tab focuses that tab
+    // A plain click on a link to a page with a tab focuses that tab
     await tab(app, "Index").click();
     await app.editor.getByRole("link", { name: "To Beta" }).click();
     await expectTabs(app, ["Index", "Gamma", "Beta"], "Beta");
@@ -430,31 +412,30 @@ test.describe("opening in a new tab", () => {
     app,
   }) => {
     await app.seed({
-      ...NOTES,
+      ...PAGES,
       "Box.md": "# Box\n",
       "Box/Inside.md": "# Inside\n\nInside body.\n",
     });
-    await openFromSidebar(app, "Alpha");
-    await app.hold("move_note");
+    await app.openRow("Alpha");
+    await app.hold("move_page");
     await app.drag("Gamma", "Box");
-    await app.page.keyboard.press("ControlOrMeta+k");
-    await menu(app).getByRole("textbox").fill("Duplicate Current Note");
+    await app.openMenu();
+    await app.menu.getByRole("textbox").fill("Duplicate page");
     await app.page.keyboard.press("Enter");
     await expect(strip(app).getByRole("tab")).toHaveCount(2);
     await expect(strip(app).getByRole("tab").nth(1)).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    // The copy's title, not the original's
-    await expect(app.editor.locator("h1")).not.toHaveText("Alpha");
-    await app.release("move_note");
+    await expect(app.editor.locator("h1")).toHaveText("Alpha (Copy)");
+    await app.release("move_page");
   });
 
-  test("Cmd+N, Cmd+Shift+N, and Duplicate open their note in a new tab", async ({
+  test("Cmd+N, Cmd+Shift+N, and Duplicate open their page in a new tab", async ({
     app,
   }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
 
     await app.page.keyboard.press("ControlOrMeta+n");
     await expect(strip(app).getByRole("tab")).toHaveText(["Alpha", "Untitled"]);
@@ -479,25 +460,6 @@ test.describe("opening in a new tab", () => {
       "true",
     );
     await expect(app.editor).toContainText("Alpha body.");
-    await app.screenshot("created-notes-in-new-tabs");
-  });
-
-  test("the /Sub-page command links the sub-page and opens it in a new tab", async ({
-    app,
-  }) => {
-    await app.seed(NOTES);
-    await openFromSidebar(app, "Alpha");
-    await app.editor.getByText("Alpha body.").click();
-    await app.page.keyboard.press("End");
-    await app.page.keyboard.press("Enter");
-    await app.page.keyboard.type("/sub-page");
-    await app.page.keyboard.press("Enter");
-    await expect.poll(() => app.file("Alpha/Untitled.md")).toBeDefined();
-    await expect(strip(app).getByRole("tab")).toHaveText(["Alpha", "Untitled"]);
-    await expect(tab(app, "Untitled")).toHaveAttribute("aria-selected", "true");
-    await tab(app, "Alpha").click();
-    await expect(
-      app.editor.getByRole("link", { name: "Untitled" }),
-    ).toBeVisible();
+    await app.screenshot("created-pages-in-new-tabs");
   });
 });

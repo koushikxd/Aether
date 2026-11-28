@@ -1,9 +1,8 @@
 import { expect, test, type AetherApp } from "./app";
-import type { Editor } from "@tiptap/core";
 
 const IMAGE = "https://example.com/x.svg";
 
-async function openNote(app: AetherApp, body: string) {
+async function openPage(app: AetherApp, body: string) {
   await app.page.emulateMedia({ colorScheme: "light" });
   await app.page.route(IMAGE, (route) =>
     route.fulfill({
@@ -75,7 +74,7 @@ async function dragAbove(
 }
 
 test("+ adds a block below and opens the slash menu there", async ({ app }) => {
-  await openNote(app, "first\n\nsecond");
+  await openPage(app, "first\n\nsecond");
   await block(app, "first").hover();
   await app.page.getByRole("button", { name: "Insert block below" }).click();
 
@@ -91,7 +90,7 @@ test("+ adds a block below and opens the slash menu there", async ({ app }) => {
 });
 
 test("the grip menu duplicates, moves and deletes blocks", async ({ app }) => {
-  await openNote(app, "one\n\ntwo\n\nthree");
+  await openPage(app, "one\n\ntwo\n\nthree");
 
   await block(app, "three").hover();
   await grip(app).click();
@@ -118,7 +117,7 @@ test("the grip menu duplicates, moves and deletes blocks", async ({ app }) => {
 });
 
 test("Turn into in the grip menu changes the block's type", async ({ app }) => {
-  await openNote(
+  await openPage(
     app,
     "alpha\n\nbeta\n\n## gamma\n\ndelta\n\n- epsilon\n\nzeta\n\neta\n\ntheta",
   );
@@ -141,7 +140,7 @@ test("Turn into in the grip menu changes the block's type", async ({ app }) => {
 test("Turn into Toggle keeps a block with inline math whole, in the body", async ({
   app,
 }) => {
-  await openNote(app, "Formula $x^2$\n\nafter");
+  await openPage(app, "Formula $x^2$\n\nafter");
 
   await app.editor.locator("p", { hasText: "Formula" }).hover();
   await grip(app).click();
@@ -156,7 +155,7 @@ test("Turn into Toggle keeps a block with inline math whole, in the body", async
 });
 
 test("list items get their own handle", async ({ app }) => {
-  await openNote(app, "- apple\n- banana\n- cherry\n\nafter");
+  await openPage(app, "- apple\n- banana\n- cherry\n\nafter");
 
   await blockMenu(app, "banana", "Move up");
   await expectSaved(app, "- banana\n- apple\n- cherry\n\nafter");
@@ -169,7 +168,7 @@ test("list items get their own handle", async ({ app }) => {
 });
 
 test("dragging the grip moves blocks and list items", async ({ app }) => {
-  await openNote(app, "one\n\ntwo\n\nthree\n\n- apple\n- banana");
+  await openPage(app, "one\n\ntwo\n\nthree\n\n- apple\n- banana");
 
   await dragAbove(app, "three", "one", "drag-drop-indicator");
   await expectSaved(app, "three\n\none\n\ntwo\n\n- apple\n- banana");
@@ -178,7 +177,7 @@ test("dragging the grip moves blocks and list items", async ({ app }) => {
   await expectSaved(app, "three\n\none\n\ntwo\n\n- banana\n- apple");
 });
 
-/** Blocks of a note body that ends with "end". */
+/** Blocks of a page body that ends with "end". */
 function blocks(...parts: string[]) {
   return [...parts, "end"].join("\n\n");
 }
@@ -190,7 +189,7 @@ test("the handle works on tables, code blocks, math and images", async ({
   const code = "```\ncode\n```";
   const math = "$$\nx^2\n$$";
   const image = `![](${IMAGE})`;
-  await openNote(app, blocks(table, code, math, image));
+  await openPage(app, blocks(table, code, math, image));
 
   await app.editor.locator("table").hover();
   await grip(app).click();
@@ -217,20 +216,15 @@ test("the handle works on tables, code blocks, math and images", async ({
   await app.screenshot("handle-on-atoms");
 });
 
-test("the grip menu closes when the note changes under it", async ({ app }) => {
-  await openNote(app, "one\n\ntwo");
+test("the grip menu closes when the page changes under it", async ({ app }) => {
+  await openPage(app, "one\n\ntwo");
   await block(app, "two").hover();
   await grip(app).click();
   await expect(app.page.getByRole("menu")).toBeVisible();
 
-  // Stands in for a reload from disk: the block positions move
-  await app.editor.evaluate((root: HTMLElement & { editor?: Editor }) => {
-    const editor = root.editor;
-    if (!editor) throw new Error("No editor on the page");
-    const at = editor.state.doc.child(0).nodeSize;
-    editor.commands.insertContentAt(at, "<p>zero</p>");
-  });
+  // Another program edits the page: the block positions move
+  await app.writeExternally("Note.md", "# Note\n\nzero\n\none\n\ntwo\n");
 
+  await expect(block(app, "zero")).toBeVisible();
   await expect(app.page.getByRole("menu")).toBeHidden();
-  await expectSaved(app, "zero\n\none\n\ntwo");
 });

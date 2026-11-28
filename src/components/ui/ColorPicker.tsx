@@ -9,9 +9,7 @@ interface RgbaColor {
   a: number;
 }
 
-// Parse any CSS color string into {r, g, b, a}
 function parseColor(cssColor: string): RgbaColor {
-  // rgba(r, g, b, a)
   const rgbaMatch = cssColor.match(
     /^rgba\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\s*\)$/,
   );
@@ -23,7 +21,6 @@ function parseColor(cssColor: string): RgbaColor {
       a: Number(rgbaMatch[4]),
     };
   }
-  // rgb(r, g, b)
   const rgbMatch = cssColor.match(
     /^rgb\(\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)\s*\)$/,
   );
@@ -35,7 +32,6 @@ function parseColor(cssColor: string): RgbaColor {
       a: 1,
     };
   }
-  // hex (#RGB, #RRGGBB, #RRGGBBAA)
   if (/^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(cssColor)) {
     let hex = cssColor.slice(1);
     if (hex.length === 3) {
@@ -48,7 +44,7 @@ function parseColor(cssColor: string): RgbaColor {
       a: hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1,
     };
   }
-  // Fallback: use canvas
+  // A canvas normalizes any other CSS color, such as a name, to hex or rgb()
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx) return { r: 0, g: 0, b: 0, a: 1 };
   ctx.fillStyle = cssColor;
@@ -66,7 +62,6 @@ function parseColor(cssColor: string): RgbaColor {
   return { r: 0, g: 0, b: 0, a: 1 };
 }
 
-// Convert {r, g, b, a} to a CSS string
 function rgbaToString({ r, g, b, a }: RgbaColor): string {
   if (a >= 1) {
     return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
@@ -74,12 +69,10 @@ function rgbaToString({ r, g, b, a }: RgbaColor): string {
   return `rgba(${r}, ${g}, ${b}, ${Math.round(a * 100) / 100})`;
 }
 
-// Extract hex portion (without #) from rgba
 function rgbaToHex({ r, g, b }: RgbaColor): string {
   return ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
 }
 
-// Compare two parsed colors for equality
 function colorsEqual(a: RgbaColor, b: RgbaColor): boolean {
   return (
     a.r === b.r && a.g === b.g && a.b === b.b && Math.abs(a.a - b.a) < 0.005
@@ -116,7 +109,6 @@ export function ColorPicker({
     setHexDraft(hex);
   }
 
-  // Close on outside click
   useEffect(() => {
     if (!isOpen) return undefined;
     const handler = (e: MouseEvent) => {

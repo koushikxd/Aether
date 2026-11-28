@@ -1,28 +1,7 @@
-import { expect, test, type AetherApp } from "./app";
-
-const SETTINGS = ".aether/settings.json";
+import { expect, SETTINGS, test, type AetherApp } from "./app";
 
 function toggle(app: AetherApp, name: string) {
   return app.row(name).locator("[data-sub-pages-toggle]");
-}
-
-async function left(app: AetherApp, name: string): Promise<number> {
-  const box = await app
-    .row(name)
-    .getByText(name, { exact: true })
-    .boundingBox();
-  if (!box) throw new Error(`${name} is not visible`);
-  return box.x;
-}
-
-async function fileList(app: AetherApp): Promise<string[]> {
-  const paths = Object.keys(await app.files());
-  paths.sort();
-  return paths;
-}
-
-function pinnedIds(settings: string | undefined): unknown {
-  return JSON.parse(settings ?? "{}").pinnedNoteIds;
 }
 
 test("a page and its sub-page folder show as one item that opens the page", async ({
@@ -39,8 +18,8 @@ test("a page and its sub-page folder show as one item that opens the page", asyn
   await expect(app.row("Page")).toHaveCount(1);
   await expect(app.row("Page")).toHaveAttribute("aria-expanded", "true");
   await expect(app.row("Nested")).toHaveAttribute("aria-expanded", "true");
-  expect(await left(app, "Child")).toBeGreaterThan(await left(app, "Page"));
-  expect(await left(app, "Deep")).toBeGreaterThan(await left(app, "Nested"));
+  expect(await app.indent("Child")).toBeGreaterThan(await app.indent("Page"));
+  expect(await app.indent("Deep")).toBeGreaterThan(await app.indent("Nested"));
   await expect(app.row("Lonely")).not.toHaveAttribute("aria-expanded");
 
   await app.row("Page").click();
@@ -53,7 +32,7 @@ test("a page and its sub-page folder show as one item that opens the page", asyn
   await expect(app.editor).toContainText("The page body.");
 });
 
-test("New sub-page in the context menu creates and opens a nested note", async ({
+test("New sub-page in the context menu creates and opens a nested page", async ({
   app,
 }) => {
   await app.seed({
@@ -61,14 +40,15 @@ test("New sub-page in the context menu creates and opens a nested note", async (
     "Other.md": "# Other\n",
   });
 
-  await app.row("Page").click({ button: "right" });
-  await app.page.getByRole("menuitem", { name: "New sub-page" }).click();
+  await app.rowMenu("Page", "New sub-page");
 
   await expect.poll(() => app.file("Page/Untitled.md")).toBe("");
   await expect(app.editor.locator("h1")).toHaveText("");
   await expect(app.row("Page")).toHaveCount(1);
   await expect(app.row("Page")).toHaveAttribute("aria-expanded", "true");
-  expect(await left(app, "Untitled")).toBeGreaterThan(await left(app, "Page"));
+  expect(await app.indent("Untitled")).toBeGreaterThan(
+    await app.indent("Page"),
+  );
   await app.screenshot("new-sub-page-from-context-menu");
 });
 
@@ -77,15 +57,14 @@ test("New sub-page on a page named like a hidden folder explains why it can't", 
 }) => {
   await app.seed({ "build.md": "# build\n" });
 
-  await app.row("build").click({ button: "right" });
-  await app.page.getByRole("menuitem", { name: "New sub-page" }).click();
+  await app.rowMenu("build", "New sub-page");
 
   await expect(
     app.page.getByText(
-      'The sidebar hides notes in a folder named "build". Rename the page first.',
+      'The sidebar hides pages in a folder named "build". Rename the page first.',
     ),
   ).toBeVisible();
-  expect(await fileList(app)).not.toContain("build/Untitled.md");
+  expect(await app.fileList()).toEqual(["build.md"]);
   await app.screenshot("new-sub-page-under-hidden-folder-name");
 });
 
@@ -96,11 +75,7 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
     "a/My Page.md": "# My Page\n\nIntro\n",
   });
   await app.open("a/My Page");
-  await app.editor.getByText("Intro").click();
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.press("Enter");
-  await app.page.keyboard.type("/sub-page");
-  await app.page.keyboard.press("Enter");
+  await app.slash("Intro", "sub-page");
 
   await expect.poll(() => app.file("a/My Page/Untitled.md")).toBe("");
   await expect
@@ -110,6 +85,11 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
   await expect(app.row("Untitled")).toBeVisible();
 
   // The sub-page opens in a new tab; the link in the page leads to that tab
+  const tabs = app.page.getByRole("tablist", { name: "Open pages" });
+  await expect(tabs.getByRole("tab")).toHaveText(["My Page", "Untitled"]);
+  await expect(
+    tabs.getByRole("tab", { name: "Untitled", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
   await expect(app.editor.locator("h1")).toHaveText("");
   await app.row("My Page").click();
   await app.editor.getByRole("link", { name: "Untitled" }).click();
@@ -122,7 +102,7 @@ test("renaming a page through its title moves its sub-pages", async ({
 }) => {
   await app.seed({
     [SETTINGS]: JSON.stringify({
-      pinnedNoteIds: ["Page/Child"],
+      pinnedPageIds: ["Page/Child"],
     }),
     "Page.md": "# Page\n\nBody\n",
     "Page/Child.md": "# Child\n\n[Up](../Page.md)\n",
@@ -136,8 +116,7 @@ test("renaming a page through its title moves its sub-pages", async ({
   await expect
     .poll(() => app.file("Page Two/Child.md"))
     .toBe("# Child\n\n[Up](../Page%20Two.md)\n");
-  expect(await fileList(app)).toEqual([
-    SETTINGS,
+  expect(await app.fileList()).toEqual([
     "Index.md",
     "Page Two.md",
     "Page Two/Child.md",
@@ -145,7 +124,7 @@ test("renaming a page through its title moves its sub-pages", async ({
   expect(await app.file("Index.md")).toBe(
     "# Index\n\n[Child](Page%20Two/Child.md)\n",
   );
-  expect(pinnedIds(await app.file(SETTINGS))).toEqual(["Page Two/Child"]);
+  expect((await app.settings()).pinnedPageIds).toEqual(["Page Two/Child"]);
 
   await expect(app.row("Page Two")).toHaveAttribute("aria-expanded", "true");
   await app.row("Child").click();
@@ -166,22 +145,16 @@ test("opening a sub-page right after renaming its page follows the rename", asyn
   await app.page.keyboard.press("End");
   await app.page.keyboard.press("Shift+Home");
   await app.page.keyboard.type("Renamed");
-  // Before the autosave fires, so switching notes saves the rename
+  // Before the autosave fires, so switching pages saves the rename
   await app.row("Child").click();
   await expect(app.row("Renamed")).toBeVisible();
 
-  await app.editor.getByText("Child body").click();
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.type(" edited");
+  await app.typeAtEnd("Child body", " edited");
 
   await expect
     .poll(() => app.file("Renamed/Child.md"))
     .toBe("# Child\n\nChild body edited");
-  expect(await fileList(app)).toEqual([
-    SETTINGS,
-    "Renamed.md",
-    "Renamed/Child.md",
-  ]);
+  expect(await app.fileList()).toEqual(["Renamed.md", "Renamed/Child.md"]);
   await app.screenshot("sub-page-opened-during-rename");
 });
 
@@ -190,7 +163,7 @@ test("deleting a page asks first, counting what goes, then deletes it all", asyn
 }) => {
   await app.seed({
     [SETTINGS]: JSON.stringify({
-      pinnedNoteIds: ["Page/A", "Keep"],
+      pinnedPageIds: ["Page/A", "Keep"],
     }),
     "Page.md": "# Page\n",
     "Page/A.md": "# A\n\nInside A\n",
@@ -202,8 +175,7 @@ test("deleting a page asks first, counting what goes, then deletes it all", asyn
   await app.row("A").click();
   await expect(app.editor).toContainText("Inside A");
 
-  await app.row("Page").click({ button: "right" });
-  await app.page.getByRole("menuitem", { name: "Delete" }).click();
+  await app.rowMenu("Page", "Delete");
   const dialog = app.page.getByRole("alertdialog");
   await expect(dialog).toContainText(
     "This also deletes 3 sub-pages and 1 other file.",
@@ -211,8 +183,8 @@ test("deleting a page asks first, counting what goes, then deletes it all", asyn
   await app.screenshot("delete-page-confirmation");
 
   await dialog.getByRole("button", { name: "Delete" }).click();
-  await expect.poll(() => fileList(app)).toEqual([SETTINGS, "Keep.md"]);
-  expect(pinnedIds(await app.file(SETTINGS))).toEqual(["Keep"]);
+  await expect.poll(() => app.fileList()).toEqual(["Keep.md"]);
+  expect((await app.settings()).pinnedPageIds).toEqual(["Keep"]);
   await expect(app.row("Page")).toHaveCount(0);
   await expect(app.editor).toBeHidden();
 });
@@ -226,8 +198,7 @@ test("Delete stays disabled until the sub-pages are counted", async ({
   });
   await app.hold("sub_page_counts");
 
-  await app.row("Page").click({ button: "right" });
-  await app.page.getByRole("menuitem", { name: "Delete" }).click();
+  await app.rowMenu("Page", "Delete");
   const dialog = app.page.getByRole("alertdialog");
   const confirm = dialog.getByRole("button", { name: "Delete" });
   await expect(confirm).toBeDisabled();
@@ -238,7 +209,7 @@ test("Delete stays disabled until the sub-pages are counted", async ({
   await expect(confirm).toBeEnabled();
 });
 
-test("dragging moves a page with its sub-pages, and dropping on a note nests it", async ({
+test("dragging moves a page with its sub-pages, and dropping on a leaf page nests it", async ({
   app,
 }) => {
   await app.seed({
@@ -251,9 +222,8 @@ test("dragging moves a page with its sub-pages, and dropping on a note nests it"
 
   await app.drag("Page", "Archive");
   await expect
-    .poll(() => fileList(app))
+    .poll(() => app.fileList())
     .toEqual([
-      SETTINGS,
       "Archive.md",
       "Archive/Old.md",
       "Archive/Page.md",
@@ -268,4 +238,22 @@ test("dragging moves a page with its sub-pages, and dropping on a note nests it"
   await expect.poll(() => app.file("Archive/Old/Loose.md")).toBe("# Loose\n");
   await expect(app.row("Old")).toHaveAttribute("aria-expanded", "true");
   await app.screenshot("page-dragged-into-archive");
+});
+
+test("dropping a page onto a collapsed page expands it to show the moved page", async ({
+  app,
+}) => {
+  await app.seed({
+    "Archive.md": "# Archive\n",
+    "Archive/Old.md": "# Old\n",
+    "Loose.md": "# Loose\n",
+  });
+  await toggle(app, "Archive").click();
+  await expect(app.row("Archive")).toHaveAttribute("aria-expanded", "false");
+
+  await app.drag("Loose", "Archive");
+  await expect.poll(() => app.file("Archive/Loose.md")).toBe("# Loose\n");
+  await expect(app.row("Archive")).toHaveAttribute("aria-expanded", "true");
+  await expect(app.row("Loose")).toBeVisible();
+  await app.screenshot("page-dropped-onto-collapsed-page");
 });

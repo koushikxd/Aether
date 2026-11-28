@@ -1,12 +1,12 @@
 import { forwardRef } from "react";
-import type { NoteMetadata } from "../../types/note";
+import type { PageMetadata } from "../../types/page";
 import { SuggestionList, type SuggestionListRef } from "./SuggestionList";
 
 export type WikilinkSuggestionListRef = SuggestionListRef;
 
 interface WikilinkSuggestionListProps {
-  items: NoteMetadata[];
-  command: (item: NoteMetadata) => void;
+  items: PageMetadata[];
+  command: (item: PageMetadata) => void;
 }
 
 export const WikilinkSuggestionList = forwardRef<
@@ -19,7 +19,7 @@ export const WikilinkSuggestionList = forwardRef<
     command={command}
     itemKey={(item) => item.id}
     width="w-72"
-    emptyText="No matching notes"
+    emptyText="No matching pages"
     renderItem={(item) => (
       <div className="flex flex-col min-w-0">
         <span className="text-sm leading-snug font-medium truncate">

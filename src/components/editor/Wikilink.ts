@@ -1,11 +1,6 @@
 import { Node, type JSONContent, type MarkdownToken } from "@tiptap/core";
-import type { NoteMetadata } from "../../types/note";
 
-export interface WikilinkStorage {
-  notes: NoteMetadata[];
-}
-
-export const Wikilink = Node.create<object, WikilinkStorage>({
+export const Wikilink = Node.create({
   name: "wikilink",
   group: "inline",
   inline: true,
@@ -13,11 +8,11 @@ export const Wikilink = Node.create<object, WikilinkStorage>({
 
   addAttributes() {
     return {
-      noteTitle: {
+      pageTitle: {
         default: null,
-        parseHTML: (element) => element.getAttribute("data-note-title"),
+        parseHTML: (element) => element.getAttribute("data-page-title"),
         renderHTML: (attributes) => ({
-          "data-note-title": attributes.noteTitle,
+          "data-page-title": attributes.pageTitle,
         }),
       },
     };
@@ -32,16 +27,10 @@ export const Wikilink = Node.create<object, WikilinkStorage>({
       "span",
       {
         "data-wikilink": "",
-        "data-note-title": node.attrs.noteTitle,
+        "data-page-title": node.attrs.pageTitle,
       },
-      node.attrs.noteTitle ?? "",
+      node.attrs.pageTitle ?? "",
     ];
-  },
-
-  addStorage() {
-    return {
-      notes: [],
-    };
   },
 
   markdownTokenName: "wikilink",
@@ -51,7 +40,7 @@ export const Wikilink = Node.create<object, WikilinkStorage>({
     level: "inline" as const,
     start: "[[",
     tokenize(src: string, _tokens: MarkdownToken[]) {
-      // Note: titles containing ']' are not supported (e.g. [[Note [v2]]])
+      // Note: titles containing ']' are not supported (e.g. [[Page [v2]]])
       const match = src.match(/^\[\[([^\]]+?)\]\]/);
       if (!match) return undefined;
       return {
@@ -63,10 +52,10 @@ export const Wikilink = Node.create<object, WikilinkStorage>({
   },
 
   parseMarkdown(token: MarkdownToken, helpers) {
-    return helpers.createNode("wikilink", { noteTitle: token.text });
+    return helpers.createNode("wikilink", { pageTitle: token.text });
   },
 
   renderMarkdown(node: JSONContent) {
-    return `[[${node.attrs?.noteTitle ?? ""}]]`;
+    return `[[${node.attrs?.pageTitle ?? ""}]]`;
   },
 });

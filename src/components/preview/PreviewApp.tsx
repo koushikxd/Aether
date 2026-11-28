@@ -1,9 +1,13 @@
-import { useState, useCallback, useRef, useEffect } from "react";
-import { listen } from "@tauri-apps/api/event";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { toast } from "sonner";
-import { Editor, type PreviewModeData } from "../editor/Editor";
+import { Editor } from "../editor/Editor";
+import type { PreviewModeData } from "../editor/pageSource";
 import * as filesService from "../../services/files";
+import { errorMessage } from "../../lib/errors";
+import type { AppAction } from "../actions/actions";
+import { editorActions } from "../actions/useAppActions";
+import { useShortcutKeys } from "../actions/useShortcutKeys";
 
 interface PreviewAppProps {
   filePath: string;
@@ -18,7 +22,6 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
   const [focusMode, setFocusMode] = useState(false);
   const recentlySavedRef = useRef(false);
 
-  // Load file on mount
   useEffect(() => {
     filesService
       .readFileDirect(filePath)
@@ -28,8 +31,7 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
         setModified(result.modified);
       })
       .catch((error) => {
-        console.error("Failed to load file:", error);
-        toast.error(`Failed to load file: ${String(error)}`);
+        toast.error(errorMessage(error, "Failed to load file"));
       });
   }, [filePath]);
 
@@ -63,8 +65,7 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
         setTitle(result.title);
         setHasExternalChanges(false);
       } catch (error) {
-        console.error("Failed to save file:", error);
-        toast.error(`Failed to save: ${String(error)}`);
+        toast.error(errorMessage(error, "Failed to save"));
       }
     },
     [filePath],
@@ -79,95 +80,62 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
       setHasExternalChanges(false);
       setReloadVersion((v) => v + 1);
     } catch (error) {
-      console.error("Failed to reload file:", error);
-      toast.error(`Failed to reload: ${String(error)}`);
+      toast.error(errorMessage(error, "Failed to reload"));
     }
   }, [filePath]);
 
-  // Listen for preview-file-change events
-  useEffect(() => {
-    const unlisten = listen<string>("preview-file-change", () => {
-      setHasExternalChanges(true);
-    });
-    return () => {
-      void unlisten.then((fn) => fn());
-    };
-  }, []);
-
-  // Keyboard shortcuts for preview mode
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const modKey = e.metaKey || e.ctrlKey;
-
-      // Cmd+Shift+Enter: Toggle focus mode
-      if (modKey && e.shiftKey && e.key === "Enter") {
-        e.preventDefault();
-        setFocusMode((prev) => !prev);
-        return;
-      }
-
-      // Cmd+Shift+M: Toggle markdown source mode
-      if (modKey && e.shiftKey && e.key.toLowerCase() === "m") {
-        e.preventDefault();
-        window.dispatchEvent(new CustomEvent("toggle-source-mode"));
-        return;
-      }
-
-      // Cmd+Shift+P: Print
-      if (modKey && e.shiftKey && e.key.toLowerCase() === "p") {
-        e.preventDefault();
-        window.dispatchEvent(new CustomEvent("print-note"));
-        return;
-      }
-
-      // Cmd+P: Block browser print dialog
-      if (modKey && !e.shiftKey && e.key === "p") {
-        e.preventDefault();
-        return;
-      }
-
-      // Cmd+R: Reload file from disk
-      if (modKey && e.key === "r") {
-        e.preventDefault();
-        void reload();
-        return;
-      }
-
-      // Escape: Exit focus mode
-      if (e.key === "Escape" && focusMode) {
-        e.preventDefault();
-        setFocusMode(false);
-        return;
-      }
-
-      // Trap Tab to prevent focus leaving editor (only when editor is focused)
-      if (e.key === "Tab") {
-        const active = document.activeElement;
-        const editorEl = document.querySelector(".ProseMirror");
-        if (editorEl && editorEl.contains(active)) {
-          e.preventDefault();
-        }
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [focusMode, reload]);
+  // The preview window's subset of the app's shortcuts
+  const hasPage = content !== null;
+  const actions = useMemo(
+    (): Record<string, AppAction> => ({
+      closeTab: {
+        shortcut: "closeTab",
+        run: () => {
+          getCurrentWindow()
+            .close()
+            .catch((error: unknown) =>
+              toast.error(errorMessage(error, "Failed to close the window")),
+            );
+        },
+      },
+      focusMode: {
+        shortcut: "focusMode",
+        run: () => setFocusMode((on) => !on),
+      },
+      exitFocusMode: {
+        shortcut: "exitFocusMode",
+        takesKey: () => focusMode,
+        run: () => setFocusMode(false),
+      },
+      ...editorActions(hasPage),
+      // Cmd+P would print the whole window, toolbar included
+      windowPrint: { shortcut: "windowPrint", run: () => undefined },
+      reloadPage: { shortcut: "reloadPage", run: () => void reload() },
+      tab: {
+        shortcut: "tab",
+        takesKey: (at) => at.inEditor,
+        run: () => undefined,
+      },
+    }),
+    [focusMode, hasPage, reload],
+  );
+  useShortcutKeys(actions, { inSettings: false });
 
   const [isSaving, setIsSaving] = useState(false);
   const savingRef = useRef(false);
 
-  const handleSaveToFolder = useCallback(async () => {
+  const handleAddToWorkspace = useCallback(async () => {
     if (savingRef.current) return;
     savingRef.current = true;
     setIsSaving(true);
     try {
-      await filesService.importFileToFolder(filePath);
-      // Backend emits select-note + focuses main window; close this preview
+      await filesService.importFileToWorkspace(filePath);
+      // Backend emits select-page + focuses main window; close this preview
       await getCurrentWindow().close();
     } catch (error) {
-      console.error("Failed to save to folder:", error);
-      toast.error(`Failed to save to folder: ${String(error)}`);
+      toast.error(
+        errorMessage(error, "Could not add the file to the workspace"),
+      );
     } finally {
       savingRef.current = false;
       setIsSaving(false);
@@ -190,8 +158,8 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
       <Editor
         focusMode={focusMode}
         previewMode={previewData}
-        onSaveToFolder={handleSaveToFolder}
-        saveToFolderDisabled={isSaving}
+        onAddToWorkspace={handleAddToWorkspace}
+        addToWorkspaceDisabled={isSaving}
       />
     </div>
   );

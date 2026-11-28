@@ -11,7 +11,7 @@ import {
 } from "../icons";
 import { shift } from "../../lib/platform";
 
-interface SearchToolbarProps {
+export interface SearchToolbarProps {
   query: string;
   onChange: (query: string) => void;
   onNext: () => void;
@@ -20,7 +20,6 @@ interface SearchToolbarProps {
   currentMatch: number;
   totalMatches: number;
   inputRef: RefObject<HTMLInputElement | null>;
-  // Replace functionality props
   replaceQuery: string;
   onReplaceChange: (value: string) => void;
   onReplace: () => void;
@@ -45,7 +44,6 @@ export function SearchToolbar({
   isReplaceOpen,
   onToggleReplace,
 }: SearchToolbarProps) {
-  // Auto-focus input on mount
   useEffect(() => {
     const frame = requestAnimationFrame(() => inputRef.current?.focus());
     return () => cancelAnimationFrame(frame);
@@ -90,7 +88,6 @@ export function SearchToolbar({
 
   return (
     <div className="flex flex-col gap-1.5 bg-bg border border-border rounded-lg shadow-lg p-1.5 w-85 text-text search-toolbar-container">
-      {/* First Row: Find */}
       <div className="flex items-center gap-1.5">
         <IconButton
           onClick={onToggleReplace}
@@ -109,7 +106,7 @@ export function SearchToolbar({
           type="text"
           value={query}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Find in note..."
+          placeholder="Find in page..."
           className="flex-1 h-8 text-sm"
           onKeyDown={handleKeyDown}
         />
@@ -141,7 +138,6 @@ export function SearchToolbar({
         </div>
       </div>
 
-      {/* Second Row: Replace */}
       {isReplaceOpen && (
         <div className="flex items-center gap-1.5 pl-8.5 animate-in slide-in-from-top-1 duration-150">
           <Input

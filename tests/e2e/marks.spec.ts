@@ -61,3 +61,27 @@ test("marks nest with other inline formatting and parse back unchanged", async (
   await app.resave("End");
   await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
 });
+
+test("Cmd+click on a web link opens it through the backend's URL allowlist", async ({
+  app,
+}) => {
+  await app.seed({
+    "Links.md":
+      "# Links\n\n[Site](https://example.com) and [Script](javascript:alert(1))\n",
+  });
+  await app.open("Links");
+  await app.editor
+    .getByRole("link", { name: "Site" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect
+    .poll(async () => (await app.calls("open_url_safe")).map((c) => c.args.url))
+    .toEqual(["https://example.com"]);
+
+  // A plain click does not leave the app
+  await app.editor.getByRole("link", { name: "Site" }).click();
+  await app.editor
+    .getByRole("link", { name: "Script" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect(app.page.getByText(/is not allowed/)).toBeVisible();
+  await app.screenshot("link-scheme-refused");
+});

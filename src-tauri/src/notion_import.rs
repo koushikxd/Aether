@@ -1,11 +1,13 @@
-//! Imports Notion's HTML export (one or more zips) as notes. Pages become
+//! Imports Notion's HTML export (one or more zips) as pages. Pages become
 //! sub-page nodes (`Page.md` plus `Page/`), files go to `assets/`, links
-//! between pages become relative links to the imported notes, and the
+//! between pages become relative links to the imported pages, and the
 //! markdown takes the forms the editor writes, so a first save changes
 //! nothing. Anything without a mapping is kept as plain text and listed in
 //! the summary.
 
-use crate::{export, relink};
+use crate::paths::{child_id, leaf_of, page_file, parent_of};
+use crate::relink::resolve_link;
+use crate::{export, pages, paths, relink};
 use ego_tree::NodeRef;
 use scraper::{ElementRef, Html, Node, Selector};
 use serde::Serialize;
@@ -56,7 +58,7 @@ const BLOCK_TAGS: [&str; 22] = [
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Skipped {
-    /// The imported note's id, or the zip entry that was refused.
+    /// The imported page's id, or the zip entry that was refused.
     pub page: String,
     pub reason: String,
 }
@@ -64,7 +66,7 @@ pub struct Skipped {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
-    /// Ids of the notes written.
+    /// Ids of the pages written.
     pub ids: Vec<String>,
     pub pages: usize,
     pub images: usize,
@@ -131,39 +133,6 @@ fn strip_id(stem: &str) -> &str {
         Some((name, id)) if is_notion_id(id) => name,
         _ => stem,
     }
-}
-
-fn parent_of(path: &str) -> &str {
-    path.rsplit_once('/').map_or("", |(dir, _)| dir)
-}
-
-fn join(dir: &str, name: &str) -> String {
-    if dir.is_empty() {
-        name.to_string()
-    } else {
-        format!("{dir}/{name}")
-    }
-}
-
-/// The export path an `href` in a page in `dir` points to, or None for URLs
-/// and anchors. `..` above the export root resolves to nothing.
-fn resolve(dir: &str, href: &str) -> Option<String> {
-    let path = href.split(['#', '?']).next().unwrap_or("");
-    if path.is_empty() || relink::is_absolute(path) {
-        return None;
-    }
-    let decoded = urlencoding::decode(path).ok()?;
-    let mut parts: Vec<&str> = dir.split('/').filter(|p| !p.is_empty()).collect();
-    for part in decoded.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop()?;
-            }
-            _ => parts.push(part),
-        }
-    }
-    Some(parts.join("/"))
 }
 
 /// Every file in the export's zips by its path. Zips at an archive's root
@@ -241,8 +210,8 @@ impl Export {
     }
 }
 
-/// A note to write: a page, or the index note of a database inside a page.
-struct Note {
+/// An entry to write: a page, or the index page of a database inside a page.
+struct Entry {
     title: String,
     /// The page's path in the export; empty for databases.
     path: String,
@@ -256,7 +225,7 @@ struct Note {
 }
 
 /// Collects the pages and databases, without rendering anything yet.
-fn scan(export: &mut Export) -> Result<(Vec<Note>, HashMap<String, usize>), String> {
+fn scan(export: &mut Export) -> Result<(Vec<Entry>, HashMap<String, usize>), String> {
     let mut nodes = Vec::new();
     // Databases go after the pages, so their nodes start at `pages.len()`.
     let mut databases = Vec::new();
@@ -265,8 +234,8 @@ fn scan(export: &mut Export) -> Result<(Vec<Note>, HashMap<String, usize>), Stri
         let doc = export.html(&path)?;
         let root = doc.root_element();
         let stem = path.trim_end_matches(".html");
-        let (dir, file) = (parent_of(stem), stem.rsplit('/').next().unwrap_or(stem));
-        let child_dir = join(dir, strip_id(file));
+        let (dir, file) = (parent_of(stem), leaf_of(stem));
+        let child_dir = child_id(Some(dir), strip_id(file));
         let title = first(root, "h1.page-title")
             .map(text)
             .unwrap_or_else(|| strip_id(file).to_string());
@@ -276,14 +245,14 @@ fn scan(export: &mut Export) -> Result<(Vec<Note>, HashMap<String, usize>), Stri
         }
         let links = root
             .select(&selector("figure.link-to-page a[href]"))
-            .filter_map(|a| resolve(dir, a.attr("href")?))
+            .filter_map(|a| resolve_link(dir, a.attr("href")?))
             .collect();
         let mut rows = Vec::new();
         for collection in root.select(&selector(".page-body div.collection-content")) {
             // Rows live under the page's own folder, which also rules out cycles.
             let held: Vec<String> = collection
                 .select(&selector("td.cell-title a[href]"))
-                .filter_map(|a| resolve(dir, a.attr("href")?))
+                .filter_map(|a| resolve_link(dir, a.attr("href")?))
                 .filter(|row| row.starts_with(&format!("{child_dir}/")))
                 .collect();
             if is_full_page_database(root) {
@@ -296,8 +265,8 @@ fn scan(export: &mut Export) -> Result<(Vec<Note>, HashMap<String, usize>), Stri
             if let Some(id) = collection.attr("id") {
                 notion_ids.insert(id.replace('-', ""), export.pages.len() + databases.len());
             }
-            databases.push(Note {
-                child_dir: join(&child_dir, &title),
+            databases.push(Entry {
+                child_dir: child_id(Some(&child_dir), &title),
                 title,
                 path: String::new(),
                 rows: held,
@@ -305,7 +274,7 @@ fn scan(export: &mut Export) -> Result<(Vec<Note>, HashMap<String, usize>), Stri
                 parent: Some(page),
             });
         }
-        nodes.push(Note {
+        nodes.push(Entry {
             title,
             path,
             child_dir,
@@ -333,7 +302,7 @@ fn is_full_page_database(root: ElementRef) -> bool {
 /// A page's parent is the database listing it as a row, or else the page
 /// whose sub-page folder holds it; with several pages of the same name,
 /// the one that shows it as a sub-page.
-fn assign_parents(nodes: &mut [Note]) {
+fn assign_parents(nodes: &mut [Entry]) {
     let mut row_owner = HashMap::new();
     let mut by_child_dir: HashMap<&str, Vec<usize>> = HashMap::new();
     for (i, node) in nodes.iter().enumerate() {
@@ -366,12 +335,12 @@ fn assign_parents(nodes: &mut [Note]) {
     }
 }
 
-/// Note ids for every node: `<parent>/<title>`, with `-N` added while the
-/// name is taken in this import or on disk.
-fn place(nodes: &[Note], root: &Path, ignored: &[String]) -> Vec<String> {
+/// Page ids for every node: `<parent>/<title>`, with `-N` added while the
+/// name is taken in this import or, by the rule every new page follows, on disk.
+fn place(nodes: &[Entry], root: &Path, ignored: &[String]) -> Vec<String> {
     fn id_of(
         i: usize,
-        nodes: &[Note],
+        nodes: &[Entry],
         ids: &mut Vec<Option<String>>,
         taken: &mut HashSet<String>,
         root: &Path,
@@ -384,19 +353,10 @@ fn place(nodes: &[Note], root: &Path, ignored: &[String]) -> Vec<String> {
             Some(parent) => id_of(parent, nodes, ids, taken, root, ignored),
             None => String::new(),
         };
-        let name = crate::sanitize_filename(&nodes[i].title);
-        let base = join(&dir, &name);
-        let mut id = base.clone();
-        let mut counter = 1;
-        // A page named like a folder the scanner skips would hide its sub-pages there.
-        while crate::is_hidden_dir(id.rsplit('/').next().unwrap_or(&id), ignored)
-            || taken.contains(&id.to_lowercase())
-            || root.join(format!("{id}.md")).exists()
-            || root.join(&id).exists()
-        {
-            id = format!("{base}-{counter}");
-            counter += 1;
-        }
+        let base = child_id(Some(&dir), &pages::sanitize_filename(&nodes[i].title));
+        let id = pages::free_page_id(root, ignored, &base, |id| {
+            taken.contains(&id.to_lowercase())
+        });
         taken.insert(id.to_lowercase());
         ids[i] = Some(id.clone());
         id
@@ -437,7 +397,7 @@ impl Block {
 }
 
 /// Blocks separated by blank lines. The editor keeps a paragraph at the end
-/// of a note, so after any other block it writes an empty one.
+/// of a page, so after any other block it writes an empty one.
 fn join_blocks(blocks: &[Block]) -> String {
     let mut out = blocks
         .iter()
@@ -450,7 +410,6 @@ fn join_blocks(blocks: &[Block]) -> String {
     out
 }
 
-/// Prefixes the first line with `first` and indents the rest by `indent`.
 fn prefix_lines(markdown: &str, first: &str, rest: &str) -> String {
     markdown
         .split('\n')
@@ -568,7 +527,7 @@ fn image_width(img: ElementRef) -> Option<u32> {
 
 /// Where a link or image in the page points.
 enum Target {
-    Note(String),
+    Page(String),
     Asset(String),
     Url,
 }
@@ -577,22 +536,22 @@ enum Target {
 struct Page<'a> {
     /// Its folder in the export, against which its links resolve.
     dir: &'a str,
-    /// Its note path (`<id>.md`), from which written links are relative.
-    note: String,
-    note_id: &'a str,
+    /// Its file path (`<id>.md`), from which written links are relative.
+    file: String,
+    id: &'a str,
     full_page_database: bool,
 }
 
 struct Importer<'a> {
     root: &'a Path,
     export: Export,
-    /// Note id for each page's export path.
-    notes: HashMap<String, String>,
-    /// Note id for each Notion page or database id.
+    /// Page id for each page's export path.
+    page_ids: HashMap<String, String>,
+    /// Page id for each Notion page or database id.
     notion_ids: HashMap<String, String>,
     /// `assets/<name>` for each export file already copied.
     assets: HashMap<String, String>,
-    /// Database index notes found while rendering a page: `(id, markdown)`.
+    /// Database index pages found while rendering a page: `(id, markdown)`.
     pending: Vec<(String, String)>,
     images: usize,
     files: usize,
@@ -602,7 +561,7 @@ struct Importer<'a> {
 impl Importer<'_> {
     fn skip(&mut self, page: &Page, reason: String) {
         self.skipped.push(Skipped {
-            page: page.note_id.to_string(),
+            page: page.id.to_string(),
             reason,
         });
     }
@@ -880,7 +839,7 @@ impl Importer<'_> {
             // A link to a copied file is a file card, which is not a paragraph.
             let card = a
                 .attr("href")
-                .and_then(|href| resolve(page.dir, href))
+                .and_then(|href| resolve_link(page.dir, href))
                 .is_some_and(|path| self.assets.contains_key(&path));
             vec![if card {
                 Block::other(link)
@@ -901,10 +860,10 @@ impl Importer<'_> {
 
     fn image(&mut self, page: &Page, img: ElementRef) -> Block {
         let src = img.attr("src").unwrap_or("");
-        let dest = match resolve(page.dir, src) {
+        let dest = match resolve_link(page.dir, src) {
             None => src.to_string(),
             Some(path) => match self.asset(&path, true) {
-                Ok(asset) => relink::link(&page.note, &asset),
+                Ok(asset) => relink::link(&page.file, &asset),
                 Err(reason) => {
                     self.skip(page, reason);
                     return Block::paragraph(escape(&path));
@@ -920,7 +879,6 @@ impl Importer<'_> {
         }
     }
 
-    /// Copies an export file into `assets/` once; returns `assets/<name>`.
     fn asset(&mut self, path: &str, image: bool) -> Result<String, String> {
         if let Some(asset) = self.assets.get(path) {
             return Ok(asset.clone());
@@ -928,13 +886,13 @@ impl Importer<'_> {
         if !self.export.files.contains_key(path) {
             return Err(format!("{path} is not in the export"));
         }
-        let assets_dir = self.root.join("assets");
+        let assets_dir = self.root.join(paths::ASSETS_DIR);
         let copy = |export: &mut Export| -> Result<String, String> {
             std::fs::create_dir_all(&assets_dir).map_err(message)?;
-            let name = crate::unique_asset_name(&assets_dir, Path::new(path));
+            let name = pages::asset_name(&assets_dir, Path::new(path));
             let mut out = File::create_new(assets_dir.join(&name)).map_err(message)?;
             export.copy(path, &mut out)?;
-            Ok(format!("assets/{name}"))
+            Ok(format!("{}/{name}", paths::ASSETS_DIR))
         };
         let asset = copy(&mut self.export).map_err(|e| format!("Could not copy {path}: {e}"))?;
         if image {
@@ -949,7 +907,7 @@ impl Importer<'_> {
     /// What `a` points to, or why it cannot be linked.
     fn target(&mut self, page: &Page, a: ElementRef) -> Result<Target, String> {
         let href = a.attr("href").unwrap_or("");
-        let Some(path) = resolve(page.dir, href) else {
+        let Some(path) = resolve_link(page.dir, href) else {
             return Ok(Target::Url);
         };
         let by_page_id = || {
@@ -957,8 +915,8 @@ impl Importer<'_> {
                 .and_then(|id| self.notion_ids.get(&id.replace('-', "")))
                 .cloned()
         };
-        if let Some(id) = self.notes.get(&path).cloned().or_else(by_page_id) {
-            return Ok(Target::Note(id));
+        if let Some(id) = self.page_ids.get(&path).cloned().or_else(by_page_id) {
+            return Ok(Target::Page(id));
         }
         if path.ends_with(".html") {
             return Err(format!("{path} is not in the export"));
@@ -975,11 +933,10 @@ impl Importer<'_> {
             escape(&words.join(" "))
         };
         match self.target(page, a) {
-            Ok(Target::Note(id)) => format!(
-                "[{label}]({})",
-                relink::link(&page.note, &format!("{id}.md"))
-            ),
-            Ok(Target::Asset(asset)) => format!("[{label}]({})", relink::link(&page.note, &asset)),
+            Ok(Target::Page(id)) => {
+                format!("[{label}]({})", relink::link(&page.file, &page_file(&id)))
+            }
+            Ok(Target::Asset(asset)) => format!("[{label}]({})", relink::link(&page.file, &asset)),
             Ok(Target::Url) => format!("[{label}]({href})"),
             Err(reason) => {
                 self.skip(page, reason);
@@ -1001,20 +958,20 @@ impl Importer<'_> {
         markdown_table(&rows)
     }
 
-    /// An inline database becomes an index note beside the rows' folder
+    /// An inline database becomes an index page beside the rows' folder
     /// and a link to it; a full-page database is the page's own table.
     fn database(&mut self, page: &Page, el: ElementRef) -> Vec<Block> {
         if page.full_page_database {
             return vec![Block::other(self.collection_table(page, el))];
         }
         let id = el.attr("id").unwrap_or("").replace('-', "");
-        let Some(note_id) = self.notion_ids.get(&id).cloned() else {
+        let Some(page_id) = self.notion_ids.get(&id).cloned() else {
             return self.unsupported(page, el);
         };
         let index = Page {
             dir: page.dir,
-            note: format!("{note_id}.md"),
-            note_id: &note_id,
+            file: page_file(&page_id),
+            id: &page_id,
             full_page_database: false,
         };
         let title = first(el, ".collection-title").map(text).unwrap_or_default();
@@ -1022,8 +979,8 @@ impl Importer<'_> {
             Block::other(format!("# {}", escape(&title))),
             Block::other(self.collection_table(&index, el)),
         ]);
-        self.pending.push((note_id.clone(), markdown));
-        let link = relink::link(&page.note, &index.note);
+        self.pending.push((page_id.clone(), markdown));
+        let link = relink::link(&page.file, &index.file);
         vec![Block::paragraph(format!("[{}]({link})", escape(&title)))]
     }
 
@@ -1156,8 +1113,8 @@ fn list_kind(el: ElementRef) -> Option<&'static str> {
 }
 
 /// Imports the Notion HTML export in `zips` (the parts of one export) into
-/// the notes folder `root`, its top-level pages at the root. Calls
-/// `progress(written, total)` after each note.
+/// the workspace `root`, its top-level pages at the root. Calls
+/// `progress(written, total)` after each page.
 pub fn import(
     root: &Path,
     zips: &[PathBuf],
@@ -1175,7 +1132,7 @@ pub fn import(
     let ids = place(&nodes, root, ignored);
     let mut importer = Importer {
         root,
-        notes: nodes
+        page_ids: nodes
             .iter()
             .zip(&ids)
             .filter(|(node, _)| !node.path.is_empty())
@@ -1195,11 +1152,12 @@ pub fn import(
     let total = nodes.len();
     let mut written = Vec::new();
     let mut write = |id: &str, markdown: &str| -> Result<(), String> {
-        let path = root.join(format!("{id}.md"));
+        let file = page_file(id);
+        let path = paths::abs_path(root, &file);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(message)?;
         }
-        std::fs::write(&path, markdown).map_err(|e| format!("Could not write {id}.md: {e}"))?;
+        std::fs::write(&path, markdown).map_err(|e| format!("Could not write {file}: {e}"))?;
         written.push(id.to_string());
         progress(written.len(), total);
         Ok(())
@@ -1212,8 +1170,8 @@ pub fn import(
         let doc = importer.export.html(&node.path)?;
         let page = Page {
             dir: parent_of(&node.path),
-            note: format!("{id}.md"),
-            note_id: id,
+            file: page_file(id),
+            id,
             full_page_database: is_full_page_database(doc.root_element()),
         };
         let markdown = importer.page(&page, &doc);

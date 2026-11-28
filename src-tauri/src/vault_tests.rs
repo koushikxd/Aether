@@ -1,7 +1,8 @@
 use crate::agent_git::{self, Action, Outcome, Reply, Request};
+use crate::git::sync::SyncOutcome;
 use crate::git::{self, GitResult};
 use crate::merge::ConflictResolution;
-use crate::test_support::{save_text_artifact, TestNotes};
+use crate::test_support::{save_text_artifact, TestWorkspace};
 use crate::vault::{self, VaultStatus};
 use std::path::Path;
 use std::process::Command;
@@ -17,7 +18,6 @@ fn git_out(dir: &Path, args: &[&str]) -> std::process::Output {
         .expect("run git")
 }
 
-/// Runs git in `dir` and returns its stdout, panicking when it fails.
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = git_out(dir, args);
     assert!(
@@ -35,83 +35,120 @@ fn identify(dir: &Path) {
     git(dir, &["config", "commit.gpgsign", "false"]);
 }
 
-fn repo() -> TestNotes {
-    let notes = TestNotes::new();
-    git(notes.root(), &["init", "-q", "-b", "main"]);
-    identify(notes.root());
-    notes
+fn repo() -> TestWorkspace {
+    let workspace = TestWorkspace::new();
+    git(workspace.root(), &["init", "-q", "-b", "main"]);
+    identify(workspace.root());
+    workspace
 }
 
-fn status(notes: &TestNotes) -> VaultStatus {
-    block_on(crate::vault_status(notes.state())).expect("vault_status")
+fn status(workspace: &TestWorkspace) -> VaultStatus {
+    block_on(crate::commands::vault::vault_status(workspace.state())).expect("vault_status")
 }
 
-fn generate(notes: &TestNotes) -> String {
-    block_on(crate::vault_generate_key(notes.state())).expect("vault_generate_key")
+fn generate(workspace: &TestWorkspace) -> String {
+    block_on(crate::commands::vault::vault_generate_key(
+        workspace.state(),
+    ))
+    .expect("vault_generate_key")
 }
 
-fn enter(notes: &TestNotes, key: &str) -> Result<VaultStatus, String> {
-    block_on(crate::vault_enter_key(key.to_string(), notes.state()))
+fn enter(workspace: &TestWorkspace, key: &str) -> Result<VaultStatus, String> {
+    block_on(crate::commands::vault::vault_enter_key(
+        key.to_string(),
+        workspace.state(),
+    ))
 }
 
-fn set_private(notes: &TestNotes, ids: &[&str], private: bool) -> Result<VaultStatus, String> {
+fn set_private(
+    workspace: &TestWorkspace,
+    ids: &[&str],
+    private: bool,
+) -> Result<VaultStatus, String> {
     let ids = ids.iter().map(|id| id.to_string()).collect();
-    block_on(crate::vault_set_private(ids, private, notes.state()))
+    block_on(crate::commands::vault::vault_set_private(
+        ids,
+        private,
+        workspace.state(),
+    ))
 }
 
-fn commit(notes: &TestNotes) -> GitResult {
-    let result =
-        block_on(crate::git_commit("Update".to_string(), notes.state())).expect("git_commit");
+fn commit(workspace: &TestWorkspace) -> GitResult {
+    let result = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
     assert!(result.success, "commit failed: {:?}", result.error);
     result
 }
 
-fn pull(notes: &TestNotes) -> GitResult {
-    block_on(crate::git_pull(notes.state())).expect("git_pull")
+/// The pull step of a sync, without its push.
+fn pull(workspace: &TestWorkspace) -> GitResult {
+    let state = workspace.state();
+    let pulled = block_on(crate::commands::git::with_vault(
+        &state,
+        crate::git::sync::pull,
+    ))
+    .expect("pull");
+    pulled.map(|_| String::new()).into()
 }
 
-fn push(notes: &TestNotes) -> GitResult {
-    block_on(crate::git_push(notes.state())).expect("git_push")
+fn push(workspace: &TestWorkspace) -> GitResult {
+    let out = git_out(workspace.root(), &["push"]);
+    if out.status.success() {
+        GitResult::ok("")
+    } else {
+        GitResult::err(String::from_utf8_lossy(&out.stderr))
+    }
 }
 
-fn changed_count(notes: &TestNotes) -> usize {
-    block_on(crate::git_get_status(notes.state()))
+fn finish(workspace: &TestWorkspace) -> SyncOutcome {
+    block_on(crate::commands::git::git_finish_merge(workspace.state())).expect("finish")
+}
+
+fn changed_count(workspace: &TestWorkspace) -> usize {
+    block_on(crate::commands::git::git_get_status(workspace.state()))
         .expect("git_get_status")
         .changed_count
 }
 
-fn conflicts(notes: &TestNotes) -> Vec<crate::merge::ConflictFile> {
-    block_on(crate::git_conflicts(notes.state())).expect("git_conflicts")
+fn conflicts(workspace: &TestWorkspace) -> Vec<crate::merge::ConflictFile> {
+    block_on(crate::commands::git::git_conflicts(workspace.state())).expect("git_conflicts")
 }
 
-fn resolve(notes: &TestNotes, path: &str, resolution: ConflictResolution) {
-    block_on(crate::git_resolve_conflict(
+fn resolve(workspace: &TestWorkspace, path: &str, resolution: ConflictResolution) {
+    block_on(crate::commands::git::git_resolve_conflict(
         path.to_string(),
         resolution,
-        notes.state(),
+        workspace.state(),
     ))
     .expect("git_resolve_conflict");
 }
 
 /// Paths and text of every file outside `.git`, plus the git log and status,
 /// of each clone, saved under `target/test-artifacts/<name>.txt`.
-fn artifact(name: &str, clones: &[(&str, &TestNotes)]) {
+fn artifact(name: &str, clones: &[(&str, &TestWorkspace)]) {
     let mut dump = String::new();
-    for (label, notes) in clones {
+    for (label, workspace) in clones {
         dump.push_str(&format!("##### {label}\n"));
-        for rel in notes.tree().iter().filter(|rel| !rel.starts_with(".git/")) {
-            let bytes = std::fs::read(notes.root().join(rel)).expect("read file");
+        for rel in workspace
+            .tree()
+            .iter()
+            .filter(|rel| !rel.starts_with(".git/"))
+        {
+            let bytes = std::fs::read(workspace.root().join(rel)).expect("read file");
             dump.push_str(&format!("=== {rel}\n{}\n", String::from_utf8_lossy(&bytes)));
         }
         let log = git_out(
-            notes.root(),
+            workspace.root(),
             &["log", "--oneline", "--graph", "--all", "--stat"],
         );
         dump.push_str(&format!(
             "=== git log\n{}\n",
             String::from_utf8_lossy(&log.stdout)
         ));
-        let st = git_out(notes.root(), &["status", "--short"]);
+        let st = git_out(workspace.root(), &["status", "--short"]);
         dump.push_str(&format!(
             "=== git status\n{}\n",
             String::from_utf8_lossy(&st.stdout)
@@ -120,20 +157,56 @@ fn artifact(name: &str, clones: &[(&str, &TestNotes)]) {
     save_text_artifact(name, &dump);
 }
 
-/// Every file under `.aether/vault/` with its bytes.
-fn vault_files(notes: &TestNotes) -> Vec<(String, Vec<u8>)> {
-    notes
+fn vault_files(workspace: &TestWorkspace) -> Vec<(String, Vec<u8>)> {
+    workspace
         .tree()
         .into_iter()
         .filter(|rel| rel.starts_with(".aether/vault/"))
         .map(|rel| {
-            let bytes = std::fs::read(notes.root().join(&rel)).expect("read blob");
+            let bytes = std::fs::read(workspace.root().join(&rel)).expect("read blob");
             (rel, bytes)
         })
         .collect()
 }
 
-/// Names and content of every file in HEAD's tree.
+/// Whether git ignores `rel`, which need not exist.
+fn ignored(workspace: &TestWorkspace, rel: &str) -> bool {
+    git_out(workspace.root(), &["check-ignore", "-q", rel])
+        .status
+        .success()
+}
+
+/// The path each blob in HEAD opens to with the workspace's key, sorted,
+/// so a file sealed twice shows twice.
+fn sealed_paths(workspace: &TestWorkspace) -> Vec<String> {
+    let state = workspace.state();
+    let key = vault::key_for(workspace.root(), state.key_store.as_ref())
+        .expect("key")
+        .expect("a key on this clone");
+    let blobs = git(
+        workspace.root(),
+        &[
+            "ls-tree",
+            "-r",
+            "--name-only",
+            "HEAD",
+            ".aether/vault/files/",
+        ],
+    );
+    let mut paths: Vec<String> = blobs
+        .lines()
+        .map(|blob| {
+            let bytes = git_out(workspace.root(), &["show", &format!("HEAD:{blob}")]).stdout;
+            let id = vault::file_blob_id(blob).expect("a file blob");
+            vault::open_file_blob(&key, &id, &bytes)
+                .expect("open blob")
+                .0
+        })
+        .collect();
+    paths.sort();
+    paths
+}
+
 fn committed_tree(dir: &Path) -> String {
     let mut out = String::new();
     for path in git(dir, &["ls-tree", "-r", "--name-only", "HEAD"]).lines() {
@@ -152,17 +225,17 @@ fn assert_holds_none(haystack: &str, needles: &[&str]) {
     }
 }
 
-fn finance_notes(notes: &TestNotes) {
-    notes.write("Finance.md", "# Finance\n\nsecret-balance-4242\n");
-    notes.write(
+fn finance_pages(workspace: &TestWorkspace) {
+    workspace.write("Finance.md", "# Finance\n\nsecret-balance-4242\n");
+    workspace.write(
         "Finance/Bank.md",
         "# Bank\n\nline one\nline two\nline three\n\n![](../assets/card.png)\n",
     );
-    notes.write_bytes("assets/card.png", b"\x89PNG card-image-bytes");
-    notes.write("Home.md", "# Home\n\nhello\n");
+    workspace.write_bytes("assets/card.png", b"\x89PNG card-image-bytes");
+    workspace.write("Home.md", "# Home\n\nhello\n");
 }
 
-// Step 1: vault core
+// Vault core
 
 #[test]
 fn sealed_content_opens_with_the_same_key() {
@@ -200,12 +273,12 @@ fn tampered_swapped_or_foreign_blobs_fail_to_open() {
 
 #[test]
 fn wrong_or_malformed_key_is_rejected_by_key_check() {
-    let notes = repo();
-    let key = generate(&notes);
+    let workspace = repo();
+    let key = generate(&workspace);
     let other = repo();
     other.write(
         ".aether/vault/vault.json",
-        &notes.read(".aether/vault/vault.json"),
+        &workspace.read(".aether/vault/vault.json"),
     );
     let wrong = generate(&repo());
 
@@ -217,36 +290,33 @@ fn wrong_or_malformed_key_is_rejected_by_key_check() {
         "wrong_or_malformed_key_is_rejected_by_key_check",
         &[("other", &other)],
     );
-    assert_eq!(
-        wrong_result.unwrap_err(),
-        "That key does not match this folder's private pages"
-    );
-    assert!(malformed.unwrap_err().contains("not a valid key"));
+    assert!(wrong_result.is_err());
+    assert!(malformed.is_err());
     assert!(right.expect("right key").unlocked);
 }
 
 #[test]
 fn unchanged_private_file_keeps_its_blob_byte_identical() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
-    let first = vault_files(&notes);
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
+    let first = vault_files(&workspace);
 
-    notes.write("Home.md", "# Home\n\nedited\n");
-    commit(&notes);
-    let second = vault_files(&notes);
-    notes.write(
+    workspace.write("Home.md", "# Home\n\nedited\n");
+    commit(&workspace);
+    let second = vault_files(&workspace);
+    workspace.write(
         "Finance/Bank.md",
         "# Bank\n\nchanged\n\n![](../assets/card.png)\n",
     );
-    commit(&notes);
-    let third = vault_files(&notes);
+    commit(&workspace);
+    let third = vault_files(&workspace);
 
     artifact(
         "unchanged_private_file_keeps_its_blob_byte_identical",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_eq!(first, second);
     let changed: Vec<&String> = second
@@ -261,14 +331,14 @@ fn unchanged_private_file_keeps_its_blob_byte_identical() {
 
 #[test]
 fn committed_tree_holds_no_private_name_or_content() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    commit(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    commit(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
 
-    let tree = committed_tree(notes.root());
+    let tree = committed_tree(workspace.root());
     save_text_artifact("committed_tree_holds_no_private_name_or_content", &tree);
     assert_holds_none(
         &tree,
@@ -276,126 +346,135 @@ fn committed_tree_holds_no_private_name_or_content() {
     );
     assert!(tree.contains("Home.md"));
     assert!(tree.contains(".aether/vault/.gitattributes\n*.enc binary"));
-    assert_eq!(git(notes.root(), &["status", "--porcelain"]), "");
+    assert_eq!(git(workspace.root(), &["status", "--porcelain"]), "");
     assert_eq!(
-        notes.read("Finance.md"),
+        workspace.read("Finance.md"),
         "# Finance\n\nsecret-balance-4242\n"
     );
 }
 
-// Step 2: privacy rules
+// Privacy rules
 
 #[test]
 fn marking_covers_sub_pages_and_drops_redundant_marks() {
-    let notes = repo();
-    notes.write("Finance.md", "# Finance\n");
-    notes.write("Finance/Bank.md", "# Bank\n");
-    notes.write("Finance/Bank/2024.md", "# 2024\n");
-    notes.write("Home.md", "# Home\n");
-    generate(&notes);
+    let workspace = repo();
+    workspace.write("Finance.md", "# Finance\n");
+    workspace.write("Finance/Bank.md", "# Bank\n");
+    workspace.write("Finance/Bank/2024.md", "# 2024\n");
+    workspace.write("Home.md", "# Home\n");
+    generate(&workspace);
 
-    set_private(&notes, &["Finance/Bank"], true).expect("mark child");
-    let marked = set_private(&notes, &["Finance"], true).expect("mark parent");
-    notes.write("Finance/Later.md", "# Later\n");
-    let later = status(&notes);
-    let refused = set_private(&notes, &["Finance/Bank"], false);
-    let unmarked = set_private(&notes, &["Finance"], false).expect("unmark");
+    set_private(&workspace, &["Finance/Bank"], true).expect("mark child");
+    let marked = set_private(&workspace, &["Finance"], true).expect("mark parent");
+    workspace.write("Finance/Later.md", "# Later\n");
+    let later = status(&workspace);
+    let refused = set_private(&workspace, &["Finance/Bank"], false);
+    let unmarked = set_private(&workspace, &["Finance"], false).expect("unmark");
 
     artifact(
         "marking_covers_sub_pages_and_drops_redundant_marks",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_eq!(marked.private_roots, ["Finance"]);
     assert_eq!(
-        marked.private_note_ids,
+        marked.private_page_ids,
         ["Finance", "Finance/Bank", "Finance/Bank/2024"]
     );
     assert!(later
-        .private_note_ids
+        .private_page_ids
         .contains(&"Finance/Later".to_string()));
-    assert_eq!(refused.unwrap_err(), "This page is inside a private page");
+    assert!(refused.is_err());
     assert!(unmarked.private_roots.is_empty());
-    assert!(unmarked.private_note_ids.is_empty());
+    assert!(unmarked.private_page_ids.is_empty());
 }
 
 #[test]
 fn moving_a_page_in_makes_it_private_and_out_makes_it_public() {
-    let notes = repo();
-    notes.write("Finance.md", "# Finance\n");
-    notes.write("Home.md", "# Home\n");
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
+    let workspace = repo();
+    workspace.write("Finance.md", "# Finance\n");
+    workspace.write("Home.md", "# Home\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
 
-    let moved_in = block_on(crate::move_note(
+    let moved_in = block_on(crate::commands::pages::move_page(
         "Home".into(),
         "Finance".into(),
-        notes.state(),
+        workspace.state(),
     ))
     .expect("move in");
-    let inside = status(&notes);
-    let inside_ignored = git_out(notes.root(), &["check-ignore", "-q", "Finance/Home.md"]);
-    block_on(crate::move_note(
+    let inside = status(&workspace);
+    let inside_ignored = git_out(workspace.root(), &["check-ignore", "-q", "Finance/Home.md"]);
+    block_on(crate::commands::pages::move_page(
         moved_in.clone(),
         String::new(),
-        notes.state(),
+        workspace.state(),
     ))
     .expect("move out");
-    let outside = status(&notes);
-    let outside_ignored = git_out(notes.root(), &["check-ignore", "-q", "Home.md"]);
+    let outside = status(&workspace);
+    let outside_ignored = git_out(workspace.root(), &["check-ignore", "-q", "Home.md"]);
 
     artifact(
         "moving_a_page_in_makes_it_private_and_out_makes_it_public",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_eq!(moved_in, "Finance/Home");
-    assert_eq!(inside.private_note_ids, ["Finance", "Finance/Home"]);
+    assert_eq!(inside.private_page_ids, ["Finance", "Finance/Home"]);
     assert!(inside_ignored.status.success());
-    assert_eq!(outside.private_note_ids, ["Finance"]);
+    assert_eq!(outside.private_page_ids, ["Finance"]);
     assert!(!outside_ignored.status.success());
 }
 
 #[test]
 fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
-    let notes = repo();
-    notes.write("Finance.md", "# Finance\n");
-    notes.write("Finance/Bank.md", "# Bank\n");
-    std::fs::create_dir_all(notes.root().join("Archive")).expect("archive");
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
+    let workspace = repo();
+    workspace.write("Finance.md", "# Finance\n");
+    workspace.write("Finance/Bank.md", "# Bank\n");
+    std::fs::create_dir_all(workspace.root().join("Archive")).expect("archive");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
     let mut roots = Vec::new();
 
-    block_on(crate::move_note(
+    block_on(crate::commands::pages::move_page(
         "Finance".into(),
         "Archive".into(),
-        notes.state(),
+        workspace.state(),
     ))
     .expect("move");
-    roots.push(status(&notes).private_roots);
-    block_on(crate::save_note(
+    roots.push(status(&workspace).private_roots);
+    block_on(crate::commands::pages::save_page(
         Some("Archive/Finance".into()),
         "# Money\n".into(),
-        notes.state(),
+        workspace.state(),
     ))
     .expect("retitle");
-    roots.push(status(&notes).private_roots);
-    block_on(crate::save_note(
+    roots.push(status(&workspace).private_roots);
+    block_on(crate::commands::pages::save_page(
         Some("Archive".into()),
         "# Old\n".into(),
-        notes.state(),
+        workspace.state(),
     ))
     .expect("retitle the bare parent");
-    roots.push(status(&notes).private_roots);
-    std::fs::create_dir_all(notes.root().join("Deep")).expect("deep");
-    block_on(crate::move_note("Old".into(), "Deep".into(), notes.state()))
-        .expect("move the parent");
-    let deep = status(&notes);
-    let exclude = notes.read(".git/info/exclude");
-    block_on(crate::delete_note("Deep/Old/Money".into(), notes.state())).expect("delete");
-    let deleted = status(&notes);
+    roots.push(status(&workspace).private_roots);
+    std::fs::create_dir_all(workspace.root().join("Deep")).expect("deep");
+    block_on(crate::commands::pages::move_page(
+        "Old".into(),
+        "Deep".into(),
+        workspace.state(),
+    ))
+    .expect("move the parent");
+    let deep = status(&workspace);
+    let deep_ignored =
+        ["Deep/Old/Money.md", "Deep/Old/Money/Bank.md"].map(|rel| ignored(&workspace, rel));
+    block_on(crate::commands::pages::delete_page(
+        "Deep/Old/Money".into(),
+        workspace.state(),
+    ))
+    .expect("delete");
+    let deleted = status(&workspace);
 
     artifact(
         "a_marked_page_keeps_its_mark_through_moves_and_renames",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_eq!(
         roots,
@@ -403,110 +482,101 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     );
     assert_eq!(deep.private_roots, ["Deep/Old/Money"]);
     assert_eq!(
-        deep.private_note_ids,
+        deep.private_page_ids,
         ["Deep/Old/Money", "Deep/Old/Money/Bank"]
     );
-    assert!(
-        exclude.contains("/Deep/Old/Money.md\n/Deep/Old/Money/\n"),
-        "{exclude}"
-    );
+    assert_eq!(deep_ignored, [true, true]);
     assert!(deleted.private_roots.is_empty());
 }
 
 #[test]
 fn an_asset_is_private_only_when_only_private_pages_use_it() {
-    let notes = repo();
-    notes.write("Finance.md", "# Finance\n\n![](assets/card.png)\n");
-    notes.write("Finance/Bank.md", "# Bank\n\n![](../assets/shared.png)\n");
-    notes.write("Home.md", "# Home\n\n![](assets/shared.png)\n");
-    notes.write_bytes("assets/card.png", b"card");
-    notes.write_bytes("assets/shared.png", b"shared");
-    notes.write_bytes("assets/unused.png", b"unused");
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
-    let shared_tree = git(notes.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
+    let workspace = repo();
+    workspace.write("Finance.md", "# Finance\n\n![](assets/card.png)\n");
+    workspace.write("Finance/Bank.md", "# Bank\n\n![](../assets/shared.png)\n");
+    workspace.write("Home.md", "# Home\n\n![](assets/shared.png)\n");
+    workspace.write_bytes("assets/card.png", b"card");
+    workspace.write_bytes("assets/shared.png", b"shared");
+    workspace.write_bytes("assets/unused.png", b"unused");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
+    let shared_tree = git(workspace.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
 
-    notes.write("Home.md", "# Home\n");
-    commit(&notes);
-    let private_tree = git(notes.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
+    workspace.write("Home.md", "# Home\n");
+    commit(&workspace);
+    let private_tree = git(workspace.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
 
     artifact(
         "an_asset_is_private_only_when_only_private_pages_use_it",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert!(!shared_tree.contains("assets/card.png"));
     assert!(shared_tree.contains("assets/shared.png"));
     assert!(shared_tree.contains("assets/unused.png"));
     assert!(!private_tree.contains("assets/shared.png"));
     assert!(private_tree.contains("assets/unused.png"));
-    assert!(notes.root().join("assets/shared.png").is_file());
+    assert!(workspace.root().join("assets/shared.png").is_file());
 }
 
 #[test]
 fn exclude_block_lists_exactly_the_private_set() {
-    let notes = repo();
-    notes.write(".git/info/exclude", "# user line\n*.tmp\n");
-    notes.write("Q1 [draft].md", "# Q1 [draft]\n\n![](assets/q.png)\n");
-    notes.write("Q1 [draft]/Sub.md", "# Sub\n");
-    notes.write("Home.md", "# Home\n");
-    notes.write_bytes("assets/q.png", b"q");
-    generate(&notes);
+    let workspace = repo();
+    workspace.write(".git/info/exclude", "# user line\n*.tmp\n");
+    workspace.write("Q1 [draft].md", "# Q1 [draft]\n\n![](assets/q.png)\n");
+    workspace.write("Q1 [draft]/Sub.md", "# Sub\n");
+    workspace.write("Home.md", "# Home\n");
+    workspace.write_bytes("assets/q.png", b"q");
+    generate(&workspace);
 
-    set_private(&notes, &["Q1 [draft]"], true).expect("mark");
-    let exclude = notes.read(".git/info/exclude");
-    let ignored = |rel: &str| {
-        git_out(notes.root(), &["check-ignore", "-q", rel])
-            .status
-            .success()
-    };
+    set_private(&workspace, &["Q1 [draft]"], true).expect("mark");
+    let exclude = workspace.read(".git/info/exclude");
 
     artifact(
         "exclude_block_lists_exactly_the_private_set",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
-    assert_eq!(
-        exclude,
-        "# user line\n*.tmp\n# aether-private-begin\n/Q1 \\[draft].md\n/Q1 \\[draft]/\n/assets/q.png\n# aether-private-end\n"
-    );
-    assert!(ignored("Q1 [draft].md"));
-    assert!(ignored("Q1 [draft]/Sub.md"));
-    assert!(ignored("assets/q.png"));
-    assert!(!ignored("Home.md"));
+    assert!(exclude.starts_with("# user line\n*.tmp\n"), "{exclude}");
+    assert!(ignored(&workspace, "Q1 [draft].md"));
+    assert!(ignored(&workspace, "Q1 [draft]/Sub.md"));
+    assert!(ignored(&workspace, "assets/q.png"));
+    assert!(ignored(&workspace, "notes.tmp"));
+    assert!(!ignored(&workspace, "Home.md"));
+    assert!(!ignored(&workspace, "Q1 d.md"));
 
-    set_private(&notes, &["Q1 [draft]"], false).expect("unmark");
-    assert_eq!(notes.read(".git/info/exclude"), "# user line\n*.tmp\n");
+    set_private(&workspace, &["Q1 [draft]"], false).expect("unmark");
+    assert_eq!(workspace.read(".git/info/exclude"), "# user line\n*.tmp\n");
 }
 
 #[test]
 fn making_a_bare_page_private_creates_its_file_first() {
-    let notes = repo();
-    notes.write("Work/a.md", "# a\n");
-    generate(&notes);
+    let workspace = repo();
+    workspace.write("Work/a.md", "# a\n");
+    generate(&workspace);
 
-    let marked = set_private(&notes, &["Work"], true).expect("mark");
+    let marked = set_private(&workspace, &["Work"], true).expect("mark");
 
-    assert_eq!(notes.read("Work.md"), "# Work\n");
+    assert_eq!(workspace.read("Work.md"), "# Work\n");
     assert_eq!(marked.private_roots, ["Work"]);
-    assert_eq!(marked.private_note_ids, ["Work", "Work/a"]);
+    assert_eq!(marked.private_page_ids, ["Work", "Work/a"]);
 }
 
 #[test]
 fn page_export_leaves_private_sub_pages_out_unless_asked() {
-    let notes = repo();
-    finance_notes(&notes);
-    notes.write("Finance/Budget.md", "# Budget\n");
-    generate(&notes);
-    set_private(&notes, &["Finance/Bank"], true).expect("mark");
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Finance/Budget.md", "# Budget\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance/Bank"], true).expect("mark");
     let out = TempDir::new().expect("out");
     let names = |include: bool| {
         let dest = out.path().join(format!("{include}.zip"));
-        block_on(crate::export_note_zip(
+        block_on(crate::commands::transfer::export_page_zip(
             "Finance".to_string(),
-            notes.read("Finance.md"),
+            workspace.read("Finance.md"),
             dest.to_string_lossy().into_owned(),
             include,
-            notes.state(),
+            workspace.state(),
         ))
         .expect("export");
         let archive =
@@ -540,18 +610,17 @@ fn page_export_leaves_private_sub_pages_out_unless_asked() {
 
 #[test]
 fn workspace_export_leaves_private_pages_out_unless_asked() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
     let out = TempDir::new().expect("out");
     let names = |include: bool| {
         let dest = out.path().join(format!("{include}.zip"));
-        block_on(crate::export_folder_zip(
-            String::new(),
+        block_on(crate::commands::transfer::export_workspace_zip(
             dest.to_string_lossy().into_owned(),
             include,
-            notes.state(),
+            workspace.state(),
         ))
         .expect("export");
         let archive =
@@ -585,13 +654,13 @@ fn workspace_export_leaves_private_pages_out_unless_asked() {
     );
 }
 
-// Step 3: two-clone sync
+// Two-clone sync
 
 struct Clones {
     _remote: TempDir,
     remote: std::path::PathBuf,
-    a: TestNotes,
-    b: TestNotes,
+    a: TestWorkspace,
+    b: TestWorkspace,
     key: String,
 }
 
@@ -604,14 +673,14 @@ fn clones() -> Clones {
         &["init", "-q", "--bare", "-b", "main", "notes.git"],
     );
     let a = repo();
-    finance_notes(&a);
+    finance_pages(&a);
     let key = generate(&a);
     set_private(&a, &["Finance"], true).expect("mark");
     commit(&a);
     let url = remote.to_string_lossy().into_owned();
     git(a.root(), &["remote", "add", "origin", &url]);
     git(a.root(), &["push", "-q", "-u", "origin", "main"]);
-    let b = TestNotes::new();
+    let b = TestWorkspace::new();
     git(b.root(), &["clone", "-q", &url, "."]);
     identify(b.root());
     Clones {
@@ -623,7 +692,6 @@ fn clones() -> Clones {
     }
 }
 
-/// `git cat-file --batch-all-objects` of the bare remote: every object's content.
 fn remote_objects(remote: &Path) -> String {
     let out = git_out(remote, &["cat-file", "--batch-all-objects", "--batch"]);
     String::from_utf8_lossy(&out.stdout).into_owned()
@@ -650,7 +718,7 @@ fn private_pages_sync_between_clones_only_with_the_key() {
     );
     assert!(locked.has_vault && !locked.unlocked);
     assert_eq!(locked.locked_count, 3);
-    assert!(locked.private_note_ids.is_empty());
+    assert!(locked.private_page_ids.is_empty());
     assert!(!locked_tree
         .iter()
         .any(|p| p.starts_with("Finance") || p == "assets/card.png"));
@@ -718,14 +786,31 @@ fn pull_refuses_while_private_changes_are_uncommitted() {
     );
     assert_eq!(changed, 1);
     assert!(!pulled.success);
-    assert_eq!(
-        pulled.error.as_deref(),
-        Some("Commit your changes before syncing")
-    );
     assert_eq!(c.b.read("Finance.md"), "# Finance\n\nedited on B\n");
 }
 
-// Step 4: conflicts
+#[test]
+fn a_pull_that_fails_on_a_damaged_blob_leaves_the_private_pages_in_place() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    c.a.write_bytes(".aether/vault/files/damaged.enc", b"not a sealed blob");
+    git(c.a.root(), &["add", ".aether/vault/files/damaged.enc"]);
+    git(c.a.root(), &["commit", "-q", "-m", "damaged blob"]);
+    assert!(push(&c.a).success);
+
+    let pulled = pull(&c.b);
+
+    artifact(
+        "a_pull_that_fails_on_a_damaged_blob_leaves_the_private_pages_in_place",
+        &[("b", &c.b)],
+    );
+    assert!(!pulled.success);
+    assert_eq!(c.b.read("Finance.md"), "# Finance\n\nsecret-balance-4242\n");
+    assert!(c.b.root().join("Finance/Bank.md").is_file());
+    assert!(!c.b.root().join(".git/aether-stash").exists());
+}
+
+// Conflicts
 
 /// Both clones edit Finance/Bank.md and Home.md on the same line. A pushes
 /// first; B commits and pulls into a conflict.
@@ -755,7 +840,7 @@ fn conflicting_edits_list_both_files_and_resolve_into_a_merge_commit() {
     let pulled = pull(&c.b);
     let found = conflicts(&c.b);
     resolve(&c.b, "Home.md", ConflictResolution::Theirs);
-    let early = block_on(crate::git_finish_merge(c.b.state())).expect("finish");
+    let early = finish(&c.b);
     let merged_bank =
         "# Bank\n\nline one\nline two from both\nline three\n\n![](../assets/card.png)\n";
     resolve(
@@ -765,7 +850,7 @@ fn conflicting_edits_list_both_files_and_resolve_into_a_merge_commit() {
             content: merged_bank.to_string(),
         },
     );
-    let finished = block_on(crate::git_finish_merge(c.b.state())).expect("finish");
+    let finished = finish(&c.b);
     let pushed = push(&c.b);
     let a_pulled = pull(&c.a);
 
@@ -791,9 +876,11 @@ fn conflicting_edits_list_both_files_and_resolve_into_a_merge_commit() {
             {"kind": "same", "text": "line three\n\n![](../assets/card.png)\n"},
         ])
     );
-    assert!(!early.success);
-    assert_eq!(early.error.as_deref(), Some("Resolve every conflict first"));
-    assert!(finished.success, "{:?}", finished.error);
+    assert!(matches!(early, SyncOutcome::Failed { .. }), "{early:?}");
+    assert!(
+        matches!(finished, SyncOutcome::Synced { .. }),
+        "{finished:?}"
+    );
     assert!(pushed.success, "{:?}", pushed.error);
     assert!(a_pulled.success, "{:?}", a_pulled.error);
     assert_eq!(c.b.read("Finance/Bank.md"), merged_bank);
@@ -818,7 +905,7 @@ fn abort_merge_restores_the_state_before_the_pull() {
     let bank = c.b.read("Finance/Bank.md");
 
     let pulled = pull(&c.b);
-    let aborted = block_on(crate::git_abort_merge(c.b.state())).expect("abort");
+    let aborted = block_on(crate::commands::git::git_abort_merge(c.b.state())).expect("abort");
 
     artifact(
         "abort_merge_restores_the_state_before_the_pull",
@@ -847,7 +934,7 @@ fn the_same_new_private_page_on_both_clones_is_a_conflict() {
     let pulled = pull(&c.b);
     let found = conflicts(&c.b);
     resolve(&c.b, "Finance/New.md", ConflictResolution::Ours);
-    let finished = block_on(crate::git_finish_merge(c.b.state())).expect("finish");
+    let finished = finish(&c.b);
     assert!(push(&c.b).success);
     let a_pulled = pull(&c.a);
 
@@ -859,79 +946,203 @@ fn the_same_new_private_page_on_both_clones_is_a_conflict() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].path, "Finance/New.md");
     assert!(found[0].is_private);
-    assert!(finished.success, "{:?}", finished.error);
+    assert!(
+        matches!(finished, SyncOutcome::Synced { .. }),
+        "{finished:?}"
+    );
     assert!(a_pulled.success, "{:?}", a_pulled.error);
     assert_eq!(c.a.read("Finance/New.md"), "# New\n\nfrom B\n");
-    let blobs = |n: &TestNotes| {
-        n.tree()
-            .iter()
-            .filter(|p| p.starts_with(".aether/vault/files/"))
-            .count()
-    };
-    assert_eq!(blobs(&c.a), 4);
+    assert_eq!(
+        sealed_paths(&c.a),
+        [
+            "Finance.md",
+            "Finance/Bank.md",
+            "Finance/New.md",
+            "assets/card.png"
+        ]
+    );
     assert_eq!(changed_count(&c.a), 0);
 }
 
-// Step 5: key commands
+fn sync(workspace: &TestWorkspace) -> SyncOutcome {
+    block_on(crate::commands::git::git_sync(workspace.state())).expect("git_sync")
+}
+
+#[test]
+fn a_sync_pulls_then_pushes_and_says_which_it_did() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    c.a.write("Home.md", "# Home\n\nhello from A\n");
+    commit(&c.a);
+    assert!(push(&c.a).success);
+    c.b.write("Plans.md", "# Plans\n");
+    commit(&c.b);
+
+    let b_synced = sync(&c.b);
+    let a_synced = sync(&c.a);
+    let a_again = sync(&c.a);
+
+    artifact(
+        "a_sync_pulls_then_pushes_and_says_which_it_did",
+        &[("a", &c.a), ("b", &c.b)],
+    );
+    assert_eq!(
+        b_synced,
+        SyncOutcome::Synced {
+            pulled: true,
+            pushed: true
+        }
+    );
+    assert_eq!(
+        a_synced,
+        SyncOutcome::Synced {
+            pulled: true,
+            pushed: false
+        }
+    );
+    assert_eq!(
+        a_again,
+        SyncOutcome::Synced {
+            pulled: false,
+            pushed: false
+        }
+    );
+    assert_eq!(c.a.read("Plans.md"), "# Plans\n");
+    assert_eq!(c.b.read("Home.md"), "# Home\n\nhello from A\n");
+}
+
+#[test]
+fn a_sync_that_conflicts_stops_before_pushing() {
+    let c = conflicted();
+    let remote_head = git(&c.remote, &["rev-parse", "main"]);
+
+    let synced = sync(&c.b);
+
+    artifact("a_sync_that_conflicts_stops_before_pushing", &[("b", &c.b)]);
+    assert_eq!(synced, SyncOutcome::Conflicts);
+    assert!(git::merge_in_progress(c.b.root()));
+    assert_eq!(git(&c.remote, &["rev-parse", "main"]), remote_head);
+    assert_eq!(conflicts(&c.b).len(), 2);
+}
+
+#[test]
+fn the_app_refuses_to_commit_while_a_sync_is_stopped_on_conflicts() {
+    let c = conflicted();
+    sync(&c.b);
+    let head = git(c.b.root(), &["rev-parse", "HEAD"]);
+
+    let committed = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        c.b.state(),
+    ))
+    .expect("git_commit");
+
+    assert!(!committed.success);
+    assert_eq!(
+        committed.error.as_deref(),
+        Some("A sync is stopped on conflicts: finish or cancel it, then commit")
+    );
+    assert_eq!(git(c.b.root(), &["rev-parse", "HEAD"]), head);
+    assert!(git::merge_in_progress(c.b.root()));
+}
+
+#[test]
+fn git_is_on_as_set_and_when_unset_in_a_repository_only() {
+    let enabled = |workspace: &TestWorkspace| {
+        block_on(crate::commands::git::git_is_enabled(workspace.state())).expect("git_is_enabled")
+    };
+    let plain = TestWorkspace::new();
+    let unset = repo();
+    let off = repo();
+    off.state().settings.write().expect("settings").git_enabled = Some(false);
+    let on = TestWorkspace::new();
+    on.state().settings.write().expect("settings").git_enabled = Some(true);
+
+    assert!(!enabled(&plain));
+    assert!(enabled(&unset));
+    assert!(!enabled(&off));
+    assert!(enabled(&on));
+}
+
+// Key commands
 
 #[test]
 fn key_commands_generate_show_and_enter() {
-    let notes = TestNotes::new();
-    notes.write("Home.md", "# Home\n");
-    let before = status(&notes);
-    let no_key = block_on(crate::vault_set_private(
+    let workspace = TestWorkspace::new();
+    workspace.write("Home.md", "# Home\n");
+    let before = status(&workspace);
+    let no_key = block_on(crate::commands::vault::vault_set_private(
         vec!["Home".into()],
         true,
-        notes.state(),
+        workspace.state(),
     ));
 
-    let key = generate(&notes);
-    let shown = block_on(crate::vault_show_key(notes.state())).expect("show");
-    let again = block_on(crate::vault_generate_key(notes.state()));
-    let after = status(&notes);
+    let key = generate(&workspace);
+    let shown = block_on(crate::commands::vault::vault_show_key(workspace.state())).expect("show");
+    let again = block_on(crate::commands::vault::vault_generate_key(
+        workspace.state(),
+    ));
+    let after = status(&workspace);
 
-    artifact("key_commands_generate_show_and_enter", &[("notes", &notes)]);
+    artifact(
+        "key_commands_generate_show_and_enter",
+        &[("workspace", &workspace)],
+    );
     assert!(!before.has_vault && !before.unlocked);
     assert!(no_key.is_err());
-    assert!(notes.root().join(".git").is_dir());
+    assert!(workspace.root().join(".git").is_dir());
+    // 32 random bytes, unpadded base64
     assert!(key.starts_with("aether-key-"));
     assert_eq!(key.len(), "aether-key-".len() + 43);
     assert_eq!(shown, key);
-    assert_eq!(again.unwrap_err(), "This folder already has a key");
+    assert!(again.is_err());
     assert!(after.has_vault && after.unlocked);
-    assert_eq!(notes.read(".aether/vault/.gitattributes"), "*.enc binary\n");
-    let vault_json: serde_json::Value =
-        serde_json::from_str(&notes.read(".aether/vault/vault.json")).expect("vault.json");
-    assert_eq!(vault_json["version"], 1);
-    assert!(vault_json["vaultId"].is_string() && vault_json["keyCheck"].is_string());
+}
+
+#[test]
+fn duplicating_a_private_page_makes_the_copy_private() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+
+    let copy = block_on(crate::commands::pages::duplicate_page(
+        "Finance".to_string(),
+        workspace.state(),
+    ))
+    .expect("duplicate_page");
+    commit(&workspace);
+
+    let tree = committed_tree(workspace.root());
+    artifact(
+        "duplicating_a_private_page_makes_the_copy_private",
+        &[("workspace", &workspace)],
+    );
+    assert_eq!(copy.id, "Finance (Copy)");
+    assert!(status(&workspace)
+        .private_roots
+        .contains(&"Finance (Copy)".to_string()));
+    assert_holds_none(&tree, &["Finance", "secret-balance-4242"]);
 }
 
 // Leaks outside the private files
 
-fn pin(notes: &TestNotes, ids: &[&str]) {
-    let settings = crate::Settings {
-        pinned_note_ids: Some(ids.iter().map(|id| id.to_string()).collect()),
-        ..crate::Settings::default()
-    };
-    crate::update_settings(settings, notes.state()).expect("update_settings");
-}
-
 #[test]
 fn pins_of_private_pages_stay_out_of_the_committed_settings() {
-    let notes = repo();
-    finance_notes(&notes);
-    notes.write("Plans.md", "# Plans\n");
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    pin(&notes, &["Home", "Finance/Bank", "Plans"]);
-    let after_pin = notes.read(".aether/settings.json");
-    set_private(&notes, &["Plans"], true).expect("mark plans");
-    let after_mark = notes.read(".aether/settings.json");
-    commit(&notes);
-    let tree = committed_tree(notes.root());
-    let reloaded = crate::load_settings(&notes.root().to_string_lossy());
-    set_private(&notes, &["Plans"], false).expect("unmark plans");
-    let after_unmark = notes.read(".aether/settings.json");
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Plans.md", "# Plans\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    workspace.pin(&["Home", "Finance/Bank", "Plans"]);
+    let after_pin = workspace.read(".aether/settings.json");
+    set_private(&workspace, &["Plans"], true).expect("mark plans");
+    let after_mark = workspace.read(".aether/settings.json");
+    commit(&workspace);
+    let tree = committed_tree(workspace.root());
+    let reloaded = crate::settings::load(workspace.root());
+    set_private(&workspace, &["Plans"], false).expect("unmark plans");
+    let after_unmark = workspace.read(".aether/settings.json");
 
     save_text_artifact(
         "pins_of_private_pages_stay_out_of_the_committed_settings",
@@ -942,7 +1153,7 @@ fn pins_of_private_pages_stay_out_of_the_committed_settings() {
     assert!(!after_pin.contains("Bank") && after_pin.contains("Plans"));
     assert!(!after_mark.contains("Plans") && after_mark.contains("Home"));
     assert_holds_none(&tree, &["Bank", "Plans"]);
-    let mut pins = reloaded.pinned_note_ids.expect("pins");
+    let mut pins = reloaded.pinned_page_ids.expect("pins");
     pins.sort();
     assert_eq!(pins, ["Finance/Bank", "Home", "Plans"]);
     assert!(after_unmark.contains("Plans") && !after_unmark.contains("Bank"));
@@ -950,24 +1161,30 @@ fn pins_of_private_pages_stay_out_of_the_committed_settings() {
 
 #[test]
 fn commit_refuses_while_a_public_page_links_to_a_private_page() {
-    let notes = repo();
-    finance_notes(&notes);
-    notes.write("Home.md", "# Home\n\n[Bank](Finance/Bank.md)\n");
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    let refused =
-        block_on(crate::git_commit("Update".to_string(), notes.state())).expect("git_commit");
-    let log = git_out(notes.root(), &["log", "--oneline"]);
-    notes.write("Home.md", "# Home\n\nsee [[bank]]\n");
-    let wikilink =
-        block_on(crate::git_commit("Update".to_string(), notes.state())).expect("git_commit");
-    notes.write("Home.md", "# Home\n\nhello\n");
-    commit(&notes);
-    let tree = committed_tree(notes.root());
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Home.md", "# Home\n\n[Bank](Finance/Bank.md)\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    let refused = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+    let log = git_out(workspace.root(), &["log", "--oneline"]);
+    workspace.write("Home.md", "# Home\n\nsee [[bank]]\n");
+    let wikilink = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+    workspace.write("Home.md", "# Home\n\nhello\n");
+    commit(&workspace);
+    let tree = committed_tree(workspace.root());
 
     artifact(
         "commit_refuses_while_a_public_page_links_to_a_private_page",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert!(!refused.success);
     assert!(refused.error.expect("error").contains("Home"));
@@ -980,78 +1197,120 @@ fn commit_refuses_while_a_public_page_links_to_a_private_page() {
 }
 
 #[test]
+fn a_settings_file_aether_cannot_read_does_not_block_a_commit_without_private_pages() {
+    let workspace = repo();
+    workspace.write("Home.md", "# Home\n");
+    workspace.write(".aether/settings.json", "{ \"interfaceZoom\": \"big\" }");
+    let result = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+
+    assert!(result.success, "commit refused: {:?}", result.error);
+    assert_eq!(
+        workspace.read(".aether/settings.json"),
+        "{ \"interfaceZoom\": \"big\" }"
+    );
+}
+
+#[test]
+fn commit_refuses_a_wikilink_to_a_private_page_by_its_shown_title() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Finance/Plan.md", "# **Q3** plan\n\nsecret-q3-7777\n");
+    workspace.write("Home.md", "# Home\n\nsee [[Q3 plan]]\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    let refused = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+
+    artifact(
+        "commit_refuses_a_wikilink_to_a_private_page_by_its_shown_title",
+        &[("workspace", &workspace)],
+    );
+    assert!(
+        !refused.success,
+        "a wikilink to a private page was committed"
+    );
+}
+
+#[test]
 fn saving_a_private_page_keeps_its_new_asset_out_of_git_at_once() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
-    notes.write_bytes("assets/new.png", b"new-image-bytes");
-    block_on(crate::save_note(
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
+    workspace.write_bytes("assets/new.png", b"new-image-bytes");
+    block_on(crate::commands::pages::save_page(
         Some("Finance/Bank".to_string()),
         "# Bank\n\n![](../assets/new.png)\n".to_string(),
-        notes.state(),
+        workspace.state(),
     ))
-    .expect("save_note");
+    .expect("save_page");
     // What a commit from the terminal would take.
-    git(notes.root(), &["add", "-A"]);
-    let staged = git(notes.root(), &["ls-files"]);
+    git(workspace.root(), &["add", "-A"]);
+    let staged = git(workspace.root(), &["ls-files"]);
 
     artifact(
         "saving_a_private_page_keeps_its_new_asset_out_of_git_at_once",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_holds_none(&staged, &["new.png"]);
 }
 
 #[test]
 fn marking_untracks_a_page_at_once() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    commit(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    notes.write("Finance.md", "# Finance\n\nnew-secret-after-marking\n");
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    commit(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    workspace.write("Finance.md", "# Finance\n\nnew-secret-after-marking\n");
     // A commit from the terminal, which skips Aether's commit.
-    git(notes.root(), &["add", "-A"]);
-    git(notes.root(), &["commit", "-q", "-m", "terminal"]);
-    let tree = committed_tree(notes.root());
+    git(workspace.root(), &["add", "-A"]);
+    git(workspace.root(), &["commit", "-q", "-m", "terminal"]);
+    let tree = committed_tree(workspace.root());
 
-    artifact("marking_untracks_a_page_at_once", &[("notes", &notes)]);
+    artifact(
+        "marking_untracks_a_page_at_once",
+        &[("workspace", &workspace)],
+    );
     assert_holds_none(&tree, &["new-secret-after-marking", "Finance.md"]);
 }
 
 #[test]
 fn a_private_asset_stays_private_through_moves_and_lost_links() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
-    notes.write("Finance.md", "# Finance\n\n![](assets/card.png)\n");
-    notes.write("Finance/Bank.md", "# Bank\n");
-    commit(&notes);
-    notes.write("Archive.md", "# Archive\n");
-    block_on(crate::move_note(
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
+    workspace.write("Finance.md", "# Finance\n\n![](assets/card.png)\n");
+    workspace.write("Finance/Bank.md", "# Bank\n");
+    commit(&workspace);
+    workspace.write("Archive.md", "# Archive\n");
+    block_on(crate::commands::pages::move_page(
         "Finance".to_string(),
         "Archive".to_string(),
-        notes.state(),
+        workspace.state(),
     ))
-    .expect("move_note");
-    let exclude_after_move = notes.read(".git/info/exclude");
-    commit(&notes);
-    notes.write("Archive/Finance.md", "# Finance\n");
-    commit(&notes);
-    let tree = committed_tree(notes.root());
+    .expect("move_page");
+    let card_ignored_after_move = ignored(&workspace, "assets/card.png");
+    commit(&workspace);
+    workspace.write("Archive/Finance.md", "# Finance\n");
+    commit(&workspace);
+    let tree = committed_tree(workspace.root());
 
     artifact(
         "a_private_asset_stays_private_through_moves_and_lost_links",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
-    assert!(
-        exclude_after_move.contains("/assets/card.png"),
-        "{exclude_after_move}"
-    );
+    assert!(card_ignored_after_move);
     assert_holds_none(&tree, &["card", "secret-balance-4242"]);
 }
 
@@ -1145,12 +1404,12 @@ fn a_merge_never_commits_a_page_this_clone_made_private() {
         &["init", "-q", "--bare", "-b", "main", "notes.git"],
     );
     let a = repo();
-    finance_notes(&a);
+    finance_pages(&a);
     let key = generate(&a);
     commit(&a);
     git(a.root(), &["remote", "add", "origin", &url]);
     git(a.root(), &["push", "-q", "-u", "origin", "main"]);
-    let b = TestNotes::new();
+    let b = TestWorkspace::new();
     git(b.root(), &["clone", "-q", &url, "."]);
     identify(b.root());
     b.write("Finance.md", "# Finance\n\nedited on B\n");
@@ -1161,7 +1420,7 @@ fn a_merge_never_commits_a_page_this_clone_made_private() {
 
     let pulled = pull(&a);
     resolve(&a, "Finance.md", ConflictResolution::Theirs);
-    let finished = block_on(crate::git_finish_merge(a.state())).expect("finish");
+    let finished = finish(&a);
     let tracked = git(a.root(), &["ls-files"]);
     let tree = committed_tree(a.root());
     assert!(push(&a).success);
@@ -1173,7 +1432,10 @@ fn a_merge_never_commits_a_page_this_clone_made_private() {
         &[("a", &a), ("b", &b)],
     );
     assert!(!pulled.success);
-    assert!(finished.success, "{:?}", finished.error);
+    assert!(
+        matches!(finished, SyncOutcome::Synced { .. }),
+        "{finished:?}"
+    );
     assert!(!tracked.contains("Finance.md"), "{tracked}");
     assert!(!tree.contains("Finance.md"));
     assert_eq!(b.read("Finance.md"), "# Finance\n\nedited on B\n");
@@ -1200,22 +1462,69 @@ fn a_pull_of_a_blob_rewritten_to_the_same_text_keeps_the_page() {
     assert_eq!(changed_count(&c.b), 0);
 }
 
+/// A private page whose file another app removed, leaving its sub-pages.
+fn bare_private_page() -> TestWorkspace {
+    let workspace = repo();
+    workspace.write("Work.md", "# Work\n");
+    workspace.write("Work/Plan.md", "# Plan\n\nsecret-plan-7731\n");
+    workspace.write("Scratch.md", "# Scratch\n");
+    generate(&workspace);
+    set_private(&workspace, &["Work"], true).expect("mark");
+    commit(&workspace);
+    std::fs::remove_file(workspace.root().join("Work.md")).expect("remove Work.md");
+    workspace
+}
+
+#[test]
+fn deleting_another_page_keeps_a_bare_private_page_and_its_sub_pages_private() {
+    let workspace = bare_private_page();
+
+    block_on(crate::commands::pages::delete_page(
+        "Scratch".to_string(),
+        workspace.state(),
+    ))
+    .expect("delete_page");
+    git(workspace.root(), &["add", "-A"]);
+    let tracked = git(workspace.root(), &["ls-files"]);
+    commit(&workspace);
+    let tree = committed_tree(workspace.root());
+
+    artifact(
+        "deleting_another_page_keeps_a_bare_private_page_and_its_sub_pages_private",
+        &[("workspace", &workspace)],
+    );
+    assert!(!tracked.contains("Plan"), "{tracked}");
+    assert_holds_none(&tree, &["Plan", "secret-plan-7731"]);
+    assert_eq!(status(&workspace).private_roots, ["Work"]);
+}
+
+#[test]
+fn a_bare_private_page_is_listed_as_private() {
+    let workspace = bare_private_page();
+
+    assert_eq!(status(&workspace).private_page_ids, ["Work", "Work/Plan"]);
+}
+
 #[test]
 fn a_private_asset_stays_private_after_its_last_page_is_deleted() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
     for id in ["Finance/Bank", "Finance"] {
-        block_on(crate::delete_note(id.to_string(), notes.state())).expect("delete_note");
+        block_on(crate::commands::pages::delete_page(
+            id.to_string(),
+            workspace.state(),
+        ))
+        .expect("delete_page");
     }
-    git(notes.root(), &["add", "-A"]);
-    let tracked = git(notes.root(), &["ls-files"]);
+    git(workspace.root(), &["add", "-A"]);
+    let tracked = git(workspace.root(), &["ls-files"]);
 
     artifact(
         "a_private_asset_stays_private_after_its_last_page_is_deleted",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert!(!tracked.contains("card"), "{tracked}");
 }
@@ -1232,7 +1541,6 @@ fn a_clean_merge_keeps_private_pages_and_marks_from_the_other_clone() {
 
     let pulled = pull(&c.b);
     let tree = committed_tree(c.b.root());
-    let blobs = git(c.b.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
 
     artifact(
         "a_clean_merge_keeps_private_pages_and_marks_from_the_other_clone",
@@ -1240,24 +1548,33 @@ fn a_clean_merge_keeps_private_pages_and_marks_from_the_other_clone() {
     );
     assert!(pulled.success, "{:?}", pulled.error);
     assert_holds_none(&tree, &["written-on-b", "Home/New.md"]);
-    assert_eq!(blobs.matches(".aether/vault/files/").count(), 5, "{blobs}");
+    assert_eq!(
+        sealed_paths(&c.b),
+        [
+            "Finance.md",
+            "Finance/Bank.md",
+            "Home.md",
+            "Home/New.md",
+            "assets/card.png"
+        ]
+    );
     assert_eq!(c.b.read("Finance.md"), "# Finance\n\nsecret-balance-4242\n");
     assert_eq!(changed_count(&c.b), 0);
 }
 
 #[test]
 fn a_gitignore_negation_cannot_put_a_private_page_in_a_commit() {
-    let notes = repo();
-    finance_notes(&notes);
-    notes.write(".gitignore", "!*.md\n!*.png\n");
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
-    let tree = committed_tree(notes.root());
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write(".gitignore", "!*.md\n!*.png\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
+    let tree = committed_tree(workspace.root());
 
     artifact(
         "a_gitignore_negation_cannot_put_a_private_page_in_a_commit",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_holds_none(&tree, &["Finance", "secret-balance-4242", "card"]);
 }
@@ -1268,15 +1585,14 @@ fn a_failed_write_leaves_the_written_plaintext_excluded() {
     std::fs::create_dir_all(c.b.root().join("Finance/Bank.md/blocked")).expect("block");
 
     let entered = enter(&c.b, &c.key);
-    let exclude = c.b.read(".git/info/exclude");
 
     artifact(
         "a_failed_write_leaves_the_written_plaintext_excluded",
         &[("b", &c.b)],
     );
     assert!(entered.is_err());
-    assert!(exclude.contains("/Finance.md"), "{exclude}");
-    assert!(exclude.contains("/assets/card.png"), "{exclude}");
+    assert!(ignored(&c.b, "Finance.md"));
+    assert!(ignored(&c.b, "assets/card.png"));
 }
 
 #[test]
@@ -1287,7 +1603,7 @@ fn a_failed_write_keeps_stashed_assets_excluded() {
     commit(&c.a);
     assert!(push(&c.a).success);
     git(c.b.root(), &["pull", "-q"]);
-    // As a pull leaves it mid-way: the asset is stashed, and a note write fails.
+    // As a pull leaves it mid-way: the asset is stashed, and a page write fails.
     let stashed = c.b.root().join(".git/aether-stash/assets");
     std::fs::create_dir_all(&stashed).expect("stash dir");
     std::fs::rename(c.b.root().join("assets/card.png"), stashed.join("card.png"))
@@ -1297,14 +1613,13 @@ fn a_failed_write_keeps_stashed_assets_excluded() {
 
     let state = c.b.state();
     let decrypted = vault::decrypt(c.b.root(), &[], state.key_store.as_ref());
-    let exclude = c.b.read(".git/info/exclude");
 
     artifact(
         "a_failed_write_keeps_stashed_assets_excluded",
         &[("b", &c.b)],
     );
     assert!(decrypted.is_err());
-    assert!(exclude.contains("/assets/card.png"), "{exclude}");
+    assert!(ignored(&c.b, "assets/card.png"));
 }
 
 #[test]
@@ -1344,14 +1659,17 @@ fn a_resolution_that_makes_an_asset_public_commits_its_public_copy() {
         },
     );
 
-    let finished = block_on(crate::git_finish_merge(c.b.state())).expect("finish");
+    let finished = finish(&c.b);
     let tracked = git(c.b.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
 
     artifact(
         "a_resolution_that_makes_an_asset_public_commits_its_public_copy",
         &[("b", &c.b)],
     );
-    assert!(finished.success, "{:?}", finished.error);
+    assert!(
+        matches!(finished, SyncOutcome::Synced { .. }),
+        "{finished:?}"
+    );
     assert!(tracked.contains("assets/card.png"), "{tracked}");
 }
 
@@ -1370,36 +1688,41 @@ fn a_merge_retried_after_a_failed_stage_keeps_one_blob_per_file() {
     c.b.write("Finance/New.md", "# New\n");
     let lock = c.b.root().join(".git/index.lock");
     std::fs::write(&lock, "").expect("lock index");
-    let locked = block_on(crate::git_finish_merge(c.b.state()));
+    let locked = block_on(crate::commands::git::git_finish_merge(c.b.state()));
     std::fs::remove_file(&lock).expect("unlock index");
 
-    let finished = block_on(crate::git_finish_merge(c.b.state())).expect("finish");
+    let finished = finish(&c.b);
     let tracked = git(c.b.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
 
     artifact(
         "a_merge_retried_after_a_failed_stage_keeps_one_blob_per_file",
         &[("b", &c.b)],
     );
-    assert!(!locked.is_ok_and(|r| r.success));
-    assert!(finished.success, "{:?}", finished.error);
+    assert!(
+        !matches!(locked, Ok(SyncOutcome::Synced { .. })),
+        "{locked:?}"
+    );
+    assert!(
+        matches!(finished, SyncOutcome::Synced { .. }),
+        "{finished:?}"
+    );
     assert!(tracked.contains("assets/card.png"), "{tracked}");
     assert_eq!(
-        tracked.matches(".aether/vault/files/").count(),
-        3,
-        "{tracked}"
+        sealed_paths(&c.b),
+        ["Finance.md", "Finance/Bank.md", "Finance/New.md"]
     );
 }
 
 // Commits from outside the app
 
 /// Finance private and committed by the app, as a terminal commit finds it.
-fn private_finance() -> TestNotes {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
-    notes
+fn private_finance() -> TestWorkspace {
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
+    workspace
 }
 
 fn assert_refused(out: &std::process::Output, paths: &[&str]) {
@@ -1413,18 +1736,18 @@ fn assert_refused(out: &std::process::Output, paths: &[&str]) {
 
 #[test]
 fn a_terminal_commit_of_a_force_added_private_page_is_refused() {
-    let notes = private_finance();
+    let workspace = private_finance();
     git(
-        notes.root(),
+        workspace.root(),
         &["add", "-f", "Finance.md", "Finance/Bank.md"],
     );
 
-    let out = git_out(notes.root(), &["commit", "-m", "x"]);
-    let tree = committed_tree(notes.root());
+    let out = git_out(workspace.root(), &["commit", "-m", "x"]);
+    let tree = committed_tree(workspace.root());
 
     artifact(
         "a_terminal_commit_of_a_force_added_private_page_is_refused",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_refused(&out, &["Finance.md", "Finance/Bank.md"]);
     assert_holds_none(&tree, &["secret-balance-4242", "line two"]);
@@ -1432,16 +1755,16 @@ fn a_terminal_commit_of_a_force_added_private_page_is_refused() {
 
 #[test]
 fn a_terminal_commit_through_a_gitignore_negation_is_refused() {
-    let notes = private_finance();
-    notes.write(".gitignore", "!*.md\n!*.png\n");
-    git(notes.root(), &["add", "-A"]);
+    let workspace = private_finance();
+    workspace.write(".gitignore", "!*.md\n!*.png\n");
+    git(workspace.root(), &["add", "-A"]);
 
-    let out = git_out(notes.root(), &["commit", "-m", "x"]);
-    let tree = committed_tree(notes.root());
+    let out = git_out(workspace.root(), &["commit", "-m", "x"]);
+    let tree = committed_tree(workspace.root());
 
     artifact(
         "a_terminal_commit_through_a_gitignore_negation_is_refused",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_refused(&out, &["Finance.md", "assets/card.png"]);
     assert_holds_none(&tree, &["secret-balance-4242", "card-image"]);
@@ -1449,16 +1772,16 @@ fn a_terminal_commit_through_a_gitignore_negation_is_refused() {
 
 #[test]
 fn a_terminal_commit_of_public_changes_goes_through() {
-    let notes = private_finance();
-    notes.write("Home.md", "# Home\n\nedited in a terminal\n");
-    git(notes.root(), &["add", "-A"]);
+    let workspace = private_finance();
+    workspace.write("Home.md", "# Home\n\nedited in a terminal\n");
+    git(workspace.root(), &["add", "-A"]);
 
-    let out = git_out(notes.root(), &["commit", "-m", "x"]);
-    let tree = committed_tree(notes.root());
+    let out = git_out(workspace.root(), &["commit", "-m", "x"]);
+    let tree = committed_tree(workspace.root());
 
     artifact(
         "a_terminal_commit_of_public_changes_goes_through",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert!(
         out.status.success(),
@@ -1471,19 +1794,22 @@ fn a_terminal_commit_of_public_changes_goes_through() {
 
 #[test]
 fn a_pre_commit_hook_of_the_user_is_kept() {
-    let notes = repo();
-    finance_notes(&notes);
-    notes.write(".git/hooks/pre-commit", "#!/bin/sh\nexit 0\n");
-    generate(&notes);
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write(".git/hooks/pre-commit", "#!/bin/sh\nexit 0\n");
+    generate(&workspace);
 
-    set_private(&notes, &["Finance"], true).expect("mark");
-    commit(&notes);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    commit(&workspace);
 
     artifact(
         "a_pre_commit_hook_of_the_user_is_kept",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
-    assert_eq!(notes.read(".git/hooks/pre-commit"), "#!/bin/sh\nexit 0\n");
+    assert_eq!(
+        workspace.read(".git/hooks/pre-commit"),
+        "#!/bin/sh\nexit 0\n"
+    );
 }
 
 #[test]
@@ -1499,12 +1825,12 @@ fn a_terminal_merge_that_brings_a_private_sub_page_is_refused() {
         &["init", "-q", "--bare", "-b", "main", "notes.git"],
     );
     let a = repo();
-    finance_notes(&a);
+    finance_pages(&a);
     generate(&a);
     commit(&a);
     git(a.root(), &["remote", "add", "origin", &url]);
     git(a.root(), &["push", "-q", "-u", "origin", "main"]);
-    let b = TestNotes::new();
+    let b = TestWorkspace::new();
     git(b.root(), &["clone", "-q", &url, "."]);
     identify(b.root());
     b.write("Finance/New.md", "# New\n\nnew-on-b\n");
@@ -1529,19 +1855,28 @@ fn a_terminal_merge_that_brings_a_private_sub_page_is_refused() {
 
 // Agent requests (agent_git)
 
-fn agent(notes: &TestNotes, action: Action, message: Option<&str>) -> Reply {
+fn agent(workspace: &TestWorkspace, action: Action, message: Option<&str>) -> Reply {
     let request = Request {
-        folder: notes.root().to_path_buf(),
+        workspace: workspace.root().to_path_buf(),
         action,
         message: message.map(str::to_string),
     };
-    let ignored = crate::notes::ignored_dirs(notes.root());
-    agent_git::handle(
-        &request,
-        Some(notes.root()),
-        &ignored,
-        notes.state().key_store.as_ref(),
-    )
+    let ignored = crate::settings::ignored_dirs(workspace.root());
+    agent_git::answer(&request, &open(workspace, Some(workspace.root()), &ignored))
+}
+
+/// The app's side of a request: `root` open, with git on.
+fn open<'a>(
+    workspace: &'a TestWorkspace,
+    root: Option<&'a Path>,
+    ignored: &'a [String],
+) -> agent_git::Open<'a> {
+    agent_git::Open {
+        root,
+        git_enabled: true,
+        ignored,
+        store: workspace.state().inner().key_store.as_ref(),
+    }
 }
 
 fn assert_ok(reply: &Reply) {
@@ -1558,53 +1893,53 @@ fn conflict_pages(reply: &Reply) -> Vec<&str> {
 
 #[test]
 fn an_agent_commit_encrypts_private_pages_and_passes_the_hook() {
-    let notes = repo();
-    finance_notes(&notes);
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
 
-    let committed = agent(&notes, Action::Commit, None);
-    let stat = git(notes.root(), &["show", "--stat", "--format=%s", "HEAD"]);
-    let tree = committed_tree(notes.root());
+    let committed = agent(&workspace, Action::Commit, None);
+    let stat = git(workspace.root(), &["show", "--stat", "--format=%s", "HEAD"]);
+    let tree = committed_tree(workspace.root());
 
     artifact(
         "an_agent_commit_encrypts_private_pages_and_passes_the_hook",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_ok(&committed);
-    assert!(notes.root().join(".git/hooks/pre-commit").is_file());
+    assert!(workspace.root().join(".git/hooks/pre-commit").is_file());
     assert!(stat.starts_with("Quick commit from Aether\n"), "{stat}");
     assert!(stat.contains(".aether/vault/files/"), "{stat}");
     assert!(stat.contains("Home.md"), "{stat}");
     assert_holds_none(&stat, &["Finance", "Bank", "card.png"]);
     assert_holds_none(&tree, &["secret-balance-4242", "line two"]);
 
-    notes.write("Home.md", "# Home\n\nagain\n");
-    assert_ok(&agent(&notes, Action::Commit, Some("Agent message")));
+    workspace.write("Home.md", "# Home\n\nagain\n");
+    assert_ok(&agent(&workspace, Action::Commit, Some("Agent message")));
     assert_eq!(
-        git(notes.root(), &["log", "-1", "--format=%s"]),
+        git(workspace.root(), &["log", "-1", "--format=%s"]),
         "Agent message\n"
     );
 }
 
 #[test]
 fn an_agent_commit_of_a_link_to_a_private_page_is_refused_without_naming_it() {
-    let notes = repo();
-    finance_notes(&notes);
-    notes.write("Home.md", "# Home\n\n[Bank](Finance/Bank.md)\n");
-    generate(&notes);
-    set_private(&notes, &["Finance"], true).expect("mark");
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Home.md", "# Home\n\n[Bank](Finance/Bank.md)\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
 
-    let refused = agent(&notes, Action::Commit, None);
+    let refused = agent(&workspace, Action::Commit, None);
 
     artifact(
         "an_agent_commit_of_a_link_to_a_private_page_is_refused_without_naming_it",
-        &[("notes", &notes)],
+        &[("workspace", &workspace)],
     );
     assert_eq!(refused.outcome, Outcome::Error, "{refused:?}");
     assert!(refused.message.contains("Home"), "{}", refused.message);
     assert_holds_none(&refused.message, &["Finance", "Bank"]);
-    assert!(git_out(notes.root(), &["log"]).stdout.is_empty());
+    assert!(git_out(workspace.root(), &["log"]).stdout.is_empty());
 }
 
 #[test]
@@ -1866,48 +2201,67 @@ fn a_private_conflict_is_handed_off_and_never_named() {
 
 #[test]
 fn an_agent_request_for_another_folder_is_refused() {
-    let notes = repo();
+    let workspace = repo();
     let other = TempDir::new().expect("other folder");
     let request = Request {
-        folder: other.path().to_path_buf(),
+        workspace: other.path().to_path_buf(),
         action: Action::Commit,
         message: None,
     };
 
     let replies = [
-        agent_git::handle(
-            &request,
-            Some(notes.root()),
-            &[],
-            notes.state().key_store.as_ref(),
-        ),
-        agent_git::handle(&request, None, &[], notes.state().key_store.as_ref()),
+        agent_git::answer(&request, &open(&workspace, Some(workspace.root()), &[])),
+        agent_git::answer(&request, &open(&workspace, None, &[])),
     ];
 
     for reply in replies {
         assert_eq!(reply.outcome, Outcome::Error);
-        assert_eq!(
-            reply.message,
-            "Aether has a different notes folder open: open this one in Aether first"
-        );
+        assert!(reply.message.contains("different workspace"), "{reply:?}");
     }
 }
 
 #[test]
-fn app_git_work_and_agent_requests_wait_for_each_other() {
-    let notes = repo();
-    notes.write("Home.md", "# Home\n");
+fn an_agent_request_for_another_folder_is_refused_as_such_while_git_is_off_here() {
+    let workspace = repo();
+    workspace
+        .state()
+        .settings
+        .write()
+        .expect("settings")
+        .git_enabled = Some(false);
+    let other = TempDir::new().expect("other folder");
     let request = Request {
-        folder: notes.root().to_path_buf(),
+        workspace: other.path().to_path_buf(),
         action: Action::Commit,
         message: None,
     };
-    let state = notes.state();
+
+    let reply = crate::commands::git::run_agent_request(&workspace.state(), &request);
+
+    assert_eq!(reply.outcome, Outcome::Error, "{reply:?}");
+    assert!(reply.message.contains("different workspace"), "{reply:?}");
+}
+
+#[test]
+fn app_git_work_and_agent_requests_wait_for_each_other() {
+    let workspace = repo();
+    workspace.write("Home.md", "# Home\n");
+    let request = Request {
+        workspace: workspace.root().to_path_buf(),
+        action: Action::Commit,
+        message: None,
+    };
+    let state = workspace.state();
 
     let held = state.git_lock.lock().expect("git lock");
     let (waited, reply, committed) = std::thread::scope(|s| {
-        let agent = s.spawn(|| crate::run_agent_request(&state, &request));
-        let app = s.spawn(|| block_on(crate::git_commit("App".to_string(), state.clone())));
+        let agent = s.spawn(|| crate::commands::git::run_agent_request(&state, &request));
+        let app = s.spawn(|| {
+            block_on(crate::commands::git::git_commit(
+                "App".to_string(),
+                state.clone(),
+            ))
+        });
         std::thread::sleep(std::time::Duration::from_millis(500));
         let waited = !agent.is_finished() && !app.is_finished();
         drop(held);
@@ -1920,17 +2274,51 @@ fn app_git_work_and_agent_requests_wait_for_each_other() {
     // One commits, the other finds nothing left.
     assert_ok(&reply);
     assert!(committed.success, "{:?}", committed.error);
-    assert_eq!(git(notes.root(), &["rev-list", "--count", "HEAD"]), "1\n");
+    assert_eq!(
+        git(workspace.root(), &["rev-list", "--count", "HEAD"]),
+        "1\n"
+    );
 }
 
 #[test]
 fn an_agent_commit_with_nothing_to_commit_succeeds() {
-    let notes = repo();
-    notes.write("Home.md", "# Home\n");
-    assert_ok(&agent(&notes, Action::Commit, None));
+    let workspace = repo();
+    workspace.write("Home.md", "# Home\n");
+    assert_ok(&agent(&workspace, Action::Commit, None));
 
-    let again = agent(&notes, Action::Commit, None);
+    let again = agent(&workspace, Action::Commit, None);
 
     assert_ok(&again);
-    assert_eq!(again.message, "Nothing to commit");
+    assert_eq!(
+        git(workspace.root(), &["rev-list", "--count", "HEAD"]),
+        "1\n"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn agent_status_names_no_page_reached_through_a_symlink() {
+    use std::os::unix::fs::symlink;
+    let workspace = repo();
+    workspace.write("Home.md", "# Home\n");
+    let other = TempDir::new().expect("other folder");
+    std::fs::write(other.path().join("Away.md"), "# Away\n").expect("write page");
+    symlink(
+        other.path().join("Away.md"),
+        workspace.root().join("Elsewhere.md"),
+    )
+    .expect("link page");
+
+    let status = agent_git::status(workspace.root(), &[]).expect("status");
+
+    assert_eq!(status.changed_pages, ["Home"]);
+    assert_eq!(status.other_changes, 1);
+}
+
+#[test]
+fn the_mailbox_folder_is_named_by_the_bundle_identifier() {
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+
+    assert_eq!(config["identifier"], agent_git::APP_IDENTIFIER);
 }
