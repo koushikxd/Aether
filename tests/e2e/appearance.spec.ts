@@ -46,3 +46,32 @@ test("a failed appearance write says why", async ({ app }) => {
   ).toBeVisible();
   await app.screenshot("appearance-write-failed");
 });
+
+test("a color written by hand in any CSS form keeps its opacity in the picker", async ({
+  app,
+}) => {
+  await app.seed({
+    "Home.md": "# Home\n",
+    [SETTINGS]: JSON.stringify({
+      theme: { mode: "light" },
+      customColorsLight: {
+        bg: "hsla(0, 0%, 100%, 0.5)",
+        text: "#f008",
+      },
+    }),
+  });
+  await openAppearance(app);
+  await app.page.getByText("Customize colors").click();
+  const pickers = app.page.getByRole("button", { name: "Pick color" });
+  const opacity = app.page
+    .locator("div:has(> .react-colorful)")
+    .getByRole("spinbutton");
+
+  // Background is the first row, Text the fifth
+  await pickers.nth(0).click();
+  await expect(opacity).toHaveValue("50");
+  await app.screenshot("hsla-color-opacity");
+  await pickers.nth(0).click();
+  await pickers.nth(4).click();
+  await expect(opacity).toHaveValue("53");
+});

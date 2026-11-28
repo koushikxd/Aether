@@ -44,22 +44,15 @@ function parseColor(cssColor: string): RgbaColor {
       a: hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1,
     };
   }
-  // A canvas normalizes any other CSS color, such as a name, to hex or rgb()
+  // A canvas writes any other CSS color, such as a name or hsl(), as
+  // #rrggbb or rgba(), which the cases above read
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx) return { r: 0, g: 0, b: 0, a: 1 };
   ctx.fillStyle = cssColor;
   const normalized = ctx.fillStyle;
-  if (normalized.startsWith("#")) return parseColor(normalized);
-  const match = normalized.match(/(\d+)/g);
-  if (match && match.length >= 3) {
-    return {
-      r: Number(match[0]),
-      g: Number(match[1]),
-      b: Number(match[2]),
-      a: 1,
-    };
-  }
-  return { r: 0, g: 0, b: 0, a: 1 };
+  return typeof normalized === "string" && normalized !== cssColor
+    ? parseColor(normalized)
+    : { r: 0, g: 0, b: 0, a: 1 };
 }
 
 function rgbaToString({ r, g, b, a }: RgbaColor): string {
