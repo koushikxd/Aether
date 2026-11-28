@@ -3,6 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { usePages } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
 import { useTheme } from "../../context/ThemeContext";
+import { useVault } from "../../context/VaultContext";
 import type { PageNavigation } from "../../context/usePageNavigation";
 import { errorMessage } from "../../lib/errors";
 import { ZOOM } from "../../lib/settings";
@@ -152,10 +153,13 @@ export function useAppActions(ui: AppUi): AppActions {
   const tabs = useTabs();
   const { setInterfaceZoom, setTheme } = useTheme();
   const { canCommit, canSync, quickCommit, syncNow } = useQuickGit();
+  const { isPrivate } = useVault();
   const { goBack, goForward, parentPageId } = ui.navigation;
   const pageId = selectedPageId;
   const hasPage = !!currentPage;
-  const aiProviders = useAvailableAiProviders(ui.paletteOpen && hasPage);
+  // AI tools send the page to a model, and private text stays on the device
+  const aiEditable = hasPage && !isPrivate(currentPage.id);
+  const aiProviders = useAvailableAiProviders(ui.paletteOpen && aiEditable);
 
   const zoom = (change: (zoom: number) => number) => {
     const next = setInterfaceZoom(change);
@@ -268,7 +272,7 @@ export function useAppActions(ui: AppUi): AppActions {
       label: SUB_VIEWS.ai,
       icon: icon(PencilIcon),
       opens: "ai",
-      enabled: hasPage && aiProviders.length > 0,
+      enabled: aiEditable && aiProviders.length > 0,
       run: () => ui.openPaletteIn("ai"),
     },
     ...aiActions,

@@ -221,7 +221,7 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
     })
 }
 
-fn workspace_markdown_file(
+pub(crate) fn workspace_markdown_file(
     state: &AppState,
     file_path: &str,
 ) -> Result<(PathBuf, PathBuf), String> {
@@ -236,8 +236,13 @@ fn workspace_markdown_file(
     let workspace_root = root
         .canonicalize()
         .map_err(|_| "Invalid workspace".to_string())?;
-    if !canonical.starts_with(&workspace_root) {
-        return Err("File must be within workspace".to_string());
+    let rel = crate::paths::rel_path(&workspace_root, &canonical)
+        .ok_or_else(|| "File must be within workspace".to_string())?;
+    // The AI tools send the page to a model, so private text would leave the device
+    if crate::vault::private_pages(&workspace_root)?.hides(&workspace_root, &rel) {
+        return Err(
+            "AI can't edit private pages: their text never leaves this device.".to_string(),
+        );
     }
     Ok((canonical, workspace_root))
 }

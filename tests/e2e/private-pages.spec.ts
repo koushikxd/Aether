@@ -276,3 +276,34 @@ test("Export Workspace asks whether to include private pages, off by default", a
     },
   ]);
 });
+
+test("Edit with AI is offered on public pages only, since AI tools send the page off the device", async ({
+  app,
+}) => {
+  await app.page.addInitScript(() => {
+    window.aetherFakeIntegrations = { aiClis: ["claude"] };
+  });
+  await app.seedVault({ key: KEY, unlocked: true, privateRoots: ["Finance"] });
+  await app.seed({
+    "Finance.md": "# Finance\n",
+    "Finance/Bank.md": "# Bank\n",
+    "Ideas.md": "# Ideas\n",
+  });
+  const editWithAi = app.menu
+    .getByRole("button")
+    .filter({ hasText: "Edit with AI" });
+
+  await app.openRow("Ideas");
+  await app.openMenu();
+  await expect(editWithAi).toBeVisible();
+  await app.page.keyboard.press("Escape");
+
+  for (const row of ["Finance", "Bank"]) {
+    await app.openRow(row);
+    await app.openMenu();
+    await expect(app.menu.getByRole("button").first()).toBeVisible();
+    await expect(editWithAi).toHaveCount(0);
+    await app.screenshot(`no-ai-on-private-${row}`);
+    await app.page.keyboard.press("Escape");
+  }
+});

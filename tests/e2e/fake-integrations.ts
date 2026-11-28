@@ -1,4 +1,5 @@
 // Fake CLI and agent skill install commands (Settings, Integrations). Wired into fake-backend.ts.
+import type { AiProvider } from "../../src/services/ai";
 import type { CliStatus, SkillStatus } from "../../src/services/cli";
 
 type Handler = (args: Record<string, unknown>) => unknown;
@@ -7,11 +8,12 @@ type Handler = (args: Record<string, unknown>) => unknown;
 export interface FakeIntegrationsSeed {
   cli?: boolean;
   skill?: SkillStatus;
+  aiClis?: AiProvider[];
 }
 
 declare global {
   interface Window {
-    /** No seed: neither the CLI nor the skill is installed. */
+    /** No seed: neither the CLI, the skill, nor any AI CLI is installed. */
     aetherFakeIntegrations?: FakeIntegrationsSeed;
   }
 }
@@ -21,6 +23,7 @@ const CLI_PATH = "/opt/homebrew/bin/aether";
 export function integrationsHandlers(): Record<string, Handler> {
   let cli = window.aetherFakeIntegrations?.cli ?? false;
   let skill = window.aetherFakeIntegrations?.skill ?? "not_installed";
+  const aiClis = new Set(window.aetherFakeIntegrations?.aiClis);
 
   return {
     get_cli_status: (): CliStatus => ({
@@ -40,5 +43,9 @@ export function integrationsHandlers(): Record<string, Handler> {
       skill = "installed";
       return null;
     },
+    ai_check_claude_cli: () => aiClis.has("claude"),
+    ai_check_codex_cli: () => aiClis.has("codex"),
+    ai_check_opencode_cli: () => aiClis.has("opencode"),
+    ai_check_ollama_cli: () => aiClis.has("ollama"),
   };
 }

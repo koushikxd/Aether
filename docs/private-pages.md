@@ -15,6 +15,7 @@ Private pages let a workspace sync through git while some pages stay unreadable 
 - Pins of private pages stay on the device, out of the committed settings file.
 - Aether installs git hooks that refuse a terminal commit holding a private file in plaintext.
 - Exports leave private pages out unless the user opts in (see [export-import.md](export-import.md)). The CLI cannot see them at all (see [cli.md](cli.md)).
+- AI editing refuses private pages, since every AI tool sends the page to a model. The command menu hides "Edit with AI" on them, and `commands/ai.rs` refuses any path in the private set, a symlink to one included, with "AI can't edit private pages: their text never leaves this device."
 
 ## Implementation
 

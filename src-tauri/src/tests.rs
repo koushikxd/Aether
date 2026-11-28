@@ -2405,3 +2405,35 @@ fn git_commands_fail_with_a_sentence_when_no_workspace_is_open() {
         open_first
     );
 }
+
+#[test]
+fn ai_edits_refuse_private_pages_however_they_are_reached() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Public.md", "# Public\n");
+    workspace.write("Finance.md", "# Finance\n");
+    workspace.write("Finance/Plan.md", "# Plan\n");
+    workspace.write("Bare/Secret.md", "# Secret\n");
+    workspace.mark_private(&["Finance", "Bare"]);
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(
+        workspace.root().join("Finance.md"),
+        workspace.root().join("Link.md"),
+    )
+    .unwrap();
+    let state = workspace.state();
+    let check = |rel: &str| {
+        let file = workspace.root().join(rel).to_string_lossy().to_string();
+        crate::commands::ai::workspace_markdown_file(&state, &file)
+    };
+
+    assert!(check("Public.md").is_ok());
+    for rel in [
+        "Finance.md",
+        "Finance/Plan.md",
+        "Bare/Secret.md",
+        "Link.md",
+        "finance/PLAN.md",
+    ] {
+        assert!(check(rel).is_err(), "{rel} reached the AI");
+    }
+}

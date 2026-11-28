@@ -951,11 +951,6 @@ const handlers: Record<string, Handler> = {
   copy_file_to_assets: copyFileToAssets,
   get_asset_size: getAssetSize,
   open_asset: openAsset,
-  // The command palette asks which AI CLIs are installed: none are.
-  ai_check_claude_cli: () => false,
-  ai_check_codex_cli: () => false,
-  ai_check_opencode_cli: () => false,
-  ai_check_ollama_cli: () => false,
   "plugin:dialog|open": () => fake.pickedFile,
   // The user accepts the suggested file name on the Desktop.
   "plugin:dialog|save": (args) =>
