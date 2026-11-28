@@ -162,7 +162,8 @@ body {
   position: relative;
 }
 
-.prose a::after {
+/* Only web and mail links need the modifier: page links open on a plain click */
+.prose a:is([href^="http:" i], [href^="https:" i], [href^="mailto:" i])::after {
   content: "Ctrl + click to open";
   position: absolute;
   bottom: 100%;
@@ -182,7 +183,9 @@ body {
   z-index: 50;
 }
 
-.platform-mac .prose a::after {
+.platform-mac
+  .prose
+  a:is([href^="http:" i], [href^="https:" i], [href^="mailto:" i])::after {
   content: "⌘ + click to open";
 }
 
