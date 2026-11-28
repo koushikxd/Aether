@@ -89,7 +89,7 @@ Right-click a page and choose "Make private". The page stays readable on disk, b
 
 ## AI editing
 
-Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or Ollama (fully offline). Open it from the command menu ("Edit with AI"). Aether runs the tool on the page file and reloads the page. Every AI provider (Claude, Codex, OpenCode, Ollama) edits only a .md or .markdown file inside the open workspace; any other path fails with "File must be within workspace" or "AI editing is only supported for markdown files". Private pages are left out: the menu hides "Edit with AI" on them, and the backend refuses them.
+Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or Ollama (fully offline). Open it from the command menu ("Edit with AI"). Aether runs the tool on the page file and reloads the page. Every AI provider (Claude, Codex, OpenCode, Ollama) edits only a .md or .markdown file inside the open workspace; any other path fails with "File must be within workspace" or "AI editing is only supported for markdown files". Private pages are left out: the menu hides "Edit with AI" on them, and the backend refuses them. Claude, Codex, and OpenCode can still read other files in the workspace, private pages included, while they edit a public page (see [private-pages.md](private-pages.md)).
 
 ## Preview mode and CLI
 

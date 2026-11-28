@@ -16,6 +16,7 @@ Private pages let a workspace sync through git while some pages stay unreadable 
 - Aether installs git hooks that refuse a terminal commit holding a private file in plaintext.
 - Exports leave private pages out unless the user opts in (see [export-import.md](export-import.md)). The CLI cannot see them at all (see [cli.md](cli.md)).
 - AI editing refuses private pages, since every AI tool sends the page to a model. The command menu hides "Edit with AI" on them, and `commands/ai.rs` refuses any path in the private set, a symlink to one included, with "AI can't edit private pages: their text never leaves this device."
+- That refusal covers only the page being edited. Claude, Codex, and OpenCode run with full file access, so while editing a public page they can still read a private page on disk and send it to their model, for example when the prompt asks for its contents. Ollama runs locally unless `OLLAMA_HOST` points elsewhere.
 
 ## Implementation
 
