@@ -121,11 +121,6 @@ body,
   border-top: 1px solid var(--color-border);
 }
 
-/* macOS transparent title bar support */
-.titlebar-drag-region {
-  -webkit-app-region: drag;
-}
-
 .titlebar-no-drag {
   -webkit-app-region: no-drag;
 }
