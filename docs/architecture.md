@@ -80,6 +80,9 @@ src/
                     pageEvents.ts, pageTree.ts (page tree), handle.ts (typed handles),
                     shortcuts, asset paths, platform helpers
 tests/e2e/          Playwright specs plus the fake backend
+site/               the landing page: static HTML with no build, deployed on Vercel with
+                    `site` as the root directory. Its URL is in index.html, robots.txt, and
+                    sitemap.xml
 ```
 
 ### Module graph
