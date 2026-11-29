@@ -240,7 +240,12 @@
       </section>
     </main>
     <script>
-      const names = { mac: "macOS", windows: "Windows", linux: "Linux" };
+      // Browsers report Intel and Apple Silicon Macs alike, so the Mac button names its architecture.
+      const names = {
+        mac: "macOS (Apple Silicon)",
+        windows: "Windows",
+        linux: "Linux",
+      };
 
       function detectOs() {
         const ua = navigator.userAgent;
