@@ -1,6 +1,6 @@
 [package]
 name = "Aether"
-version = "1.0.0"
+version = "1.0.1"
 description = "An offline markdown-based notes app"
 edition = "2021"
 default-run = "Aether"
