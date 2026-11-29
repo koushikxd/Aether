@@ -359,6 +359,7 @@ export function Editor({
     },
     pages: () => pagesCtxRef.current?.pages ?? [],
     onEditMath: popups.editMath,
+    isLoading: () => isLoadingRef.current,
   });
 
   // Memoized: useEditor compares editorProps by identity, and a new object

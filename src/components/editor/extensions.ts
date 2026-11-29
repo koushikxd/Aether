@@ -43,32 +43,44 @@ const katexMacros: Record<string, string> = {
   "\\C": "\\mathbb{C}",
 };
 
-const CodeBlock = CodeBlockLowlight.extend({
-  addNodeView() {
-    return ReactNodeViewRenderer(CodeBlockView);
-  },
-  // The default fence is always ```, which a ``` line in the code ends
-  renderMarkdown(node, h) {
-    const language: unknown = node.attrs?.language;
-    const code = node.content ? h.renderChildren(node.content) : "";
-    const longest = (code.match(/`+/g) ?? []).reduce(
-      (max, run) => Math.max(max, run.length),
-      0,
-    );
-    const fence = "`".repeat(Math.max(3, longest + 1));
-    const info = typeof language === "string" ? language : "";
-    return `${fence}${info}\n${code}\n${fence}`;
-  },
-}).configure({
-  lowlight,
-  defaultLanguage: null,
-});
+function codeBlock(isLoading: () => boolean) {
+  return CodeBlockLowlight.extend({
+    addNodeView() {
+      return ReactNodeViewRenderer(CodeBlockView, {
+        // ProseMirror reuses node views across setContent. Refusing reuse
+        // while a page loads makes Preview/Edit start from the new content.
+        update: ({ oldNode, newNode, updateProps }) => {
+          if (isLoading()) return false;
+          if (oldNode !== newNode) updateProps();
+          return true;
+        },
+      });
+    },
+    // The default fence is always ```, which a ``` line in the code ends
+    renderMarkdown(node, h) {
+      const language: unknown = node.attrs?.language;
+      const code = node.content ? h.renderChildren(node.content) : "";
+      const longest = (code.match(/`+/g) ?? []).reduce(
+        (max, run) => Math.max(max, run.length),
+        0,
+      );
+      const fence = "`".repeat(Math.max(3, longest + 1));
+      const info = typeof language === "string" ? language : "";
+      return `${fence}${info}\n${code}\n${fence}`;
+    },
+  }).configure({
+    lowlight,
+    defaultLanguage: null,
+  });
+}
 
 export interface EditorExtensionOptions {
   slash: SlashCommandOptions;
   pages: WikilinkSuggestionOptions["pages"];
   /** A click on a math node, at `pos`. */
   onEditMath: (pos: number) => void;
+  /** True while the editor swaps in a page's content. */
+  isLoading: () => boolean;
 }
 
 /**
@@ -84,6 +96,7 @@ function editorExtensions({
   slash,
   pages,
   onEditMath,
+  isLoading,
 }: EditorExtensionOptions): Extensions {
   return [
     StarterKit.configure({
@@ -93,7 +106,7 @@ function editorExtensions({
       // link with window.open, including links to pages.
       link: false,
     }),
-    CodeBlock,
+    codeBlock(isLoading),
     Title,
     Placeholder.configure({ placeholder: "Start writing..." }),
     Link.configure({
