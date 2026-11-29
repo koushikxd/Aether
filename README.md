@@ -1,96 +1,71 @@
 # Aether
 
-<img src="docs/app-icon.png" alt="Aether" width="128" height="128" style="border-radius: 22px; margin-bottom: 8px;">
+<img src="docs/app-icon.png" alt="Aether" width="128" height="128">
 
-A minimalist, offline-first markdown note-taking app for macOS, Windows, and Linux.
+An agent-first, local markdown alternative to Notion, for macOS, Windows, and Linux.
 
-![macOS](https://img.shields.io/badge/platform-macOS-lightgrey) ![Windows](https://img.shields.io/badge/platform-Windows-blue) ![Linux](https://img.shields.io/badge/platform-Linux-orange)
+![Aether with a page open](docs/screenshot.png)
 
-[Releases](https://github.com/koushikxd/Aether/releases)
+Your pages are plain `.md` files in a folder you pick. There is no account and no server. You can edit them in Aether, in another editor, or through an AI agent with the `aether` CLI. When a file changes on disk, Aether reloads the page.
 
-## Features
+## Download
 
-- **Offline-first** - No cloud, no account, no internet required
-- **Markdown-based** - Pages stored as plain `.md` files you own
-- **WYSIWYG editing** - Rich text editing that saves as markdown
-- **Preview mode** - Open any `.md` file via drag-and-drop or "Open With" without a workspace
-- **Markdown source mode** - Toggle to view and edit raw markdown (`Cmd+Shift+M`)
-- **Syntax highlighting** - 20 languages with GitHub-inspired color scheme
-- **Mermaid diagrams** - Render flowcharts, sequence diagrams, and more in fenced code blocks
-- **KaTeX math** - Render block `$$...$$` math equations
-- **Wikilinks** - Type `[[` to link between pages with autocomplete
-- **Slash commands** - Type `/` to quickly insert headings, lists, code blocks, diagrams, and more
-- **Focus mode** - Distraction-free writing with animated sidebar/toolbar fade (`Cmd+Shift+Enter`)
-- **Edit with Claude Code, OpenAI Codex, OpenCode, or Ollama** - Use your local CLI to edit pages with AI (including fully offline via Ollama)
-- **Works with other AI agents** - Detects external file changes
-- **Page tree** - Sub-pages nest under their page in a collapsible sidebar tree. Drag a page onto another to nest it, and pin the pages you use most
-- **Keyboard optimized** - Lots of shortcuts and a command palette
-- **Customizable** - Theme, typography, page width, and RTL text direction
-- **Git integration** - Optional version control with push/pull for multi-device sync
-- **Lightweight** - 5-10x smaller than Obsidian or Notion
+Get the latest build from [Releases](https://github.com/koushikxd/Aether/releases/latest).
 
-## Screenshot
+- macOS: the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`). Aether is not notarized yet, so the first time you open it, go to System Settings, Privacy & Security, and click Open Anyway.
+- Windows: the `-setup.exe` installer. It downloads WebView2 if your system lacks it.
+- Linux: the `.AppImage`, `.deb`, or `.rpm`.
 
-![Screenshot](docs/screenshot.png)
+## What it does
 
-## Installation
+- The editor shows formatted text and saves plain markdown that other apps can open. `Cmd+Shift+M` shows the source.
+- Pages nest. A page's sub-pages live in a folder next to it, and the sidebar shows them as a tree. Moving or renaming a page rewrites the links that point to it.
+- Type `/` for blocks: callouts, toggles, tables, task lists, Mermaid diagrams, KaTeX math, images, and `[[wikilinks]]`.
+- Import a Notion HTML export, and Aether rebuilds it as pages, sub-pages, and assets.
+- Pages open in tabs, and each tab has its own back and forward history.
+- Git sync is optional. Private pages are encrypted before git sees them, so they can sync through a shared remote.
+- The command menu can edit the open page with Claude Code, Codex, OpenCode, or Ollama. Ollama runs fully offline.
+- The app is 5 to 10 times smaller than Obsidian or Notion.
 
-### macOS
+## For agents
 
-1. Download the latest `.dmg` from [Releases](https://github.com/koushikxd/Aether/releases)
-2. Open the DMG and drag Aether to Applications
-3. Open Aether from Applications
+In Settings, Integrations, Install CLI Tool puts `aether` on your PATH, and Install Agent Skill teaches Claude Code, Codex, and other agents how to use it.
 
-### Windows
+```bash
+aether search "launch"
+aether read "Launch plan"
+echo "- [ ] Record the demo" | aether append "Launch plan"
+aether sync
+```
 
-Download the latest `.exe` installer from [Releases](https://github.com/koushikxd/Aether/releases) and run it. WebView2 will be downloaded automatically if needed.
+The CLI works with the app closed. It cannot see private pages, and it hands commit and sync to the running app, which holds the encryption key. See [docs/cli.md](docs/cli.md).
 
-### Linux
+## Shortcuts
 
-Download the latest `.AppImage` or `.deb` from [Releases](https://github.com/koushikxd/Aether/releases).
+| Shortcut          | Action                 |
+| ----------------- | ---------------------- |
+| `Cmd+K`           | Command menu           |
+| `Cmd+N`           | New page               |
+| `Cmd+Shift+N`     | New sub-page           |
+| `Cmd+Shift+F`     | Search pages           |
+| `Cmd+T`           | Open a page in a tab   |
+| `Cmd+Shift+M`     | Toggle markdown source |
+| `Cmd+Shift+Enter` | Focus mode             |
+| `Cmd+/`           | All shortcuts          |
 
-### From Source
+Use `Ctrl` instead of `Cmd` on Windows and Linux.
 
-**Prerequisites:** Node.js 18+, Rust 1.70+
+## Build from source
 
-**macOS:** Xcode Command Line Tools · **Windows:** WebView2 Runtime (pre-installed on Windows 11)
+You need Node.js 18+, pnpm, Rust 1.70+, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
 ```bash
 git clone https://github.com/koushikxd/Aether.git
 cd Aether
 pnpm install
-pnpm tauri dev      # Development
-pnpm tauri build    # Production build
+pnpm tauri dev
 ```
 
-## Keyboard Shortcuts
+`pnpm tauri build` makes a release build. [docs/project-spec.md](docs/project-spec.md) describes every feature, and [docs/architecture.md](docs/architecture.md) explains how the code fits together.
 
-Aether is designed to be usable without a mouse. Here are the essentials to get started:
-
-| Shortcut          | Action                 |
-| ----------------- | ---------------------- |
-| `Cmd+N`           | New page               |
-| `Cmd+D`           | Duplicate page         |
-| `Delete`          | Delete page            |
-| `Cmd+Backspace`   | Delete page            |
-| `Cmd+K`           | Command menu           |
-| `Cmd+Shift+L`     | Add/edit link          |
-| `Cmd+F`           | Find in page           |
-| `Cmd+Shift+C`     | Copy & Export menu     |
-| `Cmd+Shift+M`     | Toggle Markdown source |
-| `Cmd+Shift+Enter` | Toggle Focus mode      |
-| `Cmd+Shift+F`     | Search pages           |
-| `Cmd+R`           | Reload current page    |
-| `Cmd+,`           | Open settings          |
-| `Cmd+\`           | Toggle sidebar         |
-| `Cmd+B/I`         | Bold/Italic            |
-| `Cmd+=/-/0`       | Zoom in/out/reset      |
-| `↑/↓`             | Navigate pages         |
-
-**Note:** On Windows, use `Ctrl` instead of `Cmd` for all shortcuts.
-
-Many more shortcuts and features are available in the app: explore them in the command menu (`Cmd+K` / `Ctrl+K`) or view the full reference in Settings → Shortcuts.
-
-## Built With
-
-[Tauri](https://tauri.app/) · [React](https://react.dev/) · [TipTap](https://tiptap.dev/) · [Tailwind CSS](https://tailwindcss.com/) · [Tantivy](https://github.com/quickwit-oss/tantivy)
+Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [TipTap](https://tiptap.dev/), [Tailwind CSS](https://tailwindcss.com/), and [Tantivy](https://github.com/quickwit-oss/tantivy).
