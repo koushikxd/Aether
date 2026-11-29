@@ -10,7 +10,7 @@ Your pages are plain `.md` files in a folder you pick. There is no account and n
 
 ## Download
 
-Get the latest build from [aether-notes.vercel.app](https://aether-notes.vercel.app/), which picks your platform, or from [Releases](https://github.com/koushikxd/Aether/releases/latest).
+Get the latest build from [aether-notes-site.vercel.app](https://aether-notes-site.vercel.app/), which picks your platform, or from [Releases](https://github.com/koushikxd/Aether/releases/latest).
 
 - macOS: the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`). Aether is not notarized yet, so the first time you open it, go to System Settings, Privacy & Security, and click Open Anyway.
 - Windows: the `-setup.exe` installer. It downloads WebView2 if your system lacks it.
