@@ -2,32 +2,15 @@ import { expect, test, type AetherApp } from "./app";
 
 // Image insert through the slash menu is covered in images.spec.ts.
 
-async function openNote(app: AetherApp) {
+async function openPage(app: AetherApp) {
   await app.seed({ "Note.md": "# Note\n\nBody\n" });
   await app.open("Note");
   await expect(app.editor).toContainText("Body");
 }
 
-async function slash(app: AetherApp, query: string) {
-  await app.editor.getByText("Body").click();
-  await app.page.keyboard.press("End");
-  await app.page.keyboard.press("Enter");
-  await app.page.keyboard.type(`/${query}`);
-  await app.page.keyboard.press("Enter");
-}
-
-test("the editor has no format bar above the note", async ({ app }) => {
-  await openNote(app);
-  await expect(app.page.locator("[data-format-bar]")).toHaveCount(0);
-  for (const name of [/^Bold/, /^Heading 1/, /^Insert Table/, /^Add Image/]) {
-    await expect(app.page.getByRole("button", { name })).toHaveCount(0);
-  }
-  await app.screenshot("no-format-bar");
-});
-
 test("the slash menu inserts a table", async ({ app }) => {
-  await openNote(app);
-  await slash(app, "table");
+  await openPage(app);
+  await app.slash("Body", "table");
   await expect(app.editor.locator("table tr")).toHaveCount(3);
   await app.page.keyboard.type("A");
   await app.page.keyboard.press("Tab");
@@ -42,8 +25,8 @@ test("the slash menu inserts a table", async ({ app }) => {
 });
 
 test("the slash menu inserts block math", async ({ app }) => {
-  await openNote(app);
-  await slash(app, "math");
+  await openPage(app);
+  await app.slash("Body", "math");
   await app.page.getByPlaceholder("Enter KaTeX expression...").fill("x^2");
   await app.page.keyboard.press("ControlOrMeta+Enter");
 

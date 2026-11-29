@@ -1,0 +1,365 @@
+//! The workspace's settings, in `.aether/settings.json`, which git commits
+//! with the pages. Pins of private pages stay out of that file, in
+//! `.git/aether-pins.json`, and `load` merges them back.
+//!
+//! The file is the truth. The app keeps a copy only so the file watcher can
+//! tell when another program, or a page operation, changed it.
+
+use crate::paths::{self, Move, APP_DIR, GIT_DIR};
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, RwLock};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ThemeSettings {
+    pub mode: String, // "light" | "dark" | "system"
+}
+
+impl Default for ThemeSettings {
+    fn default() -> Self {
+        Self {
+            mode: "system".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct EditorFontSettings {
+    pub base_font_family: Option<String>, // "system-sans" | "serif" | "monospace"
+    pub base_font_size: Option<f32>,      // in px, default 16
+    pub bold_weight: Option<i32>,         // 600, 700, 800 for headings and bold
+    pub line_height: Option<f32>,         // default 1.6
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TextDirection {
+    Auto,
+    Ltr,
+    Rtl,
+}
+
+/// A missing field takes its default, so a file written by hand or by an
+/// older version keeps the fields it has. A mistyped one fails the parse.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct Settings {
+    pub theme: ThemeSettings,
+    #[serde(rename = "editorFont")]
+    pub editor_font: Option<EditorFontSettings>,
+    #[serde(rename = "gitEnabled")]
+    pub git_enabled: Option<bool>,
+    #[serde(rename = "pinnedPageIds")]
+    pub pinned_page_ids: Option<Vec<String>>,
+    #[serde(rename = "textDirection")]
+    pub text_direction: Option<TextDirection>,
+    #[serde(rename = "editorWidth")]
+    pub editor_width: Option<String>,
+    #[serde(rename = "defaultPageName")]
+    pub default_page_name: Option<String>,
+    #[serde(rename = "interfaceZoom")]
+    pub interface_zoom: Option<f32>,
+    #[serde(rename = "customEditorWidthPx")]
+    pub custom_editor_width_px: Option<u32>,
+    /// Custom sidebar width in px; `None` means the default width is used.
+    #[serde(rename = "sidebarWidthPx")]
+    pub sidebar_width_px: Option<u32>,
+    #[serde(rename = "ollamaModel")]
+    pub ollama_model: Option<String>,
+    #[serde(rename = "ignoredPatterns")]
+    pub ignored_patterns: Option<Vec<String>>,
+    #[serde(rename = "customColorsLight")]
+    pub custom_colors_light: Option<HashMap<String, String>>,
+    #[serde(rename = "customColorsDark")]
+    pub custom_colors_dark: Option<HashMap<String, String>>,
+    /// Keys this version does not know, such as a newer version's, kept as
+    /// they are so a save does not drop them.
+    #[serde(flatten)]
+    pub other: serde_json::Map<String, serde_json::Value>,
+}
+
+impl Settings {
+    pub fn ignored_dirs(&self) -> Vec<String> {
+        self.ignored_patterns
+            .clone()
+            .unwrap_or_else(paths::default_ignored_dirs)
+    }
+
+    /// Whether git is on for the workspace at `root`: as set, or when unset,
+    /// when the workspace is a git repository.
+    pub fn git_is_enabled(&self, root: &Path) -> bool {
+        self.git_enabled
+            .unwrap_or_else(|| crate::git::is_git_repo(root))
+    }
+}
+
+/// Serializes read-modify-write of settings files, so the app's commands and
+/// page operations on other threads never drop each other's changes.
+static WRITE: Mutex<()> = Mutex::new(());
+
+pub fn path(root: &Path) -> PathBuf {
+    root.join(APP_DIR).join("settings.json")
+}
+
+/// Pinned private pages, kept on this device. A file of their own, so
+/// saving pins never races with saving private-page marks.
+fn private_pins_path(root: &Path) -> PathBuf {
+    root.join(GIT_DIR).join("aether-pins.json")
+}
+
+/// The pinned private pages. Fails when the file exists but does not
+/// parse, so that a write never drops the pins it holds.
+fn private_pins(root: &Path) -> Result<Vec<String>, String> {
+    let text = match std::fs::read_to_string(private_pins_path(root)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("Could not read the private pins: {e}")),
+    };
+    serde_json::from_str(&text).map_err(|e| {
+        format!(
+            "This device's pinned private pages, in .git/aether-pins.json, are damaged ({e}). \
+             Fix or delete that file, then try again."
+        )
+    })
+}
+
+/// Writes the pins of private pages in `pinned` to this device's file, and
+/// returns the rest, for the committed settings file.
+fn keep_private_pins(root: &Path, pinned: &[String]) -> Result<Vec<String>, String> {
+    let private_pages = crate::vault::private_pages(root)?;
+    let kept = private_pins(root)?;
+    let (private, public): (Vec<String>, Vec<String>) = pinned
+        .iter()
+        .cloned()
+        .partition(|id| private_pages.has_page(id));
+    if kept != private {
+        let text = serde_json::to_string(&private).map_err(|e| e.to_string())?;
+        std::fs::write(private_pins_path(root), text)
+            .map_err(|e| format!("Could not save the settings: {e}"))?;
+    }
+    Ok(public)
+}
+
+/// The settings file, or None when there is none. Fails when it exists but
+/// does not parse, as with a typo or a value from a newer version.
+fn read_file(root: &Path) -> Result<Option<Settings>, String> {
+    let text = match std::fs::read_to_string(path(root)) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("Could not read the settings: {e}")),
+    };
+    serde_json::from_str(&text).map(Some).map_err(|e| {
+        format!(
+            "Aether cannot read .aether/settings.json ({e}). \
+             Fix or delete that file, then try again."
+        )
+    })
+}
+
+fn merge_private_pins(settings: &mut Settings, private: Vec<String>) {
+    if private.is_empty() {
+        return;
+    }
+    let pins = settings.pinned_page_ids.get_or_insert_with(Vec::new);
+    for id in private {
+        if !pins.contains(&id) {
+            pins.push(id);
+        }
+    }
+}
+
+/// The settings with the private pins merged in, for a write. Fails rather
+/// than return defaults that would replace a file this version cannot read.
+fn load_for_update(root: &Path) -> Result<Settings, String> {
+    let mut settings = read_file(root)?.unwrap_or_default();
+    merge_private_pins(&mut settings, private_pins(root)?);
+    Ok(settings)
+}
+
+/// The settings to show and use: the defaults while the file does not parse.
+pub fn load(root: &Path) -> Settings {
+    let mut settings = read_file(root).ok().flatten().unwrap_or_default();
+    merge_private_pins(&mut settings, private_pins(root).unwrap_or_default());
+    settings
+}
+
+pub fn ignored_dirs(root: &Path) -> Vec<String> {
+    read_file(root)
+        .ok()
+        .flatten()
+        .unwrap_or_default()
+        .ignored_dirs()
+}
+
+/// Writes through a temporary file, so a reader never sees half a file.
+pub fn save(root: &Path, settings: &Settings) -> Result<(), String> {
+    let mut settings = settings.clone();
+    if let Some(pins) = &settings.pinned_page_ids {
+        settings.pinned_page_ids = Some(keep_private_pins(root, pins)?);
+    }
+    let file = path(root);
+    let dir = file.parent().expect("settings file has a folder");
+    let could_not = |e: std::io::Error| format!("Could not save the settings: {e}");
+    std::fs::create_dir_all(dir).map_err(could_not)?;
+    let text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
+    let temp = dir.join(format!(".settings.json.{}.tmp", std::process::id()));
+    std::fs::write(&temp, text).map_err(could_not)?;
+    std::fs::rename(&temp, &file).map_err(could_not)
+}
+
+pub fn update(root: &Path, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {
+    let _write = WRITE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let before = load_for_update(root)?;
+    let mut after = before.clone();
+    change(&mut after);
+    if !same(&before, &after) {
+        save(root, &after)?;
+    }
+    Ok(after)
+}
+
+fn same(a: &Settings, b: &Settings) -> bool {
+    serde_json::to_value(a).ok() == serde_json::to_value(b).ok()
+}
+
+/// Replaces the top-level fields in `patch` (JSON names, as the frontend
+/// sends them) and keeps the rest. A null clears a field.
+pub fn patch(
+    root: &Path,
+    patch: serde_json::Map<String, serde_json::Value>,
+) -> Result<Settings, String> {
+    let mut failed = None;
+    let settings = update(root, |settings| {
+        let mut fields = match serde_json::to_value(&*settings) {
+            Ok(serde_json::Value::Object(fields)) => fields,
+            _ => unreachable!("settings serialize to an object"),
+        };
+        fields.extend(patch);
+        match serde_json::from_value(serde_json::Value::Object(fields)) {
+            Ok(patched) => *settings = patched,
+            Err(e) => failed = Some(format!("Those settings are not valid: {e}")),
+        }
+    })?;
+    failed.map_or(Ok(settings), Err)
+}
+
+pub fn set_pinned(root: &Path, id: &str, pinned: bool) -> Result<Settings, String> {
+    update(root, |settings| {
+        let pins = settings.pinned_page_ids.get_or_insert_with(Vec::new);
+        if !pinned {
+            pins.retain(|pin| pin != id);
+        } else if !pins.iter().any(|pin| pin == id) {
+            pins.push(id.to_string());
+        }
+    })
+}
+
+pub fn follow_moves(root: &Path, moves: &[Move]) -> Result<(), String> {
+    update(root, |settings| {
+        if let Some(pins) = settings.pinned_page_ids.as_mut() {
+            for pin in pins.iter_mut() {
+                *pin = paths::moved_id(pin, moves);
+            }
+        }
+    })
+    .map(drop)
+}
+
+pub fn unpin_deleted(root: &Path, id: &str) -> Result<(), String> {
+    let under = format!("{id}/");
+    update(root, |settings| {
+        if let Some(pins) = settings.pinned_page_ids.as_mut() {
+            pins.retain(|pin| pin != id && !pin.starts_with(&under));
+        }
+    })
+    .map(drop)
+}
+
+/// Saves the settings again, so the pins split anew between the settings
+/// file and this device's private pins after private-page marks changed.
+pub fn resplit_pins(root: &Path) -> Result<(), String> {
+    let _write = WRITE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // Pins only move out of the committed file for private pages.
+    if crate::vault::private_pages(root)?.is_empty() && !private_pins_path(root).exists() {
+        return Ok(());
+    }
+    let settings = load_for_update(root)?;
+    if settings.pinned_page_ids.is_none() {
+        return Ok(());
+    }
+    save(root, &settings)
+}
+
+/// Takes in the settings file after it changed on disk, and returns whether
+/// that differs from `seen`, the copy in memory. A file that does not parse,
+/// as one written by hand with a typo, is skipped.
+pub fn reload(seen: &RwLock<Settings>, root: &Path) -> bool {
+    if !matches!(read_file(root), Ok(Some(_))) {
+        return false;
+    }
+    let fresh = load(root);
+    let mut seen = seen.write().expect("settings write lock");
+    if same(&seen, &fresh) {
+        return false;
+    }
+    *seen = fresh;
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    #[test]
+    fn keys_this_version_does_not_know_survive_a_patch() {
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let root = dir.path();
+        std::fs::create_dir_all(root.join(".aether")).expect("settings folder");
+        let written = json!({"theme": {"mode": "dark"}, "futureKey": {"a": 1}});
+        std::fs::write(super::path(root), written.to_string()).expect("write settings");
+
+        let patch = json!({"interfaceZoom": 1.25});
+        let patched = super::patch(root, patch.as_object().expect("object").clone());
+        let saved: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(super::path(root)).expect("read"))
+                .expect("json");
+
+        assert!(patched.is_ok(), "{patched:?}");
+        assert_eq!(saved["futureKey"], json!({"a": 1}));
+        assert_eq!(saved["theme"]["mode"], "dark");
+        assert_eq!(saved["interfaceZoom"], 1.25);
+    }
+
+    #[test]
+    fn a_file_missing_fields_keeps_the_ones_it_has() {
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let root = dir.path();
+        std::fs::create_dir_all(root.join(".aether")).expect("settings folder");
+        for written in [
+            json!({"pinnedPageIds": ["Home"], "interfaceZoom": 1.25}),
+            json!({"theme": {}, "pinnedPageIds": ["Home"], "interfaceZoom": 1.25}),
+        ] {
+            std::fs::write(super::path(root), written.to_string()).expect("write settings");
+
+            let loaded = super::load(root);
+            let pinned = super::set_pinned(root, "Other", true);
+
+            assert_eq!(loaded.theme.mode, "system");
+            assert_eq!(loaded.pinned_page_ids, Some(vec!["Home".to_string()]));
+            assert_eq!(loaded.interface_zoom, Some(1.25));
+            let pinned = pinned.expect("pinned");
+            assert_eq!(
+                pinned.pinned_page_ids,
+                Some(vec!["Home".into(), "Other".into()])
+            );
+            assert_eq!(pinned.interface_zoom, Some(1.25));
+        }
+    }
+}

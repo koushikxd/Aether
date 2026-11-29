@@ -1,6 +1,6 @@
 import { expect, test, type AetherApp } from "./app";
 
-async function openNote(app: AetherApp, body: string) {
+async function openPage(app: AetherApp, body: string) {
   await app.page.emulateMedia({ colorScheme: "light" });
   await app.seed({ "Note.md": `# Note\n\n${body}\n` });
   await app.open("Note");
@@ -10,7 +10,7 @@ async function openNote(app: AetherApp, body: string) {
 test("selecting text shows the toolbar, and its marks save as markdown", async ({
   app,
 }) => {
-  await openNote(
+  await openPage(
     app,
     "alpha beta gamma delta epsilon zeta\n\n![](assets/x.png)\n\nafter\n\n```\ncode here\n```",
   );
@@ -58,16 +58,16 @@ test("selecting text shows the toolbar, and its marks save as markdown", async (
     .poll(async () => (await app.editorSelection()).block)
     .toBe("after");
   await app.page.keyboard.press("ArrowLeft");
-  await expect(
-    app.editor.locator('[data-node="image"].ProseMirror-selectednode'),
-  ).toHaveCount(1);
+  await expect
+    .poll(async () => (await app.editorSelection()).node)
+    .toBe("image");
   await expect(toolbar).toBeHidden();
 });
 
 test("Turn into in the toolbar changes the selected block's type", async ({
   app,
 }) => {
-  await openNote(app, "first\n\nsecond\n\nthird\n\nfourth\n\nfifth\n\nsixth");
+  await openPage(app, "first\n\nsecond\n\nthird\n\nfourth\n\nfifth\n\nsixth");
   const toolbar = app.page.getByRole("toolbar", { name: "Formatting" });
   const turnInto = async (word: string, type: string) => {
     await app.select(word);
@@ -98,7 +98,7 @@ test("Turn into in the toolbar changes the selected block's type", async ({
   await app.screenshot("selection-toolbar-turn-into");
 });
 
-test("submitting a relative note link unchanged keeps it relative", async ({
+test("submitting a relative page link unchanged keeps it relative", async ({
   app,
 }) => {
   await app.seed({

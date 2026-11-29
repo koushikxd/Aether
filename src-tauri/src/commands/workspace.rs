@@ -1,0 +1,31 @@
+//! Workspace commands: which workspace is open, opening another, and its
+//! search index.
+
+use crate::state::AppState;
+use crate::workspace;
+use tauri::{AppHandle, State};
+
+#[tauri::command]
+pub(crate) fn get_workspace(state: State<AppState>) -> Option<String> {
+    state
+        .require_workspace()
+        .ok()
+        .map(|root| root.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub(crate) fn set_workspace(
+    app: AppHandle,
+    path: String,
+    state: State<AppState>,
+) -> Result<(), String> {
+    let root = workspace::normalize_path(&path)?;
+    workspace::choose(&app, &state, &root)
+}
+
+#[tauri::command]
+pub(crate) async fn rebuild_search_index(state: State<'_, AppState>) -> Result<(), String> {
+    let index = state.search_index.clone();
+    let (root, ignored) = (state.require_workspace()?, state.ignored_dirs());
+    super::blocking(move || crate::state::rebuild_index(&index, &root, &ignored)).await?
+}

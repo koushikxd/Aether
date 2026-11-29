@@ -1,16 +1,16 @@
 import { invoke } from "@tauri-apps/api/core";
 
 export interface VaultStatus {
-  /** The notes folder has a `.aether/vault/vault.json`. */
+  /** The workspace has a `.aether/vault/vault.json`. */
   hasVault: boolean;
   /** This device has the vault's key in its keychain. */
   unlocked: boolean;
   /** Private files this device cannot read (no key). 0 when unlocked. */
   lockedCount: number;
-  /** Note ids marked private (the roots the user picked). */
+  /** Page ids marked private (the roots the user picked). */
   privateRoots: string[];
-  /** Every private note id: the roots and all their sub-pages. */
-  privateNoteIds: string[];
+  /** Every private page id: the roots and all their sub-pages. */
+  privatePageIds: string[];
 }
 
 export function getVaultStatus(): Promise<VaultStatus> {
@@ -32,8 +32,8 @@ export function showVaultKey(): Promise<string> {
   return invoke("vault_show_key");
 }
 
-/** Marks (`isPrivate: true`) or unmarks note ids as private roots. */
-export function setNotesPrivate(
+/** Marks (`isPrivate: true`) or unmarks page ids as private roots. */
+export function setPagesPrivate(
   ids: string[],
   isPrivate: boolean,
 ): Promise<VaultStatus> {

@@ -1,97 +1,135 @@
 import { expect, test, type AetherApp } from "./app";
 
-const NOTES = {
+const PAGES = {
   "Alpha.md": "# Alpha\n\nAlpha body.\n",
   "Beta.md": "# Beta\n\nBeta body.\n",
   "Gamma.md": "# Gamma\n\nGamma body.\n",
 };
 
-function menu(app: AetherApp) {
-  return app.page.locator("[data-command-menu]");
-}
-
 function menuRow(app: AetherApp, label: string) {
-  return menu(app).getByRole("button").filter({ hasText: label });
+  return app.menu.getByRole("button").filter({ hasText: label });
 }
 
 function shortcutOf(app: AetherApp, label: string) {
   return menuRow(app, label).locator("kbd");
 }
 
-async function openMenu(app: AetherApp) {
-  await app.page.keyboard.press("ControlOrMeta+k");
-  await expect(menu(app).getByRole("textbox")).toBeFocused();
-}
-
 async function closeMenu(app: AetherApp) {
   await app.page.keyboard.press("Escape");
-  await expect(menu(app)).toBeHidden();
+  await expect(app.menu).toBeHidden();
 }
 
-/** Opens a note from the sidebar and waits for its body. */
-async function openFromSidebar(app: AetherApp, name: string) {
-  await app.row(name).click();
-  await expect(app.editor).toContainText(`${name} body.`);
-}
-
-test("Cmd+Shift+O preselects the previous note, so Enter switches back to it", async ({
+test("a menu opened right after the last one closed keeps the focus", async ({
   app,
 }) => {
-  await app.seed(NOTES);
-  await openFromSidebar(app, "Alpha");
-  await openFromSidebar(app, "Beta");
+  await app.seed(PAGES);
+  await app.openRow("Alpha");
+  await app.openRow("Beta");
+  await app.page.keyboard.press("ControlOrMeta+Shift+o");
+  await expect(app.menu.getByRole("textbox")).toBeFocused();
+
+  // Both keys in one task, so the second menu opens before the next frame.
+  await app.page.evaluate(() => {
+    const mod = navigator.platform.includes("Mac")
+      ? { metaKey: true }
+      : { ctrlKey: true };
+    for (const init of [
+      { key: "Enter" },
+      { key: "O", code: "KeyO", shiftKey: true, ...mod },
+    ]) {
+      (document.activeElement ?? document.body).dispatchEvent(
+        new KeyboardEvent("keydown", {
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        }),
+      );
+    }
+  });
+  await expect(app.menu.getByRole("textbox")).toBeFocused();
+  await app.page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  await expect(app.menu.getByRole("textbox")).toBeFocused();
+});
+
+test("Cmd+Shift+O preselects the previous page, so Enter switches back to it", async ({
+  app,
+}) => {
+  await app.seed(PAGES);
+  await app.openRow("Alpha");
+  await app.openRow("Beta");
 
   await app.page.keyboard.press("ControlOrMeta+Shift+o");
   await expect(
-    menu(app).getByText("Recent Notes", { exact: true }),
+    app.menu.getByText("Recent pages", { exact: true }),
   ).toBeVisible();
-  await app.screenshot("recent-notes-previous-selected");
+  await app.screenshot("recent-pages-previous-selected");
   await app.page.keyboard.press("Enter");
-  await expect(menu(app)).toBeHidden();
+  await expect(app.menu).toBeHidden();
   await expect(app.editor).toContainText("Alpha body.");
 
   // And back again
   await app.page.keyboard.press("ControlOrMeta+Shift+o");
-  await expect(menu(app).getByRole("textbox")).toBeFocused();
+  await expect(app.menu.getByRole("textbox")).toBeFocused();
   await app.page.keyboard.press("Enter");
   await expect(app.editor).toContainText("Beta body.");
 
-  await openMenu(app);
-  await expect(shortcutOf(app, "Recent Notes")).toHaveText(/O$/);
+  await app.openMenu();
+  await expect(shortcutOf(app, "Recent pages")).toHaveText(/O$/);
 });
 
-test("recent notes are listed newest first and survive a reload", async ({
+test("recent pages are listed newest first and survive a reload", async ({
   app,
 }) => {
-  await app.seed(NOTES);
+  await app.seed(PAGES);
   // An open order that differs from the sidebar's (seed) order
-  await openFromSidebar(app, "Alpha");
-  await openFromSidebar(app, "Gamma");
-  await openFromSidebar(app, "Alpha");
+  await app.openRow("Alpha");
+  await app.openRow("Gamma");
+  await app.openRow("Alpha");
 
   await app.reload();
-  await openMenu(app);
-  await menu(app).getByRole("textbox").fill("Recent Notes");
+  await app.openMenu();
+  await app.menu.getByRole("textbox").fill("Recent pages");
   await app.page.keyboard.press("Enter");
-  // Notes never opened are not recent
-  await expect(menu(app).getByRole("button")).toHaveText([/Alpha/, /Gamma/]);
-  await app.screenshot("recent-notes-after-reload");
+  // Pages never opened are not recent
+  await expect(app.menu.getByRole("button")).toHaveText([/Alpha/, /Gamma/]);
+  await app.screenshot("recent-pages-after-reload");
 });
 
-test("Cmd+[ and Cmd+] move back and forward through opened notes", async ({
+test("a page moved after it was opened stays in recent pages", async ({
   app,
 }) => {
-  await app.seed(NOTES);
-  await openFromSidebar(app, "Alpha");
+  await app.seed({ ...PAGES, "Box.md": "# Box\n\nBox body.\n" });
+  await app.openRow("Alpha");
+  await app.openRow("Gamma");
+  await app.drag("Alpha", "Box");
+  await expect.poll(() => app.file("Box/Alpha.md")).toBeDefined();
+
+  await app.openMenu();
+  await app.menu.getByRole("textbox").fill("Recent pages");
+  await app.page.keyboard.press("Enter");
+  await expect(app.menu.getByRole("button")).toHaveText([/Gamma/, /Alpha/]);
+  await app.screenshot("recent-pages-after-move");
+});
+
+test("Cmd+[ and Cmd+] move back and forward through opened pages", async ({
+  app,
+}) => {
+  await app.seed(PAGES);
+  await app.openRow("Alpha");
 
   // Nothing to go back or forward to yet
-  await openMenu(app);
-  await expect(menuRow(app, "Go Back")).toBeHidden();
-  await expect(menuRow(app, "Go Forward")).toBeHidden();
+  await app.openMenu();
+  await expect(menuRow(app, "Go back")).toBeHidden();
+  await expect(menuRow(app, "Go forward")).toBeHidden();
   await closeMenu(app);
 
-  await openFromSidebar(app, "Beta");
-  await openFromSidebar(app, "Gamma");
+  await app.openRow("Beta");
+  await app.openRow("Gamma");
 
   await app.page.keyboard.press("ControlOrMeta+BracketLeft");
   await expect(app.editor).toContainText("Beta body.");
@@ -100,48 +138,44 @@ test("Cmd+[ and Cmd+] move back and forward through opened notes", async ({
   await app.page.keyboard.press("ControlOrMeta+BracketRight");
   await expect(app.editor).toContainText("Beta body.");
 
-  await openMenu(app);
-  await expect(shortcutOf(app, "Go Back")).toHaveText(/\[$/);
-  await expect(shortcutOf(app, "Go Forward")).toHaveText(/]$/);
+  await app.openMenu();
+  await expect(shortcutOf(app, "Go back")).toHaveText(/\[$/);
+  await expect(shortcutOf(app, "Go forward")).toHaveText(/]$/);
   await app.screenshot("back-forward-commands");
-  await menuRow(app, "Go Back").click();
+  await menuRow(app, "Go back").click();
   await expect(app.editor).toContainText("Alpha body.");
 
-  // Opening a note from Alpha drops the forward entries (Beta, Gamma)
-  await openFromSidebar(app, "Gamma");
+  // Opening a page from Alpha drops the forward entries (Beta, Gamma)
+  await app.openRow("Gamma");
   await app.page.keyboard.press("ControlOrMeta+BracketLeft");
   await expect(app.editor).toContainText("Alpha body.");
   await app.page.keyboard.press("ControlOrMeta+BracketRight");
   await expect(app.editor).toContainText("Gamma body.");
 });
 
-test("Cmd+Shift+N creates and opens a sub-page of the open note", async ({
+test("Cmd+Shift+N creates and opens a sub-page of the open page", async ({
   app,
 }) => {
   await app.seed({
     "Page.md": "# Page\n\nPage body.\n",
   });
 
-  // No note open: no command, and the key does nothing
-  await openMenu(app);
-  await expect(menuRow(app, "New Sub-page")).toBeHidden();
+  // No page open: no command, and the key does nothing
+  await app.openMenu();
+  await expect(menuRow(app, "New sub-page")).toBeHidden();
   await closeMenu(app);
   await app.page.keyboard.press("ControlOrMeta+Shift+n");
 
-  await openFromSidebar(app, "Page");
+  await app.openRow("Page");
   await app.page.keyboard.press("ControlOrMeta+Shift+n");
-  await expect.poll(() => app.file("Page/Untitled.md")).toBe("# Untitled\n\n");
-  await expect(app.editor.locator("h1")).toHaveText("Untitled");
+  await expect.poll(() => app.file("Page/Untitled.md")).toBe("");
+  await expect(app.editor.locator("h1")).toHaveText("");
   await expect(app.row("Page")).toHaveAttribute("aria-expanded", "true");
-  const notePaths = Object.keys(await app.files()).filter((p) =>
-    p.endsWith(".md"),
-  );
-  notePaths.sort();
-  expect(notePaths).toEqual(["Page.md", "Page/Untitled.md"]);
+  expect(await app.fileList()).toEqual(["Page.md", "Page/Untitled.md"]);
   await app.screenshot("new-sub-page-shortcut");
 
-  await openMenu(app);
-  await expect(shortcutOf(app, "New Sub-page")).toHaveText(/N$/);
+  await app.openMenu();
+  await expect(shortcutOf(app, "New sub-page")).toHaveText(/N$/);
 });
 
 test("Cmd+Alt+Up opens the parent page", async ({ app }) => {
@@ -153,26 +187,26 @@ test("Cmd+Alt+Up opens the parent page", async ({ app }) => {
     "Page/Child.md": "# Child\n\nChild body.\n",
   });
 
-  await openFromSidebar(app, "Page");
-  await openMenu(app);
-  await expect(menuRow(app, "Go to Parent Page")).toBeHidden();
+  await app.openRow("Page");
+  await app.openMenu();
+  await expect(menuRow(app, "Go to parent page")).toBeHidden();
   await closeMenu(app);
 
   // From the sidebar, where plain arrows move between rows
-  await openFromSidebar(app, "Child");
+  await app.openRow("Child");
   await app.page.keyboard.press("ControlOrMeta+Alt+ArrowUp");
   await expect(app.editor).toContainText("Page body.");
   await app.screenshot("parent-page");
 
   // From the editor, and from the menu command
-  await openFromSidebar(app, "Sibling");
+  await app.openRow("Sibling");
   await app.editor.getByText("Sibling body.", { exact: true }).click();
   await app.page.keyboard.press("ControlOrMeta+Alt+ArrowUp");
   await expect(app.editor).toContainText("Page body.");
 
-  await openFromSidebar(app, "Child");
-  await openMenu(app);
-  await expect(shortcutOf(app, "Go to Parent Page")).toHaveText(/↑$/);
-  await menuRow(app, "Go to Parent Page").click();
+  await app.openRow("Child");
+  await app.openMenu();
+  await expect(shortcutOf(app, "Go to parent page")).toHaveText(/↑$/);
+  await menuRow(app, "Go to parent page").click();
   await expect(app.editor).toContainText("Page body.");
 });

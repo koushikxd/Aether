@@ -61,3 +61,51 @@ test("marks nest with other inline formatting and parse back unchanged", async (
   await app.resave("End");
   await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
 });
+
+test("Cmd+click on a web link opens it through the backend's URL allowlist", async ({
+  app,
+}) => {
+  await app.seed({
+    "Links.md":
+      "# Links\n\n[Site](https://example.com) and [Script](javascript:alert(1))\n",
+  });
+  await app.open("Links");
+  await app.editor
+    .getByRole("link", { name: "Site" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect
+    .poll(async () => (await app.calls("open_url_safe")).map((c) => c.args.url))
+    .toEqual(["https://example.com"]);
+
+  // A plain click does not leave the app
+  await app.editor.getByRole("link", { name: "Site" }).click();
+  await app.editor
+    .getByRole("link", { name: "Script" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect(app.page.getByText(/is not allowed/)).toBeVisible();
+  await app.screenshot("link-scheme-refused");
+});
+
+test("only links that open in the browser hint at Cmd+click; page links open on a plain click", async ({
+  app,
+}) => {
+  await app.seed({
+    "Links.md":
+      "# Links\n\n[Site](https://example.com), [Mail](mailto:a@example.com) and [Other](Other.md)\n",
+    "Other.md": "# Other\n\nOther body.\n",
+  });
+  await app.open("Links");
+  const hint = (name: string) =>
+    app.editor
+      .getByRole("link", { name })
+      .evaluate((link) => getComputedStyle(link, "::after").content);
+
+  expect(await hint("Site")).toMatch(/click to open/);
+  expect(await hint("Mail")).toMatch(/click to open/);
+  expect(await hint("Other")).toBe("none");
+  await app.editor.getByRole("link", { name: "Other" }).hover();
+  await app.screenshot("page-link-without-hint");
+
+  await app.editor.getByRole("link", { name: "Other" }).click();
+  await expect(app.editor).toContainText("Other body.");
+});

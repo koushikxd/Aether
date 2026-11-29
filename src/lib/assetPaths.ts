@@ -1,13 +1,13 @@
-// Image, attachment, and note link paths in notes. On disk a note stores paths relative to its own
-// folder (`../../assets/x.png` for `a/b/Note`); the editor needs display URLs
-// from convertFileSrc. Only files inside the notes folder are converted.
+// Image, attachment, and page link paths in pages. On disk a page stores paths relative to its own
+// folder (`../../assets/x.png` for `a/b/Page`); the editor needs display URLs
+// from convertFileSrc. Only files inside the workspace are converted.
 import { convertFileSrc } from "@tauri-apps/api/core";
-import type { Editor, JSONContent } from "@tiptap/core";
+import type { JSONContent } from "@tiptap/core";
 
-export interface NoteLocation {
-  notesFolder: string;
-  /** Note id: path relative to the notes folder, without `.md`. */
-  noteId: string;
+export interface PageLocation {
+  workspace: string;
+  /** Page id: path relative to the workspace, without `.md`. */
+  pageId: string;
 }
 
 // convertFileSrc output: `asset://localhost/` on macOS and Linux,
@@ -44,58 +44,58 @@ function decode(value: string): string | null {
   }
 }
 
-function noteDir(noteId: string): string[] {
-  return segments(noteId).slice(0, -1);
+function pageDir(pageId: string): string[] {
+  return segments(pageId).slice(0, -1);
 }
 
-/** Path inside the notes folder that a display or legacy asset URL points to. */
-function fromAssetUrl(src: string, notesFolder: string): string[] | null {
+/** Path inside the workspace that a display or legacy asset URL points to. */
+function fromAssetUrl(src: string, workspace: string): string[] | null {
   const encoded = ASSET_URL.exec(src)?.[1];
   const absolute = encoded && decode(encoded);
   const file = absolute ? normalize(segments(absolute)) : null;
-  const root = segments(notesFolder);
+  const root = segments(workspace);
   if (!file || file.length <= root.length) return null;
   return root.every((part, i) => part === file[i])
     ? file.slice(root.length)
     : null;
 }
 
-/** Path inside the notes folder that a src relative to note `noteId` points to. */
-function fromRelative(src: string, noteId: string): string[] | null {
+/** Path inside the workspace that a src relative to page `pageId` points to. */
+function fromRelative(src: string, pageId: string): string[] | null {
   const decoded = NOT_RELATIVE.test(src) ? null : decode(src);
   if (!decoded) return null;
-  const path = normalize([...noteDir(noteId), ...segments(decoded)]);
+  const path = normalize([...pageDir(pageId), ...segments(decoded)]);
   return path?.length ? path : null;
 }
 
 /**
- * Path inside the notes folder (`assets/x.png`) that a display URL, legacy
- * asset URL, or path relative to the note points to.
+ * Path inside the workspace (`assets/x.png`) that a display URL, legacy
+ * asset URL, or path relative to the page points to.
  */
-export function notePath(src: string, location: NoteLocation): string | null {
+export function pagePath(src: string, location: PageLocation): string | null {
   return (
     (
-      fromAssetUrl(src, location.notesFolder) ??
-      fromRelative(src, location.noteId)
+      fromAssetUrl(src, location.workspace) ??
+      fromRelative(src, location.pageId)
     )?.join("/") ?? null
   );
 }
 
-/** Id of the note a relative `.md` link in note `noteId` points to. */
-export function linkedNoteId(href: string, noteId: string): string | null {
-  const path = fromRelative(href.split("#")[0], noteId)?.join("/");
+/** Id of the page a relative `.md` link in page `pageId` points to. */
+export function linkedPageId(href: string, pageId: string): string | null {
+  const path = fromRelative(href.split("#")[0], pageId)?.join("/");
   return path?.endsWith(".md") ? path.slice(0, -3) : null;
 }
 
-/** Display URL for a path inside the notes folder, e.g. `assets/x.png`. */
-export function assetUrl(notesFolder: string, path: string): string {
-  const sep = notesFolder.includes("\\") ? "\\" : "/";
-  const root = notesFolder.replace(/[\\/]+$/, "");
+/** Display URL for a path inside the workspace, e.g. `assets/x.png`. */
+export function assetUrl(workspace: string, path: string): string {
+  const sep = workspace.includes("\\") ? "\\" : "/";
+  const root = workspace.replace(/[\\/]+$/, "");
   return convertFileSrc([root, ...segments(path)].join(sep));
 }
 
-function relativeTo(noteId: string, path: string[]): string {
-  const dir = noteDir(noteId);
+function relativeTo(pageId: string, path: string[]): string {
+  const dir = pageDir(pageId);
   let shared = 0;
   while (
     shared < dir.length &&
@@ -111,8 +111,8 @@ function relativeTo(noteId: string, path: string[]): string {
     );
 }
 
-/** Link from note `fromId` to note `toId`, as stored in markdown. */
-export function noteHref(fromId: string, toId: string): string {
+/** Link from page `fromId` to page `toId`, as stored in markdown. */
+export function pageHref(fromId: string, toId: string): string {
   return relativeTo(fromId, segments(`${toId}.md`));
 }
 
@@ -141,10 +141,13 @@ export function assetFilePath(src: string): string | null {
   return encoded ? decode(encoded) : null;
 }
 
-// Node attributes that hold a path into the notes folder.
-const PATH_ATTRS: Record<string, string> = { image: "src", fileCard: "href" };
+// Node attributes that hold a path into the workspace.
+export const PATH_ATTRS: Record<string, string> = {
+  image: "src",
+  fileCard: "href",
+};
 
-function mapAssetSrcs(
+export function mapAssetSrcs(
   node: JSONContent,
   map: (src: string) => string,
 ): JSONContent {
@@ -166,7 +169,7 @@ function mapAssetSrcs(
  * A paragraph holding nothing but a link to a non-image file directly in
  * `assets/` becomes a file card.
  */
-function withFileCards(node: JSONContent, location: NoteLocation): JSONContent {
+function withFileCards(node: JSONContent, location: PageLocation): JSONContent {
   const [only, ...rest] = node.content ?? [];
   const link = only?.marks?.length === 1 ? only.marks[0] : undefined;
   const href: unknown = link?.type === "link" ? link.attrs?.href : undefined;
@@ -178,7 +181,7 @@ function withFileCards(node: JSONContent, location: NoteLocation): JSONContent {
     typeof href === "string" &&
     !link?.attrs?.title
   ) {
-    const path = notePath(href, location)?.split("/");
+    const path = pagePath(href, location)?.split("/");
     if (path?.length === 2 && path[0] === "assets" && !isImagePath(path[1])) {
       return { type: "fileCard", attrs: { href, name: only.text } };
     }
@@ -194,92 +197,23 @@ function withFileCards(node: JSONContent, location: NoteLocation): JSONContent {
 /** Markdown to editor: relative paths and legacy asset URLs become display URLs. */
 export function withDisplaySrcs(
   doc: JSONContent,
-  location: NoteLocation | null,
+  location: PageLocation | null,
 ): JSONContent {
   if (!location) return doc;
   return mapAssetSrcs(withFileCards(doc, location), (src) => {
-    const path = notePath(src, location);
-    return path ? assetUrl(location.notesFolder, path) : src;
+    const path = pagePath(src, location);
+    return path ? assetUrl(location.workspace, path) : src;
   });
 }
 
-/** Editor to markdown: display URLs become paths relative to the note. */
+/** Editor to markdown: display URLs become paths relative to the page. */
 export function withRelativeSrcs(
   doc: JSONContent,
-  location: NoteLocation | null,
+  location: PageLocation | null,
 ): JSONContent {
   if (!location) return doc;
   return mapAssetSrcs(doc, (src) => {
-    const path = fromAssetUrl(src, location.notesFolder);
-    return path ? relativeTo(location.noteId, path) : src;
+    const path = fromAssetUrl(src, location.workspace);
+    return path ? relativeTo(location.pageId, path) : src;
   });
-}
-
-/** The note's markdown (or `doc`, a copy of its content) as saved to disk. */
-export function editorMarkdown(
-  editor: Editor,
-  location: NoteLocation | null,
-  doc: JSONContent = editor.getJSON(),
-): string {
-  const manager = editor.storage.markdown?.manager;
-  if (!manager) return editor.getText();
-  // Clean up the nbsp entities TipTap writes for empty paragraphs (a line or
-  // table cell of its own), keeping hand-written ones such as in <summary>
-  return manager
-    .serialize(withRelativeSrcs(doc, location))
-    .replace(/(?:&nbsp;|&#160;)(?=[ \t]*(?:\||$))/gm, " ");
-}
-
-/** Link hrefs, image srcs and file card hrefs, in document order. */
-function targets(node: JSONContent, out: string[] = []): string[] {
-  for (const mark of node.marks ?? []) {
-    const href: unknown = mark.attrs?.href;
-    if (mark.type === "link" && typeof href === "string") out.push(href);
-  }
-  const attr = node.type ? PATH_ATTRS[node.type] : undefined;
-  const src: unknown = attr ? node.attrs?.[attr] : undefined;
-  if (typeof src === "string") out.push(src);
-  node.content?.forEach((child) => targets(child, out));
-  return out;
-}
-
-/**
- * Old to new value of every link or file target that differs between two
- * parses of the same note, such as before and after the backend rewrote its
- * links for a rename.
- */
-export function changedTargets(
-  before: JSONContent,
-  after: JSONContent,
-): Map<string, string> {
-  const old = targets(before);
-  const now = targets(after);
-  const changes = new Map<string, string>();
-  if (old.length !== now.length) return changes;
-  old.forEach((target, i) => {
-    if (target !== now[i]) changes.set(target, now[i]);
-  });
-  return changes;
-}
-
-/** `doc` with the link and file targets in `changes` replaced. */
-export function withChangedTargets(
-  doc: JSONContent,
-  changes: Map<string, string>,
-): JSONContent {
-  const changed = mapAssetSrcs(doc, (src) => changes.get(src) ?? src);
-  const relink = (node: JSONContent): JSONContent => ({
-    ...node,
-    ...(node.marks && {
-      marks: node.marks.map((mark) => {
-        const href: unknown = mark.attrs?.href;
-        const next = typeof href === "string" && changes.get(href);
-        return mark.type === "link" && next
-          ? { ...mark, attrs: { ...mark.attrs, href: next } }
-          : mark;
-      }),
-    }),
-    ...(node.content && { content: node.content.map(relink) }),
-  });
-  return relink(changed);
 }

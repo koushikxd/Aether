@@ -1,5 +1,4 @@
-// Icons - Drop in SVG paths from https://lucide.dev
-// Each icon is a simple functional component that accepts className
+// SVG paths from https://lucide.dev
 
 interface IconProps {
   className?: string;
@@ -102,7 +101,6 @@ export function SpinnerIcon({
   );
 }
 
-// Format bar icons
 export function BoldIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg
@@ -839,25 +837,6 @@ export function GitCommitIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   );
 }
 
-export function UploadIcon({ className = "w-4.5 h-4.5" }: IconProps) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M12 18.004h-5.343c-2.572 -.004 -4.657 -2.011 -4.657 -4.487c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.38 0 2.57 .811 3.128 1.986" />
-      <path d="M19 22v-6" />
-      <path d="M22 19l-3 -3l-3 3" />
-    </svg>
-  );
-}
-
 export function DownloadIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg
@@ -891,24 +870,6 @@ export function FileExportIcon({ className = "w-4.5 h-4.5" }: IconProps) {
       <path stroke="none" d="M0 0h24v24H0z" fill="none" />
       <path d="M14 3v4a1 1 0 0 0 1 1h4" />
       <path d="M11.5 21h-4.5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v5m-5 6h7m-3 -3l3 3l-3 3" />
-    </svg>
-  );
-}
-
-export function CloudCheckIcon({ className = "w-4.5 h-4.5" }: IconProps) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M11 18.004h-4.343c-2.572 -.004 -4.657 -2.011 -4.657 -4.487c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.388 0 2.585 .82 3.138 2.007" />
-      <path d="M15 19l2 2l4 -4" />
     </svg>
   );
 }
@@ -972,7 +933,7 @@ export function ExternalLinkIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   );
 }
 
-export function NoteIcon({ className = "w-4.5 h-4.5" }: IconProps) {
+export function PageIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg
       className={className}
@@ -990,7 +951,7 @@ export function NoteIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   );
 }
 
-export function AddNoteIcon({ className = "w-4.5 h-4.5" }: IconProps) {
+export function AddPageIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg
       className={className}
@@ -1147,46 +1108,6 @@ export function TableIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   );
 }
 
-export function ArrowLeftToLineIcon({ className = "w-4.5 h-4.5" }: IconProps) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M3 12h18" />
-      <path d="M3 12l6 6" />
-      <path d="M3 12l6 -6" />
-      <path d="M21 6v12" />
-    </svg>
-  );
-}
-
-export function ArrowRightToLineIcon({ className = "w-4.5 h-4.5" }: IconProps) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M3 12h18" />
-      <path d="M15 6l6 6" />
-      <path d="M15 18l6 -6" />
-      <path d="M3 6v12" />
-    </svg>
-  );
-}
-
 export function ArrowUpToLineIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg
@@ -1207,71 +1128,7 @@ export function ArrowUpToLineIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   );
 }
 
-export function ArrowDownToLineIcon({ className = "w-4.5 h-4.5" }: IconProps) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M12 3v18" />
-      <path d="M6 15l6 6" />
-      <path d="M18 15l-6 6" />
-      <path d="M6 3h12" />
-    </svg>
-  );
-}
-
-export function ColumnsIcon({ className = "w-4.5 h-4.5" }: IconProps) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M4 6l5.5 0" />
-      <path d="M4 10l5.5 0" />
-      <path d="M4 14l5.5 0" />
-      <path d="M4 18l5.5 0" />
-      <path d="M14.5 6l5.5 0" />
-      <path d="M14.5 10l5.5 0" />
-      <path d="M14.5 14l5.5 0" />
-      <path d="M14.5 18l5.5 0" />
-    </svg>
-  );
-}
-
-export function RowsIcon({ className = "w-4.5 h-4.5" }: IconProps) {
-  return (
-    <svg
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
-      <path d="M6 4h12" />
-      <path d="M6 9.5h12" />
-      <path d="M6 15h12" />
-      <path d="M6 20.5h12" />
-    </svg>
-  );
-}
-
-export function MoreVerticalIcon({ className = "w-4.5 h-4.5" }: IconProps) {
+export function MoreHorizontalIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg
       className={className}
@@ -1284,8 +1141,8 @@ export function MoreVerticalIcon({ className = "w-4.5 h-4.5" }: IconProps) {
     >
       <path stroke="none" d="M0 0h24v24H0z" fill="none" />
       <path d="M12 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-      <path d="M12 19m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
-      <path d="M12 5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+      <path d="M19 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
+      <path d="M5 12m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />
     </svg>
   );
 }

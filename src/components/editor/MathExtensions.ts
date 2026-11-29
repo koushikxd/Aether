@@ -91,7 +91,7 @@ export const AetherInlineMath = InlineMath.extend({
   addInputRules: () => [],
 });
 
-// Keeps the backslash of `\$` when the note is saved. As plain text the `$`
+// Keeps the backslash of `\$` when the page is saved. As plain text the `$`
 // would save bare and could reopen as math.
 export const EscapedDollar = Mark.create({
   name: "escapedDollar",

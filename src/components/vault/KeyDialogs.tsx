@@ -8,9 +8,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  CodeCopyButton,
   Input,
 } from "../ui";
+import { useVault } from "../../context/VaultContext";
+import { CodeCopyButton } from "../editor/CodeCopyButton";
 
 function KeyBox({ keyText }: { keyText: string }) {
   return (
@@ -238,5 +239,36 @@ export function MakePublicDialog({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+/** The key and make-public dialogs the vault asks for. */
+export function VaultDialogs() {
+  const vault = useVault();
+  const dialog = vault?.dialog;
+  if (!vault || !dialog) return null;
+  const cancel = () => vault.closeDialog(false);
+  switch (dialog.kind) {
+    case "generate":
+      return (
+        <GenerateKeyDialog
+          keyText={dialog.key}
+          generating={vault.generating}
+          onGenerate={() => void vault.generateKey()}
+          onCancel={cancel}
+          onDone={() => vault.closeDialog(true)}
+        />
+      );
+    case "enter":
+      return <EnterKeyDialog onUnlock={vault.unlock} onCancel={cancel} />;
+    case "show":
+      return <ShowKeyDialog keyText={dialog.key} onClose={cancel} />;
+  }
+  return (
+    <MakePublicDialog
+      title={dialog.title}
+      onCancel={cancel}
+      onConfirm={vault.confirmMakePublic}
+    />
   );
 }

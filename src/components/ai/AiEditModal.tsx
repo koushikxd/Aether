@@ -1,21 +1,18 @@
 import { useState, useRef, useEffect, type KeyboardEvent } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import {
-  SpinnerIcon,
-  ClaudeIcon,
-  CodexIcon,
-  OpenCodeIcon,
-  OllamaIcon,
-} from "../icons";
-import * as aiService from "../../services/ai";
-import type { AiProvider } from "../../services/ai";
-import type { Settings } from "../../types/note";
+import { toast } from "sonner";
+import { SpinnerIcon } from "../icons";
+import { AI_PROVIDERS } from "./providers";
+import { checkAiCli, type AiProvider } from "../../services/ai";
+import { useSettings } from "../../context/SettingsContext";
+import { DEFAULT_OLLAMA_MODEL } from "../../lib/settings";
+import { errorMessage } from "../../lib/errors";
 
 interface AiEditModalProps {
   open: boolean;
   provider: AiProvider;
   onBack: () => void; // Go back to command palette
-  onExecute: (prompt: string, ollamaModel?: string) => Promise<void>;
+  /** `ollamaModel` is the model to run, read by Ollama only. */
+  onExecute: (prompt: string, ollamaModel: string) => Promise<void>;
   isExecuting: boolean;
 }
 
@@ -28,94 +25,47 @@ export function AiEditModal({
 }: AiEditModalProps) {
   const [prompt, setPrompt] = useState("");
   const [cliInstalled, setCliInstalled] = useState<boolean | null>(null);
-  const [ollamaModel, setOllamaModel] = useState<string>("qwen3:8b");
+  const { settings, update } = useSettings();
+  const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
   const inputRef = useRef<HTMLInputElement>(null);
   const modelInputRef = useRef<HTMLInputElement>(null);
-  const ProviderIcon =
-    provider === "codex"
-      ? CodexIcon
-      : provider === "opencode"
-        ? OpenCodeIcon
-        : provider === "ollama"
-          ? OllamaIcon
-          : ClaudeIcon;
-  const providerName =
-    provider === "codex"
-      ? "Codex"
-      : provider === "opencode"
-        ? "OpenCode"
-        : provider === "ollama"
-          ? "Ollama"
-          : "Claude";
-  const cliName =
-    provider === "codex"
-      ? "OpenAI Codex CLI"
-      : provider === "opencode"
-        ? "OpenCode CLI"
-        : provider === "ollama"
-          ? "Ollama CLI"
-          : "Claude Code CLI";
-  const installUrl =
-    provider === "codex"
-      ? "https://github.com/openai/codex"
-      : provider === "opencode"
-        ? "https://opencode.ai"
-        : provider === "ollama"
-          ? "https://ollama.com"
-          : "https://code.claude.com/docs/en/quickstart";
+  const {
+    Icon: ProviderIcon,
+    agent: providerName,
+    cliName,
+    installUrl,
+  } = AI_PROVIDERS[provider];
 
-  // Focus input when opened or when execution finishes
   useEffect(() => {
     if (open && inputRef.current && cliInstalled && !isExecuting) {
       inputRef.current.focus();
     }
   }, [open, cliInstalled, isExecuting]);
 
-  // Check for provider CLI when modal opens
   useEffect(() => {
     if (!open) return undefined;
     let active = true;
-    const checkCli =
-      provider === "codex"
-        ? aiService.checkCodexCli
-        : provider === "opencode"
-          ? aiService.checkOpenCodeCli
-          : provider === "ollama"
-            ? aiService.checkOllamaCli
-            : aiService.checkClaudeCli;
-
-    checkCli()
-      .then((result) => {
-        if (active) setCliInstalled(result);
-      })
-      .catch((err) => {
-        console.error(`Failed to check ${cliName}:`, err);
-        if (active) setCliInstalled(false);
+    // A check that fails shows the install hint, as a missing CLI does
+    void checkAiCli(provider)
+      .catch(() => false)
+      .then((installed) => {
+        if (active) setCliInstalled(installed);
       });
     return () => {
       active = false;
     };
-  }, [open, provider, cliName]);
-
-  // Load Ollama model from settings when modal opens
-  useEffect(() => {
-    if (!open || provider !== "ollama") return;
-    invoke<Settings>("get_settings")
-      .then((settings) => setOllamaModel(settings.ollamaModel || "qwen3:8b"))
-      .catch(() => {});
   }, [open, provider]);
 
-  // Clear prompt when modal closes
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
     setPrevOpen(open);
     if (!open) {
       setPrompt("");
       setCliInstalled(null);
-    }
+    } else setOllamaModel(settings.ollamaModel);
   }
 
-  // Handle Escape key at modal level (works even when input is disabled)
+  // On the window, so Escape still works while the input is disabled
   useEffect(() => {
     if (!open) return undefined;
 
@@ -133,21 +83,15 @@ export function AiEditModal({
   const handleExecute = async () => {
     if (!prompt.trim() || isExecuting || !cliInstalled) return;
 
-    // Save the model to settings in the background for next time
-    if (provider === "ollama" && ollamaModel.trim()) {
-      invoke<Settings>("get_settings")
-        .then((settings) =>
-          invoke("update_settings", {
-            newSettings: { ...settings, ollamaModel: ollamaModel.trim() },
-          }),
-        )
-        .catch(() => {});
+    // An empty field, which shows the default as its placeholder, unsets it
+    const model = ollamaModel.trim();
+    if (provider === "ollama" && model !== settings.ollamaModel) {
+      update({ ollamaModel: model || null }).catch((error: unknown) =>
+        toast.error(errorMessage(error, "Could not save the Ollama model")),
+      );
     }
 
-    await onExecute(
-      prompt,
-      provider === "ollama" ? ollamaModel.trim() : undefined,
-    );
+    await onExecute(prompt, model || DEFAULT_OLLAMA_MODEL);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -155,16 +99,13 @@ export function AiEditModal({
       e.preventDefault();
       void handleExecute();
     }
-    // Escape is handled by the global handleEscape listener
   };
 
   if (!open) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center py-11 px-4 pointer-events-none">
-      {/* Modal */}
       <div className="relative w-full max-w-2xl bg-bg rounded-xl shadow-2xl overflow-hidden border border-border animate-slide-down pointer-events-auto">
-        {/* Input */}
         <div className="border-b border-border">
           <div className="flex items-center gap-3 px-4.5 py-3.5">
             <ProviderIcon className="w-5 h-5 text-text-muted" />
@@ -177,7 +118,7 @@ export function AiEditModal({
               placeholder={
                 cliInstalled === false
                   ? `${cliName} not installed`
-                  : "Describe how to edit the current note..."
+                  : "Describe how to edit the current page..."
               }
               disabled={isExecuting || cliInstalled === false}
               autoComplete="off"
@@ -192,12 +133,11 @@ export function AiEditModal({
           </div>
         </div>
 
-        {/* Instructions */}
         <div className="p-4.5 space-y-3">
           {isExecuting ? (
             <div className="flex items-center gap-2 text-sm text-text-muted">
               <SpinnerIcon className="w-4 h-4 animate-spin" />
-              <span>{providerName} is editing your note...</span>
+              <span>{providerName} is editing your page...</span>
             </div>
           ) : cliInstalled === false ? (
             <>
@@ -246,7 +186,7 @@ export function AiEditModal({
                       value={ollamaModel}
                       onChange={(e) => setOllamaModel(e.target.value)}
                       onKeyDown={handleKeyDown}
-                      placeholder="qwen3:8b"
+                      placeholder={DEFAULT_OLLAMA_MODEL}
                       autoComplete="off"
                       autoCorrect="off"
                       autoCapitalize="off"
@@ -259,7 +199,7 @@ export function AiEditModal({
               <div className="text-sm space-y-1 p-3 bg-bg-muted rounded-md">
                 <span className="font-medium text-text">How does it work?</span>{" "}
                 <span className="text-text-muted">
-                  {providerName} will edit the current note directly using your
+                  {providerName} will edit the current page directly using your
                   local {cliName}. You'll be able to undo changes.
                 </span>
               </div>

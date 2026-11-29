@@ -5,6 +5,7 @@
     "dist",
     "src-tauri/target",
     "src-tauri/gen",
-    "tests/fixtures"
+    "tests/fixtures",
+    "CHANGELOG.md"
   ]
 }

@@ -1,27 +1,23 @@
-use crate::AppState;
+use crate::state::AppState;
 use std::path::{Path, PathBuf};
 use tauri::test::MockRuntime;
 use tauri::{App, Manager, State};
 use tempfile::TempDir;
 use walkdir::WalkDir;
 
-/// A temporary notes folder wired into a mock Tauri app, so tests can call
-/// `#[tauri::command]` functions directly with `notes.state()`.
-pub struct TestNotes {
+/// A temporary workspace wired into a mock Tauri app, so tests can call
+/// `#[tauri::command]` functions directly with `workspace.state()`.
+pub struct TestWorkspace {
     dir: TempDir,
     app: App<MockRuntime>,
 }
 
-impl TestNotes {
+impl TestWorkspace {
     pub fn new() -> Self {
-        let dir = TempDir::new().expect("create temp notes folder");
+        let dir = TempDir::new().expect("create temp workspace");
         let app = tauri::test::mock_app();
         let state = AppState::default();
-        state
-            .app_config
-            .write()
-            .expect("app_config write lock")
-            .notes_folder = Some(dir.path().to_string_lossy().into_owned());
+        *state.workspace.write().expect("workspace write lock") = Some(dir.path().to_path_buf());
         app.manage(state);
         Self { dir, app }
     }
@@ -48,7 +44,27 @@ impl TestNotes {
         std::fs::read_to_string(self.root().join(rel)).expect("read file")
     }
 
-    /// Sorted relative paths of every file, with `/` separators.
+    /// Sets the pinned pages to `ids`, in that order.
+    pub fn pin(&self, ids: &[&str]) {
+        crate::settings::update(self.root(), |s| {
+            s.pinned_page_ids = Some(ids.iter().map(|id| id.to_string()).collect())
+        })
+        .expect("pin");
+    }
+
+    /// Marks `ids` private as the app does: a key, then the marks.
+    pub fn mark_private(&self, ids: &[&str]) {
+        use tauri::async_runtime::block_on;
+        block_on(crate::commands::vault::vault_generate_key(self.state())).expect("generate key");
+        let ids = ids.iter().map(|id| id.to_string()).collect();
+        block_on(crate::commands::vault::vault_set_private(
+            ids,
+            true,
+            self.state(),
+        ))
+        .expect("mark private");
+    }
+
     pub fn tree(&self) -> Vec<String> {
         let mut files: Vec<String> = WalkDir::new(self.root())
             .into_iter()
@@ -78,7 +94,6 @@ impl TestNotes {
     }
 }
 
-/// Writes `text` to `target/test-artifacts/<name>.txt`.
 pub fn save_text_artifact(name: &str, text: &str) -> PathBuf {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-artifacts");
     std::fs::create_dir_all(&dir).expect("create artifact dir");

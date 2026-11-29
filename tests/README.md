@@ -11,31 +11,48 @@
 
 - Playwright starts `pnpm dev` on port 1420, or reuses a server already listening there.
 - `tests/e2e/app.ts` intercepts `index.html` and inserts `<script type="module" src="/tests/e2e/fake-backend.ts">` before `src/main.tsx`. Module scripts run in order, so the fake is in place before the app's first `invoke()`. Nothing in `src/` imports the fake, so it never reaches a production build.
-- `tests/e2e/fake-backend.ts` calls `mockIPC`, `mockWindows`, and `mockConvertFileSrc("macos")` from `@tauri-apps/api/mocks`. It keeps an in-memory notes folder rooted at `/fake/notes`: a map from relative path (`a/b/Note.md`, `assets/x.png`, `.aether/settings.json`) to content. Events (`listen`, `emit`) use the mock's built-in event bus.
+- `tests/e2e/fake-backend.ts` calls `mockIPC`, `mockWindows`, and `mockConvertFileSrc("macos")` from `@tauri-apps/api/mocks`. It keeps an in-memory workspace rooted at `/fake/workspace`: a map from relative path (`a/b/Note.md`, `assets/x.png`, `.aether/settings.json`) to content. Events (`listen`, `emit`) use the mock's built-in event bus.
 - Every call is recorded with its args. An unknown command throws `[fake-backend] unhandled command: <name>`, and the `app` fixture (`import { test, expect } from "./app"`) fails the test if any occurred.
+- `app.seed` and `app.reload` wait up to 20 s for the sidebar, since parallel workers can slow the first paint, and the `index.html` fetch retries once on ECONNRESET.
+- `app.bootWithoutWorkspace(files?)` boots on the welcome screen. Until `set_workspace` opens a folder, every command outside `WORKSPACE_FREE` in `fake-backend.ts` rejects with "Open a workspace first.", as `require_workspace` does. Any folder opened holds `files`.
 
 ```ts
+await app.seedVault({ key: VAULT_KEY, unlocked: true, privateRoots: ["Bank"] }); // before seed
 await app.seed({ "a/b/Note.md": "# Note\n\nBody" }); // boots the app on these files
-await app.open("a/b/Note"); // emits the backend's select-note event
+await app.open("a/b/Note"); // emits the backend's select-page event
 await app.row("Note").click(); // sidebar row by its exact label
+await app.openRow("Note"); // clicks the row and waits for its title
+await app.rowMenu("Note", "Delete"); // picks an item from the row's right-click menu
 await app.drag("Note", "Folder"); // pointer drag between sidebar rows
+await app.openMenu(); // command menu, input focused (app.menu is its root)
+await app.openSettings();
+await app.typeAtEnd("Body", " more"); // caret at the end of a block, then type
+await app.editorSelection(); // { text, block, offset, node }: poll it after arrow keys
+await app.slash("Body", "toggle"); // slash menu entry in a new block below
+await app.writeExternally("a/b/Note.md", "# Note\n\nNew"); // another program's write
 await expect.poll(() => app.savedMarkdown("a/b/Note")).toContain("Body");
-await app.calls("save_note"); // [{ cmd, args }]
 await app.file("assets/x.png"); // current fake file content
+await app.fileList(); // sorted paths, without .aether/
+await app.settings(); // parsed .aether/settings.json
+await app.clipboard(); // the text last copied
 await app.reload(); // page reload that keeps the fake files
 await app.screenshot("name"); // saved to the test's output dir and the report
 ```
 
-**Adding a command:** add an entry to `handlers` in `fake-backend.ts`, keyed by the command name (plugin calls look like `plugin:dialog|open`). Return the same JSON shape as the Rust command in `src-tauri/src/lib.rs` (structs serialize with their serde names; `Option` becomes `null`). To mirror a Rust `Err(String)`, return `Promise.reject("message")`.
+Assert what the user sees or what lands on disk (`file`, `fileList`, `settings`), not which commands ran. Check `app.calls(cmd)` only where the args are the whole outcome, such as an export's destination or the zips handed to the importer. For timing, `await page.clock.install()` before `seed`, then `page.clock.runFor(1000)` passes the 500 ms autosave delay; to catch work in flight, `app.hold(cmd)` and `app.release(cmd)`. No fixed sleeps.
+
+**Adding a command:** add an entry to `handlers` in `fake-backend.ts`, and to `WORKSPACE_FREE` when it runs with no workspace open. Key it by the command name (plugin calls look like `plugin:dialog|open`). Return the same JSON shape as the Rust command in `src-tauri/src/commands/` (structs serialize with their serde names; `Option` becomes `null`). To mirror a Rust `Err(String)`, return `Promise.reject("message")`.
+
+To make a command fail mid-test, `await app.fail("delete_page", "message")`: every later call rejects with that message. The fake mirrors these Rust rules, so keep them in step: reserved folder names (`.git`, `.aether`, `.obsidian`, `.trash`, `assets`) match in any case and ignored ones exactly; a new page's name is taken by a page file, a folder, or a hidden folder name; `copy_file_to_assets` refuses folders (a path ending in a separator); `open_asset` refuses executable extensions; `get_settings` with no workspace returns the defaults. Settings parse like serde: a missing field takes its default, and a mistyped one makes `get_settings` return the defaults and `patch_settings` or `set_page_pinned` reject with Rust's sentence; settings are written only when they change. In `fake-vault.ts`, a key is `aether-key-` plus 43 URL-safe base64 characters (32 bytes); `vault_enter_key` checks for a vault, then the format, then the match, in that order; a locked `vault_status` reports no private ids; `vault_set_private` skips a page already under a private one and refuses to unmark a sub-page.
 
 ## Backend: cargo test
 
-Tests live in `#[cfg(test)]` modules inside the crate (`src-tauri/src/tests.rs`), so they can call private `#[tauri::command]` functions directly. `test_support::TestNotes` creates a temporary notes folder and a mock Tauri app (`tauri::test::mock_app`, enabled by the `test` feature in `[dev-dependencies]`) whose `AppState` points at that folder. Pass `notes.state()` wherever a command takes `State<AppState>`. Commands that take `AppHandle` need the Wry runtime, so pull their logic into a function that takes `&Path` or `&AppState`.
+Tests live in `#[cfg(test)]` modules inside the crate (`src-tauri/src/tests.rs`), so they can call private `#[tauri::command]` functions directly. `test_support::TestWorkspace` creates a temporary workspace and a mock Tauri app (`tauri::test::mock_app`, enabled by the `test` feature in `[dev-dependencies]`) whose `AppState` points at that folder. Pass `workspace.state()` wherever a command takes `State<AppState>`. Commands that take `AppHandle` need the Wry runtime, so pull their logic into a function that takes `&Path` or `&AppState`.
 
 ```rust
-let notes = TestNotes::new();
-notes.write("a/Note.md", "# Note\n");
-let saved = tauri::async_runtime::block_on(crate::save_note(None, "# Hi\n".into(), notes.state())).unwrap();
-assert_eq!(notes.tree(), ["Hi.md", "a/Note.md"]);
-notes.save_artifact("my_test"); // writes target/test-artifacts/my_test.txt
+let workspace = TestWorkspace::new();
+workspace.write("a/Note.md", "# Note\n");
+let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(None, "# Hi\n".into(), workspace.state())).unwrap();
+assert_eq!(workspace.tree(), ["Hi.md", "a/Note.md"]);
+workspace.save_artifact("my_test"); // writes target/test-artifacts/my_test.txt
 ```

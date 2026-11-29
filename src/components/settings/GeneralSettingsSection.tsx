@@ -1,8 +1,7 @@
 import { useState, useEffect } from "react";
-import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
-import { useNotes } from "../../context/NotesContext";
-import { useTheme } from "../../context/ThemeContext";
+import { usePages } from "../../context/PagesContext";
+import { useSettings } from "../../context/SettingsContext";
 import { useGit } from "../../context/GitContext";
 import { Button } from "../ui";
 import { Input } from "../ui";
@@ -15,21 +14,25 @@ import {
   ChevronRightIcon,
   XIcon,
 } from "../icons";
-import type { Settings } from "../../types/note";
 import {
-  exportFolderZip,
-  importZip,
-  pickNotionZips,
-} from "../../services/export";
+  getDefaultIgnoredPatterns,
+  pageNamePreview,
+} from "../../services/settings";
+import { rebuildSearchIndex } from "../../services/pages";
+import { openInFileManager } from "../../services/system";
+import { openInBrowser } from "../editor/links";
+import { errorMessage } from "../../lib/errors";
+import { plural, UNTITLED } from "../../lib/utils";
+import { pickNotionZips } from "../../services/export";
+import { exportWorkspaceZip, importZipFile } from "../editor/pageExport";
 import { NotionImportDialog } from "./NotionImportDialog";
 import { ExportZipDialog } from "../vault/ExportZipDialog";
 import { PrivatePagesSection } from "./PrivatePagesSection";
 import { useVault } from "../../context/VaultContext";
+import { useChooseWorkspace } from "../layout/useChooseWorkspace";
 
-// Format remote URL for display - extract user/repo from full URL
 function formatRemoteUrl(url: string | null): string {
   if (!url) return "Connected";
-  // Extract repo path from URL
   // SSH: git@github.com:user/repo.git
   // HTTPS: https://github.com/user/repo.git
   const sshMatch = url.match(/:([^/]+\/[^/]+?)(?:\.git)?$/);
@@ -37,7 +40,6 @@ function formatRemoteUrl(url: string | null): string {
   return sshMatch?.[1] || httpsMatch?.[1] || url;
 }
 
-// Convert git remote URL to a browsable web URL
 function getRemoteWebUrl(url: string | null): string | null {
   if (!url) return null;
   // SSH: git@github.com:user/repo.git -> https://github.com/user/repo
@@ -53,30 +55,18 @@ function getRemoteWebUrl(url: string | null): string | null {
   return null;
 }
 
-async function handleOpenUrl(url: string) {
-  try {
-    await invoke("open_url_safe", { url });
-  } catch (err) {
-    console.error("Failed to open URL:", err);
-    toast.error(err instanceof Error ? err.message : "Failed to open URL");
-  }
-}
-
-// Format path for display - truncate middle if too long
 function formatPath(path: string | null): string {
   if (!path) return "Not set";
   const maxLength = 50;
   if (path.length <= maxLength) return path;
 
-  // Show start and end of path
   const start = path.slice(0, 20);
   const end = path.slice(-25);
   return `${start}...${end}`;
 }
 
 export function GeneralSettingsSection() {
-  const { notesFolder, setNotesFolder, refreshNotes } = useNotes();
-  const { reloadSettings } = useTheme();
+  const { workspace, refreshPages } = usePages();
   const {
     status,
     gitAvailable,
@@ -99,92 +89,48 @@ export function GeneralSettingsSection() {
   const [remoteUrl, setRemoteUrl] = useState("");
   const [showRemoteInput, setShowRemoteInput] = useState(false);
   const [isEditingRemote, setIsEditingRemote] = useState(false);
-  const [noteTemplate, setNoteTemplate] = useState<string>("Untitled");
-  const [previewNoteName, setPreviewNoteName] = useState<string>("Untitled");
+  const { settings, update } = useSettings();
+  const [pageTemplate, setPageTemplate] = useState(settings.defaultPageName);
+  const [previewPageName, setPreviewPageName] = useState(UNTITLED);
   const [notionImport, setNotionImport] = useState<string[] | null>(null);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
-  // Load template from settings on mount
-  useEffect(() => {
-    const loadTemplate = async () => {
-      try {
-        const settings = await invoke<Settings>("get_settings");
-        const template = settings.defaultNoteName || "Untitled";
-        setNoteTemplate(template);
 
-        // Update preview
-        const preview = await invoke<string>("preview_note_name", { template });
-        setPreviewNoteName(preview);
-      } catch (error) {
-        console.error("Failed to load template:", error);
-      }
-    };
-    void loadTemplate();
-  }, []);
-
-  // Update preview when template changes (debounced)
   useEffect(() => {
     const updatePreview = async () => {
       try {
-        const preview = await invoke<string>("preview_note_name", {
-          template: noteTemplate,
-        });
-        setPreviewNoteName(preview);
-      } catch {
-        setPreviewNoteName("Invalid template");
+        const preview = await pageNamePreview(pageTemplate);
+        setPreviewPageName(preview);
+      } catch (error) {
+        setPreviewPageName(errorMessage(error, "Invalid template"));
       }
     };
 
     const timer = setTimeout(updatePreview, 300);
     return () => clearTimeout(timer);
-  }, [noteTemplate]);
+  }, [pageTemplate]);
 
   const handleSaveTemplate = async () => {
     try {
-      const settings = await invoke<Settings>("get_settings");
-      await invoke("update_settings", {
-        newSettings: {
-          ...settings,
-          defaultNoteName: noteTemplate || undefined,
-        },
-      });
+      await update({ defaultPageName: pageTemplate || null });
       toast.success("Default name saved");
     } catch (error) {
-      console.error("Failed to save default name:", error);
-      toast.error("Failed to save default name");
+      toast.error(errorMessage(error, "Could not save the default name"));
     }
   };
 
-  const handleChangeFolder = async () => {
-    try {
-      const selected = await invoke<string | null>("open_folder_dialog", {
-        defaultPath: notesFolder || null,
-      });
-
-      if (selected) {
-        await setNotesFolder(selected);
-        // Reload theme/font settings from the new folder's .aether/settings.json
-        await reloadSettings();
-      }
-    } catch (err) {
-      console.error("Failed to select folder:", err);
-      toast.error("Failed to select folder");
-    }
-  };
+  const handleChangeFolder = useChooseWorkspace(workspace);
 
   const handleOpenFolder = async () => {
-    if (!notesFolder) return;
+    if (!workspace) return;
     try {
-      await invoke("open_in_file_manager", { path: notesFolder });
+      await openInFileManager(workspace);
     } catch (err) {
-      console.error("Failed to open folder:", err);
-      toast.error("Failed to open folder");
+      toast.error(errorMessage(err, "Could not open the workspace folder"));
     }
   };
 
   const exportWorkspace = (includePrivate: boolean) => {
-    if (!notesFolder) return;
-    const name = notesFolder.split(/[\\/]/).filter(Boolean).pop() ?? "Notes";
-    void exportFolderZip("", name, includePrivate);
+    if (workspace) void exportWorkspaceZip(workspace, includePrivate);
   };
 
   // Only a folder with private pages has anything to ask about.
@@ -194,7 +140,7 @@ export function GeneralSettingsSection() {
   };
 
   const handleImportZip = async () => {
-    if (await importZip()) await refreshNotes();
+    if (await importZipFile()) await refreshPages();
   };
 
   const handleImportNotion = async () => {
@@ -204,11 +150,9 @@ export function GeneralSettingsSection() {
   };
 
   const handleAddRemote = async () => {
-    // Guard against concurrent submissions
     if (isAddingRemote) return;
     if (!remoteUrl.trim()) return;
-    const success = await addRemote(remoteUrl.trim());
-    if (success) {
+    if (!(await addRemote(remoteUrl.trim()))) {
       setRemoteUrl("");
       setShowRemoteInput(false);
     }
@@ -234,8 +178,7 @@ export function GeneralSettingsSection() {
       setIsEditingRemote(false);
       return;
     }
-    const success = await updateRemoteUrl(trimmed);
-    if (success) {
+    if (!(await updateRemoteUrl(trimmed))) {
       setRemoteUrl("");
       setIsEditingRemote(false);
     }
@@ -243,8 +186,7 @@ export function GeneralSettingsSection() {
 
   const handleRemoveRemote = async () => {
     if (isAddingRemote) return;
-    const success = await removeRemote();
-    if (success) {
+    if (!(await removeRemote())) {
       setRemoteUrl("");
       setIsEditingRemote(false);
     }
@@ -263,9 +205,9 @@ export function GeneralSettingsSection() {
   const handleToggleGitEnabled = async (enabled: boolean) => {
     if (isUpdatingGitEnabled) return;
 
-    const success = await setGitEnabled(enabled);
-    if (!success) {
-      toast.error("Failed to update version control setting");
+    const error = await setGitEnabled(enabled);
+    if (error) {
+      toast.error(error);
       return;
     }
 
@@ -278,11 +220,10 @@ export function GeneralSettingsSection() {
 
   return (
     <div className="space-y-8 py-8">
-      {/* Folder Location */}
       <section className="pb-2">
-        <h2 className="text-xl font-medium mb-0.5">Folder Location</h2>
+        <h2 className="text-xl font-medium mb-0.5">Workspace</h2>
         <p className="text-sm text-text-muted mb-4">
-          Your notes are stored as markdown files in this folder
+          Your pages are stored as markdown files in this folder
         </p>
         <div className="flex items-center gap-2.5 p-2.5 rounded-[10px] border border-border mb-2.5">
           <div className="p-2 rounded-md bg-bg-muted">
@@ -290,9 +231,9 @@ export function GeneralSettingsSection() {
           </div>
           <p
             className="text-sm text-text-muted truncate"
-            title={notesFolder || undefined}
+            title={workspace || undefined}
           >
-            {formatPath(notesFolder)}
+            {formatPath(workspace)}
           </p>
         </div>
         <div className="flex items-center gap-1">
@@ -303,29 +244,29 @@ export function GeneralSettingsSection() {
             className="gap-1.25"
           >
             <FoldersIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-            Change Folder
+            Change Workspace
           </Button>
-          {notesFolder && (
+          {workspace && (
             <Button
               onClick={handleOpenFolder}
               variant="ghost"
               size="md"
               className="gap-1.25 text-text"
             >
-              Open Folder
+              Open Workspace Folder
             </Button>
           )}
         </div>
       </section>
 
-      {notesFolder && (
+      {workspace && (
         <>
           <div className="border-t border-border border-dashed" />
 
           <section className="pb-2">
             <h2 className="text-xl font-medium mb-0.5">Export and Import</h2>
             <p className="text-sm text-text-muted mb-4">
-              Save every note and asset as a zip, or unpack an Aether zip or a
+              Save every page and asset as a zip, or unpack an Aether zip or a
               Notion export into this folder. Existing files are never
               overwritten.
             </p>
@@ -361,7 +302,7 @@ export function GeneralSettingsSection() {
             {exportDialogOpen && (
               <ExportZipDialog
                 title="Export Workspace"
-                description="Every note and asset, in one zip."
+                description="Every page and asset, in one zip."
                 onExport={exportWorkspace}
                 onClose={() => setExportDialogOpen(false)}
               />
@@ -376,16 +317,14 @@ export function GeneralSettingsSection() {
         </>
       )}
 
-      {/* Divider */}
       <div className="border-t border-border border-dashed" />
 
-      {/* Git Section */}
       <section className="pb-2 flex flex-col gap-4">
         <div className="flex items-center justify-between gap-6">
           <div className="flex flex-col gap-0.75">
             <h2 className="text-xl font-medium">Version Control</h2>
             <p className="text-sm text-text-muted max-w-lg">
-              Track changes and store backups of your notes using Git
+              Track changes and store backups of your pages using Git
             </p>
           </div>
           <div className="flex gap-1 p-1 rounded-[10px] border border-border">
@@ -429,7 +368,7 @@ export function GeneralSettingsSection() {
         ) : !status?.isRepo ? (
           <div className="bg-bg-secondary rounded-[10px] border border-border p-4">
             <p className="text-sm text-text-muted mb-2">
-              Enable Git to track changes to your notes with version control.
+              Enable Git to track changes to your pages with version control.
               Your changes will be tracked automatically and you can commit and
               push from the sidebar.
             </p>
@@ -445,7 +384,6 @@ export function GeneralSettingsSection() {
         ) : (
           <>
             <div className="rounded-[10px] border border-border p-4 space-y-2.5">
-              {/* Branch status */}
               <div className="flex items-center justify-between">
                 <span className="text-sm text-text font-medium">Status</span>
                 <span className="text-sm text-text-muted">
@@ -455,7 +393,6 @@ export function GeneralSettingsSection() {
                 </span>
               </div>
 
-              {/* Remote configuration */}
               {status.hasRemote ? (
                 <>
                   {isEditingRemote ? (
@@ -523,7 +460,7 @@ export function GeneralSettingsSection() {
                         {getRemoteWebUrl(status.remoteUrl) ? (
                           <button
                             onClick={() =>
-                              handleOpenUrl(getRemoteWebUrl(status.remoteUrl)!)
+                              openInBrowser(getRemoteWebUrl(status.remoteUrl)!)
                             }
                             className="flex items-center gap-0.75 text-sm text-text-muted hover:text-text truncate max-w-50 transition-colors cursor-pointer"
                             title={status.remoteUrl || undefined}
@@ -552,7 +489,6 @@ export function GeneralSettingsSection() {
                     </div>
                   )}
 
-                  {/* Upstream tracking status */}
                   {status.hasUpstream ? (
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-text font-medium">
@@ -662,7 +598,7 @@ export function GeneralSettingsSection() {
                 </div>
               )}
 
-              {/* Stats — hidden whenever there's an error, since counts may be stale or misleading alongside it */}
+              {/* Hidden on error, since the counts may be stale */}
               {lastError ? (
                 <div className="flex items-center justify-between pt-3 border-t border-border border-dashed">
                   <span className="text-sm text-text font-medium">Status</span>
@@ -678,8 +614,7 @@ export function GeneralSettingsSection() {
                         Changes to commit
                       </span>
                       <span className="text-sm text-text-muted">
-                        {status.changedCount} file
-                        {status.changedCount === 1 ? "" : "s"} changed
+                        {plural(status.changedCount, "file")} changed
                       </span>
                     </div>
                   )}
@@ -690,8 +625,7 @@ export function GeneralSettingsSection() {
                         Commits to push
                       </span>
                       <span className="text-sm text-text-muted">
-                        {status.aheadCount} commit
-                        {status.aheadCount === 1 ? "" : "s"}
+                        {plural(status.aheadCount, "commit")}
                       </span>
                     </div>
                   )}
@@ -702,15 +636,13 @@ export function GeneralSettingsSection() {
                         Commits to pull
                       </span>
                       <span className="text-sm text-text-muted">
-                        {status.behindCount} commit
-                        {status.behindCount === 1 ? "" : "s"}
+                        {plural(status.behindCount, "commit")}
                       </span>
                     </div>
                   )}
                 </>
               )}
 
-              {/* Error display */}
               {lastError && (
                 <div className="pt-3 border-t border-border">
                   <div className="bg-red-500/10 rounded-md p-3">
@@ -743,38 +675,35 @@ export function GeneralSettingsSection() {
         )}
       </section>
 
-      {/* Divider */}
       <div className="border-t border-border border-dashed" />
 
-      {notesFolder && (
+      {workspace && (
         <>
           <PrivatePagesSection />
           <div className="border-t border-border border-dashed" />
         </>
       )}
 
-      {/* New Note Template */}
       <section className="pb-2">
-        <h2 className="text-xl font-medium mb-0.5">Default Note Name</h2>
+        <h2 className="text-xl font-medium mb-0.5">Default Page Name</h2>
         <p className="text-sm text-text-muted mb-4">
-          Customize the default name when creating a new note
+          Customize the default name when creating a new page
         </p>
 
         <div className="space-y-2">
           <div>
             <Input
               type="text"
-              value={noteTemplate}
-              onChange={(e) => setNoteTemplate(e.target.value)}
+              value={pageTemplate}
+              onChange={(e) => setPageTemplate(e.target.value)}
               onBlur={handleSaveTemplate}
-              placeholder="Untitled"
+              placeholder={UNTITLED}
             />
           </div>
           <div className="text-2xs text-text-muted font-mono p-2 rounded-md bg-bg-muted mb-4">
-            Preview: {previewNoteName}
+            Preview: {previewPageName}
           </div>
 
-          {/* Template Tags Reference */}
           <details className="text-sm">
             <summary className="cursor-pointer text-text-muted hover:text-text select-none flex items-center gap-1 font-medium">
               <ChevronRightIcon className="w-3.5 h-3.5 stroke-2 transition-transform [[open]>&]:rotate-90" />
@@ -808,73 +737,57 @@ export function GeneralSettingsSection() {
                 <span>1, 2, 3...</span>
               </div>
               <p className="text-xs mt-2 pt-2 border-t border-border">
-                Examples: <code>Note-{"{year}-{month}-{day}"}</code>
+                Examples: <code>Page-{"{year}-{month}-{day}"}</code>
               </p>
             </div>
           </details>
         </div>
       </section>
 
-      {/* Divider */}
       <div className="border-t border-border border-dashed" />
 
-      {/* Ignored Folders */}
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">Ignored Folders</h2>
         <p className="text-sm text-text-muted mb-4">
-          Folders matching these names are excluded from note discovery and
+          Folders matching these names are excluded from page discovery and
           search indexing
         </p>
-        <IgnoredFoldersEditor key={notesFolder} />
+        <IgnoredFoldersEditor key={workspace} />
       </section>
     </div>
   );
 }
 
 function IgnoredFoldersEditor() {
-  const [patterns, setPatterns] = useState<string[] | null>(null);
-  const [defaults, setDefaults] = useState<string[]>([]);
+  const { settings, update } = useSettings();
+  // Null while loading
+  const [defaults, setDefaults] = useState<string[] | null>(null);
   const [newPattern, setNewPattern] = useState("");
   const [isSaving, setIsSaving] = useState(false);
-  const { refreshNotes } = useNotes();
+  const patterns = defaults && (settings.ignoredPatterns ?? defaults);
 
-  // Keyed by notesFolder in the parent, so this reloads on folder change
   useEffect(() => {
-    Promise.all([
-      invoke<Settings>("get_settings"),
-      invoke<string[]>("get_default_ignored_patterns"),
-    ])
-      .then(([settings, defaultPatterns]) => {
-        setDefaults(defaultPatterns);
-        setPatterns(settings.ignoredPatterns ?? defaultPatterns);
-      })
-      .catch((error) => {
-        console.error("Failed to load ignored patterns:", error);
-        setPatterns([]);
+    getDefaultIgnoredPatterns()
+      .then(setDefaults)
+      .catch((error: unknown) => {
+        toast.error(errorMessage(error, "Failed to load ignored folders"));
+        setDefaults([]);
       });
   }, []);
 
   const save = async (updated: string[] | null) => {
     setIsSaving(true);
     try {
-      const settings = await invoke<Settings>("get_settings");
-      await invoke("update_settings", {
-        newSettings: {
-          ...settings,
-          ignoredPatterns: updated ?? undefined,
-        },
-      });
-      setPatterns(updated ?? defaults);
-      void refreshNotes();
+      await update({ ignoredPatterns: updated });
       try {
-        await invoke("rebuild_search_index");
-      } catch {
+        await rebuildSearchIndex();
+      } catch (error) {
         toast.error(
-          "Search index rebuild failed — search results may be stale",
+          `Search may miss pages until the next restart: ${errorMessage(error, "the search index could not be rebuilt")}`,
         );
       }
-    } catch {
-      toast.error("Failed to save ignored folders");
+    } catch (error) {
+      toast.error(errorMessage(error, "Could not save the ignored folders"));
     } finally {
       setIsSaving(false);
     }
@@ -906,6 +819,7 @@ function IgnoredFoldersEditor() {
 
   const isDefault =
     patterns !== null &&
+    defaults !== null &&
     patterns.length === defaults.length &&
     patterns.every((p, i) => p === defaults[i]);
 

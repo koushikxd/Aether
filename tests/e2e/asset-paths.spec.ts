@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import type { JSONContent } from "@tiptap/core";
 import {
-  type NoteLocation,
+  type PageLocation,
   withDisplaySrcs,
   withRelativeSrcs,
 } from "../../src/lib/assetPaths";
@@ -12,10 +12,10 @@ import {
 // @tauri-apps/api keeps its internals on `window`.
 Object.assign(globalThis, { window: globalThis });
 
-const MAC: NoteLocation = { notesFolder: "/Users/k/Notes", noteId: "a/b/Note" };
-const WIN: NoteLocation = {
-  notesFolder: "C:\\Users\\k\\Notes",
-  noteId: "a/b/Note",
+const MAC: PageLocation = { workspace: "/Users/k/Notes", pageId: "a/b/Note" };
+const WIN: PageLocation = {
+  workspace: "C:\\Users\\k\\Notes",
+  pageId: "a/b/Note",
 };
 
 function docWithImage(src: string): JSONContent {
@@ -31,9 +31,9 @@ function imageSrc(doc: JSONContent): unknown {
   return doc.content?.[0].content?.[0].attrs?.src;
 }
 
-const load = (src: string, at: NoteLocation) =>
+const load = (src: string, at: PageLocation) =>
   imageSrc(withDisplaySrcs(docWithImage(src), at));
-const save = (src: string, at: NoteLocation) =>
+const save = (src: string, at: PageLocation) =>
   imageSrc(withRelativeSrcs(docWithImage(src), at));
 const mac = (path: string) => `asset://localhost/${encodeURIComponent(path)}`;
 const win = (path: string, scheme = "http") =>
@@ -42,7 +42,7 @@ const win = (path: string, scheme = "http") =>
 test.describe("Windows", () => {
   test.beforeEach(() => mockConvertFileSrc("windows"));
 
-  test("legacy http and https asset URLs inside the folder become relative", () => {
+  test("legacy http and https asset URLs inside the workspace become relative", () => {
     const file = "C:\\Users\\k\\Notes\\assets\\x.png";
     expect(save(win(file), WIN)).toBe("../../assets/x.png");
     expect(save(win(file, "https"), WIN)).toBe("../../assets/x.png");
@@ -55,7 +55,7 @@ test.describe("Windows", () => {
     );
   });
 
-  test("files outside the notes folder stay untouched", () => {
+  test("files outside the workspace stay untouched", () => {
     const outside = win("C:\\Users\\k\\Notes-old\\assets\\x.png");
     expect(save(outside, WIN)).toBe(outside);
     expect(load(outside, WIN)).toBe(outside);
@@ -66,8 +66,8 @@ test.describe("Windows", () => {
 test.describe("macOS and Linux", () => {
   test.beforeEach(() => mockConvertFileSrc("macos"));
 
-  test("a note at the root uses assets/ and sibling folders keep the short form", () => {
-    const root = { ...MAC, noteId: "Note" };
+  test("a page at the root uses assets/ and sibling folders keep the short form", () => {
+    const root = { ...MAC, pageId: "Note" };
     expect(save(mac("/Users/k/Notes/assets/x.png"), root)).toBe("assets/x.png");
     expect(save(mac("/Users/k/Notes/a/b/img/x.png"), MAC)).toBe("img/x.png");
     expect(save(mac("/Users/k/Notes/a/c/x.png"), MAC)).toBe("../c/x.png");
@@ -83,7 +83,7 @@ test.describe("macOS and Linux", () => {
     );
   });
 
-  test("paths that escape the notes folder stay untouched", () => {
+  test("paths that escape the workspace stay untouched", () => {
     expect(load("../../../x.png", MAC)).toBe("../../../x.png");
     const sneaky = mac("/Users/k/Notes/../secret.png");
     expect(save(sneaky, MAC)).toBe(sneaky);
@@ -103,7 +103,7 @@ test.describe("macOS and Linux", () => {
     }
   });
 
-  test("without a note location nothing changes", () => {
+  test("without a page location nothing changes", () => {
     const src = mac("/Users/k/Notes/assets/x.png");
     expect(imageSrc(withRelativeSrcs(docWithImage(src), null))).toBe(src);
     expect(imageSrc(withDisplaySrcs(docWithImage("x.png"), null))).toBe(

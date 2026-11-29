@@ -18,13 +18,12 @@ export const LinkEditor = ({
   onCancel,
 }: LinkEditorProps) => {
   const hasExistingLink = !!initialUrl;
-  const needsText = initialText !== undefined; // Show text input if initialText is provided
+  const needsText = initialText !== undefined;
   const urlInputRef = useRef<HTMLInputElement>(null);
   const textInputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState(initialText || "");
   const [url, setUrl] = useState(initialUrl);
 
-  // Focus appropriate input on mount
   useEffect(() => {
     // Small delay to ensure the popup is positioned before focusing
     requestAnimationFrame(() => {

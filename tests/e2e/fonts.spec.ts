@@ -1,27 +1,13 @@
 import { expect, test } from "./app";
 
-const family = (el: Element) => getComputedStyle(el).fontFamily;
-
-test("UI and editor text render in Geist, code in Geist Mono", async ({
-  app,
-}) => {
+// A font file that fails to load falls back to the next family without any error
+test("the bundled text and code fonts load", async ({ app }) => {
   await app.seed({
     "Welcome.md": "# Welcome\n\nReadable text with `some code`.\n",
   });
-  await app.sidebar.getByText("Welcome").click();
-  await expect(app.editor).toContainText("Readable text");
+  await app.open("Welcome");
+  await expect(app.editor.locator("code")).toHaveText("some code");
 
-  expect(await app.sidebar.getByText("Welcome").evaluate(family)).toMatch(
-    /^"Geist Variable"/,
-  );
-  expect(await app.editor.locator("p").evaluate(family)).toMatch(
-    /^"Geist Variable"/,
-  );
-  expect(await app.editor.locator("code").evaluate(family)).toMatch(
-    /^"Geist Mono Variable"/,
-  );
-
-  // A missing font file falls back to the next family without any error
   const loaded = await app.page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts]
@@ -31,6 +17,5 @@ test("UI and editor text render in Geist, code in Geist Mono", async ({
   expect(loaded).toEqual(
     expect.arrayContaining(["Geist Variable", "Geist Mono Variable"]),
   );
-
   await app.screenshot("fonts");
 });

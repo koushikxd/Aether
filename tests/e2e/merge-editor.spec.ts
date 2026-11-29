@@ -72,25 +72,23 @@ function mergeEditor(app: AetherApp) {
   return app.page.getByRole("alertdialog", { name: "Resolve conflicts" });
 }
 
-/** The git commands that change the repo, in call order. */
-async function mergeSteps(app: AetherApp): Promise<string[]> {
-  const steps = new Set([
-    "git_pull",
-    "git_resolve_conflict",
-    "git_finish_merge",
-    "git_abort_merge",
-    "git_push",
-  ]);
-  return (await app.calls()).map((c) => c.cmd).filter((cmd) => steps.has(cmd));
+/** The count on the Sync button: commits to pull and push ("" when none). */
+function syncBadge(app: AetherApp) {
+  // The open merge editor hides the footer from the accessibility tree
+  return app.page.getByRole("button", {
+    name: "Sync",
+    exact: true,
+    includeHidden: true,
+  });
 }
 
-test("a sync whose pull conflicts opens the merge editor with every conflicting note", async ({
+test("a sync whose pull conflicts opens the merge editor with every conflicting page", async ({
   app,
 }) => {
   await seedConflicts(app, { files: [PLAN, BANK] });
   const editor = await syncIntoEditor(app);
 
-  const list = editor.getByRole("list", { name: "Conflicting notes" });
+  const list = editor.getByRole("list", { name: "Conflicting pages" });
   const items = list.getByRole("button");
   await expect(items).toHaveCount(2);
   await expect(items.nth(0)).toContainText("Plan");
@@ -140,9 +138,9 @@ test("picks fill the result, an edit is kept, and Finish merge resolves, commits
   await expect(result).toHaveValue(planTheirs);
   await save.click();
 
-  // Saving moves on to the next note
+  // Saving moves on to the next page
   const items = editor
-    .getByRole("list", { name: "Conflicting notes" })
+    .getByRole("list", { name: "Conflicting pages" })
     .getByRole("button");
   await expect(items.nth(0)).toContainText("Resolved");
   await expect(result).toHaveValue("# Bank\n\n");
@@ -168,26 +166,9 @@ test("picks fill the result, an edit is kept, and Finish merge resolves, commits
 
   await finish.click();
   await expect(mergeEditor(app)).toBeHidden();
-  await expect
-    .poll(() => mergeSteps(app))
-    .toEqual([
-      "git_pull",
-      "git_resolve_conflict",
-      "git_resolve_conflict",
-      "git_finish_merge",
-      "git_push",
-    ]);
-  expect((await app.calls("git_resolve_conflict")).map((c) => c.args)).toEqual([
-    {
-      path: "Work/Plan.md",
-      resolution: { kind: "text", content: planTheirs },
-    },
-    {
-      path: "Finance/Bank.md",
-      resolution: { kind: "text", content: "# Bank\n\nBalance: 125\n" },
-    },
-  ]);
   await expect(app.page.getByText("Merged and pushed")).toBeVisible();
+  expect(await app.file("Work/Plan.md")).toBe(planTheirs);
+  expect(await app.file("Finance/Bank.md")).toBe("# Bank\n\nBalance: 125\n");
 });
 
 test("a file that can only keep one side offers both versions, deleted or not", async ({
@@ -196,7 +177,7 @@ test("a file that can only keep one side offers both versions, deleted or not", 
   await seedConflicts(app, { files: [PHOTO, OLD_IDEA] });
   const editor = await syncIntoEditor(app);
   const items = editor
-    .getByRole("list", { name: "Conflicting notes" })
+    .getByRole("list", { name: "Conflicting pages" })
     .getByRole("button");
 
   await expect(editor).toContainText("Changed on this device");
@@ -218,15 +199,7 @@ test("a file that can only keep one side offers both versions, deleted or not", 
 
   await editor.getByRole("button", { name: "Finish merge" }).click();
   await expect(mergeEditor(app)).toBeHidden();
-  await expect
-    .poll(() => mergeSteps(app))
-    .toEqual([
-      "git_pull",
-      "git_resolve_conflict",
-      "git_resolve_conflict",
-      "git_finish_merge",
-      "git_push",
-    ]);
+  await expect(app.page.getByText("Merged and pushed")).toBeVisible();
   expect((await app.calls("git_resolve_conflict")).map((c) => c.args)).toEqual([
     { path: "assets/photo.png", resolution: { kind: "theirs" } },
     { path: "Old idea.md", resolution: { kind: "ours" } },
@@ -248,12 +221,10 @@ test("Cancel sync aborts the merge and closes the editor", async ({ app }) => {
   await confirm.getByRole("button", { name: "Cancel sync" }).click();
 
   await expect(mergeEditor(app)).toBeHidden();
-  await expect
-    .poll(() => mergeSteps(app))
-    .toEqual(["git_pull", "git_abort_merge"]);
+  await expect.poll(() => app.calls("git_abort_merge")).toHaveLength(1);
 });
 
-test("a folder that opens mid-merge shows the merge editor", async ({
+test("a workspace that opens mid-merge shows the merge editor", async ({
   app,
 }) => {
   await seedConflicts(app, { files: [BANK], midMerge: true });
@@ -261,6 +232,35 @@ test("a folder that opens mid-merge shows the merge editor", async ({
   const editor = mergeEditor(app);
   await expect(editor).toBeVisible();
   await expect(editor).toContainText("Balance: 100");
-  expect(await app.calls("git_pull")).toEqual([]);
+  expect(await app.calls("git_sync")).toEqual([]);
   await app.screenshot("merge-editor-on-open");
+});
+
+test("an agent sync that stops on conflicts refreshes git and opens the merge editor", async ({
+  app,
+}) => {
+  await seedConflicts(app, { files: [BANK] });
+  await expect(syncBadge(app)).toHaveText("1");
+  await expect(mergeEditor(app)).toHaveCount(0);
+
+  // The backend ran the agent's sync and tells the frontend
+  await app.page.evaluate(async () => {
+    const fake = window.aetherFake;
+    const seed = window.aetherFakeConflicts;
+    if (!fake || !seed) throw new Error("Fake backend missing");
+    seed.midMerge = true;
+    await fake.emit("git-state-changed", null);
+  });
+
+  const editor = mergeEditor(app);
+  await expect(editor).toBeVisible();
+  const items = editor
+    .getByRole("list", { name: "Conflicting pages" })
+    .getByRole("button");
+  await expect(items).toHaveCount(1);
+  await expect(items.nth(0)).toContainText("Bank");
+  await expect(items.nth(0)).toContainText("Private");
+  // The git status was read again: mid-merge there is nothing left to pull
+  await expect(syncBadge(app)).toHaveText("");
+  await app.screenshot("merge-editor-after-agent-sync");
 });

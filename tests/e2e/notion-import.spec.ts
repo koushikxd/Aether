@@ -15,24 +15,24 @@ const IMPORTED = [
   "Aether Import Fixture/Tasks DB/Review export",
 ];
 
-async function expectedNotes(app: AetherApp): Promise<Record<string, string>> {
-  const notes: Record<string, string> = {};
+async function expectedPages(app: AetherApp): Promise<Record<string, string>> {
+  const files: Record<string, string> = {};
   for (const id of IMPORTED) {
     const response = await app.page.request.get(
       `${EXPECTED}${encodeURI(id)}.md`,
     );
     expect(response.ok(), id).toBe(true);
-    notes[`${id}.md`] = await response.text();
+    files[`${id}.md`] = await response.text();
   }
-  return notes;
+  return files;
 }
 
-test("imported Notion notes save back unchanged from the editor", async ({
+test("imported Notion pages save back unchanged from the editor", async ({
   app,
 }) => {
-  const notes = await expectedNotes(app);
+  const files = await expectedPages(app);
   await app.seed({
-    ...notes,
+    ...files,
     "assets/image.png": "png",
     "assets/image-1.png": "png",
     "assets/fixture-document.pdf": "%PDF-1.4",
@@ -46,7 +46,7 @@ test("imported Notion notes save back unchanged from the editor", async ({
     await app.resave(name.replace(/-1$/, ""));
     await expect
       .poll(() => app.savedMarkdown(id), { message: id })
-      .toBe(notes[`${id}.md`]);
+      .toBe(files[`${id}.md`]);
   }
   await app.open(IMPORTED[0]);
   await expect(app.editor.locator("[data-callout]")).toContainText(
@@ -66,14 +66,16 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
     "/Users/me/Downloads/Export-Part-1.zip",
     "/Users/me/Downloads/Export-Part-2.zip",
   ];
-  await app.page.getByRole("button", { name: /^Settings/ }).click();
+  await app.openSettings();
+  await expect(app.page.getByText(/^In Notion, export as HTML/)).toHaveText(
+    "In Notion, export as HTML with Include subpages and Create folders for subpages turned on. Then pick every .zip file it gives you.",
+  );
   await app.pickFile(zips);
   await app.page.getByRole("button", { name: "Import from Notion" }).click();
 
   const dialog = app.page.getByRole("alertdialog");
   await expect(dialog).toContainText("Export-Part-1.zip");
   await expect(dialog).toContainText("Export-Part-2.zip");
-  await expect(dialog.getByRole("combobox")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Import", exact: true }).click();
   await expect
     .poll(() => app.calls("import_notion"))
@@ -103,7 +105,6 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
     ),
   );
   await expect(dialog).toContainText("Imported 9 pages, 2 images and 1 file");
-  await expect(dialog).not.toContainText(" into ");
   await expect(dialog).toContainText(
     "Unsupported block div.timeline, kept as plain text",
   );

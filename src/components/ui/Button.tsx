@@ -7,11 +7,11 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 }
 
 const buttonSizes = {
-  xs: "h-6 px-2 text-xs", // 24px
-  sm: "h-7 px-2.5 text-sm", // 28px
-  md: "h-8 px-3 text-sm", // 32px
-  lg: "h-9 px-4", // 36px
-  xl: "h-10 px-5", // 40px
+  xs: "h-6 px-2 text-xs",
+  sm: "h-7 px-2.5 text-sm",
+  md: "h-8 px-3 text-sm",
+  lg: "h-9 px-4",
+  xl: "h-10 px-5",
 };
 
 const buttonVariants = {

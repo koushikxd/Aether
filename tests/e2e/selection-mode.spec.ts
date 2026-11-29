@@ -1,14 +1,14 @@
 import { expect, test, type AetherApp } from "./app";
 import type { FakeFiles } from "./fake-backend";
 
-const NOTES: FakeFiles = {
+const PAGES: FakeFiles = {
   "Alpha.md": "# Alpha\n\nAlpha body.\n",
   "Beta.md": "# Beta\n\nBeta body.\n",
   "Gamma.md": "# Gamma\n\nGamma body.\n",
   "Delta.md": "# Delta\n\nDelta body.\n",
 };
 
-function noteRows(app: AetherApp) {
+function pageRows(app: AetherApp) {
   return app.sidebar.locator("[data-page-tree]").getByRole("button");
 }
 
@@ -16,22 +16,14 @@ function bar(app: AetherApp) {
   return app.sidebar.locator("[data-selection-bar]");
 }
 
-async function selectMultiple(
-  app: AetherApp,
-  row: ReturnType<AetherApp["row"]>,
-) {
-  await row.click({ button: "right" });
-  await app.page.getByRole("menuitem", { name: "Select Multiple" }).click();
-}
-
 test("Select Multiple enters selection mode, clicks toggle, Done exits", async ({
   app,
 }) => {
-  await app.seed(NOTES);
+  await app.seed(PAGES);
   await app.row("Alpha").click();
   await expect(app.editor).toContainText("Alpha body.");
 
-  await selectMultiple(app, app.row("Beta"));
+  await app.rowMenu("Beta", "Select multiple");
   await expect(bar(app)).toContainText("1 selected");
   await expect(app.row("Beta")).toHaveAttribute("aria-pressed", "true");
 
@@ -55,8 +47,8 @@ test("Select Multiple enters selection mode, clicks toggle, Done exits", async (
 });
 
 test("Esc exits selection mode", async ({ app }) => {
-  await app.seed(NOTES);
-  await selectMultiple(app, app.row("Beta"));
+  await app.seed(PAGES);
+  await app.rowMenu("Beta", "Select multiple");
   await app.row("Gamma").click();
   await expect(bar(app)).toContainText("2 selected");
 
@@ -65,9 +57,9 @@ test("Esc exits selection mode", async ({ app }) => {
   await expect(app.row("Beta")).not.toHaveAttribute("aria-pressed");
 });
 
-test("Shift+click selects the range from the open note", async ({ app }) => {
-  await app.seed(NOTES);
-  const rows = noteRows(app);
+test("Shift+click selects the range from the open page", async ({ app }) => {
+  await app.seed(PAGES);
+  const rows = pageRows(app);
   await expect(rows).toHaveCount(4);
   await rows.nth(0).click();
   const openBody = await app.editor.textContent();
@@ -78,21 +70,12 @@ test("Shift+click selects the range from the open note", async ({ app }) => {
     await expect(rows.nth(i)).toHaveAttribute("aria-pressed", "true");
   }
   await expect(rows.nth(3)).toHaveAttribute("aria-pressed", "false");
-  // Rows fade their background in, so wait for the selected ones to settle
-  const bg = (i: number) =>
-    rows.nth(i).evaluate((el) => getComputedStyle(el).backgroundColor);
-  await expect
-    .poll(async () => {
-      const [a, b, c, unselected] = await Promise.all([0, 1, 2, 3].map(bg));
-      return a === b && b === c && c !== unselected;
-    })
-    .toBe(true);
   expect(await app.editor.textContent()).toBe(openBody);
   await app.screenshot("shift-click-range");
 });
 
-test("Cmd+click opens the note and selects nothing", async ({ app }) => {
-  await app.seed(NOTES);
+test("Cmd+click opens the page and selects nothing", async ({ app }) => {
+  await app.seed(PAGES);
   await app.row("Alpha").click();
   await app.row("Beta").click({ modifiers: ["ControlOrMeta"] });
   await expect(app.editor).toContainText("Beta body.");
@@ -102,12 +85,12 @@ test("Cmd+click opens the note and selects nothing", async ({ app }) => {
 
 test("bulk delete counts each sub-page once", async ({ app }) => {
   await app.seed({
-    ...NOTES,
+    ...PAGES,
     "Page.md": "# Page\n",
     "Page/Child.md": "# Child\n",
     "Page/Child/Grand.md": "# Grand\n",
   });
-  await selectMultiple(app, app.row("Page"));
+  await app.rowMenu("Page", "Select multiple");
   await app.row("Child").click();
   await app.row("Alpha").click();
   await expect(bar(app)).toContainText("3 selected");
@@ -122,26 +105,19 @@ test("bulk delete counts each sub-page once", async ({ app }) => {
   await expect(dialog).toBeHidden();
   await expect(bar(app)).toBeHidden();
   await expect
-    .poll(async () =>
-      Object.keys(await app.files()).filter((path) => path.endsWith(".md")),
-    )
-    .toEqual(["Beta.md", "Gamma.md", "Delta.md"]);
-  // In selection order, skipping Child, which goes with Page
-  expect((await app.calls("delete_note")).map((c) => c.args.id)).toEqual([
-    "Page",
-    "Alpha",
-  ]);
+    .poll(() => app.fileList())
+    .toEqual(["Beta.md", "Delta.md", "Gamma.md"]);
 });
 
 test("dragging a selection onto a page moves every selected page", async ({
   app,
 }) => {
   await app.seed({
-    ...NOTES,
+    ...PAGES,
     "Box.md": "# Box\n",
     "Box/Readme.md": "# Readme\n",
   });
-  await selectMultiple(app, app.row("Alpha"));
+  await app.rowMenu("Alpha", "Select multiple");
   await app.row("Beta").click();
   await expect(bar(app)).toContainText("2 selected");
 

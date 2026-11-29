@@ -1,33 +1,20 @@
-import { expect, test, type AetherApp } from "./app";
+import { displayUrl, expect, test, type AetherApp } from "./app";
 
-const NOTE = "a/b/Note";
+const PAGE = "a/b/Note";
 
-/** What mockConvertFileSrc("macos") gives for a file in the fake notes folder. */
-function displayUrl(rootPath: string): string {
-  return `asset://localhost/${encodeURIComponent(`/fake/notes/${rootPath}`)}`;
-}
-
-async function openNestedNote(app: AetherApp, body = "Body") {
-  await app.seed({ [`${NOTE}.md`]: `# Note\n\n${body}\n` });
-  await app.open(NOTE);
+async function openNestedPage(app: AetherApp, body = "Body") {
+  await app.seed({ [`${PAGE}.md`]: `# Note\n\n${body}\n` });
+  await app.open(PAGE);
   await expect(app.editor).toContainText("Body");
 }
 
-async function placeCursorAfter(app: AetherApp, text: string) {
-  await app.editor.getByText(text).click();
-  await app.page.keyboard.press("End");
-}
-
-test("file picker image in a nested note saves a path relative to the note", async ({
+test("file picker image in a nested page saves a path relative to the page", async ({
   app,
 }) => {
-  await openNestedNote(app);
+  await openNestedPage(app);
   await app.pickFile("/Users/me/Pictures/holiday photo.jpg");
 
-  await placeCursorAfter(app, "Body");
-  await app.page.keyboard.press("Enter");
-  await app.page.keyboard.type("/image");
-  await app.page.keyboard.press("Enter");
+  await app.slash("Body", "image");
 
   const img = app.editor.locator("img");
   await expect(img).toHaveAttribute(
@@ -35,7 +22,7 @@ test("file picker image in a nested note saves a path relative to the note", asy
     displayUrl("assets/holiday photo.jpg"),
   );
   const stored = "# Note\n\nBody\n\n![](../../assets/holiday%20photo.jpg)";
-  await expect.poll(() => app.savedMarkdown(NOTE)).toContain(stored);
+  await expect.poll(() => app.savedMarkdown(PAGE)).toContain(stored);
   expect(await app.file("assets/holiday photo.jpg")).toBe(
     "copied from /Users/me/Pictures/holiday photo.jpg",
   );
@@ -43,11 +30,11 @@ test("file picker image in a nested note saves a path relative to the note", asy
   await app.page.keyboard.press("ControlOrMeta+Shift+C");
   await app.page.getByRole("menuitem", { name: "Copy Markdown" }).click();
   await expect
-    .poll(async () => (await app.calls("copy_to_clipboard")).pop()?.args.text)
+    .poll(async () => String(await app.clipboard()))
     .toContain(stored);
 
   await app.reload();
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(app.editor.locator("img")).toHaveAttribute(
     "src",
     displayUrl("assets/holiday photo.jpg"),
@@ -58,8 +45,8 @@ test("file picker image in a nested note saves a path relative to the note", asy
 test("pasted image keeps its type and saves a relative path", async ({
   app,
 }) => {
-  await openNestedNote(app);
-  await placeCursorAfter(app, "Body");
+  await openNestedPage(app);
+  await app.caretAtEnd("Body");
 
   await app.editor.evaluate((editor) => {
     const jpeg = new Uint8Array([
@@ -76,31 +63,30 @@ test("pasted image keeps its type and saves a relative path", async ({
     );
   });
 
-  await expect.poll(() => app.calls("save_clipboard_image")).toHaveLength(1);
-  const assets = Object.keys(await app.files()).filter((p) =>
-    p.startsWith("assets/"),
-  );
-  expect(assets).toEqual([
-    expect.stringMatching(/^assets\/screenshot-\d+\.jpg$/),
-  ]);
+  const assets = async () =>
+    (await app.fileList()).filter((p) => p.startsWith("assets/"));
+  await expect
+    .poll(assets)
+    .toEqual([expect.stringMatching(/^assets\/screenshot-\d+\.jpg$/)]);
+  const [pasted] = await assets();
   await expect(app.editor.locator("img")).toHaveAttribute(
     "src",
-    displayUrl(assets[0]),
+    displayUrl(pasted),
   );
   await expect
-    .poll(() => app.savedMarkdown(NOTE))
-    .toContain(`![](../../${assets[0]})`);
+    .poll(() => app.savedMarkdown(PAGE))
+    .toContain(`![](../../${pasted})`);
   await app.screenshot("pasted-image");
 });
 
-test("legacy asset URLs inside the notes folder are rewritten as relative paths on the next save", async ({
+test("legacy asset URLs inside the workspace are rewritten as relative paths on the next save", async ({
   app,
 }) => {
   const legacy = displayUrl("assets/old shot.png");
   const outside = `asset://localhost/${encodeURIComponent("/Users/other/pic.png")}`;
   const remote = "https://example.com/remote.png";
   await app.page.route(remote, (route) => route.abort());
-  await openNestedNote(
+  await openNestedPage(
     app,
     `![](${legacy})\n\n![](${outside})\n\n![](${remote})\n\nBody`,
   );
@@ -111,20 +97,19 @@ test("legacy asset URLs inside the notes folder are rewritten as relative paths 
     await expect(img).toHaveJSProperty("complete", true);
   }
 
-  await placeCursorAfter(app, "Body");
-  await app.page.keyboard.type(" edited");
+  await app.typeAtEnd("Body", " edited");
 
   await expect
-    .poll(() => app.savedMarkdown(NOTE))
+    .poll(() => app.savedMarkdown(PAGE))
     .toBe(
       `# Note\n\n![](../../assets/old%20shot.png)\n\n![](${outside})\n\n![](${remote})\n\nBody edited`,
     );
-  const saved = await app.savedMarkdown(NOTE);
+  const saved = await app.savedMarkdown(PAGE);
 
-  await app.page.keyboard.press("ControlOrMeta+k");
+  await app.openMenu();
   await app.page
-    .getByPlaceholder("Search notes or type a command")
-    .fill("Copy / Export");
+    .getByPlaceholder("Search pages or type a command")
+    .fill("Copy and export");
   await app.page.keyboard.press("Enter");
   await app.page.getByPlaceholder("Type to filter").fill("Export Markdown");
   await app.page.keyboard.press("Enter");
@@ -141,10 +126,10 @@ test("an <img> inside a line of text survives load and save with the text around
 }) => {
   const line = 'Before <img src="../../assets/x.png" width="40"> after';
   await app.seed({
-    [`${NOTE}.md`]: `# Note\n\n${line}\n\nEnd\n`,
+    [`${PAGE}.md`]: `# Note\n\n${line}\n\nEnd\n`,
     "assets/x.png": "png",
   });
-  await app.open(NOTE);
+  await app.open(PAGE);
   await expect(app.editor.locator("img")).toHaveAttribute(
     "src",
     displayUrl("assets/x.png"),
@@ -155,6 +140,6 @@ test("an <img> inside a line of text survives load and save with the text around
 
   await app.resave("End");
   await expect
-    .poll(() => app.savedMarkdown(NOTE))
+    .poll(() => app.savedMarkdown(PAGE))
     .toBe(`# Note\n\n${line}\n\nEnd`);
 });
