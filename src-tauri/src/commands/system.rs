@@ -144,6 +144,7 @@ pub(crate) fn set_title_bar_theme(
 ) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
+        use tauri::Manager;
         for (label, window) in app.webview_windows() {
             if label == "main" || label.starts_with(crate::window::PREVIEW_LABEL_PREFIX) {
                 windows_title_bar::apply_title_bar_theme(&window, is_dark, (r, g, b));
