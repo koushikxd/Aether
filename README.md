@@ -69,3 +69,5 @@ pnpm tauri dev
 `pnpm tauri build` makes a release build. [docs/project-spec.md](docs/project-spec.md) describes every feature, and [docs/architecture.md](docs/architecture.md) explains how the code fits together.
 
 Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [TipTap](https://tiptap.dev/), [Tailwind CSS](https://tailwindcss.com/), and [Tantivy](https://github.com/quickwit-oss/tantivy).
+
+Cloned from [erictli/scratch](https://github.com/erictli/scratch).

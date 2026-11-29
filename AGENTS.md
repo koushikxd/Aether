@@ -48,4 +48,4 @@ Read the doc for an area before changing it. Update it in the same change when b
 - `pnpm fmt:check`, `pnpm lint --deny-warnings`, and `pnpm exec tsc`. CI fails on any lint warning.
 - `cargo clippy -- -D warnings` in `src-tauri/`.
 - `pnpm test:e2e <spec>` for the specs your change touches, `pnpm test:rust` for backend changes, then `pnpm test` once at the end.
-- Commits: `type(scope): what changed`, such as `fix(cli): refuse a new name that a private page holds under another case`.
+- Commits and PR titles: follow `docs/git-conventions.md`. A PR title becomes the release-notes line and picks the next version.
