@@ -54,7 +54,7 @@ Android has no `git` program, so each function in `git.rs` that runs git starts 
 - No hooks run. `vault::commit` and `vault::commit_merge` refuse in Rust when a file of the private set is in the index after untracking: "Private pages are staged to be committed without encryption. Enter this workspace's key, then commit again." The check runs on desktop too.
 - New repositories and empty clones start on `main` by name, whatever `init.defaultBranch` says.
 - A fast-forward pull checks out the upstream tree and moves the branch by hand. A pull with no upstream fails with "This branch has no upstream on the remote yet. Push it first, then sync again."
-- `git merge --abort` is a hard reset to HEAD plus `cleanup_state`.
+- `git merge --abort` puts back only the files the merge staged or left in conflict, plus `cleanup_state`; other edits stay, as with git.
 - Conflict chunks come from libgit2's in-memory merge-file, byte for byte what `git merge-file -p` writes, with no temp files.
 - HTTPS remotes authenticate as `x-access-token` with the token stored in the key store under `git-token`. A refused push shows only in libgit2's push callback, and becomes "The remote refused the push (...). Sync again to pull its changes first."
 - At startup, `load_android_cas` hands the system CA certificates to libgit2's OpenSSL.

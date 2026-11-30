@@ -941,6 +941,35 @@ fn abort_merge_restores_the_state_before_the_pull() {
     assert_eq!(git(c.b.root(), &["status", "--porcelain"]), "");
 }
 
+/// Conflicts wait in the header while the user keeps writing; canceling the
+/// sync must not take back what they wrote to pages the merge left alone.
+#[test]
+fn abort_merge_keeps_edits_made_while_conflicts_waited() {
+    let c = conflicted();
+    c.a.write("From A.md", "# From A\n");
+    commit(&c.a);
+    assert!(push(&c.a).success);
+    c.b.write("Ideas.md", "# Ideas\n\none\n");
+    commit(&c.b);
+
+    let pulled = pull(&c.b);
+    c.b.write(
+        "Ideas.md",
+        "# Ideas\n\none\ntwo written during the conflict\n",
+    );
+    let aborted = block_on(crate::commands::git::git_abort_merge(c.b.state())).expect("abort");
+
+    assert!(!pulled.success);
+    assert!(aborted.success, "{:?}", aborted.error);
+    assert_eq!(
+        c.b.read("Ideas.md"),
+        "# Ideas\n\none\ntwo written during the conflict\n"
+    );
+    assert_eq!(c.b.read("Home.md"), "# Home\n\nhello from B\n");
+    assert!(!c.b.root().join("From A.md").exists());
+    assert!(conflicts(&c.b).is_empty());
+}
+
 #[test]
 fn the_same_new_private_page_on_both_clones_is_a_conflict() {
     let c = clones();

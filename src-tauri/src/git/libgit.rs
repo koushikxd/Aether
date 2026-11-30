@@ -322,12 +322,37 @@ pub fn finish_merge(root: &Path) -> Result<(), String> {
 
 /// libgit2 has no `merge --abort`. A hard reset to HEAD is the nearest: it
 /// also drops uncommitted edits to tracked files, but a sync commits first.
+/// `git merge --abort`: the files the merge staged or left in conflict go
+/// back to HEAD, and the user's edits to other files stay. A hard reset would
+/// drop what they wrote while the conflicts waited.
 pub fn abort_merge(root: &Path) -> Result<(), String> {
     let repo = open(root)?;
     let head = repo.head().and_then(|h| h.peel_to_commit()).map_err(err)?;
-    repo.reset(head.as_object(), ResetType::Hard, None)
-        .and_then(|()| repo.cleanup_state())
-        .map_err(err)
+    let index = repo.index().map_err(err)?;
+    let mut paths: BTreeSet<String> = unmerged_paths(root)?.into_iter().collect();
+    let staged = repo
+        .diff_tree_to_index(Some(&head.tree().map_err(err)?), Some(&index), None)
+        .map_err(err)?;
+    for delta in staged.deltas() {
+        for file in [delta.old_file(), delta.new_file()] {
+            paths.extend(file.path().map(|p| p.to_string_lossy().into_owned()));
+        }
+    }
+    repo.reset(head.as_object(), ResetType::Mixed, None)
+        .map_err(err)?;
+    if !paths.is_empty() {
+        // remove_untracked: files the merge added are untracked after the reset.
+        let mut checkout = CheckoutBuilder::new();
+        checkout
+            .force()
+            .remove_untracked(true)
+            .disable_pathspec_match(true);
+        for path in &paths {
+            checkout.path(path);
+        }
+        repo.checkout_head(Some(&mut checkout)).map_err(err)?;
+    }
+    repo.cleanup_state().map_err(err)
 }
 
 pub fn add_remote(root: &Path, url: &str) -> Result<(), String> {
