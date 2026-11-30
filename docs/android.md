@@ -62,13 +62,13 @@ The app's own libgit2 code runs on the host: `vault_tests_libgit` and the clone 
 - **Keyboard.** No native insets code. The keyboard shrinks `window.visualViewport` and leaves the layout viewport alone (seen on WebView 158), so `mobile/useKeyboardInset.ts` measures the gap under the visual viewport. The editor toolbar, bottom sheets, and the clone screen's button sit on it.
 - **Edge to edge and the status bar.** `MainActivity` calls `enableEdgeToEdge()`, so the app draws under the status bar and pads its top by `env(safe-area-inset-top)`. Android picks the status bar icons' color from the system theme; `set_title_bar_theme` calls `MainActivity.setDarkBars` over JNI so they follow the app's theme.
 - **System Back.** `mobile/useSystemBack.ts` registers `onBackButtonPress` only while Back has somewhere to go. At home nothing is registered, and Android closes the app.
+- **File cards.** The opener plugin hands Android a bare path, which no other app may read. `open_asset` calls `MainActivity.openFile` over JNI instead, which grants a `content://` URI from the FileProvider (`res/xml/file_paths.xml` exposes only `workspace/assets/`) and lets the user pick the app.
+- **Long-press selects a word.** Android fires `contextmenu` after the long-press selects; the editor's table menu would put the caret at the finger and drop that selection, so the phone skips it.
 - **No block handle.** In the first typing test on a phone, a tap moved a list item, and that reached the saved file. The cause is unknown. The phone layout has no block handle, so blocks do not move on touch.
 - **Opening files.** The manifest lists Aether for markdown files, generated from `tauri.conf.json`'s file associations. I found no code that opens such a file on Android (`handle_cli_args` reads the command line, and `RunEvent::Opened` is macOS only), so I believe it only launches the app.
 - **Updates.** No updater. Users install the next APK from the release, which Android accepts only when it is signed with the same key.
 
 ## Not verified on a phone yet
 
-- Typing with Gboard: autocorrect replacing a word, tapping a suggestion, glide typing inside bold, paste, and Enter in a FileCard. Enter, Backspace, input rules, and auto-capitalization passed.
-- That the file watcher (inotify) fires in the app's data folder. The 5-second sync after edits waits for its `file-change` events.
-- Add image: whether the `<input type="file">` opens Android's picker in Tauri's WebView. Playwright covers only the web side.
+- A file card on a phone with no app for its type ("No app on this phone opens …").
 - [tauri#16668](https://github.com/tauri-apps/tauri/issues/16668): when the activity is recreated, the old WebView keeps running and receives IPC replies. The manifest's `configChanges` covers rotation, screen size, and dark mode, so I believe those do not recreate the activity; switching navigation mode is unchecked.

@@ -166,10 +166,65 @@ pub(crate) fn openable_asset(workspace_root: &Path, path: &str) -> Result<PathBu
 /// Opens a file in `<workspace>/assets/`, given its absolute path, in the OS's
 /// default app for it.
 #[tauri::command]
-pub(crate) async fn open_asset(path: String, state: State<'_, AppState>) -> Result<(), String> {
+pub(crate) async fn open_asset(
+    app: tauri::AppHandle,
+    path: String,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
     let path = openable_asset(&state.require_workspace()?, &path)?;
-    tauri_plugin_opener::open_path(&path, None::<&str>)
-        .map_err(|e| format!("Could not open the file: {e}"))
+    #[cfg(target_os = "android")]
+    return tauri::async_runtime::spawn_blocking(move || open_on_android(&app, &path))
+        .await
+        .map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        tauri_plugin_opener::open_path(&path, None::<&str>)
+            .map_err(|e| format!("Could not open the file: {e}"))
+    }
+}
+
+/// The opener hands Android a bare path, which no other app may read;
+/// MainActivity.openFile grants a content URI instead.
+#[cfg(target_os = "android")]
+fn open_on_android(app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
+    use tauri::Manager;
+    let window = app
+        .get_webview_window("main")
+        .ok_or("Could not open the file")?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let path = path.to_string_lossy().into_owned();
+    window
+        .with_webview(move |webview| {
+            webview.jni_handle().exec(move |env, activity, _| {
+                let mut call = || -> jni::errors::Result<Option<String>> {
+                    let path = env.new_string(&path)?;
+                    let error = env
+                        .call_method(
+                            activity,
+                            "openFile",
+                            "(Ljava/lang/String;)Ljava/lang/String;",
+                            &[jni::objects::JValue::Object(&path)],
+                        )?
+                        .l()?;
+                    if error.is_null() {
+                        return Ok(None);
+                    }
+                    Ok(Some(env.get_string(&error.into())?.into()))
+                };
+                let result = call();
+                if result.is_err() {
+                    let _ = env.exception_clear();
+                }
+                let _ = tx.send(result);
+            });
+        })
+        .map_err(|e| e.to_string())?;
+    match rx.recv_timeout(std::time::Duration::from_secs(5)) {
+        Ok(Ok(None)) => Ok(()),
+        Ok(Ok(Some(error))) => Err(error),
+        _ => Err("Could not open the file".to_string()),
+    }
 }
 
 /// An image in the workspace, given its path relative to it, as base64.

@@ -2,4 +2,6 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
   <external-path name="my_images" path="." />
   <cache-path name="my_cache_images" path="." />
+  <!-- The workspace sits next to files/, and only its assets are handed to other apps -->
+  <files-path name="assets" path="../workspace/assets/" />
 </paths>
