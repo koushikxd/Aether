@@ -373,6 +373,12 @@ fn stash_dir(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-stash")
 }
 
+/// Whether `file`, gone from the workspace, waits in the stash for a pull to end.
+pub(crate) fn is_stashed(root: &Path, file: &Path) -> bool {
+    file.strip_prefix(root)
+        .is_ok_and(|rel| stash_dir(root).join(rel).is_file())
+}
+
 fn require_repo(root: &Path) -> Result<(), String> {
     if git::is_git_repo(root) {
         Ok(())

@@ -2,8 +2,8 @@
 //! editor, the CLI, an agent, a sync): keeps the search index current and
 //! tells the frontend through `file-change` and `settings-changed`.
 
-use crate::pages;
 use crate::state::{AppState, FileWatcher};
+use crate::{pages, vault};
 use crate::{paths, settings};
 use notify::{Config, RecommendedWatcher, RecursiveMode, Watcher as _};
 use serde::Serialize;
@@ -31,7 +31,7 @@ pub fn watch<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> R
     }
     *slot = None;
     let mut watcher = RecommendedWatcher::new(
-        handler(app.clone(), root.to_path_buf(), state.debounce_map.clone()),
+        handler(app.clone(), root.to_path_buf(), Arc::default()),
         Config::default(),
     )
     .map_err(|e| format!("Could not watch the workspace for changes: {e}"))?;
@@ -117,6 +117,14 @@ fn report<R: Runtime>(app: &AppHandle<R>, root: &Path, path: &Path) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
+    // A change reported after its workspace closed would go into the next one's index
+    if state.workspace.read().expect("workspace lock").as_deref() != Some(root) {
+        return;
+    }
+    // The pull puts it back, and the watcher reports it then
+    if !path.exists() && vault::is_stashed(root, path) {
+        return;
+    }
     let ignored = state.ignored_dirs();
     let Some(page_id) = paths::id_from_abs_path(root, path, &ignored) else {
         return;
@@ -138,25 +146,34 @@ fn report<R: Runtime>(app: &AppHandle<R>, root: &Path, path: &Path) {
 #[cfg(test)]
 mod tests {
     use crate::test_support::TestWorkspace;
+    use std::path::PathBuf;
     use std::sync::{Arc, Mutex};
     use std::thread::sleep;
     use std::time::{Duration, Instant};
     use tauri::Listener;
 
-    // A sync moves private pages out of the workspace and back within milliseconds
-    #[test]
-    fn a_page_removed_and_written_back_is_reported_once_it_is_back() {
-        let workspace = TestWorkspace::new();
+    type Received = Arc<Mutex<Vec<Instant>>>;
+
+    /// Watches the workspace, holding Page.md, and records when each `file-change` arrives.
+    fn watched(workspace: &TestWorkspace) -> (PathBuf, Received) {
         workspace.write("Page.md", "# Page\n");
         // Event paths are canonical, and the temp dir can sit behind a symlink
         let root = workspace.root().canonicalize().unwrap();
-        let received = Arc::new(Mutex::new(Vec::new()));
+        *workspace.state().workspace.write().unwrap() = Some(root.clone());
+        let received = Received::default();
         let log = received.clone();
         workspace.handle().listen("file-change", move |_| {
             log.lock().unwrap().push(Instant::now());
         });
         super::watch(workspace.handle(), &workspace.state(), &root).unwrap();
         sleep(Duration::from_millis(300));
+        (root, received)
+    }
+
+    #[test]
+    fn a_page_removed_and_written_back_is_reported_once_it_is_back() {
+        let workspace = TestWorkspace::new();
+        let (root, received) = watched(&workspace);
 
         let page = root.join("Page.md");
         std::fs::remove_file(&page).unwrap();
@@ -171,5 +188,32 @@ mod tests {
             received.last().is_some_and(|at| *at >= back),
             "the last file-change came before the page was back"
         );
+    }
+
+    // A pull holds private pages in the stash for as long as the network takes
+    #[test]
+    fn a_page_moved_into_the_sync_stash_is_not_reported() {
+        let workspace = TestWorkspace::new();
+        let (root, received) = watched(&workspace);
+
+        let stashed = root.join(".git/aether-stash/Page.md");
+        std::fs::create_dir_all(stashed.parent().unwrap()).unwrap();
+        std::fs::rename(root.join("Page.md"), &stashed).unwrap();
+        sleep(Duration::from_millis(1500));
+
+        assert!(received.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_change_still_pending_when_the_workspace_closes_is_not_reported() {
+        let workspace = TestWorkspace::new();
+        let (root, received) = watched(&workspace);
+
+        std::fs::write(root.join("Page.md"), "# Page\n\nEdited\n").unwrap();
+        sleep(Duration::from_millis(100));
+        *workspace.state().workspace.write().unwrap() = Some(PathBuf::from("/elsewhere"));
+        sleep(Duration::from_millis(1500));
+
+        assert!(received.lock().unwrap().is_empty());
     }
 }
