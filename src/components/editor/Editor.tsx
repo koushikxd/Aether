@@ -985,7 +985,9 @@ export function Editor({
                 ref={editorAreaRef}
                 className="h-full relative"
                 onContextMenu={(e) => {
-                  if (editor) void showTableMenu(editor, e);
+                  // A phone's long-press fires this after selecting a word,
+                  // and the menu would collapse that selection
+                  if (editor && !mobile) void showTableMenu(editor, e);
                 }}
               >
                 <EditorContent editor={editor} className="h-full text-text" />
