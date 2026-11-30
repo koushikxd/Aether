@@ -208,6 +208,30 @@ test("a failed sync says so in the header, and a tap shows why", async ({
   await expect(failed).toBeVisible();
 });
 
+test("after a failed sync, file changes do not retry it, and coming back does", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await seedRepo(app);
+  await expect(synced(app)).toBeVisible();
+  await openInbox(app);
+  await app.fail("git_sync", REFUSED);
+  await app.typeAtEnd("To sort", " today");
+  await app.page.clock.runFor(7000);
+  await expect(
+    app.page.getByRole("button", { name: "Sync failed" }),
+  ).toBeVisible();
+  const runs = (await gitRuns(app)).length;
+
+  // A failed sync moves private pages out and back, which the watcher reports
+  await app.writeExternally("Ideas.md", FILES["Ideas.md"]);
+  await app.page.clock.runFor(10_000);
+  expect(await gitRuns(app)).toHaveLength(runs);
+
+  await setVisibility(app, "visible");
+  await expect.poll(() => gitRuns(app)).toHaveLength(runs + 1);
+});
+
 test("after cloning an empty repository, the first sync pushes and sets the upstream", async ({
   app,
 }) => {

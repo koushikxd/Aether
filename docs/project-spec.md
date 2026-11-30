@@ -152,7 +152,7 @@ The three-dots button opens a sheet titled with the page's name: Pin or Unpin, F
 
 - The header shows the sync state, with a Sync now button: "Syncing", "Sync failed" (tap it for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". With conflicts, "Resolve conflicts" shows in their place. Nothing shows while the workspace has no remote.
 - A sync commits every change as "Sync from Aether", then pulls and pushes. One runs at a time; a sync asked for during one runs once after it.
-- Android only: a sync runs when the app opens, when it comes back to the foreground, 5 seconds after edits stop, and when the app goes to the background with changes waiting. Nothing syncs while the app is closed.
+- Android only: a sync runs when the app opens, when it comes back to the foreground, 5 seconds after edits stop (not after a failed sync: tap Try again, or leave and come back), and when the app goes to the background with changes waiting. Nothing syncs while the app is closed.
 - Conflicts do not interrupt. "Resolve conflicts" opens the merge editor full screen, one page and one conflict at a time, with Cancel sync and Finish merge at the bottom. Back hides it and keeps the picks. No sync runs until the merge is finished or canceled. See [git-sync.md](git-sync.md).
 
 ### Settings on a phone

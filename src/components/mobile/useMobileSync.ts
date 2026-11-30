@@ -53,6 +53,7 @@ export function useMobileSync(): MobileSync {
   const auto = isAndroid && ready;
   const autoRef = useLatest(auto);
   const waitingRef = useLatest(waiting);
+  const errorRef = useLatest(error);
 
   const syncOnce = useLatest(async (): Promise<Outcome> => {
     try {
@@ -118,8 +119,10 @@ export function useMobileSync(): MobileSync {
     editTimerRef.current = window.setTimeout(() => {
       editTimerRef.current = undefined;
       // GitContext read the status 1 s after the change. What a pull wrote
-      // is committed already and leaves nothing waiting.
-      if (waitingRef.current) syncNow();
+      // is committed already and leaves nothing waiting. After a failure,
+      // coming back or Sync now retries: a failed sync moves private pages
+      // out and back, which would retry it here every few seconds.
+      if (waitingRef.current && !errorRef.current) syncNow();
     }, EDIT_SYNC_DELAY_MS);
   });
 
