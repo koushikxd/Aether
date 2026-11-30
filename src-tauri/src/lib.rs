@@ -112,16 +112,19 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     enable_webview_spellcheck_defaults();
 
-    let app = tauri::Builder::default()
-        // Before any plugin, so every handler, the single-instance one too, finds it.
-        .manage(AppState::with_store(Arc::new(vault::OsKeyStore)))
+    // Before any plugin, so every handler, the single-instance one too, finds it.
+    let builder =
+        tauri::Builder::default().manage(AppState::with_store(Arc::new(vault::OsKeyStore)));
+    #[cfg(desktop)]
+    let builder = builder
         // Single-instance: forward CLI args from subsequent launches to the running instance
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             handle_cli_args(app, &args, &cwd);
         }))
+        .plugin(tauri_plugin_updater::Builder::new().build());
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             std::thread::spawn(agent_git::prune_mailbox);
 

@@ -4,10 +4,10 @@
 use crate::paths;
 use crate::state::AppState;
 use std::path::Path;
-use tauri::webview::WebviewWindowBuilder;
-use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 /// The start of every preview window's label.
+#[cfg(desktop)]
 pub(crate) const PREVIEW_LABEL_PREFIX: &str = "preview-";
 
 /// Brings the main window up, shown and focused.
@@ -61,9 +61,16 @@ fn workspace_page(app: &AppHandle, path: &Path) -> Option<String> {
     paths::id_from_abs_path(&root, &file, &state.ignored_dirs())
 }
 
+#[cfg(mobile)]
+fn create_preview_window(_app: &AppHandle, _path: &Path) -> Result<(), String> {
+    Err("Opening a file in its own window works only on desktop.".to_string())
+}
+
+#[cfg(desktop)]
 fn create_preview_window(app: &AppHandle, path: &Path) -> Result<(), String> {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
+    use tauri::{webview::WebviewWindowBuilder, WebviewUrl};
 
     let file_path = path.to_string_lossy();
     let mut hasher = DefaultHasher::new();

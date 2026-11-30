@@ -6,6 +6,8 @@
     "src-tauri/target",
     "src-tauri/gen",
     "tests/fixtures",
+    "spikes/android-device/fixture",
+    "spikes/android-device/*-result.md",
     "CHANGELOG.md"
   ]
 }
