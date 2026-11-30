@@ -1,6 +1,6 @@
 # Aether
 
-Offline-first markdown notes app for macOS, Windows, and Linux. Pages are plain `.md` files in a workspace, a folder the user picks: no account, no cloud. Optional git sync moves the workspace between devices, and private pages are encrypted before git sees them. An `aether` CLI lets AI agents work on the same pages.
+Offline-first markdown notes app for macOS, Windows, and Linux, plus an Android app that clones the workspace from git. Pages are plain `.md` files in a workspace, a folder the user picks: no account, no cloud. Optional git sync moves the workspace between devices, and private pages are encrypted before git sees them. An `aether` CLI lets AI agents work on the same pages.
 
 ## Docs
 
@@ -8,6 +8,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 
 - `docs/project-spec.md`: what the app does, from the user's side. Every feature and shortcut.
 - `docs/architecture.md`: code layout, data on disk, events, the save and rename flow, tests. Its feature table points to one doc per feature: `private-pages`, `git-sync`, `cli`, `tabs`, `export-import`, `notion-import`.
+- `docs/android.md`: the Android app: building, debugging on a phone, and where it differs from desktop.
 - `docs/releasing.md`: cutting a release.
 - `tests/README.md`: E2E fixture helpers and the fake backend.
 

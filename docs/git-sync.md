@@ -12,7 +12,7 @@ Optional git sync moves a workspace between devices. Aether commits, pulls with 
 
 ### On a phone
 
-The phone layout has no footer. Its header shows the sync state instead: "Syncing", "Sync failed" (tap for the reason and Try again), "Changes waiting", "Synced <time>", or "Resolve conflicts", with a Sync now button beside it.
+The phone layout has no footer. Its header shows the sync state instead, with a Sync now button beside it: "Syncing", "Sync failed" (tap for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". While a merge is unfinished, "Resolve conflicts" replaces both. With no remote, the header shows neither.
 
 - A sync commits first ("Sync from Aether"), then pulls and pushes. A clone of an empty remote has no upstream, so its first sync commits and pushes with upstream instead.
 - On Android, a sync runs when the app opens, when it comes back to the foreground, 5 seconds after the last file change, and when it goes to the background with changes waiting. There are no background jobs.

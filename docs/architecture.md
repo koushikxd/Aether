@@ -14,6 +14,7 @@ Each covers one feature end to end: behavior, then implementation.
 | [tabs.md](tabs.md)                   | tabs, per-tab history, saved tabs                                 |
 | [export-import.md](export-import.md) | copy, PDF, HTML, zip export, zip import                           |
 | [notion-import.md](notion-import.md) | Notion HTML export to pages                                       |
+| [android.md](android.md)             | the Android app: toolchain, phone debugging, limits               |
 
 ## Repository layout
 
@@ -25,8 +26,9 @@ src-tauri/src/
   window.rs         the main window (show and focus) and preview windows; opening a markdown
                     file from the OS as its page or in a preview
   commands/         the Tauri commands, one file per area: pages, settings, workspace, git,
-                    vault, assets, files, transfer, notion, ai, install, system. They parse,
-                    call the core, update the search index, and emit events
+                    vault, assets, files, transfer, notion, ai, install, system (notion, ai,
+                    and install on desktop only). They parse, call the core, update the
+                    search index, and emit events
   paths.rs          the leaf every module builds on, importing nothing from the crate: ids and
                     paths (`page_file`, `page_id`, `abs_path_from_id`, `id_from_abs_path`),
                     the reserved folder names (`ASSETS_DIR`, `APP_DIR`, `GIT_DIR`), hidden
@@ -55,6 +57,7 @@ src-tauri/src/
   git/conflict_markers.rs  finds git conflict markers outside fenced code
   vault.rs          private pages: encryption, the private set, exclude block, hooks, and the
                     vault steps `git::sync` calls
+  vault/android_store.rs  the key store on Android
   merge.rs          conflicts of an unfinished merge, public and private, for the merge editor
   agent_git.rs      CLI git requests: both halves of the mailbox (`ask`, `serve`), `answer`, and `status`
   relink.rs         rewrites relative links and image paths after moves
@@ -62,7 +65,9 @@ src-tauri/src/
   notion_import.rs  Notion HTML export import
   tests.rs, vault_tests.rs, test_support.rs   cargo tests (cfg(test) only)
 src-tauri/tests/cli.rs                      cargo tests that run the built CLI
-src-tauri/capabilities/default.json         Tauri permissions
+src-tauri/capabilities/default.json         Tauri permissions; desktop.json holds the desktop-only ones
+src-tauri/gen/android/                      the Android project (Gradle, manifest, MainActivity.kt), tracked
+spikes/                                     the Android spikes: git2-sync/ and android-device/ (android.md)
 skills/aether/SKILL.md                      the agent skill, embedded in the app
 src/
   App.tsx           providers, global key handlers, view switching, preview window mode
@@ -94,7 +99,7 @@ No module cycles. `paths` and `pages::text` import nothing from the crate; `reli
 ## Backend
 
 - The commands live in `commands/<area>.rs`, and `lib.rs` registers each one in `tauri::generate_handler![...]` near the end of `run()`. Blocking work (git, walking the workspace, zips, encryption) runs off the async runtime through `commands::blocking`, or `commands::git::with_git` / `with_vault`, which also hold `git_lock`.
-- `AppState` (`state.rs`) holds the open workspace (`workspace`), the settings as last seen on disk, the file watcher, the Tantivy `SearchIndex`, a watcher debounce map, `git_lock`, and the `key_store` (OS keychain, or an in-memory store under `cfg(test)`). `require_workspace()` gives the open workspace, or the error "Open a workspace first.", which every command that needs one returns when none is open. Commands update the search index through `AppState::index_page`, `unindex_pages`, `reindex_moved` and `reindex_all`, which log a failure: the files are the truth and the change already happened. Only `rebuild_search_index`, which the user asks for, reports its failure. Tauri's builder manages `AppState` before any plugin, so every handler finds it.
+- `AppState` (`state.rs`) holds the open workspace (`workspace`), the settings as last seen on disk, the file watcher, the Tantivy `SearchIndex`, a watcher debounce map, `git_lock`, and the `key_store` (OS keychain, `vault::android_store::AndroidKeyStore` on Android, or an in-memory store under `cfg(test)`). `require_workspace()` gives the open workspace, or the error "Open a workspace first.", which every command that needs one returns when none is open. Commands update the search index through `AppState::index_page`, `unindex_pages`, `reindex_moved` and `reindex_all`, which log a failure: the files are the truth and the change already happened. Only `rebuild_search_index`, which the user asks for, reports its failure. Tauri's builder manages `AppState` before any plugin, so every handler finds it.
 - `pages.rs` holds the page rules, and the app's commands and the CLI both call it. `PageError` types its failures (`NotFound` reads "Page not found").
 - Titles: `pages::text::display_title` is the title the app shows, without markdown syntax (`**Bold** plan` reads `Bold plan`), `&nbsp;` or zero-width spaces, and "Untitled" when nothing is left. `pages::list`, `read`, save and `search` return it, so the frontend has no copy of the rule. A bare page's title is its folder name as is. The file name follows the heading as written (`extract_title`). The fake backend's `displayTitle` mirrors it; `src-tauri/src/pages/display_titles.json` holds the cases both the cargo test and `display-titles.spec.ts` run.
 - `page_path(id)` returns a page's absolute path: its file, or a bare page's folder (`pages::on_disk`). The sidebar's Copy file path and the info panel both copy it (`components/pages/copyPagePath.ts`).
@@ -109,6 +114,9 @@ No module cycles. `paths` and `pages::text` import nothing from the crate; `reli
 - `open_url_safe`, `open_in_file_manager`, and `open_asset` open through `tauri_plugin_opener`'s free functions (`open_url`, `open_path`). The plugin is not initialized and has no JS permissions; the free functions need neither.
 - AI: `execute_ai_cli` (`commands/ai.rs`) runs the CLI with `tokio::process`, writes the prompt to stdin in its own task while `wait_with_output` drains stdout and stderr, decodes both lossily, and kills the CLI (`kill_on_drop`) after 5 minutes. The Ollama model is `settings.ollamaModel`, resolved to `DEFAULT_OLLAMA_MODEL` in `lib/settings.ts` when unset; Rust has no default. The Edit with AI dialog passes the model to run, and an emptied model field unsets the setting.
 - `git_lock` serializes git work for the app and CLI agent requests (see [git-sync.md](git-sync.md)).
+- Git: `git.rs` runs the `git` program on desktop. On Android, which has none, each of its functions hands off to `git/libgit.rs` (libgit2 over HTTPS with an access token). Callers (`git::sync`, `vault`, `merge`) never pick a backend. Differences and the clone, token, and author commands: [git-sync.md](git-sync.md#android-libgit2).
+- Desktop only: `#[cfg(desktop)]` gates the modules Android cannot run (`agent_git`, `install`, `notion_import`, `commands::ai`, `commands::install`, `commands::notion`), their entries in `generate_handler!`, the single-instance and updater plugins, and preview windows (`window::create_preview_window` returns an error on mobile). The CLI binary's `main` is empty on mobile. Their dependencies (`tauri-plugin-updater`, `tauri-plugin-single-instance`, `clap`, `dirs`, `scraper`, `ego-tree`) sit in `Cargo.toml`'s non-mobile target section, and permissions for desktop-only plugins go in `capabilities/desktop.json`, so Android neither builds nor grants them. A new desktop-only command needs all three.
+- Android only (`Cargo.toml`'s `target_os = "android"` section): the key store, `keyring-core` with `android-native-keyring-store` (SharedPreferences encrypted with an Android Keystore key, left out of backups by `gen/android/.../res/xml/backup_rules.xml` and `data_extraction_rules.xml`); `libgit2-sys`, `openssl`, and `foreign-types` for `libgit::load_android_cas`, which setup runs before any sync to hand the system CA certificates to libgit2's OpenSSL; and `jni`, through which `set_title_bar_theme` calls `MainActivity.setDarkBars` so the status bar icons follow the app's theme.
 - Other events: `set-workspace` (from `aether open`), `select-page` (open a page the OS or the CLI handed the app), `git-state-changed` (after an agent request), and `notion-import-progress`.
 
 ## Frontend
@@ -140,6 +148,7 @@ No module cycles. `paths` and `pages::text` import nothing from the crate; `reli
 | ------------------------------------------------------- | ----------------------------------------------------------------- | ------------------------- |
 | `{APP_DATA}/config.json`                                | workspace path                                                    | n/a                       |
 | `{APP_DATA}/agent/requests/`, `responses/`              | CLI git requests and the app's replies, `<id>.json`               | n/a                       |
+| `{APP_DATA}/workspace/`                                 | the workspace on Android, cloned by `git_clone_workspace`         | n/a                       |
 | `{WORKSPACE}/**/*.md`, `{WORKSPACE}/assets/`            | pages and their assets                                            | yes, except private files |
 | `{WORKSPACE}/.aether/settings.json`                     | per-workspace settings (pins of private pages removed)            | yes                       |
 | `{WORKSPACE}/.aether/vault/vault.json`                  | vault id and key check                                            | yes                       |
@@ -166,6 +175,6 @@ A follow-up runs after the files changed. When a private-page follow-up fails (`
 
 ## Tests
 
-- `pnpm test:e2e`: Playwright against `pnpm dev` on port 1420. `tests/e2e/app.ts` injects `fake-backend.ts`, which mocks IPC with an in-memory workspace. `fake-vault.ts` (seeded via `window.aetherFakeVault`) and `fake-merge.ts` (`window.aetherFakeConflicts`) add the vault and conflict commands. An unhandled command fails the test. With no workspace (`app.bootWithoutWorkspace()`), the commands that need one reject with "Open a workspace first.", as the backend does. `app.fail(cmd, message)` makes later calls to a command reject with `message`.
+- `pnpm test:e2e`: Playwright against `pnpm dev` on port 1420. `tests/e2e/app.ts` injects `fake-backend.ts`, which mocks IPC with an in-memory workspace. `fake-vault.ts` (seeded via `window.aetherFakeVault`) and `fake-merge.ts` (`window.aetherFakeConflicts`) add the vault and conflict commands. An unhandled command fails the test. With no workspace (`app.bootWithoutWorkspace()`), the commands that need one reject with "Open a workspace first.", as the backend does. `app.fail(cmd, message)` makes later calls to a command reject with `message`. The `mobile` project (Pixel 7, `tests/e2e/mobile/`) runs the phone layout; `pnpm test:e2e --project mobile` runs only it.
 - `pnpm test:rust`: `cargo test`. `tests.rs` covers commands through `test_support::TestWorkspace`. `src-tauri/tests/cli.rs` runs the built CLI against temp workspaces and writes each transcript to `test-results/cli/`. `vault_tests.rs` runs real git repos and clones in temp dirs with the in-memory key store.
 - `pnpm test` runs both. See `tests/README.md` for helpers and artifacts.

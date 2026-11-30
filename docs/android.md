@@ -1,0 +1,74 @@
+# Android
+
+The Android app is the same Tauri app as desktop: the Rust core and the React + TipTap frontend, with a phone layout and git through libgit2. It holds one workspace, cloned from the user's git repository into app-private storage, and syncs it. What users see is in [project-spec.md](project-spec.md#android). The libgit2 backend and the clone, token, and author commands are in [git-sync.md](git-sync.md#android-libgit2). Release signing is in [releasing.md](releasing.md#android-signing).
+
+## Toolchain
+
+| Piece       | Version                                                                     |
+| ----------- | --------------------------------------------------------------------------- |
+| Rust target | `aarch64-linux-android` (`rustup target add aarch64-linux-android`), stable |
+| Android NDK | 29.0.14206865                                                               |
+| JDK         | 17                                                                          |
+| Android SDK | compileSdk and targetSdk 37, minSdk 24 (`gen/android/app/build.gradle.kts`) |
+| Gradle, AGP | the wrapper's Gradle 9.6.1 and AGP 9.3.1, downloaded by the build           |
+
+`spikes/android-device/env.sh` sets up the shell for macOS: `ANDROID_HOME` (`~/Library/Android/sdk`), `NDK_HOME`, `JAVA_HOME` (Homebrew `openjdk@17`), rustup's cargo first on `PATH`, and the NDK's clang as the `aarch64-linux-android` linker. Source it in each shell that builds: `. spikes/android-device/env.sh`. On another OS, set the same variables. CI installs the same NDK and JDK (`.github/workflows/release.yml`, the `android` job).
+
+## Build and install
+
+```sh
+. spikes/android-device/env.sh
+pnpm tauri android build --debug --apk --target aarch64
+adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
+adb shell monkey -p com.aether.app -c android.intent.category.LAUNCHER 1
+```
+
+The build runs `pnpm build` for the frontend, then Gradle, which builds the Rust library. Only arm64 is built, here and in CI. A debug build needs no keystore. Android refuses to install over an app signed with another key, so between a debug build and a release APK, uninstall first (`adb uninstall com.aether.app`), which deletes the clone and anything not yet pushed.
+
+`src-tauri/gen/android/` is tracked: `MainActivity.kt` (edge to edge, `setDarkBars`), `AndroidManifest.xml`, the backup rules that keep the key store out of backups, and the signing block in `app/build.gradle.kts`. Edit them in place. The files Tauri writes on each build (`tauri.properties`, `tauri.build.gradle.kts`, `jniLibs`, `assets/tauri.conf.json`) are git-ignored. I believe `tauri android init` would regenerate the project over the tracked changes; I have not tried it.
+
+After changing code behind `#[cfg(desktop)]` or `#[cfg(target_os = "android")]`, run `cargo clippy --target aarch64-linux-android -- -D warnings` in `src-tauri/` with `env.sh` sourced, as well as the desktop clippy. Desktop builds compile and lint `git/libgit.rs` too.
+
+## Debug the WebView
+
+A debug build's WebView takes DevTools connections. `spikes/android-device/cdp.mjs` evaluates one JavaScript expression in the app's page over the forwarded DevTools socket and prints the result:
+
+```sh
+PID=$(adb shell pidof com.aether.app)
+adb forward tcp:9333 localabstract:webview_devtools_remote_$PID
+node spikes/android-device/cdp.mjs 'navigator.userAgent'
+```
+
+The forward names the process, so repeat it after the app restarts.
+
+## Seed a workspace
+
+`spikes/android-device/seed.sh` skips cloning. It needs a debug build (`run-as`). It stops the app, copies `spikes/android-device/fixture/*.md` into `/data/user/0/com.aether.app/workspace`, the folder a clone uses, and writes the app's `config.json` to open it. The seeded workspace is not a git repository, so the header shows no sync state and Remove workspace refuses. `pull.sh "<page>"` prints a page as the app saved it. `open-page.sh` seeds, launches, and opens the fixture page; it predates the phone layout, so its style that hides the desktop sidebar now hides nothing.
+
+## Run the git2 tests on a phone
+
+`spikes/android-device/run-core.sh` builds the tests of `spikes/git2-sync` (a standalone crate, not the app) for `aarch64-linux-android`, pushes each test binary to `/data/local/tmp/aether-spike` on the phone, runs them one thread at a time, and writes the output to `spikes/android-device/core-result.txt`. It skips the two tests that compare with the `git` program, which Android lacks. The HTTPS clone, commit, and push test reads `/data/local/tmp/aether-spike/creds` on the phone (line 1 a throwaway repository's `https://` URL, line 2 a fine-grained token) and skips without it.
+
+The app's own libgit2 code runs on the host: `vault_tests_libgit` and the clone tests in `tests.rs`, under `pnpm test:rust`.
+
+## Differences from desktop
+
+- **No hooks.** libgit2 runs none, so the `pre-commit` plaintext guard never fires on the phone. The app's commits check in Rust instead (`vault::refuse_staged`), on every platform. See [private-pages.md](private-pages.md).
+- **Abort is a hard reset.** libgit2 has no `merge --abort`; `libgit::abort_merge` resets hard to HEAD, which drops uncommitted edits to tracked files. The phone's sync commits before it pulls, so the tree is clean when the merge starts. Edits to pages git tracks, made while the merge waits in the header, are not committed, and I believe Cancel sync drops them; this is read from the code, not tested.
+- **No `init.defaultBranch`.** The phone has no git config. New repositories and clones of an empty remote start on `main` by name (`libgit::BRANCH`).
+- **TLS.** libgit2's OpenSSL finds no CA certificates on Android. At startup `libgit::load_android_cas` adds every PEM in `/apex/com.android.conscrypt/cacerts`, or in `/system/etc/security/cacerts` when that is missing. It calls `libgit2_sys::init()` first: adding a certificate before it segfaults. Without the certificates, HTTPS fails with "the SSL certificate is invalid".
+- **HTTPS and a token only.** `git_clone_workspace` refuses other URLs. libgit2 authenticates as `x-access-token` with the token in the key store. It ignores proxy settings unless asked, so `libgit` sets `ProxyOptions::auto()`.
+- **Key store.** `vault/android_store.rs` keeps the vault key and the git token through `keyring-core` and `android-native-keyring-store`: entries in SharedPreferences (`keyring-default.xml`) encrypted with an Android Keystore key. Backups and device transfers leave that file out, since the Keystore key never leaves the device. I believe that after a restore the user must enter the token and the key again.
+- **Keyboard.** No native insets code. The keyboard shrinks `window.visualViewport` and leaves the layout viewport alone (seen on WebView 158), so `mobile/useKeyboardInset.ts` measures the gap under the visual viewport. The editor toolbar, bottom sheets, and the clone screen's button sit on it.
+- **Edge to edge and the status bar.** `MainActivity` calls `enableEdgeToEdge()`, so the app draws under the status bar and pads its top by `env(safe-area-inset-top)`. Android picks the status bar icons' color from the system theme; `set_title_bar_theme` calls `MainActivity.setDarkBars` over JNI so they follow the app's theme.
+- **System Back.** `mobile/useSystemBack.ts` registers `onBackButtonPress` only while Back has somewhere to go. At home nothing is registered, and Android closes the app.
+- **No block handle.** In the first typing test on a phone, a tap moved a list item, and that reached the saved file. The cause is unknown. The phone layout has no block handle, so blocks do not move on touch.
+- **Opening files.** The manifest lists Aether for markdown files, generated from `tauri.conf.json`'s file associations. I found no code that opens such a file on Android (`handle_cli_args` reads the command line, and `RunEvent::Opened` is macOS only), so I believe it only launches the app.
+- **Updates.** No updater. Users install the next APK from the release, which Android accepts only when it is signed with the same key.
+
+## Not verified on a phone yet
+
+- Typing with Gboard: autocorrect replacing a word, tapping a suggestion, glide typing inside bold, paste, and Enter in a FileCard. Enter, Backspace, input rules, and auto-capitalization passed.
+- That the file watcher (inotify) fires in the app's data folder. The 5-second sync after edits waits for its `file-change` events.
+- Add image: whether the `<input type="file">` opens Android's picker in Tauri's WebView. Playwright covers only the web side.
+- [tauri#16668](https://github.com/tauri-apps/tauri/issues/16668): when the activity is recreated, the old WebView keeps running and receives IPC replies. The manifest's `configChanges` covers rotation, screen size, and dark mode, so I believe those do not recreate the activity; switching navigation mode is unchecked.
