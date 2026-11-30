@@ -123,11 +123,13 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
-      # The NDK the Android spike was built and tested with.
+      # The NDK the Android spike was built and tested with. Its LLVM tools go on PATH because
+      # OpenSSL's build looks for llvm-ranlib there; the NDK no longer ships aarch64-linux-android-ranlib.
       - name: Install Android NDK
         run: |
           sdkmanager "ndk;29.0.14206865"
           echo "NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin" >> "$GITHUB_PATH"
 
       # arm64 only: nearly every phone in use runs it, and each extra ABI is another full Rust build.
       - name: Install Rust stable
