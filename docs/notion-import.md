@@ -38,13 +38,13 @@ In a database table, the title cell links to the row's page, a checkbox reads `Y
 
 ## Implementation
 
-| File                                                   | Role                                                                    |
-| ------------------------------------------------------ | ----------------------------------------------------------------------- |
-| `src-tauri/src/notion_import.rs`                       | The whole import: zips, page tree, ids, HTML to markdown, assets        |
-| `src-tauri/src/commands/transfer.rs` (`import_notion`) | Runs the import in `spawn_blocking`, emits progress, rebuilds the index |
-| `src/services/export.ts` (`importNotion`)              | Picks the zips, listens for `notion-import-progress`                    |
-| `src/components/settings/NotionImportDialog.tsx`       | Steps `ready`, `importing`, `done`, `private`                           |
-| `src/components/vault/PrivatePagePicker.tsx`           | The private page picker after the import                                |
+| File                                                 | Role                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------- |
+| `src-tauri/src/notion_import.rs`                     | The whole import: zips, page tree, ids, HTML to markdown, assets        |
+| `src-tauri/src/commands/notion.rs` (`import_notion`) | Runs the import in `spawn_blocking`, emits progress, rebuilds the index |
+| `src/services/export.ts` (`importNotion`)            | Picks the zips, listens for `notion-import-progress`                    |
+| `src/components/settings/NotionImportDialog.tsx`     | Steps `ready`, `importing`, `done`, `private`                           |
+| `src/components/vault/PrivatePagePicker.tsx`         | The private page picker after the import                                |
 
 `notion_import::import` runs in four passes:
 

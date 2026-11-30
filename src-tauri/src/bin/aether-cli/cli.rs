@@ -820,7 +820,7 @@ fn fail(failure: &Failure, as_json: bool) -> ExitCode {
     ExitCode::from(failure.exit_code())
 }
 
-fn main() -> ExitCode {
+pub(crate) fn main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) if !e.use_stderr() => {

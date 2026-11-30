@@ -1,12 +1,16 @@
 //! Git sync commands, the merge editor's, and the agent CLI's requests. All
 //! git work holds one lock, so the app's and an agent's never interleave.
 
+#[cfg(desktop)]
+use crate::agent_git;
 use crate::git::sync::{self, SyncOutcome};
 use crate::state::AppState;
-use crate::{agent_git, git, merge, vault};
+use crate::{git, merge, vault};
 use std::path::Path;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::State;
+#[cfg(desktop)]
+use tauri::{AppHandle, Emitter, Manager};
 
 /// The git lock. A panic during git work leaves nothing for the next to wait on.
 pub(crate) fn lock_git(lock: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {
@@ -36,6 +40,7 @@ pub(crate) async fn with_vault<T: Send + 'static>(
     with_git(state, move || f(&root, &ignored, store.as_ref())).await
 }
 
+#[cfg(desktop)]
 pub(crate) fn run_agent_request(
     state: &AppState,
     request: &agent_git::Request,
@@ -62,6 +67,7 @@ pub(crate) fn run_agent_request(
     )
 }
 
+#[cfg(desktop)]
 pub(crate) fn answer_agent_request<R: tauri::Runtime>(
     app: &AppHandle<R>,
     mailbox: &Path,

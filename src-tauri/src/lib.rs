@@ -4,12 +4,15 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager};
 use window::Opened;
 
+#[cfg(desktop)]
 pub mod agent_git;
 mod commands;
 mod export;
 pub mod git;
+#[cfg(desktop)]
 pub mod install;
 mod merge;
+#[cfg(desktop)]
 mod notion_import;
 pub mod pages;
 pub mod paths;
@@ -32,6 +35,7 @@ pub mod workspace;
 /// file in the workspace as its page, another file in a preview window, a
 /// folder as the workspace. Returns whether it opened a preview window.
 fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
+    #[cfg(desktop)]
     if let Some(id) = agent_git::request_id(args) {
         let mailbox = match agent_git::mailbox() {
             Ok(mailbox) => mailbox,
@@ -112,9 +116,12 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     enable_webview_spellcheck_defaults();
 
+    #[cfg(target_os = "android")]
+    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::android_store::AndroidKeyStore);
+    #[cfg(not(target_os = "android"))]
+    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::OsKeyStore);
     // Before any plugin, so every handler, the single-instance one too, finds it.
-    let builder =
-        tauri::Builder::default().manage(AppState::with_store(Arc::new(vault::OsKeyStore)));
+    let builder = tauri::Builder::default().manage(AppState::with_store(key_store));
     #[cfg(desktop)]
     let builder = builder
         // Single-instance: forward CLI args from subsequent launches to the running instance
@@ -126,6 +133,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .setup(|app| {
+            #[cfg(desktop)]
             std::thread::spawn(agent_git::prune_mailbox);
 
             #[cfg(windows)]
@@ -200,7 +208,8 @@ pub fn run() {
             commands::transfer::export_workspace_zip,
             commands::transfer::export_page_zip,
             commands::transfer::import_zip,
-            commands::transfer::import_notion,
+            #[cfg(desktop)]
+            commands::notion::import_notion,
             commands::files::write_file,
             commands::files::read_file_direct,
             commands::files::save_file_direct,
@@ -225,22 +234,35 @@ pub fn run() {
             commands::vault::vault_enter_key,
             commands::vault::vault_show_key,
             commands::vault::vault_set_private,
+            #[cfg(desktop)]
             commands::ai::ai_check_claude_cli,
+            #[cfg(desktop)]
             commands::ai::ai_check_codex_cli,
+            #[cfg(desktop)]
             commands::ai::ai_check_opencode_cli,
+            #[cfg(desktop)]
             commands::ai::ai_check_ollama_cli,
+            #[cfg(desktop)]
             commands::ai::ai_execute_claude,
+            #[cfg(desktop)]
             commands::ai::ai_execute_codex,
+            #[cfg(desktop)]
             commands::ai::ai_execute_opencode,
+            #[cfg(desktop)]
             commands::ai::ai_execute_ollama,
             commands::system::copy_to_clipboard,
             commands::system::open_in_file_manager,
             commands::system::open_url_safe,
-            commands::system::install_cli,
-            commands::system::uninstall_cli,
-            commands::system::get_cli_status,
-            commands::system::get_skill_status,
-            commands::system::install_skill,
+            #[cfg(desktop)]
+            commands::install::install_cli,
+            #[cfg(desktop)]
+            commands::install::uninstall_cli,
+            #[cfg(desktop)]
+            commands::install::get_cli_status,
+            #[cfg(desktop)]
+            commands::install::get_skill_status,
+            #[cfg(desktop)]
+            commands::install::install_skill,
             commands::system::set_title_bar_theme,
         ])
         .build(tauri::generate_context!())

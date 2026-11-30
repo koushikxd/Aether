@@ -20,6 +20,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use walkdir::WalkDir;
 
+#[cfg(target_os = "android")]
+pub mod android_store;
+
 const SERVICE: &str = "app.aether.vault";
 const KEY_PREFIX: &str = "aether-key-";
 const KEY_CHECK: &[u8] = b"aether-key-check";
@@ -66,6 +69,7 @@ const ROOTS: &str = "roots";
 pub trait KeyStore: Send + Sync {
     fn get(&self, vault_id: &str) -> Result<Option<String>, String>;
     fn set(&self, vault_id: &str, key: &str) -> Result<(), String>;
+    fn delete(&self, id: &str) -> Result<(), String>;
 }
 
 pub struct OsKeyStore;
@@ -89,6 +93,14 @@ impl KeyStore for OsKeyStore {
             .and_then(|entry| entry.set_password(key))
             .map_err(keychain_error)
     }
+
+    fn delete(&self, id: &str) -> Result<(), String> {
+        let entry = keyring::Entry::new(SERVICE, id).map_err(keychain_error)?;
+        match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(keychain_error(e)),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -111,6 +123,11 @@ impl KeyStore for MemoryKeyStore {
             .lock()
             .expect("key store lock")
             .insert(vault_id.to_string(), key.to_string());
+        Ok(())
+    }
+
+    fn delete(&self, id: &str) -> Result<(), String> {
+        self.0.lock().expect("key store lock").remove(id);
         Ok(())
     }
 }

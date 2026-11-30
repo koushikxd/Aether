@@ -25,8 +25,8 @@ src-tauri/src/
   window.rs         the main window (show and focus) and preview windows; opening a markdown
                     file from the OS as its page or in a preview
   commands/         the Tauri commands, one file per area: pages, settings, workspace, git,
-                    vault, assets, files, transfer, ai, system. They parse, call the core,
-                    update the search index, and emit events
+                    vault, assets, files, transfer, notion, ai, install, system. They parse,
+                    call the core, update the search index, and emit events
   paths.rs          the leaf every module builds on, importing nothing from the crate: ids and
                     paths (`page_file`, `page_id`, `abs_path_from_id`, `id_from_abs_path`),
                     the reserved folder names (`ASSETS_DIR`, `APP_DIR`, `GIT_DIR`), hidden
@@ -44,7 +44,7 @@ src-tauri/src/
   workspace.rs      opening a workspace (startup, folder picker, command line) and the app config
   watcher.rs        the file watcher: `file-change { changedIds }` and `settings-changed`
   search.rs         the Tantivy index and `SearchResult`
-  bin/aether-cli.rs the `aether` CLI
+  bin/aether-cli/   the `aether` CLI (`cli.rs`; `main.rs` builds it on desktop only)
   install.rs        puts the CLI on PATH and installs the agent skill
   git.rs            git CLI wrappers (one runner; status, commit, pull, push, push_if_ahead,
                     remotes, merge helpers)
