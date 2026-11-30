@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::test::MockRuntime;
-use tauri::{App, Manager, State};
+use tauri::{App, AppHandle, Manager, State};
 use tempfile::TempDir;
 use walkdir::WalkDir;
 
@@ -43,6 +43,10 @@ impl TestWorkspace {
             .unwrap_or_else(PoisonError::into_inner)
             .insert(workspace.root().to_path_buf());
         workspace
+    }
+
+    pub fn handle(&self) -> &AppHandle<MockRuntime> {
+        self.app.handle()
     }
 
     pub fn state(&self) -> State<'_, AppState> {
