@@ -51,3 +51,31 @@ test("a failed clone shows why and keeps the form", async ({ app }) => {
   expect(await app.calls("set_workspace")).toEqual([]);
   await app.screenshot("clone-failed");
 });
+
+test("the form sets each field's keyboard, and Clone sits at the bottom", async ({
+  app,
+}) => {
+  await app.bootWithoutWorkspace();
+  const { page } = app;
+  const url = page.getByLabel("Repository URL");
+  await expect(url).toHaveAttribute("type", "url");
+  await expect(url).toHaveAttribute("autocapitalize", "none");
+  await expect(url).toHaveAttribute("autocorrect", "off");
+  await expect(url).toHaveAttribute("spellcheck", "false");
+  await expect(url).toHaveAttribute("enterkeyhint", "next");
+  const token = page.getByLabel("Access token");
+  await expect(token).toHaveAttribute("autocomplete", "off");
+  await expect(token).toHaveAttribute("enterkeyhint", "next");
+  const email = page.getByLabel("Email", { exact: true });
+  await expect(email).toHaveAttribute("type", "email");
+  await expect(email).toHaveAttribute("enterkeyhint", "go");
+
+  const clone = (await page
+    .getByRole("button", { name: "Clone" })
+    .boundingBox())!;
+  expect(clone.y + clone.height).toBeGreaterThan(
+    page.viewportSize()!.height - 40,
+  );
+  await fillCloneForm(app);
+  await app.screenshotThemes("clone");
+});

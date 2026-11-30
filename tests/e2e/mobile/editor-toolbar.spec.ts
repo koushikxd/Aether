@@ -46,7 +46,7 @@ test("shows only while the editor has focus, and Close keyboard blurs it", async
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
-  await app.screenshot("toolbar-shown");
+  await app.screenshotThemes("toolbar-shown");
 
   await button(app, "Close keyboard").tap();
   await expect(app.editor).not.toBeFocused();

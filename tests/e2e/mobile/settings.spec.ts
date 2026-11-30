@@ -15,21 +15,30 @@ test("replaces and removes the token", async ({ app }) => {
   await openSettings(app);
   const { page } = app;
   await expect(page.getByText("A token is saved on this phone.")).toBeVisible();
+  await app.screenshotThemes("settings");
 
-  await page.getByLabel("New token").fill("github_pat_new");
-  await page.getByRole("button", { name: "Save token" }).tap();
+  // The row opens a sheet with the form
+  const row = page.getByRole("button", { name: /^Access token/ });
+  await row.tap();
+  const sheet = page.getByRole("dialog", { name: "Access token" });
+  await sheet.getByLabel("New token").fill("github_pat_new");
+  await app.screenshot("token-sheet");
+  await sheet.getByRole("button", { name: "Save token" }).tap();
   await expect
     .poll(async () => (await app.gitAccount()).gitToken)
     .toBe("github_pat_new");
-  await expect(page.getByLabel("New token")).toHaveValue("");
+  await expect(sheet).toBeHidden();
   await app.screenshot("token-replaced");
 
-  await page.getByRole("button", { name: "Remove token" }).tap();
+  await row.tap();
+  await sheet.getByRole("button", { name: "Remove token" }).tap();
+  await expect(sheet).toBeHidden();
   await expect(
     page.getByText("No token is saved.", { exact: false }),
   ).toBeVisible();
   expect((await app.gitAccount()).gitToken).toBeNull();
-  await expect(page.getByRole("button", { name: "Remove token" })).toHaveCount(
+  await row.tap();
+  await expect(sheet.getByRole("button", { name: "Remove token" })).toHaveCount(
     0,
   );
   await app.screenshot("token-removed");
@@ -38,20 +47,25 @@ test("replaces and removes the token", async ({ app }) => {
 test("changes the commit author", async ({ app }) => {
   await openSettings(app);
   const { page } = app;
-  const name = page.getByLabel("Name", { exact: true });
-  const email = page.getByLabel("Email", { exact: true });
+  await expect(page.getByText(`${ADA.name}, ${ADA.email}`)).toBeVisible();
+  await page.getByRole("button", { name: /^Commit author/ }).tap();
+  const sheet = page.getByRole("dialog", { name: "Commit author" });
+  const name = sheet.getByLabel("Name", { exact: true });
+  const email = sheet.getByLabel("Email", { exact: true });
   await expect(name).toHaveValue(ADA.name);
   await expect(email).toHaveValue(ADA.email);
 
   await name.fill("Grace Hopper");
   await email.fill("grace@example.com");
-  await page.getByRole("button", { name: "Save author" }).tap();
+  await sheet.getByRole("button", { name: "Save author" }).tap();
   await expect
     .poll(async () => (await app.gitAccount()).gitAuthor)
     .toEqual({
       name: "Grace Hopper",
       email: "grace@example.com",
     });
+  await expect(sheet).toBeHidden();
+  await expect(page.getByText("Grace Hopper, grace@example.com")).toBeVisible();
   await app.screenshot("author-saved");
 });
 
@@ -105,6 +119,9 @@ test("private pages take the key here, as on desktop", async ({ app }) => {
   await app.seedVault({ key: VAULT_KEY, unlocked: false });
   await openSettings(app);
   const { page } = app;
+  // The desktop's sidebar hint has no place on the phone
+  await expect(page.getByText(/Right-click/)).toHaveCount(0);
+  await expect(page.getByText(/tap the three dots/)).toBeVisible();
   await page.getByRole("button", { name: "Enter key" }).tap();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByLabel("Key").fill(VAULT_KEY);

@@ -270,7 +270,23 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
   await expect(changes).toContainText("Ship on Monday.");
   await expect(changes).toContainText("Ship on Friday.");
   await expect(changes).not.toContainText("Owner");
-  await app.screenshot("merge-editor-first-conflict");
+  await app.screenshotThemes("merge-editor-first-conflict");
+  for (const label of ["This device", "Other device", "Both"]) {
+    const box = (await pick(label).boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  // The actions share a bar across the bottom
+  const cancelBox = (await editor
+    .getByRole("button", { name: "Cancel sync" })
+    .boundingBox())!;
+  const finishBox = (await editor
+    .getByRole("button", { name: "Finish merge" })
+    .boundingBox())!;
+  expect(cancelBox.x).toBeLessThanOrEqual(16);
+  expect(finishBox.x + finishBox.width).toBeGreaterThanOrEqual(
+    viewport!.width - 16,
+  );
+  expect(finishBox.height).toBeGreaterThanOrEqual(44);
 
   await changes.getByRole("button", { name: "Next conflict" }).tap();
   await expect(changes).toContainText("Conflict 2 of 2");

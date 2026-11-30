@@ -90,6 +90,8 @@ import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 interface MobileSlots {
   /** In place of the tab strip. */
   headerStart: ReactNode;
+  /** In place of the save state and the page's buttons. */
+  renderHeaderEnd: (view: { sourceMode: boolean }) => ReactNode;
   belowHeader: ReactNode;
 }
 
@@ -742,6 +744,8 @@ export function Editor({
           "h-11 shrink-0 flex items-center justify-between px-3",
           // Clears the window dots and the sidebar toggle App pins beside them
           !isSidebarActive && !mobile && (isWindows ? "pl-11" : "pl-28"),
+          // An Android app bar
+          mobile && "h-14 px-1",
         )}
         data-tauri-drag-region
       >
@@ -770,7 +774,10 @@ export function Editor({
               >
                 <button
                   onClick={reloadCurrentPage}
-                  className="h-7 px-2 flex items-center gap-1 text-xs text-text-muted hover:bg-bg-emphasis rounded transition-colors font-medium"
+                  className={cn(
+                    "h-7 px-2 flex items-center gap-1 text-xs text-text-muted hover:bg-bg-emphasis rounded transition-colors font-medium",
+                    mobile && "h-11",
+                  )}
                 >
                   <RefreshCwIcon className="w-4 h-4 stroke-[1.6]" />
                   <span>Refresh</span>
@@ -779,13 +786,16 @@ export function Editor({
               <Tooltip content="Save your edits over the file on disk">
                 <button
                   onClick={overwriteExternalChanges}
-                  className="h-7 px-2 flex items-center text-xs text-text-muted hover:bg-bg-emphasis rounded transition-colors font-medium"
+                  className={cn(
+                    "h-7 px-2 flex items-center text-xs text-text-muted hover:bg-bg-emphasis rounded transition-colors font-medium",
+                    mobile && "h-11",
+                  )}
                 >
                   Overwrite
                 </button>
               </Tooltip>
             </>
-          ) : isSaving ? (
+          ) : mobile ? null : isSaving ? (
             <Tooltip content="Saving...">
               <div className="h-7 w-7 flex items-center justify-center">
                 <SpinnerIcon className="w-4.5 h-4.5 text-text-muted/40 stroke-[1.5] animate-spin" />
@@ -798,7 +808,7 @@ export function Editor({
               </div>
             </Tooltip>
           )}
-          {currentPage && pinPage && unpinPage && (
+          {!mobile && currentPage && pinPage && unpinPage && (
             <Tooltip content={isPinned ? "Unpin page" : "Pin page"}>
               <IconButton
                 onClick={async () => {
@@ -820,14 +830,14 @@ export function Editor({
               </IconButton>
             </Tooltip>
           )}
-          {currentPage && (
+          {!mobile && currentPage && (
             <Tooltip content={`Find in page (${shortcutHint("findInPage")})`}>
               <IconButton onClick={() => find.open(false)}>
                 <SearchIcon className="w-4.25 h-4.25 stroke-[1.6]" />
               </IconButton>
             </Tooltip>
           )}
-          {currentPage && (
+          {!mobile && currentPage && (
             <Tooltip
               content={
                 sourceMode
@@ -913,6 +923,7 @@ export function Editor({
               </DropdownMenu.Portal>
             </DropdownMenu.Root>
           )}
+          {mobile?.renderHeaderEnd({ sourceMode })}
           {onAddToWorkspace && (
             <Tooltip content="Add to workspace">
               <IconButton
@@ -937,7 +948,10 @@ export function Editor({
           data-editor-scroll
           ref={scrollContainerRef}
           onScroll={(e) => tabs?.reportScroll(e.currentTarget.scrollTop)}
-          className="absolute inset-0 overflow-y-auto overflow-x-hidden"
+          className={cn(
+            "absolute inset-0 overflow-y-auto overflow-x-hidden",
+            mobile && "overscroll-contain",
+          )}
           dir={textDirection}
         >
           {sourceMode ? (

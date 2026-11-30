@@ -1,14 +1,26 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useGit } from "../../context/GitContext";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { searchPages, type SearchResult } from "../../services/pages";
 import { errorMessage } from "../../lib/errors";
-import { leafOf, parentOf, parentTrail } from "../../lib/pageIds";
-import { IconButton, Input } from "../ui";
-import { PlusIcon, SettingsIcon } from "../icons";
+import { parentOf, parentTrail } from "../../lib/pageIds";
+import { Input } from "../ui";
+import { PlusIcon, SearchIcon, SettingsIcon } from "../icons";
+import { AppBarButton } from "./AppBarButton";
 import { PageRow } from "./PageRow";
+import { slideTo } from "./screenSlide";
 
 // Long enough to skip the keystrokes of a word typed on a phone
 const SEARCH_DELAY_MS = 200;
+
+/** "notes" for https://github.com/me/notes.git or git@github.com:me/notes.git. */
+function repoName(url: string): string | undefined {
+  return url
+    .replace(/\/+$/, "")
+    .replace(/\.git$/, "")
+    .split(/[/:]/)
+    .pop();
+}
 
 interface Search {
   query: string;
@@ -24,8 +36,9 @@ export function MobileHome({
   onOpenSettings: () => void;
   syncStatus: ReactNode;
 }) {
-  const { pages, pinnedIds, workspace } = usePagesData();
+  const { pages, pinnedIds } = usePagesData();
   const { selectPage, createPage } = usePagesActions();
+  const remoteUrl = useGit().status?.remoteUrl;
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search | null>(null);
   const trimmed = query.trim();
@@ -61,41 +74,47 @@ export function MobileHome({
     };
   }, [pages, pinnedIds]);
 
-  const open = (id: string) => void selectPage(id);
+  const open = (id: string) => {
+    slideTo(id);
+    void selectPage(id);
+  };
   const shown = search?.query === trimmed ? search : null;
+  const sectionTitle = "px-5 pt-5 pb-1 text-sm font-medium text-text-muted";
 
   return (
     <div className="h-full flex flex-col">
-      <header className="h-12 shrink-0 flex items-center justify-between pl-5 pr-2">
-        <h1 className="text-base font-medium truncate">
-          {workspace && leafOf(workspace)}
+      <header className="h-16 shrink-0 flex items-center gap-1 pl-5 pr-1">
+        <h1 className="flex-1 min-w-0 truncate text-[22px] font-medium tracking-[-0.01em]">
+          {(remoteUrl && repoName(remoteUrl)) || "Aether"}
         </h1>
-        <div className="flex min-w-0 items-center">
-          {syncStatus}
-          <IconButton size="xl" aria-label="Settings" onClick={onOpenSettings}>
-            <SettingsIcon className="w-5 h-5 stroke-[1.5]" />
-          </IconButton>
-        </div>
+        {syncStatus}
+        <AppBarButton aria-label="Settings" onClick={onOpenSettings}>
+          <SettingsIcon className="w-5.5 h-5.5 stroke-[1.5]" />
+        </AppBarButton>
       </header>
 
-      <div className="flex-1 overflow-y-auto px-3 pb-8">
+      <div className="shrink-0 relative px-4 pb-2">
+        <SearchIcon className="absolute left-8 top-3.5 w-5 h-5 stroke-[1.6] text-text-muted pointer-events-none" />
         <Input
           type="search"
           aria-label="Search pages"
           placeholder="Search pages"
+          enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="h-11 text-base"
+          className="h-12 rounded-full border-0 bg-bg-muted pl-12 pr-4 text-base"
         />
+      </div>
 
+      <div className="flex-1 overflow-y-auto overscroll-contain pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
         {trimmed ? (
           shown &&
           (shown.error ? (
-            <p role="alert" className="px-3 py-4 text-sm text-text-muted">
+            <p role="alert" className="px-5 py-4 text-sm text-text-muted">
               {shown.error}
             </p>
           ) : shown.results.length === 0 ? (
-            <p className="px-3 py-4 text-sm text-text-muted">No pages match.</p>
+            <p className="px-5 py-4 text-sm text-text-muted">No pages match.</p>
           ) : (
             <ul aria-label="Search results" className="mt-2">
               {shown.results.map((result) => (
@@ -110,20 +129,9 @@ export function MobileHome({
           ))
         ) : (
           <>
-            <button
-              type="button"
-              onClick={() => void createPage()}
-              className="mt-2 w-full min-h-12 flex items-center gap-3 px-3 rounded-lg text-[15px] text-text active:bg-bg-muted cursor-pointer"
-            >
-              <PlusIcon className="w-4.5 h-4.5 stroke-[1.6] text-text-muted" />
-              New page
-            </button>
-
             {pinned.length > 0 && (
-              <section className="mt-4">
-                <h2 className="px-3 mb-1 text-xs font-medium text-text-muted">
-                  Pinned
-                </h2>
+              <section>
+                <h2 className={sectionTitle}>Pinned</h2>
                 <ul aria-label="Pinned">
                   {pinned.map((page) => (
                     <PageRow
@@ -137,12 +145,12 @@ export function MobileHome({
               </section>
             )}
 
-            <section className="mt-4">
-              <h2 className="px-3 mb-1 text-xs font-medium text-text-muted">
-                Pages
-              </h2>
+            <section>
+              <h2 className={sectionTitle}>Pages</h2>
               {topLevel.length === 0 ? (
-                <p className="px-3 text-sm text-text-muted">No pages yet.</p>
+                <p className="px-5 py-2 text-sm text-text-muted">
+                  No pages yet.
+                </p>
               ) : (
                 <ul aria-label="Pages">
                   {topLevel.map((page) => (
@@ -158,6 +166,18 @@ export function MobileHome({
           </>
         )}
       </div>
+
+      <button
+        type="button"
+        aria-label="New page"
+        onClick={() => {
+          slideTo(null);
+          void createPage();
+        }}
+        className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-10 size-14 flex items-center justify-center rounded-2xl bg-accent text-text-inverse shadow-lg transition-transform duration-100 ease-out active:scale-[0.97] cursor-pointer"
+      >
+        <PlusIcon className="w-6 h-6 stroke-2" />
+      </button>
     </div>
   );
 }

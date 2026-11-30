@@ -1,9 +1,18 @@
-import { useCallback, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { useGit } from "../../context/GitContext";
 import { isAndroid } from "../../lib/platform";
 import { parentOf } from "../../lib/pageIds";
 import { MergeEditor } from "../git/MergeEditor";
+import { DeletePagesDialog } from "../pages/DeletePagesDialog";
+import { MovePageDialog } from "../pages/MovePageDialog";
+import { closeTopSheet, useSheetOpen } from "../ui";
 import { VaultDialogs } from "../vault/KeyDialogs";
 import { Initializing } from "../layout/Initializing";
 import { WorkspacePicker } from "../layout/WorkspacePicker";
@@ -11,6 +20,7 @@ import { CloneScreen } from "./CloneScreen";
 import { MobileHome } from "./MobileHome";
 import { MobilePage } from "./MobilePage";
 import { MobileSettings } from "./MobileSettings";
+import { slideTo, useScreenSlide } from "./screenSlide";
 import { SyncStatus } from "./SyncStatus";
 import { useMobileSync } from "./useMobileSync";
 import { useSystemBack } from "./useSystemBack";
@@ -35,21 +45,48 @@ export function MobileApp() {
 
   const goUp = useCallback(() => {
     if (inSettings) {
+      slideTo("home", true);
       setInSettings(false);
       return;
     }
     if (!selectedPageId) return;
     const parent = parentOf(selectedPageId);
     if (parent && pages.some((page) => page.id === parent)) {
+      slideTo(parent, true);
       void selectPage(parent);
     } else {
+      slideTo("home", true);
       closePage();
     }
   }, [inSettings, selectedPageId, pages, selectPage, closePage]);
 
-  // At home, Back is Android's own and leaves the app
+  const shellRef = useRef<HTMLDivElement>(null);
+  useScreenSlide(
+    shellRef,
+    inSettings ? "settings" : (selectedPageId ?? "home"),
+  );
+
+  // The pressed state in App.css, which desktop does not show
+  useEffect(() => {
+    document.documentElement.dataset.shell = "mobile";
+    return () => {
+      delete document.documentElement.dataset.shell;
+    };
+  }, []);
+
+  // At home, Back is Android's own and leaves the app. An open sheet closes
+  // first, as Android's do.
+  const sheetOpen = useSheetOpen();
   const atHome = !workspace || (!inSettings && !selectedPageId);
-  useSystemBack(mergeOpen ? () => setMergeOpen(false) : atHome ? null : goUp);
+  useSystemBack(
+    sheetOpen
+      ? closeTopSheet
+      : mergeOpen
+        ? () => setMergeOpen(false)
+        : atHome
+          ? null
+          : goUp,
+  );
 
   let screen: ReactNode;
   if (isLoading) {
@@ -58,14 +95,17 @@ export function MobileApp() {
     screen = isAndroid ? <CloneScreen /> : <WorkspacePicker />;
   } else {
     screen = (
-      <div data-mobile-shell className="h-full flex flex-col">
+      <div ref={shellRef} data-mobile-shell className="h-full flex flex-col">
         {inSettings ? (
           <MobileSettings onBack={goUp} />
         ) : selectedPageId ? (
           <MobilePage onBack={goUp} syncStatus={syncStatus} />
         ) : (
           <MobileHome
-            onOpenSettings={() => setInSettings(true)}
+            onOpenSettings={() => {
+              slideTo("settings");
+              setInSettings(true);
+            }}
             syncStatus={syncStatus}
           />
         )}
@@ -85,6 +125,8 @@ export function MobileApp() {
           mobile={{ open: mergeOpen, onClose: () => setMergeOpen(false) }}
         />
       )}
+      <MovePageDialog />
+      <DeletePagesDialog />
       <VaultDialogs />
     </div>
   );

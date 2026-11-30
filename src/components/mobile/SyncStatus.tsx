@@ -10,10 +10,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  IconButton,
 } from "../ui";
 import { RefreshCwIcon } from "../icons";
 import { cn } from "../../lib/utils";
+import { AppBarButton } from "./AppBarButton";
 import type { MobileSync } from "./useMobileSync";
 
 interface SyncStatusProps {
@@ -29,9 +29,8 @@ export function SyncStatus({ sync, onOpenConflicts }: SyncStatusProps) {
   if (conflicts.length > 0) {
     return (
       <Button
-        size="sm"
         variant="outline"
-        className="shrink-0"
+        className="h-11 shrink-0 rounded-full px-4"
         onClick={onOpenConflicts}
       >
         Resolve conflicts
@@ -49,7 +48,7 @@ export function SyncStatus({ sync, onOpenConflicts }: SyncStatusProps) {
         <button
           type="button"
           onClick={() => setShowError(true)}
-          className="truncate text-xs font-medium text-red-500 cursor-pointer"
+          className="h-11 truncate px-1 text-xs font-medium text-red-500 cursor-pointer"
         >
           Sync failed
         </button>
@@ -62,20 +61,15 @@ export function SyncStatus({ sync, onOpenConflicts }: SyncStatusProps) {
             : "Not synced yet"}
         </span>
       )}
-      <IconButton
-        size="xl"
+      <AppBarButton
         aria-label="Sync now"
         disabled={sync.syncing}
         onClick={sync.syncNow}
-        className="shrink-0"
       >
         <RefreshCwIcon
-          className={cn(
-            "w-4.5 h-4.5 stroke-[1.6]",
-            sync.syncing && "animate-spin",
-          )}
+          className={cn("w-5 h-5 stroke-[1.6]", sync.syncing && "animate-spin")}
         />
-      </IconButton>
+      </AppBarButton>
       <AlertDialog open={showError} onOpenChange={setShowError}>
         <AlertDialogContent>
           <AlertDialogHeader>

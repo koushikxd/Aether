@@ -102,3 +102,53 @@ test("desktop-only UI is not on the phone", async ({ app }) => {
   ).toHaveCount(0);
   await app.screenshot("page-without-desktop-ui");
 });
+
+test("drilling in slides the screen in from the right, Back from the left, and reduced motion keeps it still", async ({
+  app,
+}) => {
+  // Records where the shell's slides start, as they finish too fast to
+  // catch in flight
+  await app.page.addInitScript(() => {
+    const slides: string[] = [];
+    // oxlint-disable-next-line typescript/unbound-method -- the proxy passes the element through as `this`
+    Element.prototype.animate = new Proxy(Element.prototype.animate, {
+      apply(animate, element: Element, args: Parameters<Element["animate"]>) {
+        const [keyframes] = args;
+        if (
+          element.matches("[data-mobile-shell]") &&
+          Array.isArray(keyframes)
+        ) {
+          slides.push(String(keyframes[0].transform));
+          document.documentElement.dataset.slides = slides.join(",");
+        }
+        return Reflect.apply(animate, element, args);
+      },
+    });
+  });
+  await app.seed(FILES);
+  const { page } = app;
+  const slides = async () =>
+    (
+      await page.evaluate(() => document.documentElement.dataset.slides ?? "")
+    ).split(",");
+
+  await page
+    .getByRole("list", { name: "Pages", exact: true })
+    .getByRole("button", { name: /^Projects/ })
+    .tap();
+  await expect(title(app)).toHaveText("Projects");
+  await subPages(app).getByRole("button", { name: "Aether" }).tap();
+  await expect(title(app)).toHaveText("Aether");
+  await page.getByRole("button", { name: "Back" }).tap();
+  await expect(title(app)).toHaveText("Projects");
+  await expect
+    .poll(slides)
+    .toEqual(["translateX(100%)", "translateX(100%)", "translateX(-30%)"]);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("button", { name: "Back" }).tap();
+  await expect(
+    page.getByRole("list", { name: "Pages", exact: true }),
+  ).toBeVisible();
+  expect(await slides()).toHaveLength(3);
+});

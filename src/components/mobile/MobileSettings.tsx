@@ -1,15 +1,18 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { usePagesActions } from "../../context/PagesContext";
+import { useVault } from "../../context/VaultContext";
 import {
   getAuthor,
   hasToken,
   removeToken,
   setAuthor,
   setToken,
+  type CommitAuthor,
 } from "../../services/git";
 import { errorMessage } from "../../lib/errors";
 import { isAndroid } from "../../lib/platform";
+import { cn } from "../../lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,38 +23,121 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
-  IconButton,
   Input,
 } from "../ui";
 import { ArrowLeftIcon } from "../icons";
-import { PrivatePagesSection } from "../settings/PrivatePagesSection";
+import { AppBarButton } from "./AppBarButton";
 import { Field, TokenHint } from "./CloneScreen";
 
 /**
- * The phone's settings. The git account parts exist only on Android, where
- * the app cloned the workspace itself.
+ * The phone's settings, as Android's: rows in grouped cards, each opening a
+ * sheet. The git account parts exist only on Android, where the app cloned
+ * the workspace itself.
  */
 export function MobileSettings({ onBack }: { onBack: () => void }) {
   return (
     <div className="h-full flex flex-col">
-      <header className="h-12 shrink-0 flex items-center gap-1 px-2">
-        <IconButton size="xl" aria-label="Back" onClick={onBack}>
-          <ArrowLeftIcon className="w-5 h-5 stroke-[1.5]" />
-        </IconButton>
-        <h1 className="text-base font-medium">Settings</h1>
+      <header className="h-16 shrink-0 flex items-center gap-1 px-1">
+        <AppBarButton aria-label="Back" onClick={onBack}>
+          <ArrowLeftIcon className="w-5.5 h-5.5 stroke-[1.5]" />
+        </AppBarButton>
+        <h1 className="text-[22px] font-medium tracking-[-0.01em]">Settings</h1>
       </header>
-      <div className="flex-1 overflow-y-auto px-5 pb-10 flex flex-col gap-8">
-        {isAndroid && <TokenSection />}
-        {isAndroid && <AuthorSection />}
-        <PrivatePagesSection />
-        {isAndroid && <RemoveWorkspaceSection onRemoved={onBack} />}
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-6">
+        {isAndroid && (
+          <Group title="Sync">
+            <TokenRow />
+            <AuthorRow />
+          </Group>
+        )}
+        <PrivatePagesGroup />
+        {isAndroid && (
+          <Group title="Workspace">
+            <RemoveWorkspaceRow onRemoved={onBack} />
+          </Group>
+        )}
       </div>
     </div>
   );
 }
 
-function TokenSection() {
+function Group({
+  title,
+  footer,
+  children,
+}: {
+  title: string;
+  footer?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <h2 className="px-4 pb-2 text-sm font-medium text-text-muted">{title}</h2>
+      <div className="overflow-hidden rounded-3xl bg-bg-secondary divide-y divide-border dark:bg-bg-muted">
+        {children}
+      </div>
+      {footer && <p className="px-4 pt-2 text-sm text-text-muted">{footer}</p>}
+    </section>
+  );
+}
+
+function Row({
+  title,
+  detail,
+  danger,
+  onClick,
+}: {
+  title: string;
+  detail?: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "w-full min-h-16 flex flex-col justify-center px-4 py-3 text-left cursor-pointer",
+        danger ? "text-red-500" : "text-text",
+      )}
+    >
+      <span className="text-base">{title}</span>
+      {detail && <span className="text-sm text-text-muted">{detail}</span>}
+    </button>
+  );
+}
+
+/** A form in a sheet, which a tap outside it closes. */
+function FormSheet({
+  title,
+  open,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (e: FormEvent) => void;
+  children: ReactNode;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <AlertDialogContent aria-describedby={undefined} onOverlayClick={onClose}>
+        <form onSubmit={onSubmit} className="grid gap-4">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+          </AlertDialogHeader>
+          {children}
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function TokenRow() {
   const [saved, setSaved] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
   const [token, setTokenText] = useState("");
 
   useEffect(() => {
@@ -66,6 +152,7 @@ function TokenSection() {
       await setToken(token.trim());
       setSaved(true);
       setTokenText("");
+      setOpen(false);
       toast.success("Token saved");
     } catch (err) {
       toast.error(errorMessage(err, "Could not save the token"));
@@ -76,6 +163,7 @@ function TokenSection() {
     try {
       await removeToken();
       setSaved(false);
+      setOpen(false);
       toast.success("Token removed");
     } catch (err) {
       toast.error(errorMessage(err, "Could not remove the token"));
@@ -83,69 +171,78 @@ function TokenSection() {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-lg font-medium">Access token</h2>
-        {saved !== null && (
-          <p className="text-sm text-text-muted">
-            {saved
+    <>
+      <Row
+        title="Access token"
+        detail={
+          saved === null
+            ? undefined
+            : saved
               ? "A token is saved on this phone."
-              : "No token is saved. Sync needs one."}
-          </p>
-        )}
-      </div>
-      <form onSubmit={save} className="flex flex-col gap-3">
+              : "No token is saved. Sync needs one."
+        }
+        onClick={() => setOpen(true)}
+      />
+      <FormSheet
+        title="Access token"
+        open={open}
+        onClose={() => setOpen(false)}
+        onSubmit={(e) => void save(e)}
+      >
         <Field label="New token" hint={<TokenHint />}>
           {(id) => (
             <Input
               id={id}
               type="password"
               autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
+              className="h-12"
               value={token}
               onChange={(e) => setTokenText(e.target.value)}
             />
           )}
         </Field>
-        <div className="flex gap-2">
-          <Button type="submit" size="lg" disabled={!token.trim()}>
-            Save token
-          </Button>
+        <AlertDialogFooter>
           {saved && (
             <Button
               type="button"
-              size="lg"
-              variant="outline"
+              variant="ghost"
+              className="text-red-500 hover:text-red-500"
               onClick={() => void remove()}
             >
               Remove token
             </Button>
           )}
-        </div>
-      </form>
-    </section>
+          <Button type="submit" variant="primary" disabled={!token.trim()}>
+            Save token
+          </Button>
+        </AlertDialogFooter>
+      </FormSheet>
+    </>
   );
 }
 
-function AuthorSection() {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+function AuthorRow() {
+  const [author, setSavedAuthor] = useState<CommitAuthor | null>(null);
+  // What the open sheet holds; null while it is closed
+  const [draft, setDraft] = useState<CommitAuthor | null>(null);
 
   useEffect(() => {
-    getAuthor().then(
-      (author) => {
-        if (!author) return;
-        setName(author.name);
-        setEmail(author.email);
-      },
-      (err: unknown) =>
-        toast.error(errorMessage(err, "Could not read the commit author")),
+    getAuthor().then(setSavedAuthor, (err: unknown) =>
+      toast.error(errorMessage(err, "Could not read the commit author")),
     );
   }, []);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (!draft) return;
+    const next = { name: draft.name.trim(), email: draft.email.trim() };
     try {
-      await setAuthor({ name: name.trim(), email: email.trim() });
+      await setAuthor(next);
+      setSavedAuthor(next);
+      setDraft(null);
       toast.success("Commit author saved");
     } catch (err) {
       toast.error(errorMessage(err, "Could not save the commit author"));
@@ -153,42 +250,95 @@ function AuthorSection() {
   };
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-lg font-medium">Commit author</h2>
-        <p className="text-sm text-text-muted">
+    <>
+      <Row
+        title="Commit author"
+        detail={author ? `${author.name}, ${author.email}` : "Not set"}
+        onClick={() => setDraft(author ?? { name: "", email: "" })}
+      />
+      <FormSheet
+        title="Commit author"
+        open={draft !== null}
+        onClose={() => setDraft(null)}
+        onSubmit={(e) => void save(e)}
+      >
+        <p className="-mt-2 text-sm text-text-muted">
           The name and email on the commits this phone makes.
         </p>
-      </div>
-      <Field label="Name">
-        {(id) => (
-          <Input
-            id={id}
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        )}
-      </Field>
-      <Field label="Email">
-        {(id) => (
-          <Input
-            id={id}
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        )}
-      </Field>
-      <Button type="submit" size="lg" className="self-start">
-        Save author
-      </Button>
-    </form>
+        <Field label="Name">
+          {(id) => (
+            <Input
+              id={id}
+              required
+              autoComplete="name"
+              enterKeyHint="next"
+              className="h-12"
+              value={draft?.name ?? ""}
+              onChange={(e) =>
+                setDraft((d) => d && { ...d, name: e.target.value })
+              }
+            />
+          )}
+        </Field>
+        <Field label="Email">
+          {(id) => (
+            <Input
+              id={id}
+              type="email"
+              required
+              autoComplete="email"
+              autoCapitalize="none"
+              enterKeyHint="done"
+              className="h-12"
+              value={draft?.email ?? ""}
+              onChange={(e) =>
+                setDraft((d) => d && { ...d, email: e.target.value })
+              }
+            />
+          )}
+        </Field>
+        <AlertDialogFooter>
+          <Button type="submit" variant="primary">
+            Save author
+          </Button>
+        </AlertDialogFooter>
+      </FormSheet>
+    </>
   );
 }
 
-function RemoveWorkspaceSection({ onRemoved }: { onRemoved: () => void }) {
+function PrivatePagesGroup() {
+  const { status, generateKey, enterKey, showKey } = useVault();
+  return (
+    <Group
+      title="Private pages"
+      footer="Private pages are encrypted before they are committed, so only devices with your key can read them. To make a page private, open it, tap the three dots, and choose Make private."
+    >
+      {status &&
+        (!status.hasVault ? (
+          <Row
+            title="Generate key"
+            detail="Private pages need a key before they sync."
+            onClick={() => void generateKey()}
+          />
+        ) : status.unlocked ? (
+          <Row
+            title="Show key"
+            detail="Enter it on another device to read private pages there."
+            onClick={() => void showKey()}
+          />
+        ) : (
+          <Row
+            title="Enter key"
+            detail="Private pages stay locked on this phone until you do."
+            onClick={enterKey}
+          />
+        ))}
+    </Group>
+  );
+}
+
+function RemoveWorkspaceRow({ onRemoved }: { onRemoved: () => void }) {
   const { removeWorkspace } = usePagesActions();
   const [confirming, setConfirming] = useState(false);
 
@@ -198,22 +348,13 @@ function RemoveWorkspaceSection({ onRemoved }: { onRemoved: () => void }) {
   };
 
   return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-lg font-medium">Workspace</h2>
-        <p className="text-sm text-text-muted">
-          Removing it deletes the pages from this phone. Your repository keeps
-          everything you pushed.
-        </p>
-      </div>
-      <Button
-        size="lg"
-        variant="outline"
-        className="self-start"
+    <>
+      <Row
+        title="Remove workspace"
+        detail="Deletes the pages from this phone. Your repository keeps everything you pushed."
+        danger
         onClick={() => setConfirming(true)}
-      >
-        Remove workspace
-      </Button>
+      />
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -231,6 +372,6 @@ function RemoveWorkspaceSection({ onRemoved }: { onRemoved: () => void }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </section>
+    </>
   );
 }

@@ -406,6 +406,22 @@ export class AetherApp {
     await this.testInfo.attach(name, { path, contentType: "image/png" });
   }
 
+  /** Saves `<name>-light.png` and `<name>-dark.png`, under the system theme. */
+  async screenshotThemes(name: string) {
+    for (const scheme of ["light", "dark"] as const) {
+      await this.page.emulateMedia({ colorScheme: scheme });
+      // The app applies the theme a render later, then colors transition
+      await expect(this.page.locator("html")).toHaveClass(
+        scheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+      );
+      await expect
+        .poll(() => this.page.evaluate(() => document.getAnimations().length))
+        .toBe(0);
+      await this.screenshot(`${name}-${scheme}`);
+    }
+    await this.page.emulateMedia({ colorScheme: "light" });
+  }
+
   async unhandledCommands(): Promise<string[]> {
     return this.booted ? (await this.state()).unhandled : [];
   }

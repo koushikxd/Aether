@@ -2,7 +2,6 @@ import {
   useEffect,
   useRef,
   useState,
-  useSyncExternalStore,
   type ComponentType,
   type ReactNode,
   type SyntheticEvent,
@@ -13,6 +12,7 @@ import { usePagesData } from "../../context/PagesContext";
 import type { PageMetadata } from "../../types/page";
 import { cn } from "../../lib/utils";
 import { Input } from "../ui";
+import { useKeyboardInset } from "../mobile/useKeyboardInset";
 import {
   AtSignIcon,
   ImageIcon,
@@ -42,25 +42,6 @@ import {
 } from "./blocks";
 
 type Panel = "insert" | "style" | "turnInto" | "linkPage";
-
-// The keyboard shrinks the visual viewport and leaves the layout viewport
-// alone (seen on Android WebView 158), so the gap under the visual viewport
-// is the keyboard.
-function subscribeViewport(onChange: () => void) {
-  const viewport = window.visualViewport;
-  viewport?.addEventListener("resize", onChange);
-  viewport?.addEventListener("scroll", onChange);
-  return () => {
-    viewport?.removeEventListener("resize", onChange);
-    viewport?.removeEventListener("scroll", onChange);
-  };
-}
-
-function keyboardHeight(): number {
-  const viewport = window.visualViewport;
-  if (!viewport) return 0;
-  return Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
-}
 
 /** The list item type the caret is in, innermost first, for indenting. */
 function listItemType(state: EditorState): "listItem" | "taskItem" {
@@ -151,7 +132,7 @@ function LinkPagePanel({
         <div
           role="menu"
           aria-label="Pages to link"
-          className="max-h-56 overflow-y-auto"
+          className="max-h-56 overflow-y-auto overscroll-contain"
         >
           {matches.map((page) => (
             <button
@@ -194,7 +175,7 @@ export function MobileToolbar({
 }: MobileToolbarProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
-  const bottom = useSyncExternalStore(subscribeViewport, keyboardHeight);
+  const bottom = useKeyboardInset();
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => {
@@ -276,7 +257,7 @@ export function MobileToolbar({
             <div
               role="menu"
               aria-label="Insert block"
-              className="max-h-72 overflow-y-auto py-1 border-b border-border"
+              className="max-h-72 overflow-y-auto overscroll-contain py-1 border-b border-border"
             >
               {SLASH_COMMANDS.map((command) => (
                 <button
@@ -298,7 +279,7 @@ export function MobileToolbar({
             <div
               role="toolbar"
               aria-label="Text style"
-              className="flex overflow-x-auto px-1 border-b border-border"
+              className="flex overflow-x-auto overscroll-contain px-1 border-b border-border"
             >
               {MARKS.map(({ name, label, icon }, i) => (
                 <ToolButton
@@ -321,7 +302,7 @@ export function MobileToolbar({
             <div
               role="menu"
               aria-label="Turn into"
-              className="max-h-72 overflow-y-auto py-1 border-b border-border"
+              className="max-h-72 overflow-y-auto overscroll-contain py-1 border-b border-border"
             >
               {TURN_INTO_TYPES.map((type) => (
                 <button
@@ -360,7 +341,7 @@ export function MobileToolbar({
             aria-label="Editor toolbar"
             className="flex items-center"
           >
-            <div className="flex-1 flex items-center overflow-x-auto px-1">
+            <div className="flex-1 flex items-center overflow-x-auto overscroll-contain px-1">
               <ToolButton
                 label="Insert block"
                 icon={PlusIcon}

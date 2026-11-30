@@ -38,6 +38,7 @@ await app.settings(); // parsed .aether/settings.json
 await app.clipboard(); // the text last copied
 await app.reload(); // page reload that keeps the fake files
 await app.screenshot("name"); // saved to the test's output dir and the report
+await app.screenshotThemes("name"); // name-light.png and name-dark.png
 ```
 
 Assert what the user sees or what lands on disk (`file`, `fileList`, `settings`), not which commands ran. Check `app.calls(cmd)` only where the args are the whole outcome, such as an export's destination or the zips handed to the importer. For timing, `await page.clock.install()` before `seed`, then `page.clock.runFor(1000)` passes the 500 ms autosave delay; to catch work in flight, `app.hold(cmd)` and `app.release(cmd)`. No fixed sleeps.

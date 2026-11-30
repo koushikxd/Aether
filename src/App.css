@@ -144,6 +144,68 @@ button,
   }
 }
 
+/* The phone layout's pressed state: a layer of the control's own color over
+   its background, as Android's controls show. An inset shadow, so it covers
+   any background and can fade. In the base layer, so a control's own shadow
+   or transition wins. */
+@layer base {
+  html[data-shell="mobile"] :is(button, a, [role="button"], label) {
+    transition: box-shadow 100ms ease-out;
+  }
+
+  html[data-shell="mobile"]
+    :is(button, a, [role="button"], label):not(:disabled):active {
+    box-shadow: inset 0 0 0 100vmax
+      color-mix(in srgb, currentColor 10%, transparent);
+  }
+}
+
+/* Phone sheets slide up from the bottom edge and back down. Keyframes, as
+   Radix keeps a closing sheet mounted until its animation ends. */
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes sheet-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+.bottom-sheet[data-state="open"] {
+  animation: sheet-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.bottom-sheet[data-state="closed"] {
+  animation: sheet-out 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheet-overlay[data-state="open"] {
+  animation: fade-in 300ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.sheet-overlay[data-state="closed"] {
+  animation: sheet-fade-out 200ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bottom-sheet[data-state="open"] {
+    animation-name: fade-in;
+  }
+
+  .bottom-sheet[data-state="closed"] {
+    animation-name: sheet-fade-out;
+  }
+}
+
 /* Windows keeps its native title bar (no in-app titlebar spacer); a top border
    separates the app content from the themed caption. */
 .platform-windows #root {

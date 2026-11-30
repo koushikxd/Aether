@@ -156,6 +156,7 @@ function ConflictCard({
             size="xs"
             variant={pick === value ? "primary" : "outline"}
             aria-pressed={pick === value}
+            className={cn(stacked && "h-11 flex-1 text-sm")}
             onClick={() => onPick(value)}
           >
             {label}
@@ -191,6 +192,7 @@ function ConflictStepper({ chunks, picks, onPick }: ConflictStepperProps) {
           size="sm"
           variant="outline"
           aria-label="Previous conflict"
+          className="h-11 px-4"
           disabled={step === 0}
           onClick={() => setStep(step - 1)}
         >
@@ -200,6 +202,7 @@ function ConflictStepper({ chunks, picks, onPick }: ConflictStepperProps) {
           size="sm"
           variant="outline"
           aria-label="Next conflict"
+          className="h-11 px-4"
           disabled={step === conflicts.length - 1}
           onClick={() => setStep(step + 1)}
         >
@@ -348,6 +351,7 @@ export function MergeEditor({
     <>
       <AlertDialog open={mobile?.open ?? true}>
         <AlertDialogContent
+          sheet={false}
           className={cn(
             "flex flex-col gap-0 p-0",
             mobile
@@ -361,7 +365,7 @@ export function MergeEditor({
               <IconButton
                 size="xl"
                 aria-label="Back"
-                className="-my-2 -ml-3 shrink-0"
+                className="-my-3 -ml-3.5 size-12 shrink-0 rounded-full"
                 onClick={mobile.onClose}
               >
                 <ArrowLeftIcon className="w-5 h-5 stroke-[1.5]" />
@@ -385,6 +389,7 @@ export function MergeEditor({
                 <IconButton
                   size="xl"
                   aria-label="Previous page"
+                  className="size-12 rounded-full"
                   disabled={fileIndex === 0}
                   onClick={() => setSelected(files[fileIndex - 1].path)}
                 >
@@ -397,6 +402,7 @@ export function MergeEditor({
                 <IconButton
                   size="xl"
                   aria-label="Next page"
+                  className="size-12 rounded-full"
                   disabled={fileIndex === files.length - 1}
                   onClick={() => setSelected(files[fileIndex + 1].path)}
                 >
@@ -432,7 +438,7 @@ export function MergeEditor({
               key={file.path}
               className={cn(
                 "min-w-0 flex-1 overflow-y-auto",
-                mobile ? "p-4" : "p-5",
+                mobile ? "overscroll-contain p-4" : "p-5",
               )}
             >
               {file.pickOnly ? (
@@ -520,6 +526,7 @@ export function MergeEditor({
                       <Button
                         size="sm"
                         variant="primary"
+                        className={cn(mobile && "h-11 px-5")}
                         disabled={!canSave}
                         onClick={save}
                       >
@@ -560,7 +567,13 @@ export function MergeEditor({
                 {error}
               </p>
             )}
-            <div className="ml-auto flex shrink-0 gap-2">
+            <div
+              className={cn(
+                "ml-auto flex shrink-0 gap-2",
+                mobile &&
+                  "w-full [&>button]:h-12 [&>button]:flex-1 [&>button]:text-base",
+              )}
+            >
               <Button
                 variant="outline"
                 disabled={busy}

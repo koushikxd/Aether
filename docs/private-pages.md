@@ -4,7 +4,7 @@ Private pages let a workspace sync through git while some pages stay unreadable 
 
 ## Behavior
 
-- Right-click a page and choose "Make private". Its sub-pages, and assets used only by private pages, become private too. A lock icon marks private rows.
+- Right-click a page and choose "Make private". On a phone, open the page, tap the three dots, and choose "Make private". Its sub-pages, and assets used only by private pages, become private too. A lock icon marks private rows.
 - The first time, Aether asks the user to generate a key. Without it, private pages cannot be opened on another device or recovered.
 - On another device the pages show as locked ("Private pages locked") until the key is entered. Then they are decrypted into place and stay in sync on every pull.
 - Settings, Private Pages: generate, show, or enter the key.
