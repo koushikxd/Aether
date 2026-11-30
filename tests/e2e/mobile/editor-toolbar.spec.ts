@@ -102,6 +102,11 @@ test("pins to the top of the soft keyboard", async ({ app }) => {
 
   await keyboard(innerHeight, 0);
   await expect.poll(bottom).toBe(innerHeight);
+
+  // WebView 158 on a 2.625 dpr phone reports the visual viewport 0.14px
+  // short of the layout viewport with no keyboard: not a keyboard
+  await keyboard(innerHeight - 0.14, 0);
+  await expect.poll(bottom).toBe(innerHeight);
 });
 
 test("+ hides the keyboard for a sheet of the slash menu's blocks, and inserts one below", async ({

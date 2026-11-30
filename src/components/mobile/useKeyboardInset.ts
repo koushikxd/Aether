@@ -16,7 +16,10 @@ function subscribe(onChange: () => void) {
 function keyboardHeight(): number {
   const viewport = window.visualViewport;
   if (!viewport) return 0;
-  return Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+  const gap = window.innerHeight - viewport.height - viewport.offsetTop;
+  // With no keyboard, WebView 158 still reports a subpixel gap (0.14px at
+  // 2.625 dpr), which would replace the safe-area padding.
+  return gap < 1 ? 0 : gap;
 }
 
 /** How far the soft keyboard covers the bottom of the screen, in px. */
