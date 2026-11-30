@@ -115,6 +115,35 @@ body,
   overscroll-behavior: none;
 }
 
+/* Touch: no tap flash (controls have their own pressed state), no
+   double-tap-zoom wait before a click, no text selection on a held button.
+   Hover rules sit behind (hover: hover) so a tap does not leave them stuck. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Under 16px, mobile browsers zoom into a focused field. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
 /* Windows keeps its native title bar (no in-app titlebar spacer); a top border
    separates the app content from the themed caption. */
 .platform-windows #root {
@@ -184,8 +213,10 @@ body {
   content: "⌘ + click to open";
 }
 
-.prose a:hover::after {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .prose a:hover::after {
+    opacity: 1;
+  }
 }
 
 /* Native scrollbars and form controls follow the theme */
@@ -613,9 +644,11 @@ html.dark {
   border-bottom: 1px solid currentcolor;
   transition: color 0.15s;
 }
-.prose
-  :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)):hover {
-  color: var(--color-text-muted);
+@media (hover: hover) and (pointer: fine) {
+  .prose
+    :where(a):not(:where([class~="not-prose"], [class~="not-prose"] *)):hover {
+    color: var(--color-text-muted);
+  }
 }
 
 /* Wikilinks - dashed bottom border to distinguish from external links */
@@ -627,8 +660,10 @@ html.dark {
   cursor: pointer;
   transition: color 0.15s;
 }
-.prose span[data-wikilink]:hover {
-  color: var(--color-text-muted);
+@media (hover: hover) and (pointer: fine) {
+  .prose span[data-wikilink]:hover {
+    color: var(--color-text-muted);
+  }
 }
 
 .prose
@@ -654,8 +689,10 @@ html.dark {
   line-height: 1.75;
   cursor: pointer;
 }
-.prose .callout-icon:hover {
-  background-color: var(--color-bg-muted);
+@media (hover: hover) and (pointer: fine) {
+  .prose .callout-icon:hover {
+    background-color: var(--color-bg-muted);
+  }
 }
 .prose .callout-body {
   flex: 1;
@@ -682,8 +719,10 @@ html.dark {
   color: var(--color-text-muted);
   cursor: pointer;
 }
-.prose [data-type="details"] > button:hover {
-  background-color: var(--color-bg-muted);
+@media (hover: hover) and (pointer: fine) {
+  .prose [data-type="details"] > button:hover {
+    background-color: var(--color-bg-muted);
+  }
 }
 .prose [data-type="details"] > button::before {
   content: "";
@@ -751,8 +790,10 @@ html.dark {
   text-align: left;
   cursor: pointer;
 }
-.prose .file-card button:hover {
-  background-color: var(--color-bg-muted);
+@media (hover: hover) and (pointer: fine) {
+  .prose .file-card button:hover {
+    background-color: var(--color-bg-muted);
+  }
 }
 .prose .file-card.ProseMirror-selectednode button {
   outline: 2px solid var(--color-selection);
