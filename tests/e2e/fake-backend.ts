@@ -1,7 +1,12 @@
 // Runs in the browser before the app (injected by tests/e2e/app.ts).
 // Fakes the Tauri backend with an in-memory workspace.
+import { Channel } from "@tauri-apps/api/core";
 import { emit as emitEvent } from "@tauri-apps/api/event";
-import type { GitResult, GitStatus } from "../../src/services/git";
+import type {
+  CommitAuthor,
+  GitResult,
+  GitStatus,
+} from "../../src/services/git";
 import type { SearchResult, SubPageCounts } from "../../src/services/pages";
 import type { BackendEvents } from "../../src/types/events";
 import type {
@@ -60,6 +65,15 @@ export interface FakeBackend {
   moveLag: number;
   /** Writes a file as another program would, and reports it like the watcher. */
   writeExternally: (path: string, content: string) => Promise<void>;
+  /** The remote's token in the device's key store (null = none saved). */
+  gitToken: string | null;
+  /** The commit author `git_get_author` reports. */
+  gitAuthor: CommitAuthor | null;
+  /**
+   * Presses Android's system Back. Returns false when the app registered no
+   * handler, so Android would close it.
+   */
+  pressBack: () => boolean;
 }
 
 declare global {
@@ -813,6 +827,8 @@ function searchPages(args: Args): SearchResult[] {
 // Calls waiting on a held command, run in order on release.
 const held = new Map<string, (() => void)[]>();
 const failing = new Map<string, string>();
+// The handler `onBackButtonPress` registered, as Tauri's app plugin keeps it
+let backHandler: Channel | null = null;
 
 const fake: FakeBackend = {
   files,
@@ -843,6 +859,14 @@ const fake: FakeBackend = {
     return path === SETTINGS_PATH
       ? emit("settings-changed", null)
       : emit("file-change", { changedIds: [path.replace(/\.md$/, "")] });
+  },
+  gitToken: null,
+  gitAuthor: null,
+  pressBack: () => {
+    if (!backHandler) return false;
+    // OnBackButtonPressPayload; the webview has no history of its own
+    backHandler.onmessage({ canGoBack: false });
+    return true;
   },
 };
 
@@ -981,6 +1005,46 @@ const handlers: Record<string, Handler> = {
   "plugin:updater|check": () => null,
   // Cmd+W on the last tab; the call log is the record.
   "plugin:window|close": () => null,
+  // Android's mobile setup. The clone lands in the folder every open shows,
+  // holding the seeded files; the app opens it with set_workspace.
+  git_clone_workspace: (args) => {
+    str(args, "url");
+    fake.gitToken = str(args, "token");
+    fake.gitAuthor = {
+      name: str(args, "authorName"),
+      email: str(args, "authorEmail"),
+    };
+    return WORKSPACE_ROOT;
+  },
+  git_has_token: () => fake.gitToken !== null,
+  git_set_token: (args) => {
+    fake.gitToken = str(args, "token");
+    return null;
+  },
+  git_remove_token: () => {
+    fake.gitToken = null;
+    return null;
+  },
+  git_get_author: () => fake.gitAuthor,
+  git_set_author: (args) => {
+    fake.gitAuthor = { name: str(args, "name"), email: str(args, "email") };
+    return null;
+  },
+  // Rust refuses while changes are unpushed; a test makes it refuse with app.fail.
+  remove_workspace: () => {
+    workspace = null;
+    return null;
+  },
+  "plugin:app|register_listener": (args) => {
+    if (args.event === "back-button" && args.handler instanceof Channel) {
+      backHandler = args.handler;
+    }
+    return null;
+  },
+  "plugin:app|remove_listener": (args) => {
+    if (args.channelId === backHandler?.id) backHandler = null;
+    return null;
+  },
   ...vaultHandlers(context),
   ...mergeHandlers(context),
   ...integrationsHandlers(),
@@ -991,6 +1055,7 @@ const handlers: Record<string, Handler> = {
 const WORKSPACE_FREE = new Set([
   "get_workspace",
   "set_workspace",
+  "git_clone_workspace",
   "get_settings",
   "git_is_available",
   "set_title_bar_theme",

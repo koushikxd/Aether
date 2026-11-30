@@ -9,6 +9,11 @@ export async function setWorkspace(path: string): Promise<void> {
   return invoke("set_workspace", { path });
 }
 
+/** Deletes the workspace from this device. Rejects with a sentence while changes are unpushed. */
+export async function removeWorkspace(): Promise<void> {
+  return invoke("remove_workspace");
+}
+
 export async function listPages(): Promise<PageMetadata[]> {
   return invoke("list_pages");
 }

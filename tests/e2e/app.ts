@@ -69,6 +69,8 @@ export class AetherApp {
   readonly sidebar: Locator;
   /** The command menu (Cmd+K). */
   readonly menu: Locator;
+  /** Shows once a workspace has loaded: the sidebar, or on a phone the mobile shell. */
+  private readonly loaded: Locator;
   private booted = false;
 
   constructor(
@@ -78,6 +80,7 @@ export class AetherApp {
     this.editor = page.locator(".ProseMirror");
     this.sidebar = page.locator("[data-sidebar]");
     this.menu = page.locator("[data-command-menu]");
+    this.loaded = page.locator("[data-sidebar], [data-mobile-shell]").first();
   }
 
   /** Gives the fake workspace a vault; call before `seed`. */
@@ -93,7 +96,7 @@ export class AetherApp {
     await this.page.addInitScript(setSeed, files);
     await this.page.goto("/");
     this.booted = true;
-    await expect(this.sidebar).toBeVisible({ timeout: BOOT_TIMEOUT });
+    await expect(this.loaded).toBeVisible({ timeout: BOOT_TIMEOUT });
   }
 
   /**
@@ -114,7 +117,7 @@ export class AetherApp {
   async reload() {
     await this.page.addInitScript(setSeed, await this.files());
     await this.page.reload();
-    await expect(this.sidebar).toBeVisible({ timeout: BOOT_TIMEOUT });
+    await expect(this.loaded).toBeVisible({ timeout: BOOT_TIMEOUT });
   }
 
   /** A page's row in the sidebar tree (not its Pinned copy) by its exact label. */
@@ -221,6 +224,31 @@ export class AetherApp {
       ([name, text]) => window.aetherFake?.fail(name, text),
       [cmd, message] as const,
     );
+  }
+
+  /**
+   * Presses Android's system Back. Resolves to false when the app left Back
+   * to Android, which closes the app.
+   */
+  async pressBack(): Promise<boolean> {
+    return this.page.evaluate(() => window.aetherFake?.pressBack() ?? false);
+  }
+
+  /** The token and commit author saved on the fake device. */
+  async gitAccount(): Promise<Pick<FakeBackend, "gitToken" | "gitAuthor">> {
+    return this.page.evaluate(() => ({
+      gitToken: window.aetherFake?.gitToken ?? null,
+      gitAuthor: window.aetherFake?.gitAuthor ?? null,
+    }));
+  }
+
+  /** Saves a token and commit author on the fake device, as a clone does. */
+  async setGitAccount(account: Pick<FakeBackend, "gitToken" | "gitAuthor">) {
+    await this.page.evaluate((saved) => {
+      if (!window.aetherFake) return;
+      window.aetherFake.gitToken = saved.gitToken;
+      window.aetherFake.gitAuthor = saved.gitAuthor;
+    }, account);
   }
 
   /** Answers the latest held call to `cmd` while the earlier ones keep waiting. */

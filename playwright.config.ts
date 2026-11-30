@@ -14,7 +14,19 @@ export default defineConfig({
     trace: "on",
     screenshot: "on",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"] },
+      testIgnore: "mobile/**",
+    },
+    // The Android phone layout: a touch screen and an Android user agent
+    {
+      name: "mobile",
+      use: { ...devices["Pixel 7"] },
+      testMatch: "mobile/**/*.spec.ts",
+    },
+  ],
   webServer: {
     command: "pnpm dev",
     url: baseURL,

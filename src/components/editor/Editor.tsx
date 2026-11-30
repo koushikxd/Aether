@@ -6,6 +6,7 @@ import {
   useRef,
   useCallback,
   useState,
+  type ReactNode,
 } from "react";
 import {
   useEditor,
@@ -82,12 +83,20 @@ import {
 } from "../icons";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 
+/** The phone layout's parts of the page view, which has no tabs, export, or block handle. */
+interface MobileSlots {
+  /** In place of the tab strip. */
+  headerStart: ReactNode;
+  belowHeader: ReactNode;
+}
+
 interface EditorProps {
   sidebarVisible?: boolean;
   focusMode?: boolean;
   previewMode?: PreviewModeData;
   onAddToWorkspace?: () => void;
   addToWorkspaceDisabled?: boolean;
+  mobile?: MobileSlots;
 }
 
 export function Editor({
@@ -96,6 +105,7 @@ export function Editor({
   previewMode,
   onAddToWorkspace,
   addToWorkspaceDisabled,
+  mobile,
 }: EditorProps) {
   const source = usePageSource(previewMode);
   // Workspace features, which a preview file has none of
@@ -714,7 +724,7 @@ export function Editor({
         className={cn(
           "h-11 shrink-0 flex items-center justify-between px-3",
           // Clears the window dots and the sidebar toggle App pins beside them
-          !isSidebarActive && (isWindows ? "pl-11" : "pl-28"),
+          !isSidebarActive && !mobile && (isWindows ? "pl-11" : "pl-28"),
         )}
         data-tauri-drag-region
       >
@@ -723,7 +733,9 @@ export function Editor({
           data-tauri-drag-region
           data-editor-header-start
         >
-          {tabs ? (
+          {mobile ? (
+            mobile.headerStart
+          ) : tabs ? (
             <TabStrip />
           ) : (
             <span className="text-xs text-text-muted mb-px truncate">
@@ -815,7 +827,7 @@ export function Editor({
               </IconButton>
             </Tooltip>
           )}
-          {currentPage && !previewMode && (
+          {currentPage && !previewMode && !mobile && (
             <PageInfoPanel
               key={currentPage.id}
               pageId={currentPage.id}
@@ -827,56 +839,63 @@ export function Editor({
               }
             />
           )}
-          <DropdownMenu.Root open={copyMenuOpen} onOpenChange={setCopyMenuOpen}>
-            <Tooltip
-              content={`${shortcutDescription("copyExportMenu")} (${shortcutHint("copyExportMenu")})`}
+          {!mobile && (
+            <DropdownMenu.Root
+              open={copyMenuOpen}
+              onOpenChange={setCopyMenuOpen}
             >
-              <DropdownMenu.Trigger asChild>
-                <IconButton aria-label={shortcutDescription("copyExportMenu")}>
-                  <ShareIcon className="w-4.25 h-4.25 stroke-[1.6]" />
-                </IconButton>
-              </DropdownMenu.Trigger>
-            </Tooltip>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                className="min-w-35 bg-bg border border-border rounded-md shadow-lg py-1 z-50"
-                sideOffset={5}
-                align="end"
-                onCloseAutoFocus={(e) => {
-                  // Prevent focus returning to trigger button
-                  e.preventDefault();
-                }}
-                onKeyDown={(e) => {
-                  // Stop arrow keys from bubbling to page list navigation
-                  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-                    e.stopPropagation();
-                  }
-                }}
+              <Tooltip
+                content={`${shortcutDescription("copyExportMenu")} (${shortcutHint("copyExportMenu")})`}
               >
-                {PAGE_EXPORT_IDS.map((id) => {
-                  const { label, Icon, separated, workspaceOnly } =
-                    PAGE_EXPORTS[id];
-                  if (workspaceOnly && previewMode) return null;
-                  return (
-                    <Fragment key={id}>
-                      {separated && (
-                        <DropdownMenu.Separator
-                          className={menuSeparatorClass}
-                        />
-                      )}
-                      <DropdownMenu.Item
-                        className={menuItemClass}
-                        onSelect={() => void runExport(id)}
-                      >
-                        <Icon className="w-4 h-4 stroke-[1.6]" />
-                        {label}
-                      </DropdownMenu.Item>
-                    </Fragment>
-                  );
-                })}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+                <DropdownMenu.Trigger asChild>
+                  <IconButton
+                    aria-label={shortcutDescription("copyExportMenu")}
+                  >
+                    <ShareIcon className="w-4.25 h-4.25 stroke-[1.6]" />
+                  </IconButton>
+                </DropdownMenu.Trigger>
+              </Tooltip>
+              <DropdownMenu.Portal>
+                <DropdownMenu.Content
+                  className="min-w-35 bg-bg border border-border rounded-md shadow-lg py-1 z-50"
+                  sideOffset={5}
+                  align="end"
+                  onCloseAutoFocus={(e) => {
+                    // Prevent focus returning to trigger button
+                    e.preventDefault();
+                  }}
+                  onKeyDown={(e) => {
+                    // Stop arrow keys from bubbling to page list navigation
+                    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                      e.stopPropagation();
+                    }
+                  }}
+                >
+                  {PAGE_EXPORT_IDS.map((id) => {
+                    const { label, Icon, separated, workspaceOnly } =
+                      PAGE_EXPORTS[id];
+                    if (workspaceOnly && previewMode) return null;
+                    return (
+                      <Fragment key={id}>
+                        {separated && (
+                          <DropdownMenu.Separator
+                            className={menuSeparatorClass}
+                          />
+                        )}
+                        <DropdownMenu.Item
+                          className={menuItemClass}
+                          onSelect={() => void runExport(id)}
+                        >
+                          <Icon className="w-4 h-4 stroke-[1.6]" />
+                          {label}
+                        </DropdownMenu.Item>
+                      </Fragment>
+                    );
+                  })}
+                </DropdownMenu.Content>
+              </DropdownMenu.Portal>
+            </DropdownMenu.Root>
+          )}
           {onAddToWorkspace && (
             <Tooltip content="Add to workspace">
               <IconButton
@@ -894,6 +913,7 @@ export function Editor({
           )}
         </div>
       </div>
+      {mobile?.belowHeader}
 
       <div data-editor-content-area className="flex-1 relative overflow-hidden">
         <div
@@ -940,7 +960,13 @@ export function Editor({
                 <EditorContent editor={editor} className="h-full text-text" />
                 {editor && (
                   <>
-                    <BlockHandle editor={editor} containerRef={editorAreaRef} />
+                    {/* A touch on the drag handle moved blocks on a phone */}
+                    {!mobile && (
+                      <BlockHandle
+                        editor={editor}
+                        containerRef={editorAreaRef}
+                      />
+                    )}
                     <SelectionToolbar
                       editor={editor}
                       onLink={popups.openLink}

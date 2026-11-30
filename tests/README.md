@@ -9,6 +9,7 @@
 
 ## Frontend: Playwright with a fake backend
 
+- Two projects: `chromium` (desktop, every spec outside `tests/e2e/mobile/`) and `mobile` (Pixel 7: touch, an Android user agent, so the app shows its phone layout), which runs only `tests/e2e/mobile/*.spec.ts`. Run it with `pnpm test:e2e --project mobile`. In mobile specs, `app.pressBack()` presses Android's system Back through the handler the app registered (false when none is, as at home), and `app.gitAccount()` / `app.setGitAccount()` read and set the fake device's token and commit author.
 - Playwright starts `pnpm dev` on port 1420, or reuses a server already listening there.
 - `tests/e2e/app.ts` intercepts `index.html` and inserts `<script type="module" src="/tests/e2e/fake-backend.ts">` before `src/main.tsx`. Module scripts run in order, so the fake is in place before the app's first `invoke()`. Nothing in `src/` imports the fake, so it never reaches a production build.
 - `tests/e2e/fake-backend.ts` calls `mockIPC`, `mockWindows`, and `mockConvertFileSrc("macos")` from `@tauri-apps/api/mocks`. It keeps an in-memory workspace rooted at `/fake/workspace`: a map from relative path (`a/b/Note.md`, `assets/x.png`, `.aether/settings.json`) to content. Events (`listen`, `emit`) use the mock's built-in event bus.

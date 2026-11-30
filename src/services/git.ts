@@ -123,3 +123,44 @@ export async function finishMerge(): Promise<SyncOutcome> {
 export async function abortMerge(): Promise<GitResult> {
   return invoke("git_abort_merge");
 }
+
+export interface CommitAuthor {
+  name: string;
+  email: string;
+}
+
+export interface CloneRequest {
+  /** The repository's HTTPS address. */
+  url: string;
+  /** A fine-grained personal access token with Contents read and write. */
+  token: string;
+  authorName: string;
+  authorEmail: string;
+}
+
+/** Clones the repository into the app's data folder. Resolves to the workspace path. */
+export async function cloneWorkspace(request: CloneRequest): Promise<string> {
+  return invoke("git_clone_workspace", { ...request });
+}
+
+/** Whether this device has a token saved for the remote. */
+export async function hasToken(): Promise<boolean> {
+  return invoke("git_has_token");
+}
+
+export async function setToken(token: string): Promise<void> {
+  return invoke("git_set_token", { token });
+}
+
+export async function removeToken(): Promise<void> {
+  return invoke("git_remove_token");
+}
+
+/** The name and email commits are made with, or null when none is set. */
+export async function getAuthor(): Promise<CommitAuthor | null> {
+  return invoke("git_get_author");
+}
+
+export async function setAuthor(author: CommitAuthor): Promise<void> {
+  return invoke("git_set_author", { ...author });
+}

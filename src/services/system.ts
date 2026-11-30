@@ -1,3 +1,4 @@
+import { onBackButtonPress } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 
 export async function copyToClipboard(text: string): Promise<void> {
@@ -19,4 +20,15 @@ export async function setTitleBarTheme(
   [r, g, b]: [number, number, number],
 ): Promise<void> {
   return invoke("set_title_bar_theme", { isDark, r, g, b });
+}
+
+/**
+ * Takes over Android's system Back until the returned function runs. While
+ * no handler is registered, Back closes the app.
+ */
+export async function onSystemBack(
+  handler: () => void,
+): Promise<() => Promise<void>> {
+  const listener = await onBackButtonPress(() => handler());
+  return () => listener.unregister();
 }
