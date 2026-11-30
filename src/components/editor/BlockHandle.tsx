@@ -25,7 +25,7 @@ import {
   currentBlockType,
   deleteBlock,
   duplicateBlock,
-  insertSlashBlockBelow,
+  insertBlockBelow,
   isListItem,
   MENU_ITEM_CLASS,
   moveBlock,
@@ -245,7 +245,7 @@ export const BlockHandle = memo(function BlockHandle({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             if (!hovered) return;
-            insertSlashBlockBelow(editor, hovered);
+            insertBlockBelow(editor, hovered, "/");
             setHovered(null);
           }}
         >

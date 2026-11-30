@@ -34,7 +34,8 @@ export interface SlashCommandItem {
   run: (editor: TiptapEditor, options: SlashCommandOptions) => void;
 }
 
-const SLASH_COMMANDS: SlashCommandItem[] = [
+/** The slash menu, in its order. The phone toolbar's + sheet lists the same. */
+export const SLASH_COMMANDS: SlashCommandItem[] = [
   ...BLOCK_TYPES.map(
     ({ label, description, icon, aliases, apply }): SlashCommandItem => ({
       label,

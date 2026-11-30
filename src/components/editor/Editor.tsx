@@ -13,6 +13,7 @@ import {
   EditorContent,
   type Editor as TiptapEditor,
 } from "@tiptap/react";
+import type { Content } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
 import type { EditorProps as ViewProps } from "@tiptap/pm/view";
 import { toast } from "sonner";
@@ -28,6 +29,8 @@ import { focusAndSelectTitle } from "./Title";
 import { SearchToolbar } from "./SearchToolbar";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { BlockHandle } from "./BlockHandle";
+import { MobileToolbar } from "./MobileToolbar";
+import type { SlashCommandOptions } from "./SlashCommand";
 import { useEditorExtensions } from "./extensions";
 import { useLatest } from "./useLatest";
 import { useFindReplace } from "./findReplace";
@@ -185,12 +188,18 @@ export function Editor({
   const showMarkdown = useCallback(
     (editorInstance: TiptapEditor, markdown: string) => {
       const manager = editorInstance.storage.markdown?.manager;
+      // Showing a page is not an edit: Undo must not bring back what the
+      // editor showed before, an empty page or another page, and save it
+      const show = (content: Content) =>
+        editorInstance
+          .chain()
+          .setMeta("addToHistory", false)
+          .setContent(content)
+          .run();
       try {
-        editorInstance.commands.setContent(
-          manager ? parseMarkdown(manager, markdown) : markdown,
-        );
+        show(manager ? parseMarkdown(manager, markdown) : markdown);
       } catch {
-        editorInstance.commands.setContent(markdown);
+        show(markdown);
       }
     },
     [parseMarkdown],
@@ -336,6 +345,22 @@ export function Editor({
   const popups = useEditorPopups(editorRef);
   const assets = useAssets(editorRef, source.assetWorkspace);
 
+  // A relative link to page `id` at the cursor, which renames rewrite
+  const insertPageLink = useCallback((id: string, text: string) => {
+    const fromId = loadedPageIdRef.current;
+    if (!fromId) return;
+    editorRef.current
+      ?.chain()
+      .focus()
+      .insertContent({
+        type: "text",
+        text,
+        marks: [{ type: "link", attrs: { href: pageHref(fromId, id) } }],
+      })
+      .unsetMark("link")
+      .run();
+  }, []);
+
   // A new page inside this one, linked at the cursor. The link goes in
   // before the new page opens in a new tab, so it lands in this page.
   const createSubPage = useCallback(async () => {
@@ -344,29 +369,21 @@ export function Editor({
     if (!parentId || !ctx) return;
     await ctx.createSubPage(parentId, (id) => {
       // A title edit saved first may have renamed this page
-      const loadedId = loadedPageIdRef.current;
-      if (parentOf(id) !== loadedId) return;
-      editorRef.current
-        ?.chain()
-        .focus()
-        .insertContent({
-          type: "text",
-          text: leafOf(id),
-          marks: [{ type: "link", attrs: { href: pageHref(loadedId, id) } }],
-        })
-        .unsetMark("link")
-        .run();
+      if (parentOf(id) !== loadedPageIdRef.current) return;
+      insertPageLink(id, leafOf(id));
     });
-  }, [pagesCtxRef]);
+  }, [pagesCtxRef, insertPageLink]);
+
+  const slash: SlashCommandOptions = {
+    onBlockMath: popups.addBlockMath,
+    onInlineMath: popups.addInlineMath,
+    onFile: () => void assets.pickFile(),
+    onImage: () => void assets.pickImage(),
+    onSubPage: () => void createSubPage(),
+  };
 
   const extensions = useEditorExtensions({
-    slash: {
-      onBlockMath: popups.addBlockMath,
-      onInlineMath: popups.addInlineMath,
-      onFile: () => void assets.pickFile(),
-      onImage: () => void assets.pickImage(),
-      onSubPage: () => void createSubPage(),
-    },
+    slash,
     pages: () => pagesCtxRef.current?.pages ?? [],
     onEditMath: popups.editMath,
     isLoading: () => isLoadingRef.current,
@@ -958,21 +975,29 @@ export function Editor({
                 }}
               >
                 <EditorContent editor={editor} className="h-full text-text" />
-                {editor && (
-                  <>
-                    {/* A touch on the drag handle moved blocks on a phone */}
-                    {!mobile && (
+                {editor &&
+                  (mobile ? (
+                    // In place of the block handle, a touch on which moved
+                    // blocks on a phone, and of the selection toolbar
+                    <MobileToolbar
+                      editor={editor}
+                      slash={slash}
+                      onLink={popups.openLink}
+                      onImage={pasteImage}
+                      onLinkPage={(page) => insertPageLink(page.id, page.title)}
+                    />
+                  ) : (
+                    <>
                       <BlockHandle
                         editor={editor}
                         containerRef={editorAreaRef}
                       />
-                    )}
-                    <SelectionToolbar
-                      editor={editor}
-                      onLink={popups.openLink}
-                    />
-                  </>
-                )}
+                      <SelectionToolbar
+                        editor={editor}
+                        onLink={popups.openLink}
+                      />
+                    </>
+                  ))}
               </div>
             </>
           )}
