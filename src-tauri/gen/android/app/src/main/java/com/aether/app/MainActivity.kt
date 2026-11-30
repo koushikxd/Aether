@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.webkit.MimeTypeMap
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.Keep
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import java.io.File
@@ -16,8 +17,9 @@ class MainActivity : TauriActivity() {
   }
 
   // Called from Rust (set_title_bar_theme): the bar icons follow the app's
-  // theme, which can differ from the system's.
-  @Suppress("unused")
+  // theme, which can differ from the system's. Only JNI calls it, so R8
+  // would strip it from a release build without @Keep.
+  @Keep
   fun setDarkBars(isDark: Boolean) {
     runOnUiThread {
       WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -29,7 +31,7 @@ class MainActivity : TauriActivity() {
 
   // Called from Rust (open_asset): another app can read a file in this app's
   // data only through a content URI it is granted. Returns an error to show.
-  @Suppress("unused")
+  @Keep
   fun openFile(path: String): String? {
     val file = File(path)
     return try {
