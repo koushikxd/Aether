@@ -1,9 +1,23 @@
 pub mod conflict_markers;
+pub mod libgit;
 pub mod sync;
 
+use crate::vault::KeyStore;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
+
+/// Whether libgit2 does the git work in `root` instead of the `git` program.
+/// Android has no `git` to run. `cfg!` rather than `#[cfg]`, so desktop
+/// builds compile and lint the libgit2 code the tests run.
+fn libgit(_root: &Path) -> bool {
+    #[cfg(test)]
+    if crate::test_support::uses_libgit(_root) {
+        return true;
+    }
+    cfg!(target_os = "android")
+}
 
 /// git in `path`, without a console window on Windows.
 fn command(path: &Path) -> Command {
@@ -130,7 +144,8 @@ fn text(bytes: &[u8]) -> String {
 }
 
 pub fn is_available() -> bool {
-    output(Path::new("."), &["--version"], b"").is_ok_and(|o| o.status.success())
+    cfg!(target_os = "android")
+        || output(Path::new("."), &["--version"], b"").is_ok_and(|o| o.status.success())
 }
 
 pub fn is_git_repo(path: &Path) -> bool {
@@ -138,12 +153,18 @@ pub fn is_git_repo(path: &Path) -> bool {
 }
 
 pub fn git_init(path: &Path) -> Result<(), String> {
+    if libgit(path) {
+        return libgit::init(path);
+    }
     run(path, &["init"]).map(drop)
 }
 
 pub fn get_status(path: &Path) -> GitStatus {
     if !is_git_repo(path) {
         return GitStatus::default();
+    }
+    if libgit(path) {
+        return libgit::status(path);
     }
     let mut status = GitStatus {
         is_repo: true,
@@ -210,6 +231,9 @@ pub fn commit_all(
     message: &str,
     after_stage: impl FnOnce() -> Result<(), String>,
 ) -> GitResult {
+    if libgit(path) {
+        return libgit::commit_all(path, message, after_stage).into();
+    }
     let staged = output(path, &["add", "-A"], b"").and_then(|output| {
         if output.status.success() {
             return Ok(());
@@ -240,7 +264,10 @@ pub fn commit_all(
     })
 }
 
-fn push(path: &Path) -> Result<(), String> {
+fn push(path: &Path, store: &dyn KeyStore) -> Result<(), String> {
+    if libgit(path) {
+        return libgit::push(path, store);
+    }
     let output = exec(network(path).arg("push"), b"")?;
     if output.status.success() {
         Ok(())
@@ -251,12 +278,17 @@ fn push(path: &Path) -> Result<(), String> {
 
 /// Pushes when the branch has commits its upstream lacks: the end of a sync.
 /// None when there was nothing to push.
-pub fn push_if_ahead(path: &Path) -> Option<Result<(), String>> {
+pub fn push_if_ahead(path: &Path, store: &dyn KeyStore) -> Option<Result<(), String>> {
     let status = get_status(path);
-    (status.has_upstream && status.ahead_count > 0).then(|| push(path))
+    (status.has_upstream && status.ahead_count > 0).then(|| push(path, store))
 }
 
-pub fn fetch(path: &Path) -> GitResult {
+pub fn fetch(path: &Path, store: &dyn KeyStore) -> GitResult {
+    if libgit(path) {
+        return libgit::fetch(path, store)
+            .map(|()| "Fetched successfully".to_string())
+            .into();
+    }
     outcome(network(path).args(["fetch", "--quiet"]), |output| {
         if output.status.success() {
             Ok("Fetched successfully".to_string())
@@ -268,7 +300,10 @@ pub fn fetch(path: &Path) -> GitResult {
 
 /// Pulls from the remote, and returns whether anything came in. With
 /// `no_commit`, a merge that is not a fast-forward stops before its commit.
-pub fn pull(path: &Path, no_commit: bool) -> Result<bool, String> {
+pub fn pull(path: &Path, no_commit: bool, store: &dyn KeyStore) -> Result<bool, String> {
+    if libgit(path) {
+        return libgit::pull(path, no_commit, store);
+    }
     let mut cmd = network(path);
     cmd.args(["-c", "pull.rebase=false", "pull"])
         .args(no_commit.then_some("--no-commit"));
@@ -281,19 +316,31 @@ pub fn pull(path: &Path, no_commit: bool) -> Result<bool, String> {
 }
 
 pub fn merge_in_progress(path: &Path) -> bool {
+    if libgit(path) {
+        return libgit::merge_in_progress(path);
+    }
     run(path, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok()
 }
 
 /// Commits a merge that `pull` left unfinished.
 pub fn finish_merge(path: &Path) -> Result<(), String> {
+    if libgit(path) {
+        return libgit::finish_merge(path);
+    }
     run(path, &["commit", "--no-edit"]).map(drop)
 }
 
 pub fn abort_merge(path: &Path) -> GitResult {
-    run(path, &["merge", "--abort"])
-        .map(|_| "Sync canceled".to_string())
-        .into()
+    let aborted = if libgit(path) {
+        libgit::abort_merge(path)
+    } else {
+        run(path, &["merge", "--abort"]).map(drop)
+    };
+    aborted.map(|()| "Sync canceled".to_string()).into()
 }
+
+const REMOTE_EXISTS: &str = "Remote 'origin' already exists";
+const NO_REMOTE: &str = "No 'origin' remote configured";
 
 const INVALID_URL: &str =
     "Invalid remote URL format. URL must start with https://, http://, or git@";
@@ -302,15 +349,21 @@ pub fn add_remote(path: &Path, url: &str) -> GitResult {
     if !is_valid_remote_url(url) {
         return GitResult::err(INVALID_URL);
     }
-    run(path, &["remote", "add", "origin", url])
-        .map(|_| "Remote added successfully".to_string())
-        .map_err(|stderr| {
-            if stderr.contains("already exists") {
-                "Remote 'origin' already exists".to_string()
-            } else {
-                stderr
-            }
-        })
+    let added = if libgit(path) {
+        libgit::add_remote(path, url)
+    } else {
+        run(path, &["remote", "add", "origin", url])
+            .map(drop)
+            .map_err(|stderr| {
+                if stderr.contains("already exists") {
+                    REMOTE_EXISTS.to_string()
+                } else {
+                    stderr
+                }
+            })
+    };
+    added
+        .map(|()| "Remote added successfully".to_string())
         .into()
 }
 
@@ -319,28 +372,37 @@ pub fn set_remote_url(path: &Path, url: &str) -> GitResult {
     if !is_valid_remote_url(url) {
         return GitResult::err(INVALID_URL);
     }
-    run(path, &["remote", "set-url", "origin", url])
-        .map(|_| "Remote URL updated".to_string())
-        .map_err(|stderr| {
-            if stderr.contains("No such remote") {
-                "No 'origin' remote configured".to_string()
-            } else {
-                stderr
-            }
-        })
-        .into()
+    let set = if libgit(path) {
+        libgit::set_remote_url(path, url)
+    } else {
+        run(path, &["remote", "set-url", "origin", url])
+            .map(drop)
+            .map_err(|stderr| {
+                if stderr.contains("No such remote") {
+                    NO_REMOTE.to_string()
+                } else {
+                    stderr
+                }
+            })
+    };
+    set.map(|()| "Remote URL updated".to_string()).into()
 }
 
 pub fn remove_remote(path: &Path) -> GitResult {
-    match run(path, &["remote", "remove", "origin"]) {
-        // An already-missing 'origin' converges on "not connected".
-        Err(stderr) if !stderr.contains("No such remote") => GitResult::err(stderr),
-        _ => GitResult::ok("Remote removed"),
-    }
+    let removed = if libgit(path) {
+        libgit::remove_remote(path)
+    } else {
+        match run(path, &["remote", "remove", "origin"]) {
+            // An already-missing 'origin' converges on "not connected".
+            Err(stderr) if !stderr.contains("No such remote") => Err(stderr),
+            _ => Ok(()),
+        }
+    };
+    removed.map(|()| "Remote removed".to_string()).into()
 }
 
 /// Pushes the current branch and makes `origin` its upstream.
-pub fn push_with_upstream(path: &Path) -> GitResult {
+pub fn push_with_upstream(path: &Path, store: &dyn KeyStore) -> GitResult {
     let Some(branch) = get_status(path).current_branch else {
         return GitResult::err("No current branch found");
     };
@@ -350,6 +412,11 @@ pub fn push_with_upstream(path: &Path) -> GitResult {
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'));
     if !plain {
         return GitResult::err("Invalid branch name");
+    }
+    if libgit(path) {
+        return libgit::push_with_upstream(path, &branch, store)
+            .map(|()| format!("Pushed and tracking origin/{branch}"))
+            .into();
     }
     outcome(
         network(path).args(["push", "-u", "origin", &branch]),
@@ -361,6 +428,137 @@ pub fn push_with_upstream(path: &Path) -> GitResult {
             }
         },
     )
+}
+
+/// Stage `n` (1 base, 2 ours, 3 theirs) of `file` in the index.
+pub fn stage(root: &Path, n: u8, file: &str) -> Option<Vec<u8>> {
+    if libgit(root) {
+        return libgit::stage(root, n, file);
+    }
+    run(root, &["show", &format!(":{n}:{file}")]).ok()
+}
+
+pub fn in_head(root: &Path, file: &str) -> bool {
+    if libgit(root) {
+        return libgit::in_head(root, file);
+    }
+    run(root, &["cat-file", "-e", &format!("HEAD:{file}")]).is_ok()
+}
+
+/// The paths a merge left with conflicts.
+pub fn unmerged_paths(root: &Path) -> Result<Vec<String>, String> {
+    if libgit(root) {
+        return libgit::unmerged_paths(root);
+    }
+    let out = run(root, &["diff", "--name-only", "-z", "--diff-filter=U"])?;
+    Ok(nul_separated(&out))
+}
+
+fn nul_separated(out: &[u8]) -> Vec<String> {
+    String::from_utf8_lossy(out)
+        .split('\0')
+        .filter(|p| !p.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// `git merge-file -p` of `texts`, ours, base, and theirs, with `labels` in
+/// the same order. The CLI's temp files go inside `.git`, so private text
+/// stays in the workspace.
+pub fn merge_file(root: &Path, labels: [&str; 3], texts: [&str; 3]) -> Result<String, String> {
+    if libgit(root) {
+        return libgit::merge_file(labels, texts);
+    }
+    let dir = tempfile::tempdir_in(root.join(crate::paths::GIT_DIR)).map_err(|e| e.to_string())?;
+    let mut paths = Vec::new();
+    for (name, text) in ["ours", "base", "theirs"].into_iter().zip(texts) {
+        let path = dir.path().join(name);
+        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        paths.push(path.to_string_lossy().into_owned());
+    }
+    let mut args = vec!["-c", "merge.conflictStyle=merge", "merge-file", "-p"];
+    for label in labels {
+        args.extend(["-L", label]);
+    }
+    args.extend(paths.iter().map(String::as_str));
+    // merge-file exits with the number of conflicts, so only stdout tells.
+    let out = output(root, &args, b"")?;
+    if !out.status.code().is_some_and(|c| (0..128).contains(&c)) {
+        return Err(text(&out.stderr).trim().to_string());
+    }
+    Ok(text(&out.stdout))
+}
+
+/// `git add -A` of exactly `files`: a folder stages all of it, and a file
+/// that is gone stages its deletion.
+pub fn add(root: &Path, files: &[String]) -> Result<(), String> {
+    if libgit(root) {
+        return libgit::add(root, files);
+    }
+    let args = [
+        "--literal-pathspecs",
+        "add",
+        "-A",
+        "--pathspec-from-file=-",
+        "--pathspec-file-nul",
+    ];
+    run_with_input(root, &args, files.join("\0").as_bytes()).map(drop)
+}
+
+/// `git rm --force`: out of the index and off the disk.
+pub fn remove(root: &Path, file: &str) -> Result<(), String> {
+    if libgit(root) {
+        return libgit::remove(root, file);
+    }
+    let args = [
+        "--literal-pathspecs",
+        "rm",
+        "--quiet",
+        "--force",
+        "--",
+        file,
+    ];
+    run(root, &args).map(drop)
+}
+
+/// The paths in the index.
+pub fn tracked_files(root: &Path) -> Result<BTreeSet<String>, String> {
+    if libgit(root) {
+        return libgit::tracked_files(root);
+    }
+    let out = run(root, &["ls-files", "-z"])?;
+    Ok(nul_separated(&out).into_iter().collect())
+}
+
+/// `git rm --cached`: out of the index, kept on disk.
+pub fn untrack(root: &Path, files: &[String]) -> Result<(), String> {
+    if libgit(root) {
+        return libgit::untrack(root, files);
+    }
+    let args = [
+        "--literal-pathspecs",
+        "rm",
+        "--cached",
+        "--quiet",
+        "--pathspec-from-file=-",
+        "--pathspec-file-nul",
+    ];
+    run_with_input(root, &args, files.join("\0").as_bytes()).map(drop)
+}
+
+pub fn has_commits(root: &Path) -> bool {
+    if libgit(root) {
+        return libgit::has_commits(root);
+    }
+    run(root, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_ok()
+}
+
+/// Whether `core.hooksPath` makes git ignore `.git/hooks`.
+pub fn hooks_path_set(root: &Path) -> bool {
+    if libgit(root) {
+        return libgit::hooks_path_set(root);
+    }
+    run(root, &["config", "core.hooksPath"]).is_ok()
 }
 
 fn is_valid_remote_url(url: &str) -> bool {

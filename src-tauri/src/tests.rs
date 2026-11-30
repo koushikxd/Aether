@@ -2437,3 +2437,149 @@ fn ai_edits_refuse_private_pages_however_they_are_reached() {
         assert!(check(rel).is_err(), "{rel} reached the AI");
     }
 }
+
+// Cloning the phone's workspace, which libgit2 does on every platform
+
+fn git_cli(dir: &std::path::Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args(["-c", "user.name=Desk", "-c", "user.email=desk@example.com"])
+        .args(args)
+        .current_dir(dir)
+        .output()
+        .expect("run git");
+    assert!(
+        out.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// An empty bare repository on `main`, and its path as the clone URL.
+fn bare_remote() -> (tempfile::TempDir, String) {
+    let dir = tempfile::TempDir::new().expect("remote dir");
+    git_cli(
+        dir.path(),
+        &["init", "-q", "--bare", "-b", "main", "notes.git"],
+    );
+    let url = dir.path().join("notes.git").to_string_lossy().into_owned();
+    (dir, url)
+}
+
+fn phone() -> crate::git::libgit::Author {
+    crate::git::libgit::Author {
+        name: "Phone".to_string(),
+        email: "phone@example.com".to_string(),
+    }
+}
+
+fn clone_into(workspace: &TestWorkspace, url: &str) -> Result<(), String> {
+    let state = workspace.state();
+    crate::git::libgit::clone(
+        url,
+        workspace.root(),
+        "secret-token",
+        &phone(),
+        state.key_store.as_ref(),
+    )
+}
+
+#[test]
+fn cloning_an_empty_remote_starts_main_and_its_first_push_tracks_it() {
+    use tauri::async_runtime::block_on;
+    let (remote_dir, url) = bare_remote();
+    let workspace = TestWorkspace::with_libgit();
+
+    let cloned = clone_into(&workspace, &url);
+    let head = workspace.read(".git/HEAD");
+    let removable = crate::git::sync::check_removable(workspace.root(), &[]);
+    workspace.write("Plans.md", "# Plans\n");
+    let committed = block_on(crate::commands::git::git_commit(
+        "Add plans".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+    let pushed = block_on(crate::commands::git::git_push_with_upstream(
+        workspace.state(),
+    ))
+    .expect("git_push_with_upstream");
+    let status =
+        block_on(crate::commands::git::git_get_status(workspace.state())).expect("git_get_status");
+    let remote_log = git_cli(
+        &remote_dir.path().join("notes.git"),
+        &["log", "--format=%an <%ae> %s", "main"],
+    );
+
+    crate::test_support::save_text_artifact(
+        "cloning_an_empty_remote_starts_main_and_its_first_push_tracks_it",
+        &format!("HEAD: {head}status: {status:?}\nremote log:\n{remote_log}"),
+    );
+    assert_eq!(cloned, Ok(()));
+    assert_eq!(head, "ref: refs/heads/main\n");
+    assert_eq!(removable, Ok(()), "an empty clone has nothing to lose");
+    assert_eq!(
+        workspace
+            .state()
+            .key_store
+            .get(crate::git::libgit::TOKEN_ID),
+        Ok(Some("secret-token".to_string()))
+    );
+    assert!(committed.success, "{:?}", committed.error);
+    assert!(pushed.success, "{:?}", pushed.error);
+    assert!(status.has_upstream);
+    assert_eq!((status.ahead_count, status.behind_count), (0, 0));
+    assert_eq!(remote_log, "Phone <phone@example.com> Add plans\n");
+}
+
+#[test]
+fn cloning_a_remote_checks_out_its_pages_and_tracks_its_branch() {
+    let (_remote_dir, url) = bare_remote();
+    let desk = TestWorkspace::new();
+    git_cli(desk.root(), &["init", "-q", "-b", "main"]);
+    desk.write("Home.md", "# Home\n\nfrom the desk\n");
+    git_cli(desk.root(), &["add", "-A"]);
+    git_cli(desk.root(), &["commit", "-q", "-m", "Home"]);
+    git_cli(desk.root(), &["push", "-q", &url, "main"]);
+    let workspace = TestWorkspace::with_libgit();
+
+    let cloned = clone_into(&workspace, &url);
+    let status = crate::git::get_status(workspace.root());
+    let author = crate::git::libgit::author(workspace.root());
+
+    workspace.save_artifact("cloning_a_remote_checks_out_its_pages_and_tracks_its_branch");
+    assert_eq!(cloned, Ok(()));
+    assert_eq!(workspace.read("Home.md"), "# Home\n\nfrom the desk\n");
+    assert_eq!(status.current_branch.as_deref(), Some("main"));
+    assert!(status.has_upstream);
+    assert_eq!(
+        (
+            status.ahead_count,
+            status.behind_count,
+            status.changed_count
+        ),
+        (0, 0, 0)
+    );
+    assert_eq!(author, Some(phone()));
+}
+
+#[test]
+fn cloning_refuses_a_folder_that_is_not_empty() {
+    let (_remote_dir, url) = bare_remote();
+    let workspace = TestWorkspace::with_libgit();
+    workspace.write("Notes.md", "# Notes\n");
+
+    let cloned = clone_into(&workspace, &url);
+
+    assert_eq!(
+        cloned,
+        Err(crate::git::libgit::FOLDER_NOT_EMPTY.to_string())
+    );
+    assert_eq!(workspace.tree(), ["Notes.md"]);
+    assert_eq!(
+        workspace
+            .state()
+            .key_store
+            .get(crate::git::libgit::TOKEN_ID),
+        Ok(None)
+    );
+}

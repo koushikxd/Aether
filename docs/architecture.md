@@ -47,7 +47,9 @@ src-tauri/src/
   bin/aether-cli/   the `aether` CLI (`cli.rs`; `main.rs` builds it on desktop only)
   install.rs        puts the CLI on PATH and installs the agent skill
   git.rs            git CLI wrappers (one runner; status, commit, pull, push, push_if_ahead,
-                    remotes, merge helpers)
+                    remotes, merge helpers), each handing off to git/libgit.rs on Android
+  git/libgit.rs     the same git work through libgit2, plus clone, the access token, and
+                    the commit author
   git/sync.rs       commit, pull, merge finish and abort, and the whole sync, for the app and
                     the CLI
   git/conflict_markers.rs  finds git conflict markers outside fenced code

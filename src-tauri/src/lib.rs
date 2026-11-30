@@ -27,6 +27,11 @@ mod tests;
 pub mod vault;
 #[cfg(test)]
 mod vault_tests;
+// The same tests again, through libgit2 as on Android.
+#[cfg(test)]
+#[path = "vault_tests.rs"]
+#[allow(clippy::duplicate_mod)]
+mod vault_tests_libgit;
 mod watcher;
 mod window;
 pub mod workspace;
@@ -136,6 +141,12 @@ pub fn run() {
             #[cfg(desktop)]
             std::thread::spawn(agent_git::prune_mailbox);
 
+            // Before any sync, so the first HTTPS remote already verifies.
+            #[cfg(target_os = "android")]
+            if let Err(e) = git::libgit::load_android_cas() {
+                eprintln!("Failed to load the system CA certificates for git: {e}");
+            }
+
             #[cfg(windows)]
             std::thread::spawn(|| {
                 if let Err(e) = install::refresh_cli() {
@@ -229,6 +240,13 @@ pub fn run() {
             commands::git::git_resolve_conflict,
             commands::git::git_finish_merge,
             commands::git::git_abort_merge,
+            commands::git::git_clone_workspace,
+            commands::git::git_has_token,
+            commands::git::git_set_token,
+            commands::git::git_remove_token,
+            commands::git::git_get_author,
+            commands::git::git_set_author,
+            commands::git::remove_workspace,
             commands::vault::vault_status,
             commands::vault::vault_generate_key,
             commands::vault::vault_enter_key,

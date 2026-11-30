@@ -69,6 +69,7 @@ const ROOTS: &str = "roots";
 pub trait KeyStore: Send + Sync {
     fn get(&self, vault_id: &str) -> Result<Option<String>, String>;
     fn set(&self, vault_id: &str, key: &str) -> Result<(), String>;
+    /// Removes the entry `id`. Ok when there is none.
     fn delete(&self, id: &str) -> Result<(), String>;
 }
 
@@ -95,8 +96,7 @@ impl KeyStore for OsKeyStore {
     }
 
     fn delete(&self, id: &str) -> Result<(), String> {
-        let entry = keyring::Entry::new(SERVICE, id).map_err(keychain_error)?;
-        match entry.delete_credential() {
+        match keyring::Entry::new(SERVICE, id).and_then(|entry| entry.delete_credential()) {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(keychain_error(e)),
         }
@@ -626,7 +626,7 @@ fn install_hook(root: &Path) -> Result<(), String> {
                 continue;
             }
         }
-        if git::run(root, &["config", "core.hooksPath"]).is_ok() {
+        if git::hooks_path_set(root) {
             return Ok(());
         }
         fs::create_dir_all(path.parent().expect("hook has a parent")).map_err(io)?;
@@ -668,34 +668,17 @@ pub fn page_saved(root: &Path, ignored: &[String], id: &str, markdown: &str) -> 
     Ok(())
 }
 
-fn tracked_files(root: &Path) -> Result<BTreeSet<String>, String> {
-    let out = git::run(root, &["ls-files", "-z"])?;
-    Ok(String::from_utf8_lossy(&out)
-        .split('\0')
-        .filter(|p| !p.is_empty())
-        .map(str::to_string)
-        .collect())
-}
-
 /// `git rm --cached` for the private files git still tracks, such as a page
 /// that was public before, or one a `.gitignore` negation let `git add` stage.
 fn untrack(root: &Path, files: &BTreeSet<String>) -> Result<(), String> {
-    let tracked: Vec<String> = tracked_files(root)?
+    let tracked: Vec<String> = git::tracked_files(root)?
         .into_iter()
         .filter(|p| files.contains(p))
         .collect();
     if tracked.is_empty() {
         return Ok(());
     }
-    let args = [
-        "--literal-pathspecs",
-        "rm",
-        "--cached",
-        "--quiet",
-        "--pathspec-from-file=-",
-        "--pathspec-file-nul",
-    ];
-    git::run_with_input(root, &args, tracked.join("\0").as_bytes()).map(drop)
+    git::untrack(root, &tracked)
 }
 
 fn write_file_blob(
@@ -750,18 +733,19 @@ pub fn remove_private(root: &Path, path: &str) -> Result<(), String> {
 }
 
 /// Brings the blobs up to date with the private plaintext, before a commit.
-/// Unchanged files keep their blobs byte for byte. Returns the private files,
-/// for `untrack` once the commit has staged.
+/// Unchanged files keep their blobs byte for byte. Returns the private set,
+/// for `refuse_staged`, and the private files, for `untrack` once the commit
+/// has staged: none without the key.
 fn before_commit(
     root: &Path,
     ignored: &[String],
     store: &dyn KeyStore,
-) -> Result<BTreeSet<String>, String> {
-    let Some(key) = key_for(root, store)? else {
-        return Ok(BTreeSet::new());
-    };
+) -> Result<(PrivateSet, BTreeSet<String>), String> {
     let mut local = load(root)?;
     let set = private_set(root, &local, ignored);
+    let Some(key) = key_for(root, store)? else {
+        return Ok((set, BTreeSet::new()));
+    };
     if !set.linked_from_public.is_empty() {
         let pages: Vec<&str> = set
             .linked_from_public
@@ -780,12 +764,31 @@ fn before_commit(
     }
     write_exclude(root, &set)?;
     save(root, &local)?;
-    Ok(files)
+    Ok((set, files))
+}
+
+pub const PRIVATE_STAGED: &str =
+    "Private pages are staged to be committed without encryption. Enter this workspace's key, then commit again.";
+
+/// The pre-commit hook's check, made in Rust because libgit2 runs no hooks:
+/// no file of the private set may be in the index when the commit is made.
+fn refuse_staged(root: &Path, set: &PrivateSet) -> Result<(), String> {
+    if git::tracked_files(root)?
+        .iter()
+        .any(|path| set.contains(path))
+    {
+        Err(PRIVATE_STAGED.to_string())
+    } else {
+        Ok(())
+    }
 }
 
 pub fn commit(root: &Path, ignored: &[String], store: &dyn KeyStore, message: &str) -> GitResult {
     match before_commit(root, ignored, store) {
-        Ok(private) => git::commit_all(root, message, || untrack(root, &private)),
+        Ok((set, private)) => git::commit_all(root, message, || {
+            untrack(root, &private)?;
+            refuse_staged(root, &set)
+        }),
         Err(error) => GitResult::err(error),
     }
 }
@@ -1054,7 +1057,7 @@ pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Resu
         );
     }
 
-    let tracked = tracked_files(root)?;
+    let tracked = git::tracked_files(root)?;
     let removed: Vec<String> = local
         .files
         .iter()
@@ -1114,23 +1117,14 @@ pub(crate) fn commit_merge(
             .collect();
         // A file no longer private goes in as its public copy, replacing its blob.
         let paths = [vec![".aether/vault".to_string()], public].concat();
-        git::run_with_input(
-            root,
-            &[
-                "--literal-pathspecs",
-                "add",
-                "-A",
-                "--pathspec-from-file=-",
-                "--pathspec-file-nul",
-            ],
-            paths.join("\0").as_bytes(),
-        )?;
+        git::add(root, &paths)?;
         for path in &gone {
             local.files.remove(path);
         }
         save(root, &local)?;
     }
     untrack(root, &files)?;
+    refuse_staged(root, &set)?;
     git::finish_merge(root)
 }
 

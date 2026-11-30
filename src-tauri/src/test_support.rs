@@ -1,9 +1,22 @@
 use crate::state::AppState;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 use tauri::test::MockRuntime;
 use tauri::{App, Manager, State};
 use tempfile::TempDir;
 use walkdir::WalkDir;
+
+/// The workspaces that `git::libgit` picks libgit2 for. By root rather than
+/// by thread, because commands run off the test's thread.
+static LIBGIT_ROOTS: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+pub fn uses_libgit(root: &Path) -> bool {
+    LIBGIT_ROOTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .contains(root)
+}
 
 /// A temporary workspace wired into a mock Tauri app, so tests can call
 /// `#[tauri::command]` functions directly with `workspace.state()`.
@@ -20,6 +33,16 @@ impl TestWorkspace {
         *state.workspace.write().expect("workspace write lock") = Some(dir.path().to_path_buf());
         app.manage(state);
         Self { dir, app }
+    }
+
+    /// A workspace whose git work goes through libgit2, as on Android.
+    pub fn with_libgit() -> Self {
+        let workspace = Self::new();
+        LIBGIT_ROOTS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(workspace.root().to_path_buf());
+        workspace
     }
 
     pub fn state(&self) -> State<'_, AppState> {
