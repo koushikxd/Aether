@@ -109,7 +109,24 @@ pub(crate) fn set_title_bar_theme(
             }
         }
     }
-    #[cfg(not(target_os = "windows"))]
+    // Android sets the status bar icons' color from the system theme once;
+    // MainActivity.setDarkBars makes them follow the app's theme.
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        let _ = (r, g, b);
+        if let Some(window) = app.get_webview_window("main") {
+            window
+                .with_webview(move |webview| {
+                    webview.jni_handle().exec(move |env, activity, _| {
+                        let dark = jni::objects::JValue::Bool(is_dark.into());
+                        let _ = env.call_method(activity, "setDarkBars", "(Z)V", &[dark]);
+                    });
+                })
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
     {
         let _ = (app, is_dark, r, g, b);
     }

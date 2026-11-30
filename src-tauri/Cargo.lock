@@ -17,6 +17,7 @@ dependencies = [
  "ego-tree",
  "foreign-types 0.3.2",
  "git2",
+ "jni 0.21.1",
  "keyring",
  "keyring-core",
  "libgit2-sys",
