@@ -738,6 +738,11 @@ function savePage(args: Args): Page {
     followPins(moves);
     relink(moves);
   }
+  // The watcher reports the app's own saves too. Only the git fake's specs
+  // wait for that report, so the others keep the timing they were written for.
+  if (window.aetherFakeConflicts) {
+    void emit("file-change", { changedIds: [newId] });
+  }
   return page(newId);
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { searchPages, type SearchResult } from "../../services/pages";
 import { errorMessage } from "../../lib/errors";
@@ -17,7 +17,13 @@ interface Search {
 }
 
 /** The phone's start: search, pinned pages, and the top-level pages. */
-export function MobileHome({ onOpenSettings }: { onOpenSettings: () => void }) {
+export function MobileHome({
+  onOpenSettings,
+  syncStatus,
+}: {
+  onOpenSettings: () => void;
+  syncStatus: ReactNode;
+}) {
   const { pages, pinnedIds, workspace } = usePagesData();
   const { selectPage, createPage } = usePagesActions();
   const [query, setQuery] = useState("");
@@ -64,9 +70,12 @@ export function MobileHome({ onOpenSettings }: { onOpenSettings: () => void }) {
         <h1 className="text-base font-medium truncate">
           {workspace && leafOf(workspace)}
         </h1>
-        <IconButton size="xl" aria-label="Settings" onClick={onOpenSettings}>
-          <SettingsIcon className="w-5 h-5 stroke-[1.5]" />
-        </IconButton>
+        <div className="flex min-w-0 items-center">
+          {syncStatus}
+          <IconButton size="xl" aria-label="Settings" onClick={onOpenSettings}>
+            <SettingsIcon className="w-5 h-5 stroke-[1.5]" />
+          </IconButton>
+        </div>
       </header>
 
       <div className="flex-1 overflow-y-auto px-3 pb-8">

@@ -11,6 +11,8 @@ import { CloneScreen } from "./CloneScreen";
 import { MobileHome } from "./MobileHome";
 import { MobilePage } from "./MobilePage";
 import { MobileSettings } from "./MobileSettings";
+import { SyncStatus } from "./SyncStatus";
+import { useMobileSync } from "./useMobileSync";
 import { useSystemBack } from "./useSystemBack";
 
 /**
@@ -20,8 +22,16 @@ import { useSystemBack } from "./useSystemBack";
 export function MobileApp() {
   const { workspace, isLoading, pages, selectedPageId } = usePagesData();
   const { selectPage, closePage } = usePagesActions();
-  const { conflicts, finishMerge, abortMerge } = useGit();
+  const { conflicts, abortMerge } = useGit();
   const [inSettings, setInSettings] = useState(false);
+  const sync = useMobileSync();
+  // Syncs run on their own, so conflicts wait in the header until tapped
+  const [mergeOpen, setMergeOpen] = useState(false);
+  // A finished or canceled merge closes it, so the next one waits again
+  if (mergeOpen && conflicts.length === 0) setMergeOpen(false);
+  const syncStatus = (
+    <SyncStatus sync={sync} onOpenConflicts={() => setMergeOpen(true)} />
+  );
 
   const goUp = useCallback(() => {
     if (inSettings) {
@@ -39,7 +49,7 @@ export function MobileApp() {
 
   // At home, Back is Android's own and leaves the app
   const atHome = !workspace || (!inSettings && !selectedPageId);
-  useSystemBack(atHome ? null : goUp);
+  useSystemBack(mergeOpen ? () => setMergeOpen(false) : atHome ? null : goUp);
 
   let screen: ReactNode;
   if (isLoading) {
@@ -52,9 +62,12 @@ export function MobileApp() {
         {inSettings ? (
           <MobileSettings onBack={goUp} />
         ) : selectedPageId ? (
-          <MobilePage onBack={goUp} />
+          <MobilePage onBack={goUp} syncStatus={syncStatus} />
         ) : (
-          <MobileHome onOpenSettings={() => setInSettings(true)} />
+          <MobileHome
+            onOpenSettings={() => setInSettings(true)}
+            syncStatus={syncStatus}
+          />
         )}
       </div>
     );
@@ -67,8 +80,9 @@ export function MobileApp() {
       {conflicts.length > 0 && (
         <MergeEditor
           files={conflicts}
-          onFinish={finishMerge}
+          onFinish={sync.finishMerge}
           onCancel={abortMerge}
+          mobile={{ open: mergeOpen, onClose: () => setMergeOpen(false) }}
         />
       )}
       <VaultDialogs />

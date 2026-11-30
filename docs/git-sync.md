@@ -10,6 +10,15 @@ Optional git sync moves a workspace between devices. Aether commits, pulls with 
 - Sync pulls, then pushes when the local branch is ahead. A toast says what happened: "Synced: pulled and pushed", "Pulled latest changes", "Pushed to remote", or "Already up to date". When the pull landed but the push failed: "Pulled changes, but push failed: <error>".
 - With a remote set, Aether fetches every 60 seconds to show incoming changes.
 
+### On a phone
+
+The phone layout has no footer. Its header shows the sync state instead: "Syncing", "Sync failed" (tap for the reason and Try again), "Changes waiting", "Synced <time>", or "Resolve conflicts", with a Sync now button beside it.
+
+- A sync commits first ("Sync from Aether"), then pulls and pushes. A clone of an empty remote has no upstream, so its first sync commits and pushes with upstream instead.
+- On Android, a sync runs when the app opens, when it comes back to the foreground, 5 seconds after the last file change, and when it goes to the background with changes waiting. There are no background jobs.
+- One sync runs at a time. A trigger during one queues a single run after it, which sends what changed meanwhile.
+- No sync runs while a merge is unfinished. Conflicts do not open the merge editor on their own: the header's "Resolve conflicts" opens it full screen, a page and a conflict at a time, and Back hides it with the picks kept.
+
 ### Merge editor
 
 When a pull conflicts, a "Resolve conflicts" dialog lists the conflicting pages, public and private.
@@ -22,17 +31,19 @@ When a pull conflicts, a "Resolve conflicts" dialog lists the conflicting pages,
 
 ## Implementation
 
-| File                                    | Role                                                                                   |
-| --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `src-tauri/src/git.rs`                  | git CLI wrappers: one runner, status, `commit_all`, pull, push, remotes, merge helpers |
-| `src-tauri/src/git/libgit.rs`           | the same work through libgit2 on Android; clone, access token, commit author           |
-| `src-tauri/src/git/sync.rs`             | commit, pull, finish and abort a merge, and the whole sync, for the app and the CLI    |
-| `src-tauri/src/git/conflict_markers.rs` | git's conflict markers: writing them and finding them                                  |
-| `src-tauri/src/commands/git.rs`         | the `git_*` commands and the agent request handler                                     |
-| `src-tauri/src/vault.rs`                | encryption, the private set, and the vault steps `git::sync` calls                     |
-| `src-tauri/src/merge.rs`                | Conflicts of an unfinished merge, public and private                                   |
-| `src/context/GitContext.tsx`            | Status, commit, sync, the conflicts the merge editor shows                             |
-| `src/components/git/MergeEditor.tsx`    | The merge editor, mounted by App while there are conflicts                             |
+| File                                     | Role                                                                                   |
+| ---------------------------------------- | -------------------------------------------------------------------------------------- |
+| `src-tauri/src/git.rs`                   | git CLI wrappers: one runner, status, `commit_all`, pull, push, remotes, merge helpers |
+| `src-tauri/src/git/libgit.rs`            | the same work through libgit2 on Android; clone, access token, commit author           |
+| `src-tauri/src/git/sync.rs`              | commit, pull, finish and abort a merge, and the whole sync, for the app and the CLI    |
+| `src-tauri/src/git/conflict_markers.rs`  | git's conflict markers: writing them and finding them                                  |
+| `src-tauri/src/commands/git.rs`          | the `git_*` commands and the agent request handler                                     |
+| `src-tauri/src/vault.rs`                 | encryption, the private set, and the vault steps `git::sync` calls                     |
+| `src-tauri/src/merge.rs`                 | Conflicts of an unfinished merge, public and private                                   |
+| `src/context/GitContext.tsx`             | Status, commit, sync, the conflicts the merge editor shows                             |
+| `src/components/git/MergeEditor.tsx`     | The merge editor, mounted by App while there are conflicts; `mobile` for the phone     |
+| `src/components/mobile/useMobileSync.ts` | The phone's sync: commit, pull, push; its triggers and the one-at-a-time queue         |
+| `src/components/mobile/SyncStatus.tsx`   | The sync state in the phone header                                                     |
 
 Every `git_*` command runs through `with_git`, which holds `AppState.git_lock`. With no workspace open, each one that needs it rejects with the error "Open a workspace first." Agent requests from the CLI take the same lock, so the app and the CLI never run git in one workspace at once. `GitContext` refreshes status 1000 ms after a `file-change` event, and on `git-state-changed` (after an agent request) it refreshes status and conflicts.
 
@@ -81,4 +92,4 @@ When a sync returns `conflicts`, `GitContext` calls `git_conflicts` and shows th
 
 ## Tests
 
-`src-tauri/src/vault_tests.rs` covers commit, pull, and merge across real clones. It runs twice: as `vault_tests` with the `git` program, and as `vault_tests_libgit` with libgit2 (`TestWorkspace::with_libgit` picks libgit2 for that root). Clone tests in `tests.rs` run on libgit2 against local bare remotes. `tests/e2e/merge-editor.spec.ts` drives the editor against `tests/e2e/fake-merge.ts` (`window.aetherFakeConflicts`). `fake-merge.ts` answers `git_sync` with `conflicts` and `git_finish_merge` with `synced`.
+`src-tauri/src/vault_tests.rs` covers commit, pull, and merge across real clones. It runs twice: as `vault_tests` with the `git` program, and as `vault_tests_libgit` with libgit2 (`TestWorkspace::with_libgit` picks libgit2 for that root). Clone tests in `tests.rs` run on libgit2 against local bare remotes. `tests/e2e/merge-editor.spec.ts` drives the editor against `tests/e2e/fake-merge.ts` (`window.aetherFakeConflicts`). `fake-merge.ts` answers `git_sync` with `conflicts` and `git_finish_merge` with `synced`; with no conflicting files it pulls cleanly, and it counts changes since the last `git_commit` and handles the first push of an empty remote. `tests/e2e/mobile/sync.spec.ts` covers the phone's triggers, header, and merge editor.

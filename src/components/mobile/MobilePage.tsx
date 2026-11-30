@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { parentOf } from "../../lib/pageIds";
 import { Editor } from "../editor/Editor";
@@ -6,7 +6,13 @@ import { IconButton } from "../ui";
 import { ArrowLeftIcon, PageIcon } from "../icons";
 
 /** The open page, full screen, with its sub-pages to drill into. */
-export function MobilePage({ onBack }: { onBack: () => void }) {
+export function MobilePage({
+  onBack,
+  syncStatus,
+}: {
+  onBack: () => void;
+  syncStatus: ReactNode;
+}) {
   const { pages, selectedPageId } = usePagesData();
   const { selectPage } = usePagesActions();
 
@@ -22,9 +28,12 @@ export function MobilePage({ onBack }: { onBack: () => void }) {
     <Editor
       mobile={{
         headerStart: (
-          <IconButton size="xl" aria-label="Back" onClick={onBack}>
-            <ArrowLeftIcon className="w-5 h-5 stroke-[1.5]" />
-          </IconButton>
+          <>
+            <IconButton size="xl" aria-label="Back" onClick={onBack}>
+              <ArrowLeftIcon className="w-5 h-5 stroke-[1.5]" />
+            </IconButton>
+            {syncStatus}
+          </>
         ),
         belowHeader: subPages.length > 0 && (
           // A row that scrolls sideways, so the page's text stays in view
