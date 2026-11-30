@@ -516,8 +516,25 @@ pub fn clone(
         .clone(url, into)
         .map_err(remote_error)?;
     // An empty remote names no branch, and libgit2 would fall back to
-    // `init.defaultBranch` or `master`.
+    // `init.defaultBranch` or `master` and write tracking config for it.
     if repo.is_empty().map_err(err)? {
+        let head = repo.find_reference("HEAD").map_err(err)?;
+        let fallback = head
+            .symbolic_target()
+            .map_err(err)?
+            .and_then(|target| target.strip_prefix("refs/heads/"))
+            .filter(|name| *name != BRANCH);
+        if let Some(name) = fallback {
+            let mut config = repo
+                .config()
+                .and_then(|c| c.open_level(ConfigLevel::Local))
+                .map_err(err)?;
+            for key in ["remote", "merge"] {
+                config
+                    .remove(&format!("branch.{name}.{key}"))
+                    .map_err(err)?;
+            }
+        }
         repo.set_head(&format!("refs/heads/{BRANCH}"))
             .map_err(err)?;
     }

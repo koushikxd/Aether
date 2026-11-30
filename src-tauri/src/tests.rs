@@ -2532,6 +2532,24 @@ fn cloning_an_empty_remote_starts_main_and_its_first_push_tracks_it() {
 }
 
 #[test]
+fn cloning_an_empty_remote_leaves_no_master_branch_config() {
+    let (_remote_dir, url) = bare_remote();
+    let workspace = TestWorkspace::with_libgit();
+
+    let cloned = clone_into(&workspace, &url);
+    let config = git2::Config::open(&workspace.root().join(".git/config")).expect("config");
+
+    crate::test_support::save_text_artifact(
+        "cloning_an_empty_remote_leaves_no_master_branch_config",
+        &workspace.read(".git/config"),
+    );
+    assert_eq!(cloned, Ok(()));
+    for key in ["branch.master.remote", "branch.master.merge"] {
+        assert!(config.get_string(key).is_err(), "{key} is set");
+    }
+}
+
+#[test]
 fn cloning_a_remote_checks_out_its_pages_and_tracks_its_branch() {
     let (_remote_dir, url) = bare_remote();
     let desk = TestWorkspace::new();
