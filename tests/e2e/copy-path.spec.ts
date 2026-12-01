@@ -29,6 +29,7 @@ test("the info panel copies the same absolute path as the sidebar", async ({
   await app.open("Trips");
   await expect(app.editor).toContainText("Trips");
 
+  await app.showPageActions();
   await app.page.getByRole("button", { name: "Page info" }).click();
   const path = app.page.getByRole("menuitem", { name: "Trips" });
   await expect(path).toBeVisible();

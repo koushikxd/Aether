@@ -79,6 +79,7 @@ import {
   MarkdownIcon,
   MarkdownOffIcon,
   FolderPlusIcon,
+  ChevronRightIcon,
 } from "../icons";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 
@@ -89,6 +90,9 @@ interface EditorProps {
   onAddToWorkspace?: () => void;
   addToWorkspaceDisabled?: boolean;
 }
+
+// Device-wide, so the header looks the same in every workspace and window
+const PAGE_ACTIONS_KEY = "aether:pageActionsOpen";
 
 export function Editor({
   sidebarVisible,
@@ -112,6 +116,9 @@ export function Editor({
   const { textDirection } = useTheme();
   const [isSaving, setIsSaving] = useState(false);
   const [copyMenuOpen, setCopyMenuOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(
+    () => localStorage.getItem(PAGE_ACTIONS_KEY) === "true",
+  );
   const [pageToExport, setPageToExport] = useState<{
     id: string;
     markdown: string;
@@ -769,114 +776,140 @@ export function Editor({
               </div>
             </Tooltip>
           )}
-          {currentPage && pinPage && unpinPage && (
-            <Tooltip content={isPinned ? "Unpin page" : "Pin page"}>
-              <IconButton
-                onClick={async () => {
-                  if (isPinned) {
-                    if (await unpinPage(currentPage.id)) {
-                      toast.success("Page unpinned");
-                    }
-                  } else if (await pinPage(currentPage.id)) {
-                    toast.success("Page pinned");
-                  }
-                }}
-              >
-                <PinIcon
-                  className={cn(
-                    "w-5 h-5 stroke-[1.3]",
-                    isPinned && "fill-current",
-                  )}
-                />
-              </IconButton>
-            </Tooltip>
-          )}
-          {currentPage && (
-            <Tooltip content={`Find in page (${shortcutHint("findInPage")})`}>
-              <IconButton onClick={() => find.open(false)}>
-                <SearchIcon className="w-4.25 h-4.25 stroke-[1.6]" />
-              </IconButton>
-            </Tooltip>
-          )}
-          {currentPage && (
-            <Tooltip
-              content={
-                sourceMode
-                  ? `View Formatted (${shortcutHint("sourceMode")})`
-                  : `View Markdown Source (${shortcutHint("sourceMode")})`
-              }
-            >
-              <IconButton onClick={toggleSourceMode}>
-                {sourceMode ? (
-                  <MarkdownOffIcon className="w-4.75 h-4.75 stroke-[1.4]" />
-                ) : (
-                  <MarkdownIcon className="w-4.75 h-4.75 stroke-[1.4]" />
-                )}
-              </IconButton>
-            </Tooltip>
-          )}
-          {currentPage && !previewMode && (
-            <PageInfoPanel
-              key={currentPage.id}
-              pageId={currentPage.id}
-              modified={currentPage.modified}
-              getText={() =>
-                sourceMode
-                  ? plainTextFromMarkdown(sourceContent)
-                  : (editor?.getText({ blockSeparator: "\n" }) ?? "")
-              }
-            />
-          )}
-          <DropdownMenu.Root open={copyMenuOpen} onOpenChange={setCopyMenuOpen}>
-            <Tooltip
-              content={`${shortcutDescription("copyExportMenu")} (${shortcutHint("copyExportMenu")})`}
-            >
-              <DropdownMenu.Trigger asChild>
-                <IconButton aria-label={shortcutDescription("copyExportMenu")}>
-                  <ShareIcon className="w-4.25 h-4.25 stroke-[1.6]" />
-                </IconButton>
-              </DropdownMenu.Trigger>
-            </Tooltip>
-            <DropdownMenu.Portal>
-              <DropdownMenu.Content
-                className="min-w-35 bg-bg border border-border rounded-md shadow-lg py-1 z-50"
-                sideOffset={5}
-                align="end"
-                onCloseAutoFocus={(e) => {
-                  // Prevent focus returning to trigger button
-                  e.preventDefault();
-                }}
-                onKeyDown={(e) => {
-                  // Stop arrow keys from bubbling to page list navigation
-                  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-                    e.stopPropagation();
-                  }
-                }}
-              >
-                {PAGE_EXPORT_IDS.map((id) => {
-                  const { label, Icon, separated, workspaceOnly } =
-                    PAGE_EXPORTS[id];
-                  if (workspaceOnly && previewMode) return null;
-                  return (
-                    <Fragment key={id}>
-                      {separated && (
-                        <DropdownMenu.Separator
-                          className={menuSeparatorClass}
-                        />
+          {/* The copy and export shortcut unfolds the row while its menu is open */}
+          <div
+            className="page-actions"
+            data-folded={actionsOpen || copyMenuOpen ? undefined : ""}
+          >
+            <div>
+              {currentPage && pinPage && unpinPage && (
+                <Tooltip content={isPinned ? "Unpin page" : "Pin page"}>
+                  <IconButton
+                    onClick={async () => {
+                      if (isPinned) {
+                        if (await unpinPage(currentPage.id)) {
+                          toast.success("Page unpinned");
+                        }
+                      } else if (await pinPage(currentPage.id)) {
+                        toast.success("Page pinned");
+                      }
+                    }}
+                  >
+                    <PinIcon
+                      className={cn(
+                        "w-5 h-5 stroke-[1.3]",
+                        isPinned && "fill-current",
                       )}
-                      <DropdownMenu.Item
-                        className={menuItemClass}
-                        onSelect={() => void runExport(id)}
-                      >
-                        <Icon className="w-4 h-4 stroke-[1.6]" />
-                        {label}
-                      </DropdownMenu.Item>
-                    </Fragment>
-                  );
-                })}
-              </DropdownMenu.Content>
-            </DropdownMenu.Portal>
-          </DropdownMenu.Root>
+                    />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {currentPage && (
+                <Tooltip
+                  content={`Find in page (${shortcutHint("findInPage")})`}
+                >
+                  <IconButton onClick={() => find.open(false)}>
+                    <SearchIcon className="w-4.25 h-4.25 stroke-[1.6]" />
+                  </IconButton>
+                </Tooltip>
+              )}
+              {currentPage && (
+                <Tooltip
+                  content={
+                    sourceMode
+                      ? `View Formatted (${shortcutHint("sourceMode")})`
+                      : `View Markdown Source (${shortcutHint("sourceMode")})`
+                  }
+                >
+                  <IconButton onClick={toggleSourceMode}>
+                    {sourceMode ? (
+                      <MarkdownOffIcon className="w-4.75 h-4.75 stroke-[1.4]" />
+                    ) : (
+                      <MarkdownIcon className="w-4.75 h-4.75 stroke-[1.4]" />
+                    )}
+                  </IconButton>
+                </Tooltip>
+              )}
+              {currentPage && !previewMode && (
+                <PageInfoPanel
+                  key={currentPage.id}
+                  pageId={currentPage.id}
+                  modified={currentPage.modified}
+                  getText={() =>
+                    sourceMode
+                      ? plainTextFromMarkdown(sourceContent)
+                      : (editor?.getText({ blockSeparator: "\n" }) ?? "")
+                  }
+                />
+              )}
+              <DropdownMenu.Root
+                open={copyMenuOpen}
+                onOpenChange={setCopyMenuOpen}
+              >
+                <Tooltip
+                  content={`${shortcutDescription("copyExportMenu")} (${shortcutHint("copyExportMenu")})`}
+                >
+                  <DropdownMenu.Trigger asChild>
+                    <IconButton
+                      aria-label={shortcutDescription("copyExportMenu")}
+                    >
+                      <ShareIcon className="w-4.25 h-4.25 stroke-[1.6]" />
+                    </IconButton>
+                  </DropdownMenu.Trigger>
+                </Tooltip>
+                <DropdownMenu.Portal>
+                  <DropdownMenu.Content
+                    className="min-w-35 bg-bg border border-border rounded-md shadow-lg py-1 z-50"
+                    sideOffset={5}
+                    align="end"
+                    onCloseAutoFocus={(e) => {
+                      // Prevent focus returning to trigger button
+                      e.preventDefault();
+                    }}
+                    onKeyDown={(e) => {
+                      // Stop arrow keys from bubbling to page list navigation
+                      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+                        e.stopPropagation();
+                      }
+                    }}
+                  >
+                    {PAGE_EXPORT_IDS.map((id) => {
+                      const { label, Icon, separated, workspaceOnly } =
+                        PAGE_EXPORTS[id];
+                      if (workspaceOnly && previewMode) return null;
+                      return (
+                        <Fragment key={id}>
+                          {separated && (
+                            <DropdownMenu.Separator
+                              className={menuSeparatorClass}
+                            />
+                          )}
+                          <DropdownMenu.Item
+                            className={menuItemClass}
+                            onSelect={() => void runExport(id)}
+                          >
+                            <Icon className="w-4 h-4 stroke-[1.6]" />
+                            {label}
+                          </DropdownMenu.Item>
+                        </Fragment>
+                      );
+                    })}
+                  </DropdownMenu.Content>
+                </DropdownMenu.Portal>
+              </DropdownMenu.Root>
+            </div>
+          </div>
+          <IconButton
+            className="page-actions-toggle"
+            title={actionsOpen ? "Hide page actions" : "Show page actions"}
+            aria-expanded={actionsOpen}
+            onClick={() => {
+              setActionsOpen(!actionsOpen);
+              localStorage.setItem(PAGE_ACTIONS_KEY, String(!actionsOpen));
+            }}
+          >
+            <ChevronRightIcon className="w-4 h-4 stroke-[1.8]" />
+          </IconButton>
           {onAddToWorkspace && (
             <Tooltip content="Add to workspace">
               <IconButton

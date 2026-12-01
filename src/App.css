@@ -1124,6 +1124,67 @@ table.not-prose th {
   animation-fill-mode: both;
 }
 
+/* Editor header actions fold into the chevron beside them. The grid track
+   animates the width so the tab strip takes the space back smoothly; the row
+   inside fades and slides toward the chevron. Folding is quicker than
+   unfolding, and visibility flips only once the fold ends. */
+.page-actions {
+  display: grid;
+  grid-template-columns: 1fr;
+  transition: grid-template-columns 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Right-aligned and unshrinkable, so the clip reveals buttons from the
+   chevron outward instead of squeezing them */
+.page-actions > div {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  min-width: 0;
+  overflow: hidden;
+  transition-property: opacity, translate, visibility;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.page-actions > div > * {
+  flex-shrink: 0;
+}
+
+.page-actions[data-folded] {
+  grid-template-columns: 0fr;
+  transition-duration: 150ms;
+}
+
+.page-actions[data-folded] > div {
+  opacity: 0;
+  translate: 8px 0;
+  visibility: hidden;
+  transition-duration: 150ms;
+}
+
+.page-actions-toggle svg {
+  transition: rotate 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Folded, the chevron points at where the actions will appear */
+.page-actions-toggle[aria-expanded="false"] svg {
+  rotate: 180deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-actions,
+  .page-actions-toggle svg {
+    transition: none;
+  }
+
+  .page-actions > div,
+  .page-actions[data-folded] > div {
+    translate: none;
+  }
+}
+
 .fade-in-0 {
   animation-name: tooltip-fade-in;
 }

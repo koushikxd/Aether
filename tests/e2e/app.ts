@@ -117,6 +117,17 @@ export class AetherApp {
     await expect(this.sidebar).toBeVisible({ timeout: BOOT_TIMEOUT });
   }
 
+  /** Unfolds the editor header's page actions, which start folded. */
+  async showPageActions() {
+    // The fold is saved, so an earlier step may have left them open
+    const toggle = this.page.getByRole("button", {
+      name: /^(Show|Hide) page actions$/,
+    });
+    if ((await toggle.getAttribute("aria-expanded")) === "false") {
+      await toggle.click();
+    }
+  }
+
   /** A page's row in the sidebar tree (not its Pinned copy) by its exact label. */
   row(name: string): Locator {
     return this.sidebar
