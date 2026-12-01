@@ -17,14 +17,14 @@ The `aether` command lets people and AI agents read and change pages from a term
 
 ## Implementation
 
-| File                              | Role                                                          |
-| --------------------------------- | ------------------------------------------------------------- |
-| `src-tauri/src/bin/aether-cli.rs` | The CLI (`clap`)                                              |
-| `src-tauri/src/pages.rs`          | Page core shared with the app: list, read, save, create, move |
-| `src-tauri/src/agent_git.rs`      | `status`, the request mailbox, and the handler the app runs   |
-| `src-tauri/src/install.rs`        | Puts the CLI on PATH and installs the skill                   |
-| `skills/aether/SKILL.md`          | The agent skill, embedded with `include_str!`                 |
-| `src-tauri/tests/cli.rs`          | Runs the built CLI; transcripts go to `test-results/cli/`     |
+| File                            | Role                                                          |
+| ------------------------------- | ------------------------------------------------------------- |
+| `src-tauri/src/bin/aether-cli/` | The CLI (`clap`), built on desktop only                       |
+| `src-tauri/src/pages.rs`        | Page core shared with the app: list, read, save, create, move |
+| `src-tauri/src/agent_git.rs`    | `status`, the request mailbox, and the handler the app runs   |
+| `src-tauri/src/install.rs`      | Puts the CLI on PATH and installs the skill                   |
+| `skills/aether/SKILL.md`        | The agent skill, embedded with `include_str!`                 |
+| `src-tauri/tests/cli.rs`        | Runs the built CLI; transcripts go to `test-results/cli/`     |
 
 When the CLI's commands or output change, update `skills/aether/SKILL.md`: the app installs that text for agents.
 
@@ -39,7 +39,7 @@ When the CLI's commands or output change, update `skills/aether/SKILL.md`: the a
 - Every input and output is filtered through `vault::current_private_set`, which needs no key. Errors for private paths say `path unavailable`, including name collisions and the `-2` suffixes a new name would pass over.
 - Pages reached through a symlink count as private, in every command: `status` counts such a page under other changed files and does not name it, and a sync conflict on one counts as private and goes to the app. The rule lives in `vault::PrivateSet::hides` and `hides_page`. A page id resolves only when spelled exactly as on disk (no other casing, `//`, or `.`).
 - A folder inside another workspace that has marks is refused, since its marks live at that root.
-- A page command's error that names a private page or file, as git's errors from the vault can (`git rm --cached` names the file it refuses), is replaced by "Aether could not finish this, for a reason that names a private page. Do it in the app to see why." (`withhold_private` in `bin/aether-cli.rs`, using `agent_git::names_private`, the check the app's mailbox replies use).
+- A page command's error that names a private page or file, as git's errors from the vault can (`git rm --cached` names the file it refuses), is replaced by "Aether could not finish this, for a reason that names a private page. Do it in the app to see why." (`withhold_private` in `bin/aether-cli/cli.rs`, using `agent_git::names_private`, the check the app's mailbox replies use).
 
 ### Reading and writing
 

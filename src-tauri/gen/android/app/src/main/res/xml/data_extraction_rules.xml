@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. The vault key's SharedPreferences file
+     (android-native-keyring-store's default store) is encrypted with an
+     Android Keystore key, which never leaves the device, so a restored copy
+     could not be read. The workspace holds private pages in plaintext and
+     the remote has the rest, so it stays out too, with the config that
+     points to it: a restored phone clones again. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="keyring-default.xml" />
+        <exclude domain="root" path="workspace" />
+        <exclude domain="root" path="config.json" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="keyring-default.xml" />
+        <exclude domain="root" path="workspace" />
+        <exclude domain="root" path="config.json" />
+    </device-transfer>
+</data-extraction-rules>

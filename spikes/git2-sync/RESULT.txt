@@ -1,0 +1,37 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.86s
+     Running unittests src/lib.rs (target/debug/deps/git2_sync_spike-f45f3098221d7794)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ops.rs (target/debug/deps/ops-3570c6eb4df00864)
+
+running 17 tests
+test add_all_respects_info_exclude ... ok
+test commit_with_configured_author ... ok
+test add_all_stages_deletions ... ok
+test add_all_stages_tracked_file_even_when_excluded ... ok
+test init_creates_repo_on_main ... ok
+test ls_files_cached_ignored ... ok
+test clone_from_bare_remote ... ok
+test merge_file_matches_git_cli_markers ... ok
+test fetch_then_fast_forward ... ok
+test abort_merge_restores_pre_merge_state ... ok
+test rm_cached_keeps_file_on_disk ... ok
+test fetch_merge_no_commit_conflicts ... ok
+test finish_merge_commit_has_two_parents ... ok
+test push_to_bare_and_reject_non_fast_forward ... ok
+test read_conflict_stages_1_to_3 ... ok
+test rev_list_ahead_behind ... ok
+test https_ls_remote_and_fetch_public_github ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.20s
+
+   Doc-tests git2_sync_spike
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+--- host: Darwin arm64, rustc 1.95.0 (59807616e 2026-04-14) (Homebrew), git version 2.54.0

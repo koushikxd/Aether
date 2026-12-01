@@ -33,6 +33,20 @@ pub fn status(root: &Path, ignored: &[String]) -> GitStatus {
     status
 }
 
+pub const UNSYNCED: &str =
+    "This workspace has changes the remote does not have yet. Sync, then remove it.";
+
+/// Refuses unless deleting the workspace loses nothing the remote lacks.
+pub fn check_removable(root: &Path, ignored: &[String]) -> Result<(), String> {
+    let status = status(root, ignored);
+    let pushed = (status.has_upstream && status.ahead_count == 0) || !git::has_commits(root);
+    if status.is_repo && status.changed_count == 0 && pushed {
+        Ok(())
+    } else {
+        Err(UNSYNCED.to_string())
+    }
+}
+
 /// Commits every change, private pages encrypted and pins of private pages
 /// out of the settings file, whatever changed the marks since the last commit.
 pub fn commit(root: &Path, ignored: &[String], store: &dyn KeyStore, message: &str) -> GitResult {
@@ -51,14 +65,14 @@ pub fn commit(root: &Path, ignored: &[String], store: &dyn KeyStore, message: &s
 /// Returns whether anything came in.
 pub fn pull(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<bool, String> {
     let Some(key) = vault::key_for(root, store)? else {
-        return git::pull(root, false);
+        return git::pull(root, false, store);
     };
     if vault::pending_count(root, ignored) > 0 {
         return Err(git::UNCOMMITTED.to_string());
     }
     let stashed = || {
         vault::stash(root)?;
-        let pulled = git::pull(root, true);
+        let pulled = git::pull(root, true, store);
         let merging = pulled.is_ok() && git::merge_in_progress(root);
         let duplicates = merging && merge::has_duplicates(root, &key)?;
         // Before the merge commit, so it sees the plaintext and marks the pull brought.
@@ -107,7 +121,7 @@ pub fn abort(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<Gi
 /// Pulls, then pushes when the branch is ahead. Stops on conflicts.
 pub fn sync(root: &Path, ignored: &[String], store: &dyn KeyStore) -> SyncOutcome {
     match pull(root, ignored, store) {
-        Ok(pulled) => push_if_ahead(root, pulled),
+        Ok(pulled) => push_if_ahead(root, store, pulled),
         Err(_) if git::merge_in_progress(root) => SyncOutcome::Conflicts,
         Err(error) => SyncOutcome::Failed {
             pulled: false,
@@ -119,7 +133,7 @@ pub fn sync(root: &Path, ignored: &[String], store: &dyn KeyStore) -> SyncOutcom
 /// Finishes the merge a sync stopped on, then pushes when the branch is ahead.
 pub fn finish(root: &Path, ignored: &[String], store: &dyn KeyStore) -> SyncOutcome {
     match finish_merge(root, ignored, store) {
-        Ok(()) => push_if_ahead(root, true),
+        Ok(()) => push_if_ahead(root, store, true),
         Err(error) => SyncOutcome::Failed {
             pulled: false,
             error,
@@ -127,8 +141,8 @@ pub fn finish(root: &Path, ignored: &[String], store: &dyn KeyStore) -> SyncOutc
     }
 }
 
-fn push_if_ahead(root: &Path, pulled: bool) -> SyncOutcome {
-    match git::push_if_ahead(root) {
+fn push_if_ahead(root: &Path, store: &dyn KeyStore, pulled: bool) -> SyncOutcome {
+    match git::push_if_ahead(root, store) {
         None => SyncOutcome::Synced {
             pulled,
             pushed: false,

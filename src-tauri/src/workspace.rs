@@ -68,6 +68,21 @@ pub fn choose<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> 
     Ok(())
 }
 
+/// Where `git_clone_workspace` puts the workspace: a phone has no folder
+/// the user picks.
+pub fn cloned_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
+    Ok(app_data(app)?.join("workspace"))
+}
+
+/// Forgets the open workspace, so the next launch opens none.
+pub fn close<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> Result<(), String> {
+    save_config(app, &AppConfig::default())?;
+    *state.file_watcher.lock().expect("file watcher lock") = None;
+    *state.search_index.write().expect("search index write lock") = None;
+    *state.workspace.write().expect("workspace write lock") = None;
+    Ok(())
+}
+
 pub fn restore<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     let Some(saved) = app_data(app)
         .ok()

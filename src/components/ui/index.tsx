@@ -8,6 +8,7 @@ export { Tooltip, TooltipProvider } from "./Tooltip";
 export { Button } from "./Button";
 export { Input } from "./Input";
 export { Select } from "./Select";
+export { BottomSheetContent, closeTopSheet, useSheetOpen } from "./BottomSheet";
 export {
   AlertDialog,
   AlertDialogContent,

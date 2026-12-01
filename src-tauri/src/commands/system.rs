@@ -1,17 +1,9 @@
-//! App and OS helpers: the file manager, links, the clipboard, the
-//! CLI and agent skill installs, and the Windows title bar.
+//! App and OS helpers: the file manager, links, the clipboard, and the
+//! Windows title bar.
 
-use crate::install;
-use serde::{Deserialize, Serialize};
 use std::path::Path;
 use tauri::AppHandle;
 use tauri_plugin_clipboard_manager::ClipboardExt;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CliStatus {
-    pub installed: bool,
-    pub path: Option<String>,
-}
 
 #[tauri::command]
 pub(crate) fn copy_to_clipboard(app: AppHandle, text: String) -> Result<(), String> {
@@ -43,40 +35,6 @@ pub(crate) async fn open_url_safe(url: String) -> Result<(), String> {
 
     tauri_plugin_opener::open_url(&url, None::<&str>)
         .map_err(|e| format!("Failed to open URL: {}", e))
-}
-
-#[tauri::command]
-pub(crate) fn get_cli_status() -> Result<CliStatus, String> {
-    let target = install::cli_target()?;
-    let installed = install::bundled_cli().is_ok_and(|cli| install::cli_installed(&target, &cli));
-    Ok(CliStatus {
-        installed,
-        path: installed.then(|| target.to_string_lossy().into_owned()),
-    })
-}
-
-#[tauri::command]
-pub(crate) fn install_cli() -> Result<String, String> {
-    let target = install::cli_target()?;
-    install::install_cli(&target, &install::bundled_cli()?)?;
-    Ok(target.to_string_lossy().into_owned())
-}
-
-#[tauri::command]
-pub(crate) fn uninstall_cli() -> Result<(), String> {
-    install::uninstall_cli(&install::cli_target()?)
-}
-
-#[tauri::command]
-pub(crate) fn get_skill_status() -> Result<install::SkillStatus, String> {
-    let home = dirs::home_dir().ok_or("Cannot find the home folder")?;
-    Ok(install::skill_status(&home))
-}
-
-#[tauri::command]
-pub(crate) fn install_skill() -> Result<(), String> {
-    let home = dirs::home_dir().ok_or("Cannot find the home folder")?;
-    install::install_skill(&home)
 }
 
 #[cfg(target_os = "windows")]
@@ -151,7 +109,24 @@ pub(crate) fn set_title_bar_theme(
             }
         }
     }
-    #[cfg(not(target_os = "windows"))]
+    // Android sets the status bar icons' color from the system theme once;
+    // MainActivity.setDarkBars makes them follow the app's theme.
+    #[cfg(target_os = "android")]
+    {
+        use tauri::Manager;
+        let _ = (r, g, b);
+        if let Some(window) = app.get_webview_window("main") {
+            window
+                .with_webview(move |webview| {
+                    webview.jni_handle().exec(move |env, activity, _| {
+                        let dark = jni::objects::JValue::Bool(is_dark.into());
+                        let _ = env.call_method(activity, "setDarkBars", "(Z)V", &[dark]);
+                    });
+                })
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
     {
         let _ = (app, is_dark, r, g, b);
     }

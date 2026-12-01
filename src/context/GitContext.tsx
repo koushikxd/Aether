@@ -23,7 +23,10 @@ import { usePagesData } from "./PagesContext";
 import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
 
-type SyncResult = { ok: true; message: string } | { ok: false; error: string };
+type SyncResult =
+  /** `conflicts`: the pull stopped on them and the merge editor has them. */
+  | { ok: true; message: string; conflicts?: true }
+  | { ok: false; error: string };
 
 interface GitContextValue {
   status: GitStatus | null;
@@ -285,7 +288,11 @@ export function GitProvider({ children }: { children: ReactNode }) {
       if (outcome.kind === "conflicts") {
         // The merge editor continues the sync once the merge is done
         await loadConflicts();
-        return { ok: true, message: "Resolve conflicts to finish syncing" };
+        return {
+          ok: true,
+          message: "Resolve conflicts to finish syncing",
+          conflicts: true,
+        };
       }
       await refreshStatus();
       if (outcome.kind === "synced") {

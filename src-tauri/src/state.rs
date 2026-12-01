@@ -6,10 +6,8 @@ use crate::relink::Moved;
 use crate::search::SearchIndex;
 use crate::settings::Settings;
 use crate::vault;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
-use std::time::Instant;
 
 /// The watcher of one workspace, which `watcher::watch` starts. Dropping it
 /// stops the watching.
@@ -26,7 +24,6 @@ pub struct AppState {
     pub(crate) file_watcher: Mutex<Option<FileWatcher>>,
     /// Written only to swap workspaces, so searches and index updates run side by side.
     pub(crate) search_index: Arc<RwLock<Option<SearchIndex>>>,
-    pub(crate) debounce_map: Arc<Mutex<HashMap<PathBuf, Instant>>>,
     pub(crate) key_store: Arc<dyn vault::KeyStore>,
     /// Held by all git work, so the app's and the agent CLI's never interleave.
     pub(crate) git_lock: Arc<Mutex<()>>,
@@ -45,7 +42,6 @@ impl AppState {
             settings: RwLock::default(),
             file_watcher: Mutex::default(),
             search_index: Arc::default(),
-            debounce_map: Arc::default(),
             key_store,
             git_lock: Arc::default(),
         }

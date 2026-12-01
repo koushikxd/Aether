@@ -2,12 +2,32 @@ use crate::agent_git::{self, Action, Outcome, Reply, Request};
 use crate::git::sync::SyncOutcome;
 use crate::git::{self, GitResult};
 use crate::merge::ConflictResolution;
-use crate::test_support::{save_text_artifact, TestWorkspace};
+use crate::test_support::TestWorkspace;
 use crate::vault::{self, VaultStatus};
 use std::path::Path;
 use std::process::Command;
 use tauri::async_runtime::block_on;
 use tempfile::TempDir;
+
+/// This file runs twice: as `vault_tests` with the `git` program, and as
+/// `vault_tests_libgit` with libgit2, as on Android.
+fn libgit() -> bool {
+    module_path!().ends_with("_libgit")
+}
+
+fn workspace() -> TestWorkspace {
+    if libgit() {
+        TestWorkspace::with_libgit()
+    } else {
+        TestWorkspace::new()
+    }
+}
+
+/// The two runs save apart, the libgit2 one as `<name>-libgit.txt`.
+fn save_text_artifact(name: &str, text: &str) -> std::path::PathBuf {
+    let suffix = if libgit() { "-libgit" } else { "" };
+    crate::test_support::save_text_artifact(&format!("{name}{suffix}"), text)
+}
 
 fn git_out(dir: &Path, args: &[&str]) -> std::process::Output {
     Command::new("git")
@@ -36,7 +56,7 @@ fn identify(dir: &Path) {
 }
 
 fn repo() -> TestWorkspace {
-    let workspace = TestWorkspace::new();
+    let workspace = workspace();
     git(workspace.root(), &["init", "-q", "-b", "main"]);
     identify(workspace.root());
     workspace
@@ -680,7 +700,7 @@ fn clones() -> Clones {
     let url = remote.to_string_lossy().into_owned();
     git(a.root(), &["remote", "add", "origin", &url]);
     git(a.root(), &["push", "-q", "-u", "origin", "main"]);
-    let b = TestWorkspace::new();
+    let b = workspace();
     git(b.root(), &["clone", "-q", &url, "."]);
     identify(b.root());
     Clones {
@@ -921,6 +941,35 @@ fn abort_merge_restores_the_state_before_the_pull() {
     assert_eq!(git(c.b.root(), &["status", "--porcelain"]), "");
 }
 
+/// Conflicts wait in the header while the user keeps writing; canceling the
+/// sync must not take back what they wrote to pages the merge left alone.
+#[test]
+fn abort_merge_keeps_edits_made_while_conflicts_waited() {
+    let c = conflicted();
+    c.a.write("From A.md", "# From A\n");
+    commit(&c.a);
+    assert!(push(&c.a).success);
+    c.b.write("Ideas.md", "# Ideas\n\none\n");
+    commit(&c.b);
+
+    let pulled = pull(&c.b);
+    c.b.write(
+        "Ideas.md",
+        "# Ideas\n\none\ntwo written during the conflict\n",
+    );
+    let aborted = block_on(crate::commands::git::git_abort_merge(c.b.state())).expect("abort");
+
+    assert!(!pulled.success);
+    assert!(aborted.success, "{:?}", aborted.error);
+    assert_eq!(
+        c.b.read("Ideas.md"),
+        "# Ideas\n\none\ntwo written during the conflict\n"
+    );
+    assert_eq!(c.b.read("Home.md"), "# Home\n\nhello from B\n");
+    assert!(!c.b.root().join("From A.md").exists());
+    assert!(conflicts(&c.b).is_empty());
+}
+
 #[test]
 fn the_same_new_private_page_on_both_clones_is_a_conflict() {
     let c = clones();
@@ -1011,6 +1060,48 @@ fn a_sync_pulls_then_pushes_and_says_which_it_did() {
     assert_eq!(c.b.read("Home.md"), "# Home\n\nhello from A\n");
 }
 
+fn forget_key(workspace: &TestWorkspace) {
+    let vault: serde_json::Value =
+        serde_json::from_str(&workspace.read(".aether/vault/vault.json")).expect("vault.json");
+    let vault_id = vault["vaultId"].as_str().expect("vault id");
+    workspace
+        .state()
+        .key_store
+        .delete(vault_id)
+        .expect("forget the key");
+}
+
+/// Without the key, a pull commits its merge with no private-page step, so
+/// only the merge's refusal of a dirty index keeps a staged private page out.
+#[test]
+fn a_sync_never_merges_a_staged_private_page_into_its_commit() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    forget_key(&c.b);
+    c.a.write("Home.md", "# Home\n\nhello from A\n");
+    commit(&c.a);
+    assert!(push(&c.a).success);
+    c.b.write("Plans.md", "# Plans\n");
+    commit(&c.b);
+    git(c.b.root(), &["add", "-f", "Finance.md"]);
+
+    let synced = sync(&c.b);
+
+    artifact(
+        "a_sync_never_merges_a_staged_private_page_into_its_commit",
+        &[("b", &c.b)],
+    );
+    assert_eq!(
+        synced,
+        SyncOutcome::Failed {
+            pulled: false,
+            error: git::UNCOMMITTED.to_string()
+        }
+    );
+    assert_holds_none(&remote_objects(&c.remote), &["secret-balance-4242"]);
+    assert_holds_none(&committed_tree(c.b.root()), &["secret-balance-4242"]);
+}
+
 #[test]
 fn a_sync_that_conflicts_stops_before_pushing() {
     let c = conflicted();
@@ -1051,11 +1142,11 @@ fn git_is_on_as_set_and_when_unset_in_a_repository_only() {
     let enabled = |workspace: &TestWorkspace| {
         block_on(crate::commands::git::git_is_enabled(workspace.state())).expect("git_is_enabled")
     };
-    let plain = TestWorkspace::new();
+    let plain = workspace();
     let unset = repo();
     let off = repo();
     off.state().settings.write().expect("settings").git_enabled = Some(false);
-    let on = TestWorkspace::new();
+    let on = workspace();
     on.state().settings.write().expect("settings").git_enabled = Some(true);
 
     assert!(!enabled(&plain));
@@ -1064,11 +1155,63 @@ fn git_is_on_as_set_and_when_unset_in_a_repository_only() {
     assert!(enabled(&on));
 }
 
+/// What `remove_workspace` checks before it deletes the folder.
+fn removable(workspace: &TestWorkspace) -> Result<(), String> {
+    let state = workspace.state();
+    block_on(crate::commands::git::with_vault(
+        &state,
+        |root, ignored, _| crate::git::sync::check_removable(root, ignored),
+    ))
+    .expect("check_removable")
+}
+
+#[test]
+fn a_workspace_is_removable_only_when_the_remote_has_everything() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    let clean = removable(&c.b);
+    c.b.write("Finance.md", "# Finance\n\nsecret-balance-5555\n");
+    let private_edit = removable(&c.b);
+    commit(&c.b);
+    let unpushed = removable(&c.b);
+    let synced = sync(&c.b);
+    let after_sync = removable(&c.b);
+
+    artifact(
+        "a_workspace_is_removable_only_when_the_remote_has_everything",
+        &[("b", &c.b)],
+    );
+    let refused = Err(crate::git::sync::UNSYNCED.to_string());
+    assert_eq!(clean, Ok(()));
+    assert_eq!(private_edit, refused);
+    assert_eq!(unpushed, refused);
+    assert_eq!(
+        synced,
+        SyncOutcome::Synced {
+            pulled: false,
+            pushed: true
+        }
+    );
+    assert_eq!(after_sync, Ok(()));
+}
+
+#[test]
+fn a_workspace_with_commits_and_no_upstream_is_not_removable() {
+    let workspace = repo();
+    workspace.write("Home.md", "# Home\n");
+    commit(&workspace);
+
+    assert_eq!(
+        removable(&workspace),
+        Err(crate::git::sync::UNSYNCED.to_string())
+    );
+}
+
 // Key commands
 
 #[test]
 fn key_commands_generate_show_and_enter() {
-    let workspace = TestWorkspace::new();
+    let workspace = workspace();
     workspace.write("Home.md", "# Home\n");
     let before = status(&workspace);
     let no_key = block_on(crate::commands::vault::vault_set_private(
@@ -1409,7 +1552,7 @@ fn a_merge_never_commits_a_page_this_clone_made_private() {
     commit(&a);
     git(a.root(), &["remote", "add", "origin", &url]);
     git(a.root(), &["push", "-q", "-u", "origin", "main"]);
-    let b = TestWorkspace::new();
+    let b = workspace();
     git(b.root(), &["clone", "-q", &url, "."]);
     identify(b.root());
     b.write("Finance.md", "# Finance\n\nedited on B\n");
@@ -1753,6 +1896,30 @@ fn a_terminal_commit_of_a_force_added_private_page_is_refused() {
     assert_holds_none(&tree, &["secret-balance-4242", "line two"]);
 }
 
+/// libgit2 runs no pre-commit hook, so on Android this refusal is the only
+/// thing between a staged private page and the remote.
+#[test]
+fn an_app_commit_of_a_force_added_private_page_is_refused_without_the_key() {
+    let workspace = private_finance();
+    forget_key(&workspace);
+    workspace.write("Finance.md", "# Finance\n\nnew-balance-77\n");
+    git(workspace.root(), &["add", "-f", "Finance.md"]);
+
+    let committed = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+    let tree = committed_tree(workspace.root());
+
+    artifact(
+        "an_app_commit_of_a_force_added_private_page_is_refused_without_the_key",
+        &[("workspace", &workspace)],
+    );
+    assert_eq!(committed.error.as_deref(), Some(vault::PRIVATE_STAGED));
+    assert_holds_none(&tree, &["secret-balance-4242", "new-balance-77"]);
+}
+
 #[test]
 fn a_terminal_commit_through_a_gitignore_negation_is_refused() {
     let workspace = private_finance();
@@ -1830,7 +1997,7 @@ fn a_terminal_merge_that_brings_a_private_sub_page_is_refused() {
     commit(&a);
     git(a.root(), &["remote", "add", "origin", &url]);
     git(a.root(), &["push", "-q", "-u", "origin", "main"]);
-    let b = TestWorkspace::new();
+    let b = workspace();
     git(b.root(), &["clone", "-q", &url, "."]);
     identify(b.root());
     b.write("Finance/New.md", "# New\n\nnew-on-b\n");

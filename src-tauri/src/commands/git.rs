@@ -1,12 +1,17 @@
 //! Git sync commands, the merge editor's, and the agent CLI's requests. All
 //! git work holds one lock, so the app's and an agent's never interleave.
 
+#[cfg(desktop)]
+use crate::agent_git;
+use crate::git::libgit;
 use crate::git::sync::{self, SyncOutcome};
 use crate::state::AppState;
-use crate::{agent_git, git, merge, vault};
+use crate::{git, merge, vault, workspace};
 use std::path::Path;
 use std::sync::Mutex;
-use tauri::{AppHandle, Emitter, Manager, State};
+#[cfg(desktop)]
+use tauri::Emitter;
+use tauri::{AppHandle, Manager, Runtime, State};
 
 /// The git lock. A panic during git work leaves nothing for the next to wait on.
 pub(crate) fn lock_git(lock: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {
@@ -36,6 +41,7 @@ pub(crate) async fn with_vault<T: Send + 'static>(
     with_git(state, move || f(&root, &ignored, store.as_ref())).await
 }
 
+#[cfg(desktop)]
 pub(crate) fn run_agent_request(
     state: &AppState,
     request: &agent_git::Request,
@@ -62,6 +68,7 @@ pub(crate) fn run_agent_request(
     )
 }
 
+#[cfg(desktop)]
 pub(crate) fn answer_agent_request<R: tauri::Runtime>(
     app: &AppHandle<R>,
     mailbox: &Path,
@@ -147,7 +154,7 @@ pub(crate) async fn git_sync(state: State<'_, AppState>) -> Result<SyncOutcome, 
 
 #[tauri::command]
 pub(crate) async fn git_fetch(state: State<'_, AppState>) -> Result<git::GitResult, String> {
-    with_vault(&state, |root, _, _| git::fetch(root)).await
+    with_vault(&state, |root, _, store| git::fetch(root, store)).await
 }
 
 #[tauri::command]
@@ -177,5 +184,104 @@ pub(crate) async fn git_remove_remote(
 pub(crate) async fn git_push_with_upstream(
     state: State<'_, AppState>,
 ) -> Result<git::GitResult, String> {
-    with_vault(&state, |root, _, _| git::push_with_upstream(root)).await
+    with_vault(&state, |root, _, store| {
+        git::push_with_upstream(root, store)
+    })
+    .await
+}
+
+/// Clones `url` into the app's own workspace folder and returns its path,
+/// for a device with no folder to pick. An empty `token` is for public remotes.
+#[tauri::command]
+pub(crate) async fn git_clone_workspace<R: Runtime>(
+    url: String,
+    token: String,
+    author_name: String,
+    author_email: String,
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    if !url.trim().starts_with("https://") {
+        return Err(
+            "Enter the repository's HTTPS address, like https://github.com/you/notes.git."
+                .to_string(),
+        );
+    }
+    let into = workspace::cloned_path(&app)?;
+    let author = libgit::Author {
+        name: author_name,
+        email: author_email,
+    };
+    let store = state.key_store.clone();
+    with_git(&state, move || {
+        libgit::clone(url.trim(), &into, token.trim(), &author, store.as_ref())?;
+        Ok(into.to_string_lossy().into_owned())
+    })
+    .await?
+}
+
+#[tauri::command]
+pub(crate) async fn git_has_token(state: State<'_, AppState>) -> Result<bool, String> {
+    let store = state.key_store.clone();
+    super::blocking(move || store.get(libgit::TOKEN_ID).map(|token| token.is_some())).await?
+}
+
+#[tauri::command]
+pub(crate) async fn git_set_token(token: String, state: State<'_, AppState>) -> Result<(), String> {
+    let token = token.trim().to_string();
+    if token.is_empty() {
+        return Err("Paste an access token first.".to_string());
+    }
+    let store = state.key_store.clone();
+    super::blocking(move || store.set(libgit::TOKEN_ID, &token)).await?
+}
+
+#[tauri::command]
+pub(crate) async fn git_remove_token(state: State<'_, AppState>) -> Result<(), String> {
+    let store = state.key_store.clone();
+    super::blocking(move || store.delete(libgit::TOKEN_ID)).await?
+}
+
+/// The name and email the open workspace's own git config commits as.
+#[tauri::command]
+pub(crate) async fn git_get_author(
+    state: State<'_, AppState>,
+) -> Result<Option<libgit::Author>, String> {
+    with_vault(&state, |root, _, _| libgit::author(root)).await
+}
+
+#[tauri::command]
+pub(crate) async fn git_set_author(
+    name: String,
+    email: String,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    with_vault(&state, move |root, _, _| {
+        libgit::set_author(root, &name, &email)
+    })
+    .await?
+}
+
+/// Deletes the cloned workspace and its token, once the remote has all of
+/// it. Under the git lock, so no sync lands between the check and the delete.
+#[tauri::command]
+pub(crate) async fn remove_workspace<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let lock = state.git_lock.clone();
+    super::blocking(move || {
+        let _git = lock_git(&lock);
+        let state = app.state::<AppState>();
+        let root = state.require_workspace()?;
+        if root != workspace::cloned_path(&app)? {
+            return Err("Only a workspace cloned in the app can be removed.".to_string());
+        }
+        sync::check_removable(&root, &state.ignored_dirs())?;
+        workspace::close(&app, &state)?;
+        std::fs::remove_dir_all(&root)
+            .map_err(|e| format!("Could not delete the workspace folder: {e}"))?;
+        state.key_store.delete(libgit::TOKEN_ID)
+    })
+    .await?
 }

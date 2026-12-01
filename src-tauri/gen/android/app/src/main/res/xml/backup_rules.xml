@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and earlier. See data_extraction_rules.xml. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="keyring-default.xml" />
+    <exclude domain="root" path="workspace" />
+    <exclude domain="root" path="config.json" />
+</full-backup-content>
