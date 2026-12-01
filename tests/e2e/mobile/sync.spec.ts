@@ -253,6 +253,30 @@ test("after cloning an empty repository, the first sync pushes and sets the upst
   ).toHaveCount(0);
 });
 
+test("after the first push to an empty repository fails, Try again pushes the commit", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await seedRepo(app, { files: [], emptyRemote: true });
+  await expect(synced(app)).toBeVisible();
+  await openInbox(app);
+  await app.fail("git_push_with_upstream", "Could not reach github.com.");
+  await app.typeAtEnd("To sort", " today");
+  await app.page.clock.runFor(7000);
+  const failed = app.page.getByRole("button", { name: "Sync failed" });
+  await expect(failed).toBeVisible();
+  const pushes = async () =>
+    (await gitRuns(app)).filter((cmd) => cmd === "git_push_with_upstream")
+      .length;
+  const before = await pushes();
+
+  await app.recover("git_push_with_upstream");
+  await syncNow(app).tap();
+  await expect.poll(pushes).toBe(before + 1);
+  await expect(synced(app)).toBeVisible();
+  await expect(failed).toHaveCount(0);
+});
+
 async function seedConflicts(app: AetherApp) {
   await seedRepo(
     app,

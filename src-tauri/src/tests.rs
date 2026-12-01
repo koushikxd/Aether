@@ -2493,6 +2493,11 @@ fn cloning_an_empty_remote_starts_main_and_its_first_push_tracks_it() {
     let cloned = clone_into(&workspace, &url);
     let head = workspace.read(".git/HEAD");
     let removable = crate::git::sync::check_removable(workspace.root(), &[]);
+    // The phone's sync pushes before the first commit too
+    let nothing_yet = block_on(crate::commands::git::git_push_with_upstream(
+        workspace.state(),
+    ))
+    .expect("git_push_with_upstream");
     workspace.write("Plans.md", "# Plans\n");
     let committed = block_on(crate::commands::git::git_commit(
         "Add plans".to_string(),
@@ -2517,6 +2522,7 @@ fn cloning_an_empty_remote_starts_main_and_its_first_push_tracks_it() {
     assert_eq!(cloned, Ok(()));
     assert_eq!(head, "ref: refs/heads/main\n");
     assert_eq!(removable, Ok(()), "an empty clone has nothing to lose");
+    assert!(nothing_yet.success, "{:?}", nothing_yet.error);
     assert_eq!(
         workspace
             .state()

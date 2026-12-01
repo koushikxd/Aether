@@ -67,7 +67,6 @@ export function useMobileSync(): MobileSync {
       }
       // A clone of an empty remote has no upstream until its first push
       if (!before.hasUpstream) {
-        if (before.changedCount === 0) return "synced";
         const failure = await git.pushWithUpstream();
         return failure ? { error: failure } : "synced";
       }

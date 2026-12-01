@@ -226,6 +226,11 @@ export class AetherApp {
     );
   }
 
+  /** Undoes `fail`: later calls to `cmd` succeed again. */
+  async recover(cmd: string) {
+    await this.page.evaluate((name) => window.aetherFake?.recover(name), cmd);
+  }
+
   /**
    * Presses Android's system Back. Resolves to false when the app left Back
    * to Android, which closes the app.

@@ -58,6 +58,8 @@ export interface FakeBackend {
   releaseLatest: (cmd: string) => void;
   /** Makes every later call to `cmd` reject with `message`, as a Rust Err(String) does. */
   fail: (cmd: string, message: string) => void;
+  /** Undoes `fail`: later calls to `cmd` succeed again. */
+  recover: (cmd: string) => void;
   emit: (event: string, payload: unknown) => Promise<void>;
   /** Birth time `get_page_info` reports for every page (null = the platform has none). */
   pageCreated: number | null;
@@ -854,6 +856,9 @@ const fake: FakeBackend = {
   },
   fail: (cmd, message) => {
     failing.set(cmd, message);
+  },
+  recover: (cmd) => {
+    failing.delete(cmd);
   },
   emit: emitEvent,
   // 2026-03-15 12:00 UTC: the same calendar day in every time zone.

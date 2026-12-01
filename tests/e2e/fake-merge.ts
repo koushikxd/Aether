@@ -93,7 +93,11 @@ export function mergeHandlers(ctx: FakeContext): Record<string, Handler> {
       ahead = 0;
       return { kind: "synced", pulled: false, pushed };
     },
+    // Mirrors git::push_with_upstream: an unborn branch has nothing to push
     git_push_with_upstream: (): GitResult => {
+      if (!hasUpstream && ahead === 0) {
+        return { message: "Nothing to push yet", error: null };
+      }
       hasUpstream = true;
       ahead = 0;
       return { message: "Pushed and tracking origin/main", error: null };

@@ -403,6 +403,10 @@ pub fn remove_remote(path: &Path) -> GitResult {
 
 /// Pushes the current branch and makes `origin` its upstream.
 pub fn push_with_upstream(path: &Path, store: &dyn KeyStore) -> GitResult {
+    // A clone of an empty remote, before its first commit
+    if !has_commits(path) {
+        return GitResult::ok("Nothing to push yet");
+    }
     let Some(branch) = get_status(path).current_branch else {
         return GitResult::err("No current branch found");
     };
