@@ -146,7 +146,7 @@ The three-dots button opens a sheet titled with the page's name: Pin or Unpin, F
   - Indent and Outdent, for list and task items.
   - Delete block.
   - Close keyboard, pinned at the right end.
-- The slash menu (`/`) works as on desktop.
+- The slash menu (`/`) works as on desktop, without File and Image: Add image covers images.
 
 ### Sync on a phone
 

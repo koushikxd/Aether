@@ -124,6 +124,9 @@ test("+ hides the keyboard for a sheet of the slash menu's blocks, and inserts o
   await expect(toolbar(app)).toBeVisible();
   const sheetLabels = await sheet.getByRole("menuitem").allTextContents();
   expect(sheetLabels.length).toBeGreaterThan(10);
+  // Android's file picker returns content:// URIs, which the asset commands cannot read
+  expect(sheetLabels).not.toContain("File");
+  expect(sheetLabels).not.toContain("Image");
   await app.screenshot("insert-sheet");
 
   await sheet.getByRole("menuitem", { name: "Heading 2" }).tap();
