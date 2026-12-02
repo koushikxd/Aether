@@ -41,7 +41,8 @@ export function PrivacyMenuItem({
           Make public
           {root && (
             <span className="text-2xs text-text-muted">
-              {leafOf(root)} is private, so this page is too
+              {leafOf(root)} is private, so this page is too. Make{" "}
+              {leafOf(root)} public instead.
             </span>
           )}
         </span>

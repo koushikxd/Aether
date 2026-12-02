@@ -27,7 +27,7 @@ test("the slash menu inserts a table", async ({ app }) => {
 test("the slash menu inserts block math", async ({ app }) => {
   await openPage(app);
   await app.slash("Body", "math");
-  await app.page.getByPlaceholder("Enter KaTeX expression...").fill("x^2");
+  await app.page.getByRole("textbox", { name: "Formula" }).fill("x^2");
   await app.page.keyboard.press("ControlOrMeta+Enter");
 
   await expect(app.editor.locator(".katex")).toBeVisible();

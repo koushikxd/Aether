@@ -17,6 +17,10 @@ fn message(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+fn import_error(e: impl std::fmt::Display) -> String {
+    format!("Could not import the zip: {e}. Check that the zip is complete and that you can write to the workspace folder, then import again.")
+}
+
 fn add_file(zip: &mut Zip, name: &str, mut content: impl Read) -> Result<(), String> {
     zip.start_file(name, SimpleFileOptions::default())
         .map_err(message)?;
@@ -54,12 +58,15 @@ fn left_out(
 }
 
 fn write_zip(dest: &Path, fill: impl FnOnce(&mut Zip) -> Result<(), String>) -> Result<(), String> {
-    let mut zip = ZipWriter::new(File::create(dest).map_err(message)?);
+    let failed = |e: String| {
+        format!("Could not export the zip: {e}. Check that you can write to the folder you picked, then export again.")
+    };
+    let mut zip = ZipWriter::new(File::create(dest).map_err(|e| failed(e.to_string()))?);
     let result = fill(&mut zip).and_then(|()| zip.finish().map(drop).map_err(message));
     if result.is_err() {
         let _ = std::fs::remove_file(dest);
     }
-    result.map_err(|e| format!("Failed to export zip: {e}"))
+    result.map_err(failed)
 }
 
 /// Adds the pages under `folder` (`""` for the whole workspace) and its
@@ -189,8 +196,8 @@ fn same_content(path: &Path, entry: &mut impl Read, size: u64) -> Result<bool, S
         return Ok(false);
     }
     let mut zipped = Vec::new();
-    entry.read_to_end(&mut zipped).map_err(message)?;
-    Ok(std::fs::read(path).map_err(message)? == zipped)
+    entry.read_to_end(&mut zipped).map_err(import_error)?;
+    Ok(std::fs::read(path).map_err(import_error)? == zipped)
 }
 
 /// The path of the zip entry `name`, or None when it is absolute or climbs
@@ -207,14 +214,16 @@ pub fn safe_entry_path(entry: &ZipFile<'_, impl Read>, name: &str) -> Option<Pat
 /// are files identical to ones already there. Nothing is written when an
 /// entry's path would leave `root` or a different file already has its path.
 pub fn import(root: &Path, zip_path: &Path) -> Result<usize, String> {
-    let file = File::open(zip_path).map_err(|_| "Could not open the zip file".to_string())?;
-    let mut archive = ZipArchive::new(file).map_err(|_| "Not a valid zip file".to_string())?;
+    let file = File::open(zip_path)
+        .map_err(|_| "Could not open the zip. Check that it still exists, then import again.")?;
+    let mut archive = ZipArchive::new(file)
+        .map_err(|_| "This file is not a zip Aether can read. Pick a valid zip file.")?;
     let mut dirs: Vec<PathBuf> = Vec::new();
     let mut files: Vec<(usize, PathBuf)> = Vec::new();
     let mut conflicts: Vec<String> = Vec::new();
     for index in 0..archive.len() {
-        let mut entry = archive.by_index(index).map_err(message)?;
-        let name = entry.name().map_err(message)?.into_owned();
+        let mut entry = archive.by_index(index).map_err(import_error)?;
+        let name = entry.name().map_err(import_error)?.into_owned();
         let rel = safe_entry_path(&entry, &name).ok_or_else(|| {
             format!("Nothing was imported: the zip holds an unsafe path, \"{name}\"")
         })?;
@@ -243,15 +252,15 @@ pub fn import(root: &Path, zip_path: &Path) -> Result<usize, String> {
         ));
     }
     for dir in dirs {
-        std::fs::create_dir_all(dir).map_err(message)?;
+        std::fs::create_dir_all(dir).map_err(import_error)?;
     }
     for (index, target) in &files {
         if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(message)?;
+            std::fs::create_dir_all(parent).map_err(import_error)?;
         }
-        let mut out = File::create_new(target).map_err(message)?;
-        let mut entry = archive.by_index(*index).map_err(message)?;
-        std::io::copy(&mut entry, &mut out).map_err(message)?;
+        let mut out = File::create_new(target).map_err(import_error)?;
+        let mut entry = archive.by_index(*index).map_err(import_error)?;
+        std::io::copy(&mut entry, &mut out).map_err(import_error)?;
     }
     Ok(files.len())
 }

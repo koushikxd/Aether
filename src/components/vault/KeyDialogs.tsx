@@ -57,7 +57,9 @@ export function GenerateKeyDialog({
       <AlertDialogContent className="max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {keyText === null ? "Private pages need a key" : "Your key"}
+            {keyText === null
+              ? "Private pages need a key"
+              : "This workspace's key"}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {keyText === null
@@ -142,7 +144,8 @@ export function EnterKeyDialog({ onUnlock, onCancel }: EnterKeyDialogProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Enter key</AlertDialogTitle>
             <AlertDialogDescription>
-              Paste the key from the device where you set up private pages.
+              Paste this workspace's key. On a device that has it, open
+              Settings, then Private pages, then Show key.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-1">
@@ -193,9 +196,11 @@ export function ShowKeyDialog({
     >
       <AlertDialogContent className="max-w-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle>Your key</AlertDialogTitle>
+          <AlertDialogTitle>This workspace's key</AlertDialogTitle>
           <AlertDialogDescription>
-            Enter this key on another device to open your private pages there.
+            Enter this key on another device to open this workspace's private
+            pages there. Anyone with the key and access to the remote can read
+            them, so keep it somewhere safe, like a password manager.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <KeyBox keyText={keyText} />
@@ -229,8 +234,9 @@ export function MakePublicDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Make "{title}" public?</AlertDialogTitle>
           <AlertDialogDescription>
-            Its contents will be pushed to GitHub unencrypted on the next
-            commit.
+            On the next commit, this page and its sub-pages are committed
+            without encryption, and the next sync sends them to the remote. Git
+            history keeps that copy even if you make the page private again.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

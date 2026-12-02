@@ -2607,3 +2607,34 @@ fn cloning_refuses_a_folder_that_is_not_empty() {
         Ok(None)
     );
 }
+
+#[test]
+fn a_pull_refused_by_a_fast_forward_only_setting_says_how_to_allow_it() {
+    let (_remote_dir, url) = bare_remote();
+    let desk = TestWorkspace::new();
+    let laptop = TestWorkspace::new();
+    git_cli(desk.root(), &["init", "-q", "-b", "main"]);
+    git_cli(desk.root(), &["commit", "-q", "--allow-empty", "-m", "one"]);
+    git_cli(desk.root(), &["remote", "add", "origin", &url]);
+    git_cli(desk.root(), &["push", "-q", "-u", "origin", "main"]);
+    git_cli(laptop.root(), &["clone", "-q", &url, "."]);
+    git_cli(desk.root(), &["commit", "-q", "--allow-empty", "-m", "two"]);
+    git_cli(desk.root(), &["push", "-q"]);
+    git_cli(
+        laptop.root(),
+        &["commit", "-q", "--allow-empty", "-m", "three"],
+    );
+    git_cli(laptop.root(), &["config", "pull.ff", "only"]);
+
+    let state = laptop.state();
+    let pulled = crate::git::pull(laptop.root(), false, state.key_store.as_ref());
+
+    crate::test_support::save_text_artifact(
+        "a_pull_refused_by_a_fast_forward_only_setting_says_how_to_allow_it",
+        &format!("{pulled:?}"),
+    );
+    assert_eq!(
+        pulled,
+        Err("Could not sync: your Git settings allow only fast-forward pulls. Run git config pull.ff true in the workspace folder, then sync again.".to_string())
+    );
+}

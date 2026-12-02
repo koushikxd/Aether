@@ -67,7 +67,9 @@ export function useAssets(
           toast.error(
             errorMessage(
               error,
-              image ? "Could not add the image" : "Could not attach the file",
+              image
+                ? "Could not add the image. Try again."
+                : "Could not attach the file. Try again.",
             ),
           );
         }
@@ -87,12 +89,17 @@ export function useAssets(
           const path = await saveClipboardImage(base64Data);
           await insertImage(path);
         } catch (error) {
-          toast.error(errorMessage(error, "Could not paste the image"));
+          toast.error(
+            errorMessage(error, "Could not paste the image. Try again."),
+          );
         }
       });
       reader.addEventListener("error", () => {
         toast.error(
-          errorMessage(reader.error, "Could not read the pasted image"),
+          errorMessage(
+            reader.error,
+            "Could not read the pasted image. Copy it again, then paste.",
+          ),
         );
       });
       reader.readAsDataURL(blob);
@@ -110,7 +117,7 @@ export function useAssets(
       const path = await copyImageToAssets(selected);
       await insertImage(path);
     } catch (error) {
-      toast.error(errorMessage(error, "Could not add the image"));
+      toast.error(errorMessage(error, "Could not add the image. Try again."));
     }
   }, [insertImage]);
 

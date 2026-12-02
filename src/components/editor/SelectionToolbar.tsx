@@ -148,7 +148,8 @@ export const SelectionToolbar = memo(function SelectionToolbar({
       {MARKS.map(({ name, label, icon: Icon, keys }, i) => (
         <ToolbarButton
           key={name}
-          title={`${label} (${keys})`}
+          title={label}
+          shortcut={keys}
           isActive={active.marks[i]}
           onClick={() => editor.chain().focus().toggleMark(name).run()}
         >
@@ -205,7 +206,8 @@ export const SelectionToolbar = memo(function SelectionToolbar({
       </DropdownMenu.Root>
       <div className="w-px h-4.5 bg-border mx-1" />
       <ToolbarButton
-        title={`Link (${shortcut(mod, shift, "L")})`}
+        title="Link"
+        shortcut={shortcut(mod, shift, "L")}
         isActive={active.link}
         onClick={onLink}
       >

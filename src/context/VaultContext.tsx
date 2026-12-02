@@ -75,7 +75,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       // One toast, however many refetches fail
       .catch((error: unknown) =>
         toast.error(
-          errorMessage(error, "Could not read which pages are private"),
+          errorMessage(
+            error,
+            "Could not read which pages are private. Restart Aether to try again.",
+          ),
           { id: "vault-status" },
         ),
       );
@@ -98,7 +101,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       setDialog({ kind: "generate", key });
       setStatus(await vault.getVaultStatus());
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to generate a key"));
+      toast.error(errorMessage(error, "Could not generate a key. Try again."));
     } finally {
       setGenerating(false);
     }
@@ -110,7 +113,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     try {
       setDialog({ kind: "show", key: await vault.showVaultKey() });
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to read the key"));
+      toast.error(errorMessage(error, "Could not read the key. Try again."));
     }
   }, []);
 
@@ -119,7 +122,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       try {
         setStatus(await vault.enterVaultKey(key));
       } catch (error) {
-        return errorMessage(error, "That key could not be checked");
+        return errorMessage(error, "Could not check the key. Try again.");
       }
       closeDialog(true);
       await refreshPages();
@@ -137,7 +140,9 @@ export function VaultProvider({ children }: { children: ReactNode }) {
         toast.error(
           errorMessage(
             error,
-            isPrivate ? "Failed to make private" : "Failed to make public",
+            isPrivate
+              ? "Could not make the page private. Try again."
+              : "Could not make the page public. Try again.",
           ),
         );
         return false;

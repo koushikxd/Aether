@@ -9,7 +9,7 @@ import {
   ReplaceIcon,
   ReplaceAllIcon,
 } from "../icons";
-import { shift } from "../../lib/platform";
+import { mod, shift, shortcut } from "../../lib/platform";
 
 export interface SearchToolbarProps {
   query: string;
@@ -91,7 +91,7 @@ export function SearchToolbar({
       <div className="flex items-center gap-1.5">
         <IconButton
           onClick={onToggleReplace}
-          title={isReplaceOpen ? "Hide Replace" : "Show Replace"}
+          title={isReplaceOpen ? "Hide replace" : "Show replace"}
           className="shrink-0"
         >
           {isReplaceOpen ? (
@@ -119,7 +119,8 @@ export function SearchToolbar({
           <IconButton
             onClick={onPrevious}
             disabled={totalMatches === 0}
-            title={`Previous match (${shift}↵)`}
+            title="Previous match"
+            shortcut={shortcut(shift, "Enter")}
           >
             <ArrowUpIcon className="w-4.5 h-4.5 stroke-[1.5]" />
           </IconButton>
@@ -127,12 +128,13 @@ export function SearchToolbar({
           <IconButton
             onClick={onNext}
             disabled={totalMatches === 0}
-            title="Next match (↵)"
+            title="Next match"
+            shortcut="Enter"
           >
             <ArrowDownIcon className="w-4.5 h-4.5 stroke-[1.5]" />
           </IconButton>
 
-          <IconButton onClick={onClose} title="Close (Esc)">
+          <IconButton onClick={onClose} title="Close" shortcut="Esc">
             <XIcon className="w-4.5 h-4.5 stroke-[1.5]" />
           </IconButton>
         </div>
@@ -153,7 +155,8 @@ export function SearchToolbar({
             <IconButton
               onClick={onReplace}
               disabled={totalMatches === 0}
-              title="Replace (↵)"
+              title="Replace"
+              shortcut="Enter"
             >
               <ReplaceIcon className="w-4.5 h-4.5 stroke-[1.5]" />
             </IconButton>
@@ -161,7 +164,8 @@ export function SearchToolbar({
             <IconButton
               onClick={onReplaceAll}
               disabled={totalMatches === 0}
-              title="Replace All (Ctrl/Cmd+Enter)"
+              title="Replace all"
+              shortcut={shortcut(mod, "Enter")}
             >
               <ReplaceAllIcon className="w-4.5 h-4.5 stroke-[1.5]" />
             </IconButton>

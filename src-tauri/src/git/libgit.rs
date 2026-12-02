@@ -110,7 +110,7 @@ pub fn commit_all(
             .map_err(err)
     };
     stage()
-        .map_err(|e| format!("Failed to stage changes: {e}"))
+        .map_err(|e| format!("Could not stage the changes: {e}"))
         .and_then(|()| after_stage())?;
     // Opened again: `after_stage` may have changed the index on disk.
     let repo = open(root)?;
@@ -221,7 +221,8 @@ fn push_branch(repo: &Repository, branch: &str, store: &dyn KeyStore) -> Result<
 
 pub fn push(root: &Path, store: &dyn KeyStore) -> Result<(), String> {
     let repo = open(root)?;
-    let branch = current_branch(&repo).ok_or("No current branch found")?;
+    let branch = current_branch(&repo)
+        .ok_or("You are not on a branch. Check out a branch, then sync again.")?;
     push_branch(&repo, &branch, store)
 }
 

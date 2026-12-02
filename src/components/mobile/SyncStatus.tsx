@@ -79,7 +79,7 @@ export function SyncStatus({
   return (
     <span className="truncate text-[13px] text-text-muted tabular-nums">
       {sync.syncing
-        ? "Syncing"
+        ? "Syncing..."
         : sync.waiting
           ? "Changes waiting"
           : sync.syncedAt

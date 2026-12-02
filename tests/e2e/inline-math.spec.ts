@@ -50,7 +50,7 @@ test("dollar amounts, escaped dollars and code stay plain text", async ({
 test("the slash menu inserts inline math", async ({ app }) => {
   await openPage(app, "# Note\n\nBody\n");
   await app.slash("Body", "inline");
-  await app.page.getByPlaceholder("Enter KaTeX expression...").fill("x^2");
+  await app.page.getByRole("textbox", { name: "Formula" }).fill("x^2");
   await app.page.keyboard.press("ControlOrMeta+Enter");
 
   await expect(inlineMath(app).locator(".katex")).toBeVisible();
@@ -68,7 +68,7 @@ test("clicking inline math edits its formula", async ({ app }) => {
   const box = await inlineMath(app).boundingBox();
   if (!box) throw new Error("inline math is not visible");
   await app.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  const input = app.page.getByPlaceholder("Enter KaTeX expression...");
+  const input = app.page.getByRole("textbox", { name: "Formula" });
   await expect(input).toHaveValue("a^2");
   await input.fill("b^3");
   await app.page.keyboard.press("ControlOrMeta+Enter");

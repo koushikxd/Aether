@@ -24,19 +24,19 @@ import { cn } from "../../lib/utils";
 const colorLabels: { key: ThemeColorKey; label: string; group: string }[] = [
   { key: "bg", label: "Background", group: "Surfaces" },
   { key: "bg-secondary", label: "Sidebar", group: "Surfaces" },
-  { key: "bg-muted", label: "Hover & Subtle Fill", group: "Surfaces" },
-  { key: "bg-emphasis", label: "Strong Fill", group: "Surfaces" },
-  { key: "text", label: "Text", group: "Text & UI" },
-  { key: "text-muted", label: "Secondary Text", group: "Text & UI" },
-  { key: "accent", label: "Primary & Buttons", group: "Text & UI" },
-  { key: "border", label: "Borders", group: "Text & UI" },
-  { key: "selection", label: "Selection Highlight", group: "Text & UI" },
+  { key: "bg-muted", label: "Hover and subtle fill", group: "Surfaces" },
+  { key: "bg-emphasis", label: "Strong fill", group: "Surfaces" },
+  { key: "text", label: "Text", group: "Text and UI" },
+  { key: "text-muted", label: "Secondary text", group: "Text and UI" },
+  { key: "accent", label: "Primary and buttons", group: "Text and UI" },
+  { key: "border", label: "Borders", group: "Text and UI" },
+  { key: "selection", label: "Selection highlight", group: "Text and UI" },
 ];
 
 const textDirectionOptions: { value: TextDirection; label: string }[] = [
   { value: "auto", label: "Auto" },
-  { value: "ltr", label: "LTR" },
-  { value: "rtl", label: "RTL" },
+  { value: "ltr", label: "Left to right" },
+  { value: "rtl", label: "Right to left" },
 ];
 
 const editorWidthOptions: { value: EditorWidth; label: string }[] = [
@@ -57,7 +57,7 @@ const boldWeightOptions = [
   { value: 500, label: "Medium", excludeForMonospace: true },
   { value: 600, label: "Semibold", excludeForMonospace: false },
   { value: 700, label: "Bold", excludeForMonospace: false },
-  { value: 800, label: "Extra Bold", excludeForMonospace: false },
+  { value: 800, label: "Extra bold", excludeForMonospace: false },
 ];
 
 function findOptionValue<T extends string>(
@@ -135,7 +135,7 @@ export function AppearanceSettingsSection() {
         </div>
         {theme === "system" && (
           <p className="mt-3 text-sm text-text-muted">
-            Currently using {resolvedTheme} mode based on system preference
+            Currently using {resolvedTheme} mode based on system preference.
           </p>
         )}
 
@@ -180,7 +180,7 @@ export function AppearanceSettingsSection() {
           <h2 className="text-xl font-medium">Typography</h2>
           {hasCustomAppearance(settings) && (
             <Button onClick={resetAppearance} variant="ghost" size="sm">
-              Reset to defaults
+              Reset appearance
             </Button>
           )}
         </div>
@@ -245,7 +245,7 @@ export function AppearanceSettingsSection() {
               htmlFor={`${idPrefix}-bold-weight`}
               className="text-sm text-text font-medium"
             >
-              Bold Weight
+              Bold weight
             </label>
             <Select
               id={`${idPrefix}-bold-weight`}
@@ -268,7 +268,7 @@ export function AppearanceSettingsSection() {
               htmlFor={`${idPrefix}-line-height`}
               className="text-sm text-text font-medium"
             >
-              Line Height
+              Line height
             </label>
             <div className="relative w-40">
               <Input
@@ -296,7 +296,7 @@ export function AppearanceSettingsSection() {
               htmlFor={`${idPrefix}-text-direction`}
               className="text-sm text-text font-medium"
             >
-              Text Direction
+              Text direction
             </label>
             <Select
               id={`${idPrefix}-text-direction`}
@@ -323,7 +323,7 @@ export function AppearanceSettingsSection() {
               htmlFor={`${idPrefix}-page-width`}
               className="text-sm text-text font-medium"
             >
-              Page Width
+              Page width
             </label>
             <Select
               id={`${idPrefix}-page-width`}
@@ -350,7 +350,7 @@ export function AppearanceSettingsSection() {
                 htmlFor={`${idPrefix}-custom-width`}
                 className="text-sm text-text font-medium"
               >
-                Custom Width
+                Custom width
               </label>
               <div className="relative w-40 flex items-center gap-2">
                 <Input
@@ -375,7 +375,7 @@ export function AppearanceSettingsSection() {
 
           <div className="flex items-center justify-between">
             <span className="text-sm text-text font-medium">
-              Interface Zoom
+              Interface zoom
             </span>
             <div className="flex items-center gap-1 w-40">
               <IconButton
@@ -545,7 +545,7 @@ function ColorsExpandable({
             size="sm"
             className="ml-auto"
           >
-            Reset all
+            Reset {mode} colors
           </Button>
         )}
       </summary>
@@ -567,6 +567,7 @@ function ColorsExpandable({
                   {colorLabel}
                 </label>
                 <ColorPicker
+                  label={colorLabel}
                   color={customColors[key] ?? defaults[key]}
                   defaultColor={defaults[key]}
                   onChange={(value) => setCustomColor(mode, key, value)}

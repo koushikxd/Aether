@@ -40,7 +40,7 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 - A page can hold sub-pages: `Page.md` plus a `Page/` folder next to it. The sidebar shows them as one node.
 - Create one with the "+" on a row, "New sub-page" in the row menu, `Cmd+Shift+N`, the "New sub-page" command, or the "Sub-page" slash command.
 - A page's file stays where it is when the page gains or loses sub-pages. When its last sub-page is deleted or moved away, the empty `Page/` folder is removed.
-- Deleting a page deletes its sub-pages. The delete dialog says how many. If the sub-pages cannot be counted, the dialog says why and Delete stays off; Cancel closes it.
+- Deleting a page deletes its sub-pages. The delete dialog says how many. If the sub-pages cannot be counted, the dialog says why and Delete page stays off; Cancel closes it.
 - A folder with no matching `.md` (such as `Work/` with no `Work.md`, left by a git clone or Finder) shows as a page that holds only its title. Opening it writes nothing. `Work.md` is created on the first save, or when the page is made private or moved. Its last modified time is the folder's. Deleting it deletes the folder. A folder whose name starts with a dot (`.github/`, `.vscode/`) is never a bare page, though `.Page.md` with its `.Page/` folder is a page with sub-pages.
 
 ## Tabs
@@ -52,7 +52,7 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - WYSIWYG editing (TipTap) that saves as markdown. Saving is automatic.
 - Every page starts with a title: an H1 as the first block, after any frontmatter. An empty title shows "Untitled" in grey and is left out of the file, so a page without a heading opens and saves unchanged. Backspace and deleting everything leave the title in place.
 - Markdown source mode toggles with `Cmd+Shift+M`.
-- Slash menu (`/`): text, headings 1 to 4, bullet, numbered and task lists, blockquote, code block, callout, toggle, Mermaid diagram, block and inline math, horizontal rule, file, image, table, sub-page, wikilink.
+- Slash menu (`/`): text, headings 1 to 4, bullet, numbered and to-do lists, quote, code block, callout, toggle, Mermaid diagram, block and inline math, horizontal rule, file, image, table, sub-page, link to page (inserts `[[`).
 - Selecting text shows a toolbar: turn into another block type, bold, italic and other marks, text color, and link.
 - A handle next to each block opens a menu to turn it into another type, duplicate it (`Cmd+D` in the editor), or delete it.
 - Highlight and text color are stored as inline HTML (`<mark>`, `<span style="color: ...">`) so other markdown apps keep them.
@@ -60,7 +60,7 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - SVG code blocks show a preview with an Edit toggle.
 - Wikilinks: type `[[` to link to another page with autocomplete.
 - Images can be pasted, dropped in, and resized. Other files show as file cards.
-- When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it shows Refresh and Overwrite instead, and saves nothing until you pick one or open another page.
+- When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it saves nothing and asks "This page changed elsewhere": Load the new version drops your edits, Keep my edits saves them over the change. Keys typed while it opens pick nothing.
 - Find in page (`Cmd+F`) and focus mode (`Cmd+Shift+Enter`), which fades the sidebar and toolbar.
 - The editor header's page actions (Pin, Find in page, Markdown source, Info, and Copy and export) start folded behind a chevron at its right end; the save status stays visible. The chevron unfolds them, and the device remembers the choice. `Cmd+Shift+C` unfolds them while its menu is open.
 - The Info button next to Export in the editor header shows the page's last modified date, created date (hidden when the system does not record it, common on Linux), word and character count, and path relative to the workspace. Click the path to copy the absolute path (for a page without its own file, its folder's path). Not shown in the preview window.
@@ -96,7 +96,7 @@ Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or 
 ## Preview mode and CLI
 
 - Opening a `.md` file from outside the workspace (drag-and-drop or "Open With") shows it in a standalone preview window, whose Add to workspace button copies it into the workspace as a top-level page.
-- Settings, Integrations, Install CLI Tool puts an `aether` command on PATH, and Install Agent Skill teaches AI agents to use it. The CLI reads and edits pages with the app closed, cannot see private pages, and hands commit and sync to the app. See [cli.md](cli.md).
+- Settings, Integrations, Install CLI tool puts an `aether` command on PATH, and Install agent skill teaches AI agents to use it. The CLI reads and edits pages with the app closed, cannot see private pages, and hands commit and sync to the app. See [cli.md](cli.md).
 
 ## Settings
 
@@ -104,7 +104,7 @@ Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcu
 
 - Workspace: workspace location, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
-- Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including RTL). Reset to defaults shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
+- Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including right to left). Reset appearance shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
 
 ## Android
 
@@ -119,8 +119,8 @@ The Android app holds one workspace, a clone of a git repository, and keeps it i
 ### Home
 
 - The header shows "Aether" with the sync state under it, then Sync now and Settings.
-- Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages, newest first, or "No pages yet."). Each row shows a page icon and the title. A page with sub-pages has a chevron before its icon, which shows them indented under it, newest first, without opening the page. Pages start collapsed, and the phone remembers which ones you opened.
-- A bar at the bottom holds Search pages and a round "+", and rides above the keyboard. Search pages searches titles and text as you type, with the matching line under each result, or "No pages match." The "+" creates a top-level page and opens it.
+- Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages, newest first, or "No pages yet. Select + to create one."). Each row shows a page icon and the title. A page with sub-pages has a chevron before its icon, which shows them indented under it, newest first, without opening the page. Pages start collapsed, and the phone remembers which ones you opened.
+- A bar at the bottom holds Search pages and a round "+", and rides above the keyboard. Search pages searches titles and text as you type, with the matching line under each result, or `No pages match "<query>".` The "+" creates a top-level page and opens it.
 
 ### Pages
 
@@ -131,11 +131,11 @@ The Android app holds one workspace, a clone of a git repository, and keeps it i
 
 ### Page actions
 
-The three-dots button opens a sheet titled with the page's name, in three groups: Pin or Unpin, Find in page (not in markdown view), View markdown or View formatted; New sub-page, Make private or Make public, Move to...; and Delete. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
+The three-dots button opens a sheet titled with the page's name, in three groups: Pin or Unpin, Find in page (not in markdown view), View Markdown source or View formatted; New sub-page, Make private or Make public, Move to...; and Delete. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
 
 ### Editor on a phone
 
-- The editor has no block handle, selection toolbar, export menu, info panel, or tabs. Saving is automatic, as on desktop, with no saved indicator. When the page changes on disk while it has unsaved edits, Refresh and Overwrite show in the app bar.
+- The editor has no block handle, selection toolbar, export menu, info panel, or tabs. Saving is automatic, as on desktop, with no saved indicator. When the page changes on disk while it has unsaved edits, the same question opens as a bottom sheet.
 - While the editor has focus, a toolbar sits on top of the keyboard. Left to right, scrolling sideways:
   - "+" (Insert block) hides the keyboard for a list of the slash menu's blocks. The block replaces an empty line, or goes below the current one.
   - "Aa" (Text style): the marks of the desktop selection toolbar, and Link.
@@ -150,19 +150,19 @@ The three-dots button opens a sheet titled with the page's name, in three groups
 
 ### Sync on a phone
 
-- Home's header shows the sync state under the title, with a Sync now button: "Syncing", "Sync failed" (tap it for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". With conflicts, "Resolve conflicts" shows in their place. A page's app bar shows only "Sync failed" and "Resolve conflicts". Nothing shows while the workspace has no remote.
+- Home's header shows the sync state under the title, with a Sync now button: "Syncing...", "Sync failed" (tap it for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". With conflicts, "Resolve conflicts" shows in their place. A page's app bar shows only "Sync failed" and "Resolve conflicts". Nothing shows while the workspace has no remote.
 - A sync commits every change as "Sync from Aether", then pulls and pushes. One runs at a time; a sync asked for during one runs once after it.
 - Android only: a sync runs when the app opens, when it comes back to the foreground, 5 seconds after edits stop (not after a failed sync: tap Try again, or leave and come back), and when the app goes to the background with changes waiting. Nothing syncs while the app is closed.
-- Conflicts do not interrupt. "Resolve conflicts" opens the merge editor full screen, one page and one conflict at a time, with Cancel sync and Finish merge at the bottom. Back hides it and keeps the picks. No sync runs until the merge is finished or canceled. See [git-sync.md](git-sync.md).
+- Conflicts do not interrupt. "Resolve conflicts" opens the merge editor full screen, one page and one conflict at a time, with Cancel sync and Finish sync at the bottom. Back hides it and keeps the picks. No sync runs until the merge is finished or canceled. See [git-sync.md](git-sync.md).
 
 ### Settings on a phone
 
 Settings are grouped rows, each opening a sheet.
 
 - Appearance: Theme picks System, Light, or Dark in place. It is the desktop's Theme setting, saved in the workspace, so it syncs both ways; System follows each device's own dark mode. Dark is the desktop's dark theme, custom colors included.
-- Sync (Android only): Access token says whether one is saved, and its sheet saves a new token or removes the saved one. Commit author sets the name and email on this phone's commits.
+- Sync (Android only): Access token says whether one is saved, and its sheet saves a new token or removes the saved one after a confirmation. Commit author sets the name and email on this phone's commits.
 - Private pages: Generate key, Show key, or Enter key, whichever applies. To make a page private, use the page's three-dots sheet.
-- Workspace (Android only): Remove workspace deletes the clone and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes the remote does not have yet. Sync, then remove it."
+- Workspace (Android only): Remove workspace deletes the clone and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes your repository does not have yet. Sync, then remove it."
 
 ### Not on Android
 

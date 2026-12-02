@@ -17,7 +17,7 @@ function section(page: Page, heading: string) {
   });
 }
 
-test("Install CLI Tool and Install Agent Skill install both, then show them installed", async ({
+test("Install CLI tool and Install agent skill install both, then show them installed", async ({
   app,
 }) => {
   await openIntegrations(app, {});
@@ -26,13 +26,13 @@ test("Install CLI Tool and Install Agent Skill install both, then show them inst
   await expect(skill).toContainText("Not installed");
   await app.screenshot("integrations-not-installed");
 
-  await cli.getByRole("button", { name: "Install CLI Tool" }).click();
+  await cli.getByRole("button", { name: "Install CLI tool" }).click();
   await expect(
-    cli.getByRole("button", { name: "Uninstall CLI Tool" }),
+    cli.getByRole("button", { name: "Uninstall CLI tool" }),
   ).toBeVisible();
   await expect(cli).toContainText("/opt/homebrew/bin/aether");
 
-  await skill.getByRole("button", { name: "Install Agent Skill" }).click();
+  await skill.getByRole("button", { name: "Install agent skill" }).click();
   await expect(skill).toContainText("Installed");
   await expect(skill.getByRole("button")).toHaveCount(0);
   await app.screenshot("integrations-installed");
@@ -45,13 +45,13 @@ test("an installed CLI and skill show as installed on open", async ({
   const cli = section(app.page, "CLI Tool");
   const skill = section(app.page, "Agent Skill");
   await expect(
-    cli.getByRole("button", { name: "Uninstall CLI Tool" }),
+    cli.getByRole("button", { name: "Uninstall CLI tool" }),
   ).toBeVisible();
   await expect(skill).toContainText("Installed");
   await expect(skill.getByRole("button")).toHaveCount(0);
 });
 
-test("a skill that differs from this version offers Update Agent Skill", async ({
+test("a skill that differs from this version offers Update agent skill", async ({
   app,
 }) => {
   await openIntegrations(app, { skill: "update_available" });
@@ -59,7 +59,7 @@ test("a skill that differs from this version offers Update Agent Skill", async (
   await expect(skill).toContainText("Update available");
   await app.screenshot("integrations-skill-update-available");
 
-  await skill.getByRole("button", { name: "Update Agent Skill" }).click();
+  await skill.getByRole("button", { name: "Update agent skill" }).click();
   await expect(skill).toContainText("Installed");
 });
 

@@ -47,7 +47,7 @@ export function CodeCopyButton({
         setCopied(false);
       }, 1500);
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to copy"));
+      toast.error(errorMessage(error, "Could not copy the code. Try again."));
     }
   }, [text]);
 

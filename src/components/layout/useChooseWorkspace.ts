@@ -13,12 +13,14 @@ export function useChooseWorkspace(current?: string | null) {
       selected = await open({
         directory: true,
         multiple: false,
-        title: "Choose Workspace Folder",
+        title: "Choose workspace folder",
         defaultPath: current ?? undefined,
         canCreateDirectories: true,
       });
     } catch (err) {
-      toast.error(errorMessage(err, "Could not open the folder picker"));
+      toast.error(
+        errorMessage(err, "Could not open the folder picker. Try again."),
+      );
       return;
     }
     if (typeof selected === "string") await setWorkspace(selected);

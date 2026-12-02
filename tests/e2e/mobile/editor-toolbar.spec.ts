@@ -173,7 +173,7 @@ test("Aa marks the selection with each mark, and links it", async ({ app }) => {
 
   await app.select("six");
   await marks.getByRole("button", { name: "Link", exact: true }).tap();
-  const url = app.page.getByPlaceholder("Enter URL...");
+  const url = app.page.getByRole("textbox", { name: "Link URL" });
   await expect(url).toBeFocused();
   await url.fill("example.com");
   await url.press("Enter");

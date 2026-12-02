@@ -15,7 +15,7 @@ test("Copy file path in the sidebar copies the absolute path, a folder for a pag
 
   await app.rowMenu("Projects", "Copy file path");
   await expect.poll(() => app.clipboard()).toBe("/fake/workspace/Projects.md");
-  await expect(app.page.getByText("Copied file path")).toBeVisible();
+  await expect(app.page.getByText("File path copied")).toBeVisible();
 
   await app.rowMenu("Trips", "Copy file path");
   await expect.poll(() => app.clipboard()).toBe("/fake/workspace/Trips");
@@ -36,5 +36,5 @@ test("the info panel copies the same absolute path as the sidebar", async ({
   await app.screenshot("copy-path-info-panel");
   await path.click();
   await expect.poll(() => app.clipboard()).toBe("/fake/workspace/Trips");
-  await expect(app.page.getByText("Copied file path")).toBeVisible();
+  await expect(app.page.getByText("File path copied")).toBeVisible();
 });

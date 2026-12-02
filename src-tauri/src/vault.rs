@@ -62,6 +62,9 @@ exit 1
     )
 }
 
+/// With the key already checked, a blob fails to open only when its bytes or name changed.
+const DAMAGED: &str = "A private page could not be decrypted: its encrypted copy in .aether/vault is damaged or was changed outside Aether.";
+
 const FILES: &str = "files";
 const ROOTS: &str = "roots";
 
@@ -76,7 +79,9 @@ pub trait KeyStore: Send + Sync {
 pub struct OsKeyStore;
 
 fn keychain_error(e: keyring::Error) -> String {
-    format!("Could not use the system keychain: {e}")
+    format!(
+        "Could not use the system keychain: {e}. Unlock the keychain or allow Aether to use it, then try again."
+    )
 }
 
 impl KeyStore for OsKeyStore {
@@ -188,7 +193,7 @@ pub fn seal(key: &Key, aad: &str, plaintext: &[u8]) -> Vec<u8> {
 }
 
 pub fn open(key: &Key, aad: &str, blob: &[u8]) -> Result<Vec<u8>, String> {
-    let damaged = || "A private page could not be decrypted".to_string();
+    let damaged = || DAMAGED.to_string();
     let nonce: [u8; NONCE_LEN] = blob
         .get(..NONCE_LEN)
         .and_then(|n| n.try_into().ok())
@@ -217,7 +222,7 @@ pub(crate) fn new_id() -> String {
 }
 
 fn io(e: std::io::Error) -> String {
-    e.to_string()
+    format!("Could not update the private pages files: {e}. Check that you can write to the workspace folder, then try again.")
 }
 
 /// Lossy, unlike `paths::rel_path`: a private file whose name is not UTF-8
@@ -285,17 +290,13 @@ pub fn file_blobs(root: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
 
 pub fn open_file_blob(key: &Key, id: &str, blob: &[u8]) -> Result<(String, Vec<u8>), String> {
     let plain = open(key, &blob_name(FILES, id), blob)?;
-    let split = plain
-        .iter()
-        .position(|&b| b == 0)
-        .ok_or("A private page could not be decrypted")?;
-    let path = String::from_utf8(plain[..split].to_vec())
-        .map_err(|_| "A private page could not be decrypted")?;
+    let split = plain.iter().position(|&b| b == 0).ok_or(DAMAGED)?;
+    let path = String::from_utf8(plain[..split].to_vec()).map_err(|_| DAMAGED)?;
     let safe = !path.is_empty()
         && !path.starts_with(".git/")
         && path.split('/').all(|part| !matches!(part, "" | "." | ".."));
     if !safe {
-        return Err("A private page could not be decrypted".to_string());
+        return Err(DAMAGED.to_string());
     }
     Ok((path, plain[split + 1..].to_vec()))
 }
@@ -308,11 +309,13 @@ struct VaultFile {
     key_check: String,
 }
 
+const VAULT_FILE_DAMAGED: &str = "This workspace's private pages file, .aether/vault/vault.json, is damaged. Restore it from Git, then try again.";
+
 fn read_vault(root: &Path) -> Result<Option<VaultFile>, String> {
     match fs::read_to_string(vault_dir(root).join("vault.json")) {
         Ok(text) => serde_json::from_str(&text)
             .map(Some)
-            .map_err(|_| "This workspace's private pages file is damaged".to_string()),
+            .map_err(|_| VAULT_FILE_DAMAGED.to_string()),
         Err(_) => Ok(None),
     }
 }
@@ -354,12 +357,16 @@ pub fn state_file(root: &Path) -> PathBuf {
 fn load(root: &Path) -> Result<Local, String> {
     match fs::read_to_string(state_file(root)) {
         Ok(text) => serde_json::from_str(&text)
-            .map_err(|_| "This device's private pages state is damaged".to_string()),
+            .map_err(|_| {
+                "This device's private pages state, in .git/aether-vault.json, is damaged. Restore it from a backup, then try again.".to_string()
+            }),
         // No store: no marks yet, or `.git` is a worktree or submodule pointer file
         Err(e) if e.kind() == std::io::ErrorKind::NotFound || !root.join(GIT_DIR).is_dir() => {
             Ok(Local::default())
         }
-        Err(_) => Err("This device's private pages state could not be read".to_string()),
+        Err(e) => Err(format!(
+            "Could not read this device's private pages state, in .git/aether-vault.json: {e}. Check that you can read the workspace folder, then try again."
+        )),
     }
 }
 
@@ -383,7 +390,7 @@ fn require_repo(root: &Path) -> Result<(), String> {
     if git::is_git_repo(root) {
         Ok(())
     } else {
-        Err("Set up Git for this workspace first".to_string())
+        Err("Set up Git for this workspace first.".to_string())
     }
 }
 
@@ -962,8 +969,8 @@ pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Resu
         {
             continue;
         }
-        let path = String::from_utf8(open(key, &blob_name(ROOTS, id), blob)?)
-            .map_err(|_| "A private page could not be decrypted")?;
+        let path =
+            String::from_utf8(open(key, &blob_name(ROOTS, id), blob)?).map_err(|_| DAMAGED)?;
         if let Some(old) = local.roots.get(id) {
             local.marks.remove(&old.path);
         }
@@ -1180,7 +1187,7 @@ pub fn status(
 
 pub fn generate_key(root: &Path, store: &dyn KeyStore) -> Result<String, String> {
     if read_vault(root)?.is_some() {
-        return Err("This workspace already has a key".to_string());
+        return Err("This workspace already has a key. Enter that key instead.".to_string());
     }
     if !git::is_git_repo(root) {
         git::git_init(root)?;
@@ -1208,24 +1215,28 @@ pub fn enter_key(
     text: &str,
 ) -> Result<(), String> {
     require_repo(root)?;
-    let vault = read_vault(root)?.ok_or("This workspace has no private pages yet")?;
+    let vault = read_vault(root)?
+        .ok_or("This workspace has no private pages yet. Sync first, or generate a key.")?;
     let key = Key::parse(text)
-        .ok_or("That is not a valid key. Paste the whole key, starting with aether-key-")?;
+        .ok_or("That is not a valid key. Paste the whole key, starting with aether-key-.")?;
     let check = STANDARD
         .decode(&vault.key_check)
-        .map_err(|_| "This workspace's private pages file is damaged")?;
+        .map_err(|_| VAULT_FILE_DAMAGED)?;
     if open(&key, KEY_CHECK_AAD, &check).ok().as_deref() != Some(KEY_CHECK) {
-        return Err("That key does not match this workspace's private pages".to_string());
+        return Err(
+            "That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again."
+                .to_string(),
+        );
     }
     store.set(&vault.vault_id, &key.text())?;
     sync_plaintext(root, ignored, &key)
 }
 
 pub fn show_key(root: &Path, store: &dyn KeyStore) -> Result<String, String> {
-    let vault = read_vault(root)?.ok_or("This workspace has no key yet")?;
+    let vault = read_vault(root)?.ok_or("This workspace has no key yet. Generate one first.")?;
     store
         .get(&vault.vault_id)?
-        .ok_or_else(|| "This device does not have the key. Enter it first".to_string())
+        .ok_or_else(|| "This device does not have the key. Enter it first.".to_string())
 }
 
 /// Marks or unmarks page ids as private pages. Marking a page drops the
@@ -1239,7 +1250,7 @@ pub fn set_private(
 ) -> Result<(), String> {
     require_repo(root)?;
     if key_for(root, store)?.is_none() {
-        return Err("Generate or enter a key first".to_string());
+        return Err("Generate or enter a key first.".to_string());
     }
     for id in ids {
         paths::abs_path_from_id(root, id)?;
@@ -1252,7 +1263,9 @@ pub fn set_private(
                 local.marks.insert(id.clone());
             }
         } else if local.marks.iter().any(|m| inside(id, m)) {
-            return Err("This page is inside a private page".to_string());
+            return Err(
+                "This page is inside a private page. Make that page public first.".to_string(),
+            );
         } else {
             local.marks.remove(id);
         }

@@ -568,7 +568,11 @@ function saveClipboardImage(args: Args): Promise<string> | string {
   const ext = webp
     ? "webp"
     : IMAGE_SIGNATURES.find(([magic]) => bytes.startsWith(magic))?.[1];
-  if (!ext) return Promise.reject("Unsupported image type");
+  if (!ext) {
+    return Promise.reject(
+      "Could not paste this image: Aether reads only PNG, JPEG, GIF, WebP, BMP, and TIFF. Paste one of those instead.",
+    );
+  }
   const path = freeAssetPath(
     `screenshot-${Math.floor(Date.now() / 1000)}`,
     ext,
@@ -694,15 +698,19 @@ function movePage(args: Args): Promise<string> | string {
   const leaf = id.split("/").pop() ?? id;
   const newId = target ? `${target}/${leaf}` : leaf;
   if (!(`${id}.md` in files) && !isBarePage(id)) {
-    return Promise.reject("Page not found");
+    return Promise.reject("Page not found. It may have been moved or deleted.");
   }
   if (newId === id) return id;
   if (target === id || target.startsWith(`${id}/`)) {
-    return Promise.reject("Cannot move a page into its own sub-pages");
+    return Promise.reject(
+      "A page can't move into its own sub-pages. Pick a different destination.",
+    );
   }
   const subPages = hasFolder(id);
   if (`${newId}.md` in files || (subPages && hasFolder(newId))) {
-    return Promise.reject("A page with that name already exists there");
+    return Promise.reject(
+      "A page with that name is already there. Rename this page, then move it again.",
+    );
   }
   createBarePageFile(id);
   const moves: Move[] = [[`${id}.md`, `${newId}.md`]];
@@ -788,7 +796,7 @@ function deletePage(args: Args): null {
 function duplicatePage(args: Args): Promise<PageMetadata> | PageMetadata {
   const id = str(args, "id");
   if (!(`${id}.md` in files) && !isBarePage(id)) {
-    return Promise.reject("Page not found");
+    return Promise.reject("Page not found. It may have been moved or deleted.");
   }
   const content = page(id).content;
   const body = stripFrontmatter(content);
@@ -915,7 +923,9 @@ const handlers: Record<string, Handler> = {
   read_page: (args) => {
     const id = str(args, "id");
     if (!(`${id}.md` in files) && !isBarePage(id)) {
-      return Promise.reject("Page not found");
+      return Promise.reject(
+        "Page not found. It may have been moved or deleted.",
+      );
     }
     return page(id);
   },
@@ -924,12 +934,14 @@ const handlers: Record<string, Handler> = {
     const id = str(args, "id");
     if (`${id}.md` in files) return `${WORKSPACE_ROOT}/${id}.md`;
     if (isBarePage(id)) return `${WORKSPACE_ROOT}/${id}`;
-    return Promise.reject("Page not found");
+    return Promise.reject("Page not found. It may have been moved or deleted.");
   },
   get_page_info: (args): Promise<never> | PageInfo => {
     const id = str(args, "id");
     if (!(`${id}.md` in files) && !isBarePage(id)) {
-      return Promise.reject("Page not found");
+      return Promise.reject(
+        "Page not found. It may have been moved or deleted.",
+      );
     }
     return { created: fake.pageCreated };
   },

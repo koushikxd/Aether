@@ -1,4 +1,3 @@
-import { mod, shortcut } from "../../lib/platform";
 import { AI_PROVIDERS } from "./providers";
 import type { AiProvider } from "../../services/ai";
 import { CodeCopyButton } from "../editor/CodeCopyButton";
@@ -212,12 +211,9 @@ export function AiResponseToast({ output, provider }: AiResponseToastProps) {
     <div className="flex gap-3 items-start">
       <Icon className="w-4.5 h-4.5 shrink-0 mt-px" />
       <div className="flex-1 space-y-2 min-w-0">
-        <div className="font-medium text-sm">AI Edit Complete</div>
+        <div className="font-medium text-sm">AI edit complete</div>
         <div className="text-text-muted max-h-60 overflow-y-auto pr-2">
           {parseMarkdown(output)}
-        </div>
-        <div className="text-xs text-text-muted mt-2 pt-2.5 border-t border-border border-dashed">
-          Use {shortcut(mod, "Z")} to undo changes
         </div>
       </div>
     </div>

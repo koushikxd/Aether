@@ -31,7 +31,12 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
         setModified(result.modified);
       })
       .catch((error) => {
-        toast.error(errorMessage(error, "Failed to load file"));
+        toast.error(
+          errorMessage(
+            error,
+            "Could not open the file. Check that it still exists.",
+          ),
+        );
       });
   }, [filePath]);
 
@@ -65,7 +70,7 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
         setTitle(result.title);
         setHasExternalChanges(false);
       } catch (error) {
-        toast.error(errorMessage(error, "Failed to save"));
+        toast.error(errorMessage(error, "Could not save the file. Try again."));
       }
     },
     [filePath],
@@ -80,7 +85,7 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
       setHasExternalChanges(false);
       setReloadVersion((v) => v + 1);
     } catch (error) {
-      toast.error(errorMessage(error, "Failed to reload"));
+      toast.error(errorMessage(error, "Could not reload the file. Try again."));
     }
   }, [filePath]);
 
@@ -94,7 +99,12 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
           getCurrentWindow()
             .close()
             .catch((error: unknown) =>
-              toast.error(errorMessage(error, "Failed to close the window")),
+              toast.error(
+                errorMessage(
+                  error,
+                  "Could not close the window. Close it from its title bar.",
+                ),
+              ),
             );
         },
       },
@@ -134,7 +144,10 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
       await getCurrentWindow().close();
     } catch (error) {
       toast.error(
-        errorMessage(error, "Could not add the file to the workspace"),
+        errorMessage(
+          error,
+          "Could not add the file to the workspace. Try again.",
+        ),
       );
     } finally {
       savingRef.current = false;

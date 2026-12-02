@@ -48,7 +48,8 @@ fn network(path: &Path) -> Command {
 /// Runs `cmd` with `input` on stdin. Every git process goes through here.
 fn exec(cmd: &mut Command, input: &[u8]) -> Result<Output, String> {
     use std::io::Write;
-    let failed = |e: std::io::Error| format!("Failed to run git: {e}");
+    let failed =
+        |e: std::io::Error| format!("Could not run Git: {e}. Install Git, then restart Aether.");
     let mut child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -245,7 +246,7 @@ pub fn commit_all(
             format!("\n{stdout}")
         };
         Err(format!(
-            "Failed to stage changes: {}{stdout}",
+            "Could not stage the changes: {}{stdout}",
             text(&output.stderr)
         ))
     });
@@ -339,11 +340,10 @@ pub fn abort_merge(path: &Path) -> GitResult {
     aborted.map(|()| "Sync canceled".to_string()).into()
 }
 
-const REMOTE_EXISTS: &str = "Remote 'origin' already exists";
-const NO_REMOTE: &str = "No 'origin' remote configured";
+const REMOTE_EXISTS: &str = "This workspace already has a remote. Change its URL instead.";
+const NO_REMOTE: &str = "This workspace has no remote yet. Add one first.";
 
-const INVALID_URL: &str =
-    "Invalid remote URL format. URL must start with https://, http://, or git@";
+const INVALID_URL: &str = "Enter a remote URL that starts with https://, http://, or git@, like https://github.com/you/notes.git.";
 
 pub fn add_remote(path: &Path, url: &str) -> GitResult {
     if !is_valid_remote_url(url) {
@@ -408,14 +408,16 @@ pub fn push_with_upstream(path: &Path, store: &dyn KeyStore) -> GitResult {
         return GitResult::ok("Nothing to push yet");
     }
     let Some(branch) = get_status(path).current_branch else {
-        return GitResult::err("No current branch found");
+        return GitResult::err("You are not on a branch. Check out a branch, then push again.");
     };
     // So a branch name never reads as a refspec.
     let plain = branch
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'));
     if !plain {
-        return GitResult::err("Invalid branch name");
+        return GitResult::err(
+            "Aether can't push a branch whose name has spaces or special characters. Rename the branch, then push again.",
+        );
     }
     if libgit(path) {
         return libgit::push_with_upstream(path, &branch, store)
@@ -473,11 +475,14 @@ pub fn merge_file(root: &Path, labels: [&str; 3], texts: [&str; 3]) -> Result<St
     if libgit(root) {
         return libgit::merge_file(labels, texts);
     }
-    let dir = tempfile::tempdir_in(root.join(crate::paths::GIT_DIR)).map_err(|e| e.to_string())?;
+    let failed = |e: std::io::Error| {
+        format!("Could not compare the conflicting versions: {e}. Check that you can write to the workspace folder, then try again.")
+    };
+    let dir = tempfile::tempdir_in(root.join(crate::paths::GIT_DIR)).map_err(failed)?;
     let mut paths = Vec::new();
     for (name, text) in ["ours", "base", "theirs"].into_iter().zip(texts) {
         let path = dir.path().join(name);
-        std::fs::write(&path, text).map_err(|e| e.to_string())?;
+        std::fs::write(&path, text).map_err(failed)?;
         paths.push(path.to_string_lossy().into_owned());
     }
     let mut args = vec!["-c", "merge.conflictStyle=merge", "merge-file", "-p"];
@@ -587,11 +592,11 @@ fn parse_pull_error(stderr: &str) -> String {
         UNCOMMITTED.to_string()
     } else if stderr.contains("CONFLICT") || stderr.contains("Merge conflict") {
         CONFLICTS.to_string()
-    } else if stderr.contains("not possible to fast-forward") {
-        "Pull failed: local and remote have diverged. Try pulling with rebase or merging manually."
+    } else if stderr.contains("Not possible to fast-forward") {
+        "Could not sync: your Git settings allow only fast-forward pulls. Run git config pull.ff true in the workspace folder, then sync again."
             .to_string()
     } else if stderr.contains("unrelated histories") {
-        "Pull failed: repositories have unrelated histories. Merge them manually or re-run with --allow-unrelated-histories.".to_string()
+        "Could not sync: this workspace and the remote share no history. Connect an empty repository instead.".to_string()
     } else {
         stderr.trim().to_string()
     }

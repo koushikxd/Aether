@@ -75,7 +75,7 @@ pub struct Summary {
 }
 
 fn message(e: impl std::fmt::Display) -> String {
-    e.to_string()
+    format!("Could not import the Notion export: {e}. Check that the zips are complete and that you can write to the workspace folder.")
 }
 
 fn selector(css: &str) -> Selector {
@@ -150,7 +150,9 @@ impl Export {
         let mut export = Self::default();
         for path in paths {
             let name = path.file_name().unwrap_or_default().to_string_lossy();
-            let file = File::open(path).map_err(|_| format!("Could not open {name}"))?;
+            let file = File::open(path).map_err(|_| {
+                format!("Could not open {name}. Check that it still exists, then import again.")
+            })?;
             export.add(file, &name, skipped)?;
         }
         Ok(export)
@@ -198,14 +200,20 @@ impl Export {
 
     fn copy(&mut self, path: &str, out: &mut impl std::io::Write) -> Result<(), String> {
         let (archive, index) = self.files[path];
-        let mut entry = self.archives[archive].by_index(index).map_err(message)?;
-        std::io::copy(&mut entry, out).map(drop).map_err(message)
+        // Bare causes: the callers name the file.
+        let mut entry = self.archives[archive]
+            .by_index(index)
+            .map_err(|e| e.to_string())?;
+        std::io::copy(&mut entry, out)
+            .map(drop)
+            .map_err(|e| e.to_string())
     }
 
     fn html(&mut self, path: &str) -> Result<Html, String> {
         let mut bytes = Vec::new();
-        self.copy(path, &mut bytes)
-            .map_err(|e| format!("Could not read {path}: {e}"))?;
+        self.copy(path, &mut bytes).map_err(|e| {
+            format!("Could not read {path} in the Notion export: {e}. Export from Notion again, then import the new zips.")
+        })?;
         Ok(Html::parse_document(&String::from_utf8_lossy(&bytes)))
     }
 }
@@ -888,9 +896,9 @@ impl Importer<'_> {
         }
         let assets_dir = self.root.join(paths::ASSETS_DIR);
         let copy = |export: &mut Export| -> Result<String, String> {
-            std::fs::create_dir_all(&assets_dir).map_err(message)?;
+            std::fs::create_dir_all(&assets_dir).map_err(|e| e.to_string())?;
             let name = pages::asset_name(&assets_dir, Path::new(path));
-            let mut out = File::create_new(assets_dir.join(&name)).map_err(message)?;
+            let mut out = File::create_new(assets_dir.join(&name)).map_err(|e| e.to_string())?;
             export.copy(path, &mut out)?;
             Ok(format!("{}/{name}", paths::ASSETS_DIR))
         };
@@ -1157,7 +1165,11 @@ pub fn import(
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent).map_err(message)?;
         }
-        std::fs::write(&path, markdown).map_err(|e| format!("Could not write {file}: {e}"))?;
+        std::fs::write(&path, markdown).map_err(|e| {
+            format!(
+                "Could not write {file}: {e}. Check that you can write to the workspace folder."
+            )
+        })?;
         written.push(id.to_string());
         progress(written.len(), total);
         Ok(())

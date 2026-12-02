@@ -27,8 +27,9 @@ export function useQuickGit() {
   const syncNow = useCallback(async () => {
     if (isSyncing) return;
     const result = await sync();
-    if (result.ok) toast.success(result.message);
-    else toast.error(result.error);
+    if (!result.ok) toast.error(result.error);
+    else if (result.conflicts) toast.info(result.message);
+    else toast.success(result.message);
   }, [sync, isSyncing]);
 
   return { canCommit, canSync, quickCommit, syncNow };

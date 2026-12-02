@@ -112,7 +112,9 @@ async function pageHtml(
 
 function warnMissing(missing: number) {
   if (missing > 0) {
-    toast.warning(`${plural(missing, "image")} could not be embedded`);
+    toast.warning(
+      `${plural(missing, "image")} could not be embedded and stay as links`,
+    );
   }
 }
 
@@ -132,7 +134,7 @@ export async function exportPageHtml(
       warnMissing(missing);
     }
   } catch (error) {
-    toast.error(errorMessage(error, "Failed to export HTML"));
+    toast.error(errorMessage(error, "Could not export the HTML. Try again."));
   }
 }
 

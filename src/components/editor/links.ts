@@ -22,7 +22,12 @@ export function normalizeUrl(url: string): string {
 /** Opens `url` in the browser, toasting why if it cannot. The backend opens only http, https, and mailto links. */
 export function openInBrowser(url: string) {
   openUrl(url).catch((error: unknown) =>
-    toast.error(errorMessage(error, "Could not open the link")),
+    toast.error(
+      errorMessage(
+        error,
+        "Could not open the link. Copy it into your browser instead.",
+      ),
+    ),
   );
 }
 
@@ -87,7 +92,9 @@ export function useLinkClicks(
         if (page) {
           pages.open(page.id, withModifier);
         } else {
-          toast.info(`Page "${title}" does not exist yet`);
+          toast.info(
+            `No page named "${title}". Create one with that title to follow this link.`,
+          );
         }
         return;
       }
@@ -101,7 +108,9 @@ export function useLinkClicks(
         if (pages.pages.some((p) => p.id === linkedId)) {
           pages.open(linkedId, withModifier);
         } else {
-          toast.info(`Page "${linkedId}" does not exist`);
+          toast.info(
+            `No page at "${linkedId}". Fix the link or create the page.`,
+          );
         }
         return;
       }

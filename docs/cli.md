@@ -4,7 +4,7 @@ The `aether` command lets people and AI agents read and change pages from a term
 
 ## Behavior
 
-- Settings, Integrations, Install CLI Tool puts `aether` on PATH on macOS, Windows, and Linux. `aether --help` lists every command.
+- Settings, Integrations, Install CLI tool puts `aether` on PATH on macOS, Windows, and Linux. `aether --help` lists every command.
 - `list`, `search`, `read`, and `check` find and read pages. `create`, `append`, `edit`, and `move` change them. There is no delete. `--json` prints one JSON object, errors included.
 - The workspace is `--workspace`, else the nearest folder above the current directory that holds `.aether/`, else the workspace open in the app.
 - Private pages do not exist for the CLI. A command that touches one fails with `path unavailable` and names nothing.
@@ -13,7 +13,7 @@ The `aether` command lets people and AI agents read and change pages from a term
 - `commit [-m <message>]` and `sync` hand the work to the app, starting it if needed. The app answers only for the workspace it has open. Replies never name a private page.
 - A `sync` that stops on conflicts exits with code 3 and lists the public conflicting files. Fix their markers, then `sync --continue` finishes the merge and pushes, or `sync --abort` cancels it. When private pages conflict too, `--continue` exits with code 4 and the app brings its merge editor forward for them.
 - `aether .` or `aether open <folder>` opens a folder as the workspace. `aether page.md` opens a page. `aether` alone starts the app.
-- Install Agent Skill writes a skill that teaches agents the CLI, to `~/.claude/skills/aether/` (Claude Code) and `~/.agents/skills/aether/` (Codex and others). The button reads Update Agent Skill when an installed copy differs from this version.
+- Install agent skill writes a skill that teaches agents the CLI, to `~/.claude/skills/aether/` (Claude Code) and `~/.agents/skills/aether/` (Codex and others). The button reads Update agent skill when an installed copy differs from this version.
 
 ## Implementation
 

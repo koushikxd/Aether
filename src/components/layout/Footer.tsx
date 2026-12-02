@@ -52,7 +52,7 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
             variant="ghost"
             className="text-xs h-auto p-0 hover:bg-transparent"
           >
-            Enable Git
+            Initialize Git
           </Button>
         </Tooltip>
       );
@@ -73,7 +73,7 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
             </span>
           </Tooltip>
         ) : status ? (
-          <Tooltip content="No branch (set up git in settings)">
+          <Tooltip content="No branch. Set up Git in Settings.">
             <span className="text-text-muted flex items-center">
               <GitBranchDeletedIcon className="w-4.5 h-4.5 stroke-[1.5] opacity-50" />
             </span>
@@ -88,13 +88,13 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
         )}
 
         {lastError && (
-          <Tooltip content={lastError}>
+          <Tooltip content={`${lastError} Click to dismiss.`}>
             <Button
               onClick={clearError}
               variant="link"
               className="text-xs h-auto p-0 text-red-500 hover:text-red-600 hover:no-underline"
             >
-              An error occurred
+              Git error
             </Button>
           </Tooltip>
         )}
@@ -109,7 +109,7 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
   const syncTooltip = isSyncing
     ? "Syncing..."
     : behindCount > 0 && aheadCount > 0
-      ? `${behindCount} to pull, ${aheadCount} to push`
+      ? `${plural(behindCount, "commit")} to pull, ${plural(aheadCount, "commit")} to push`
       : behindCount > 0
         ? `${plural(behindCount, "commit")} to pull`
         : aheadCount > 0
@@ -124,7 +124,8 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
       <div className="absolute bottom-3 right-3">
         <IconButton
           onClick={onOpenSettings}
-          title={`Settings (${shortcutHint("settings")} to toggle)`}
+          title="Settings"
+          shortcut={`${shortcutHint("settings")} to toggle`}
           className="rounded-lg bg-bg-secondary border border-border hover:bg-bg-muted backdrop-blur-sm w-8 h-8"
         >
           <SettingsIcon className="w-4.5 h-4.5 stroke-[1.5]" />
@@ -180,7 +181,8 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
           )}
           <IconButton
             onClick={onOpenSettings}
-            title={`Settings (${shortcutHint("settings")} to toggle)`}
+            title="Settings"
+            shortcut={`${shortcutHint("settings")} to toggle`}
           >
             <SettingsIcon className="w-4.5 h-4.5 stroke-[1.5]" />
           </IconButton>

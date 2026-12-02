@@ -9,11 +9,17 @@ async function openPage(app: AetherApp) {
   await expect(app.editor.locator("h1")).toHaveText("Page");
 }
 
+function conflictDialog(app: AetherApp) {
+  return app.page.getByRole("alertdialog", {
+    name: "This page changed elsewhere",
+  });
+}
+
 /** Types at the end of Body and lets the CLI write the page before the autosave fires. */
 async function typeThenWriteExternally(app: AetherApp) {
   await app.typeAtEnd("Body", " mine");
   await app.writeExternally("Page.md", FROM_CLI);
-  await expect(app.page.getByRole("button", { name: "Refresh" })).toBeVisible();
+  await expect(conflictDialog(app)).toBeVisible();
 }
 
 test("an external change to the open page with no pending edits reloads it in place", async ({
@@ -26,9 +32,7 @@ test("an external change to the open page with no pending edits reloads it in pl
   await app.writeExternally("Page.md", FROM_CLI);
 
   await expect(app.editor).toContainText("Added by the CLI");
-  await expect(app.page.getByRole("button", { name: "Refresh" })).toHaveCount(
-    0,
-  );
+  await expect(conflictDialog(app)).toHaveCount(0);
   expect((await app.editorSelection()).block).toBe("Body");
   // Past the autosave delay: the reload writes nothing back
   await app.page.clock.runFor(1000);
@@ -36,7 +40,7 @@ test("an external change to the open page with no pending edits reloads it in pl
   await app.screenshot("external-change-reloaded");
 });
 
-test("with pending edits, Refresh shows and autosave does not overwrite the external change", async ({
+test("with pending edits, a dialog asks which version to keep and autosave does not overwrite the external change", async ({
   app,
 }) => {
   await app.page.clock.install();
@@ -47,26 +51,44 @@ test("with pending edits, Refresh shows and autosave does not overwrite the exte
   await app.page.clock.runFor(1000);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
 
-  await app.page.getByRole("button", { name: "Refresh" }).click();
+  await conflictDialog(app)
+    .getByRole("button", { name: "Load the new version" })
+    .click();
+  await expect(conflictDialog(app)).toHaveCount(0);
   await expect(app.editor).toContainText("Added by the CLI");
   await expect(app.editor).not.toContainText("mine");
   await app.page.clock.runFor(1000);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
 });
 
-test("with pending edits, Overwrite saves the editor over the external change", async ({
+test("with pending edits, Keep my edits saves the editor over the external change", async ({
   app,
 }) => {
   await openPage(app);
   await typeThenWriteExternally(app);
 
-  await app.page.getByRole("button", { name: "Overwrite" }).click();
+  await conflictDialog(app)
+    .getByRole("button", { name: "Keep my edits" })
+    .click();
 
   await expect.poll(() => app.file("Page.md")).toBe("# Page\n\nBody mine");
-  await expect(app.page.getByRole("button", { name: "Refresh" })).toHaveCount(
-    0,
-  );
+  await expect(conflictDialog(app)).toHaveCount(0);
   await expect(app.editor).not.toContainText("Added by the CLI");
+});
+
+test("typing on while the dialog opens neither picks a version nor edits the page", async ({
+  app,
+}) => {
+  await openPage(app);
+  await typeThenWriteExternally(app);
+
+  await app.page.keyboard.type(" more ");
+  await app.page.keyboard.press("Enter");
+
+  await expect(conflictDialog(app)).toBeVisible();
+  await expect(app.editor).not.toContainText("more");
+  expect(await app.file("Page.md")).toBe(FROM_CLI);
+  await app.screenshot("external-change-dialog");
 });
 
 test("in source mode, an external change with no pending edits reloads the source text", async ({
@@ -80,12 +102,10 @@ test("in source mode, an external change with no pending edits reloads the sourc
   await app.writeExternally("Page.md", FROM_CLI);
 
   await expect(source).toHaveValue(/Added by the CLI/);
-  await expect(app.page.getByRole("button", { name: "Refresh" })).toHaveCount(
-    0,
-  );
+  await expect(conflictDialog(app)).toHaveCount(0);
 });
 
-test("in source mode, Refresh right after typing drops the draft instead of saving it later", async ({
+test("in source mode, Load the new version right after typing drops the draft instead of saving it later", async ({
   app,
 }) => {
   await app.page.clock.install();
@@ -94,14 +114,16 @@ test("in source mode, Refresh right after typing drops the draft instead of savi
   const source = app.page.locator("textarea");
   await expect(source).toHaveValue(/Body/);
 
-  // Freeze time so the 300 ms source autosave is still pending at Refresh
+  // Freeze time so the 300 ms source autosave is still pending at the reload
   await app.page.clock.pauseAt(
     await app.page.evaluate(() => Date.now() + 1000),
   );
   await source.press("End");
   await source.pressSequentially(" mine");
   await app.writeExternally("Page.md", FROM_CLI);
-  await app.page.getByRole("button", { name: "Refresh" }).click();
+  await conflictDialog(app)
+    .getByRole("button", { name: "Load the new version" })
+    .click();
   await expect(source).toHaveValue(/Added by the CLI/);
 
   await app.page.clock.runFor(1000);

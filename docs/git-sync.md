@@ -7,12 +7,12 @@ Optional git sync moves a workspace between devices. Aether commits, pulls with 
 - Settings, Version Control: Aether can run `git init`, add or change the `origin` remote, and push with upstream.
 - The footer shows the branch, uncommitted changes, and a sync button. The command menu has "Git: Quick commit" and "Git: Sync (pull and push)".
 - Commit stages everything and commits. It is refused while a sync is stopped on conflicts: finish it in the merge editor, or cancel it.
-- Sync pulls, then pushes when the local branch is ahead. A toast says what happened: "Synced: pulled and pushed", "Pulled latest changes", "Pushed to remote", or "Already up to date". When the pull landed but the push failed: "Pulled changes, but push failed: <error>".
+- Sync pulls, then pushes when the local branch is ahead. A toast says what happened: "Synced: pulled and pushed", "Pulled latest changes", "Pushed to remote", or "Already up to date". When the pull landed but the push failed: "Changes pulled, but not pushed. <error>".
 - With a remote set, Aether fetches every 60 seconds to show incoming changes.
 
 ### On a phone
 
-The phone layout has no footer. Home's header shows the sync state instead, under the title, with a Sync now button: "Syncing", "Sync failed" (tap for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". While a merge is unfinished, "Resolve conflicts" replaces both. A page's app bar shows only "Sync failed" and "Resolve conflicts". With no remote, the header shows neither.
+The phone layout has no footer. Home's header shows the sync state instead, under the title, with a Sync now button: "Syncing...", "Sync failed" (tap for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". While a merge is unfinished, "Resolve conflicts" replaces both. A page's app bar shows only "Sync failed" and "Resolve conflicts". With no remote, the header shows neither.
 
 - A sync commits first ("Sync from Aether"), then pulls and pushes. A clone of an empty remote has no upstream, so its first sync commits and pushes with upstream instead.
 - On Android, a sync runs when the app opens, when it comes back to the foreground, 5 seconds after the last file change unless the last sync failed, and when it goes to the background with changes waiting. A failed sync moves private pages out of the workspace and back, which the watcher reports, so retrying on file changes would loop. There are no background jobs.
@@ -25,7 +25,7 @@ When a pull conflicts, a "Resolve conflicts" dialog lists the conflicting pages,
 
 - For each conflict, keep "This device", "Other device", or "Both", and edit the result by hand.
 - Binary files and files deleted on one side can only keep one side.
-- Finishing commits the merge and pushes, then shows "Merged and pushed", "Merged", or "Merged, but push failed: <error>". "Cancel sync" aborts the merge and restores the state before the pull.
+- Finishing commits the merge and pushes, then shows "Merged and pushed", "Merged", or "Merged, but not pushed. <error>". "Cancel sync" aborts the merge and restores the state before the pull.
 - If the workspace opens in the middle of a merge, the dialog opens again.
 - A sync from the CLI that stops on conflicts opens the dialog in the running app.
 
@@ -63,13 +63,13 @@ Commands for a device with no folder to pick:
 
 - `git_clone_workspace(url, token, authorName, authorEmail)` clones an `https://` remote into `<app data>/workspace`, writes the author to that repository's `.git/config`, stores the token, and returns the path for `set_workspace`. It refuses a folder that is not empty. After cloning an empty remote, the first push needs `git_push_with_upstream`.
 - `git_has_token`, `git_set_token`, `git_remove_token`; `git_get_author` (`{ name, email }` or null, from the repository's own config) and `git_set_author`.
-- `remove_workspace` deletes the cloned workspace and the token. `git::sync::check_removable` refuses while changes, private ones included, are uncommitted, or commits are not on the upstream: "This workspace has changes the remote does not have yet. Sync, then remove it."
+- `remove_workspace` deletes the cloned workspace and the token. `git::sync::check_removable` refuses while changes, private ones included, are uncommitted, or commits are not on the upstream: "This workspace has changes your repository does not have yet. Sync, then remove it."
 
 `git_get_status` is `git::sync::status`: git's status with `vault::pending_count` added to `changedCount`. `git_is_enabled` says whether git is on for the open workspace: the `gitEnabled` setting, and when unset, whether the workspace is a git repository (`Settings::git_is_enabled`). The agent request handler uses the same rule.
 
 ### Commit (`git_commit` calls `git::sync::commit`)
 
-1. Refused while a merge is in progress: "A sync is stopped on conflicts: finish or cancel it, then commit" (the CLI gets the same refusal, worded with `aether sync --continue` and `--abort`). Then `settings::resplit_pins` moves pins of pages that are private now out of `.aether/settings.json`, whatever changed the marks since the last commit.
+1. Refused while a merge is in progress: "A sync is stopped on conflicts. Finish or cancel it, then commit." (the CLI gets the same refusal, worded with `aether sync --continue` and `--abort`). Then `settings::resplit_pins` moves pins of pages that are private now out of `.aether/settings.json`, whatever changed the marks since the last commit.
 2. `vault::before_commit` refuses if a public page links to a private page, encrypts changed private files into blobs, deletes blobs of files no longer private, writes root blobs for new marks, rewrites the exclude block, and returns the private file set.
 3. `git::commit_all` runs `git add -A`, then `vault::untrack` removes the private files from the index and `vault::refuse_staged` refuses if any file of the private set is still there (staged by hand on a device without the key), then `git commit -m`.
 

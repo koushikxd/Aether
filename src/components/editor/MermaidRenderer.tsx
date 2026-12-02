@@ -22,15 +22,18 @@ export function MermaidRenderer({ code }: MermaidRendererProps) {
     } catch (err) {
       return {
         svg: null,
-        error: err instanceof Error ? err.message : "Invalid mermaid syntax",
+        error: err instanceof Error ? err.message : "",
       };
     }
   }, [code]);
 
-  if (error) {
+  if (error !== null) {
     return (
-      <div className="text-xs text-text-muted italic px-2 pt-6 pb-3 text-center">
-        Mermaid syntax error
+      <div className="text-xs text-text-muted px-2 pt-6 pb-3 text-center">
+        <div className="italic">
+          This diagram has a syntax error. Select Edit to fix it.
+        </div>
+        {error && <div className="mt-1 font-mono">{error}</div>}
       </div>
     );
   }
@@ -38,7 +41,7 @@ export function MermaidRenderer({ code }: MermaidRendererProps) {
   if (!svg) {
     return (
       <div className="text-xs text-text-muted italic px-2 pt-6 pb-3 text-center">
-        Empty mermaid diagram
+        Empty diagram. Select Edit to write Mermaid code.
       </div>
     );
   }

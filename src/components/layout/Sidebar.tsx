@@ -102,7 +102,8 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
             <IconButton
               variant="ghost"
               onClick={onOpenSearch}
-              title={`Search (${shortcutHint("searchPages")})`}
+              title="Search pages"
+              shortcut={shortcutHint("searchPages")}
               className="titlebar-no-drag"
             >
               <SearchIcon className="w-4.5 h-4.5 stroke-[1.5]" />
@@ -111,7 +112,8 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
           <IconButton
             variant="ghost"
             onClick={() => createPage()}
-            title={`New page (${shortcutHint("newPage")})`}
+            title="New page"
+            shortcut={shortcutHint("newPage")}
             className="titlebar-no-drag"
           >
             <PlusIcon className="w-5.25 h-5.25 stroke-[1.4]" />

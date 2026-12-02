@@ -32,6 +32,8 @@ test("a search with no match says so", async ({ app }) => {
   await app.page
     .getByRole("searchbox", { name: "Search pages" })
     .fill("nothing like this");
-  await expect(app.page.getByText("No pages match.")).toBeVisible();
+  await expect(
+    app.page.getByText('No pages match "nothing like this".'),
+  ).toBeVisible();
   await app.screenshot("search-empty");
 });

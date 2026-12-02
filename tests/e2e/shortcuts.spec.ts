@@ -10,7 +10,7 @@ function searchInput(app: AetherApp) {
 }
 
 function linkEditor(app: AetherApp) {
-  return app.page.getByPlaceholder("Enter URL...");
+  return app.page.getByRole("textbox", { name: "Link URL" });
 }
 
 /** Opens Alpha and puts the cursor in its body. */
@@ -77,6 +77,7 @@ test("Cmd+/ opens the shortcuts list; Escape or a click outside closes it and fo
   await app.page.keyboard.press("ControlOrMeta+/");
   await expect(list).toBeVisible();
   await expect(list).toContainText("Find and replace");
+  await expect(list).toContainText("Duplicate block");
   await app.screenshot("shortcuts-list");
   await app.page.keyboard.press("Escape");
   await expect(list).toBeHidden();
@@ -97,4 +98,19 @@ test("Cmd+Alt+F (Ctrl+H elsewhere) opens find with replace", async ({
   await app.page.keyboard.press(mac ? "Meta+Alt+f" : "Control+h");
   await expect(app.page.getByPlaceholder("Replace with...")).toBeVisible();
   await app.screenshot("find-replace");
+});
+
+test("an icon button is named without its shortcut, which its tooltip shows", async ({
+  app,
+}) => {
+  await app.seed(PAGES);
+
+  const newPage = app.page.getByRole("button", {
+    name: "New page",
+    exact: true,
+  });
+  await expect(newPage).toBeVisible();
+  await newPage.hover();
+  await expect(app.page.getByRole("tooltip")).toHaveText(/^New page \(.+N\)$/);
+  await app.screenshot("icon-button-shortcut-tooltip");
 });

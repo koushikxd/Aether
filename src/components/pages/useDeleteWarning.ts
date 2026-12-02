@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { usePagesData } from "../../context/PagesContext";
 import { errorMessage } from "../../lib/errors";
+import { leafOf } from "../../lib/pageIds";
 import { plural } from "../../lib/utils";
 import { subPageCounts, type SubPageCounts } from "../../services/pages";
 
@@ -28,7 +30,10 @@ function useSubPageCounts(ids: readonly string[] | null): Counted | null {
         if (current) setCounted({ ids, counts });
       })
       .catch((error: unknown) => {
-        const message = errorMessage(error, "Could not count the sub-pages.");
+        const message = errorMessage(
+          error,
+          "Could not count the sub-pages. Close this and try again.",
+        );
         if (current) setCounted({ ids, error: message });
       });
     return () => {
@@ -50,9 +55,12 @@ function useSubPageCounts(ids: readonly string[] | null): Counted | null {
 export function useDeleteWarning(ids: readonly string[] | null): {
   title: string;
   text: string;
+  /** The confirm button's label. */
+  action: string;
   ready: boolean;
   error: string | null;
 } {
+  const { pages: listed } = usePagesData();
   const counted = useSubPageCounts(ids);
   const counts = counted && "counts" in counted ? counted.counts : null;
   const error = counted && "error" in counted ? counted.error : null;
@@ -68,7 +76,16 @@ export function useDeleteWarning(ids: readonly string[] | null): {
       parts.length === 0
         ? "This will permanently delete the page and all its content. This action cannot be undone."
         : `This will permanently delete the page. This also deletes ${parts.join(" and ")}. This action cannot be undone.`;
-    return { title: "Delete page?", text, ready, error };
+    // A page missing from the list still has its file name
+    const pageTitle =
+      listed.find((p) => p.id === ids[0])?.title ?? leafOf(ids[0]);
+    return {
+      title: `Delete "${pageTitle}"?`,
+      text,
+      action: "Delete page",
+      ready,
+      error,
+    };
   }
 
   const pages = (ids?.length ?? 0) + subPages;
@@ -79,6 +96,7 @@ export function useDeleteWarning(ids: readonly string[] | null): {
   return {
     title: `Delete ${plural(pages, "page")}?`,
     text: `This will permanently delete ${plural(pages, "page")}${detail}. This action cannot be undone.`,
+    action: `Delete ${plural(pages, "page")}`,
     ready,
     error,
   };

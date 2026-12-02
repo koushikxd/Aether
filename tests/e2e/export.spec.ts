@@ -280,15 +280,15 @@ test("page Export Zip asks about private pages only when the page or a sub-page 
   await app.open("Plan");
   await expect(app.editor).toContainText("Plan body.");
   await exportMenu(app, "Export zip");
-  await expect(dialog).toContainText("Export Plan");
+  await expect(dialog).toContainText('Export "Plan"');
   await expect(include).not.toBeChecked();
   await app.screenshot("export-page-dialog");
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await exportMenu(app, "Export zip");
   await include.check();
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
 
   await expect.poll(() => app.calls("export_page_zip")).toHaveLength(3);
   expect(
@@ -308,7 +308,7 @@ test("settings export the workspace zip and import one", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
 
   await app.openSettings();
-  await app.page.getByRole("button", { name: "Export Workspace" }).click();
+  await app.page.getByRole("button", { name: "Export workspace" }).click();
   await expect.poll(() => app.calls("export_workspace_zip")).toHaveLength(1);
   expect((await app.calls("export_workspace_zip"))[0].args).toEqual({
     includePrivate: false,
@@ -316,7 +316,7 @@ test("settings export the workspace zip and import one", async ({ app }) => {
   });
 
   await app.pickFile("/Users/me/Desktop/workspace.zip");
-  await app.page.getByRole("button", { name: "Import Zip" }).click();
+  await app.page.getByRole("button", { name: "Import zip" }).click();
   await expect
     .poll(() => app.calls("import_zip"))
     .toEqual([
@@ -348,7 +348,7 @@ test("page Export Zip of a private page warns, then exports it with its sub-page
     dialog.getByLabel("Include private pages (unencrypted)"),
   ).toHaveCount(0);
   await app.screenshot("export-private-page-warning");
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
 
   await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);
   const [{ args }] = await app.calls("export_page_zip");
@@ -374,7 +374,7 @@ test("page Export Zip of a bare page inside a private page warns too", async ({
   await exportMenu(app, "Export zip");
   await expect(dialog).toContainText("This is a private page.");
   await app.screenshot("export-private-bare-page-warning");
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
 
   await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);
   const [{ args }] = await app.calls("export_page_zip");

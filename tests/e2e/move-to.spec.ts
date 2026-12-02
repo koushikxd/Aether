@@ -107,7 +107,7 @@ test("the picker leaves out the page and its sub-pages, and Esc closes it", asyn
   await app.screenshot("picker-without-trip");
 
   await app.page.keyboard.type("day");
-  await expect(picker(app)).toContainText("No pages found");
+  await expect(picker(app)).toContainText('No pages match "day".');
 
   await app.page.keyboard.press("Escape");
   await expect(picker(app)).toBeHidden();

@@ -91,7 +91,7 @@ export function DeletePagesDialog() {
               void handleDelete();
             }}
           >
-            {deleting ? "Deleting…" : "Delete"}
+            {deleting ? "Deleting…" : warning.action}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

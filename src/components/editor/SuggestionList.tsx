@@ -17,7 +17,7 @@ interface SuggestionListProps<T> {
   command: (item: T) => void;
   itemKey: (item: T) => string;
   renderItem: (item: T, isSelected: boolean) => ReactNode;
-  emptyText?: string;
+  emptyText: string;
   width?: string;
   ref?: Ref<SuggestionListRef>;
 }
@@ -27,7 +27,7 @@ export function SuggestionList<T>({
   command,
   itemKey,
   renderItem,
-  emptyText = "No results",
+  emptyText,
   width = "w-64",
   ref,
 }: SuggestionListProps<T>) {

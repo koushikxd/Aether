@@ -192,7 +192,7 @@ test("Down then Enter on an empty result list does nothing", async ({
   await app.openMenu();
   await openSubView(app, "Search pages");
   await app.page.keyboard.type("zzzz");
-  await expect(app.menu).toContainText("No results found");
+  await expect(app.menu).toContainText('No results for "zzzz".');
 
   await app.page.keyboard.press("ArrowDown");
   await app.page.keyboard.press("Enter");
@@ -274,7 +274,7 @@ test("Delete page asks once, shows Deleting… while it runs, then deletes", asy
   await app.page.keyboard.press("Enter");
 
   const dialog = app.page.getByRole("alertdialog");
-  await expect(dialog).toContainText("Delete page?");
+  await expect(dialog).toContainText('Delete "Alpha"?');
   await expect(app.menu).toBeHidden();
   await app.hold("delete_page");
   await dialog.getByRole("button", { name: "Delete" }).click();

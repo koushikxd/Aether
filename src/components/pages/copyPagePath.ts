@@ -7,8 +7,10 @@ import { copyToClipboard } from "../../services/system";
 export async function copyPagePath(id: string) {
   try {
     await copyToClipboard(await pagePath(id));
-    toast.success("Copied file path");
+    toast.success("File path copied");
   } catch (error) {
-    toast.error(errorMessage(error, "Could not copy the file path"));
+    toast.error(
+      errorMessage(error, "Could not copy the file path. Try again."),
+    );
   }
 }

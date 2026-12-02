@@ -110,11 +110,15 @@ export function GeneralSettingsSection() {
   }, [pageTemplate]);
 
   const handleSaveTemplate = async () => {
+    // Runs on every blur, so an unchanged name saves nothing and says nothing
+    if ((pageTemplate || UNTITLED) === settings.defaultPageName) return;
     try {
       await update({ defaultPageName: pageTemplate || null });
       toast.success("Default name saved");
     } catch (error) {
-      toast.error(errorMessage(error, "Could not save the default name"));
+      toast.error(
+        errorMessage(error, "Could not save the default name. Try again."),
+      );
     }
   };
 
@@ -125,7 +129,12 @@ export function GeneralSettingsSection() {
     try {
       await openInFileManager(workspace);
     } catch (err) {
-      toast.error(errorMessage(err, "Could not open the workspace folder"));
+      toast.error(
+        errorMessage(
+          err,
+          "Could not open the workspace folder. Check that it still exists.",
+        ),
+      );
     }
   };
 
@@ -223,7 +232,7 @@ export function GeneralSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">Workspace</h2>
         <p className="text-sm text-text-muted mb-4">
-          Your pages are stored as markdown files in this folder
+          Your pages are stored as markdown files in this folder.
         </p>
         <div className="flex items-center gap-2.5 p-2.5 rounded-[10px] border border-border mb-2.5">
           <div className="p-2 rounded-md bg-bg-muted">
@@ -244,7 +253,7 @@ export function GeneralSettingsSection() {
             className="gap-1.25"
           >
             <FoldersIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-            Change Workspace
+            Change workspace
           </Button>
           {workspace && (
             <Button
@@ -253,7 +262,7 @@ export function GeneralSettingsSection() {
               size="md"
               className="gap-1.25 text-text"
             >
-              Open Workspace Folder
+              Open workspace folder
             </Button>
           )}
         </div>
@@ -276,7 +285,7 @@ export function GeneralSettingsSection() {
                 variant="outline"
                 size="md"
               >
-                Export Workspace
+                Export workspace
               </Button>
               <Button
                 onClick={handleImportZip}
@@ -284,7 +293,7 @@ export function GeneralSettingsSection() {
                 size="md"
                 className="text-text"
               >
-                Import Zip
+                Import zip
               </Button>
               <Button
                 onClick={handleImportNotion}
@@ -301,7 +310,7 @@ export function GeneralSettingsSection() {
             </p>
             {exportDialogOpen && (
               <ExportZipDialog
-                title="Export Workspace"
+                title="Export workspace"
                 description="Every page and asset, in one zip."
                 onExport={exportWorkspace}
                 onClose={() => setExportDialogOpen(false)}
@@ -324,7 +333,7 @@ export function GeneralSettingsSection() {
           <div className="flex flex-col gap-0.75">
             <h2 className="text-xl font-medium">Version Control</h2>
             <p className="text-sm text-text-muted max-w-lg">
-              Track changes and store backups of your pages using Git
+              Track changes and store backups of your pages using Git.
             </p>
           </div>
           <div className="flex gap-1 p-1 rounded-[10px] border border-border">
@@ -349,7 +358,7 @@ export function GeneralSettingsSection() {
         {!gitEnabled ? null : !gitAvailable ? (
           <div className="bg-bg-secondary rounded-[10px] border border-border p-4">
             <p className="text-sm text-text-muted">
-              Git is not available on this system.{" "}
+              Git is not installed on this computer.{" "}
               <a
                 href="https://git-scm.com/downloads"
                 target="_blank"
@@ -357,8 +366,8 @@ export function GeneralSettingsSection() {
                 className="text-text-muted border-b border-text-muted/50 hover:text-text hover:border-text cursor-pointer transition-colors"
               >
                 Install Git
-              </a>{" "}
-              to enable version control.
+              </a>
+              , then restart Aether to use version control.
             </p>
           </div>
         ) : isLoading ? (
@@ -368,9 +377,8 @@ export function GeneralSettingsSection() {
         ) : !status?.isRepo ? (
           <div className="bg-bg-secondary rounded-[10px] border border-border p-4">
             <p className="text-sm text-text-muted mb-2">
-              Enable Git to track changes to your pages with version control.
-              Your changes will be tracked automatically and you can commit and
-              push from the sidebar.
+              This workspace is not a Git repository yet. Initialize one to
+              commit your pages and sync them from the bottom of the sidebar.
             </p>
             <Button
               onClick={initRepo}
@@ -378,7 +386,7 @@ export function GeneralSettingsSection() {
               variant="outline"
               size="md"
             >
-              Initialize Git Repository
+              Initialize Git repository
             </Button>
           </div>
         ) : (
@@ -446,10 +454,10 @@ export function GeneralSettingsSection() {
                           disabled={isAddingRemote}
                           className="ml-auto text-red-500 hover:text-red-600 hover:bg-red-500/10"
                         >
-                          Remove
+                          Remove remote
                         </Button>
                       </div>
-                      <RemoteInstructions />
+                      <RemoteInstructions inputOpen />
                     </div>
                   ) : (
                     <div className="flex items-center justify-between gap-2">
@@ -554,7 +562,7 @@ export function GeneralSettingsSection() {
                           if (e.key === "Escape") handleCancelRemote();
                         }}
                         placeholder="https://github.com/user/repo.git"
-                        // oxlint-disable-next-line jsx-a11y/no-autofocus -- input only mounts after the user clicks "Add Remote", so focusing it is the expected result
+                        // oxlint-disable-next-line jsx-a11y/no-autofocus -- input only mounts after the user clicks "Add remote", so focusing it is the expected result
                         autoFocus
                       />
                       <div className="flex gap-2">
@@ -580,7 +588,7 @@ export function GeneralSettingsSection() {
                           Cancel
                         </Button>
                       </div>
-                      <RemoteInstructions />
+                      <RemoteInstructions inputOpen />
                     </div>
                   ) : (
                     <>
@@ -590,9 +598,9 @@ export function GeneralSettingsSection() {
                         size="md"
                       >
                         <CloudPlusIcon className="w-4 h-4 stroke-[1.7] mr-1.5" />
-                        Add Remote
+                        Add remote
                       </Button>
-                      <RemoteInstructions />
+                      <RemoteInstructions inputOpen={false} />
                     </>
                   )}
                 </div>
@@ -603,7 +611,7 @@ export function GeneralSettingsSection() {
                 <div className="flex items-center justify-between pt-3 border-t border-border border-dashed">
                   <span className="text-sm text-text font-medium">Status</span>
                   <span className="text-sm text-text-muted">
-                    An error occurred
+                    Last Git action failed
                   </span>
                 </div>
               ) : (
@@ -687,7 +695,7 @@ export function GeneralSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">Default Page Name</h2>
         <p className="text-sm text-text-muted mb-4">
-          Customize the default name when creating a new page
+          Customize the default name when creating a new page.
         </p>
 
         <div className="space-y-2">
@@ -737,7 +745,7 @@ export function GeneralSettingsSection() {
                 <span>1, 2, 3...</span>
               </div>
               <p className="text-xs mt-2 pt-2 border-t border-border">
-                Examples: <code>Page-{"{year}-{month}-{day}"}</code>
+                Example: <code>Page-{"{year}-{month}-{day}"}</code>
               </p>
             </div>
           </details>
@@ -749,8 +757,7 @@ export function GeneralSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">Ignored Folders</h2>
         <p className="text-sm text-text-muted mb-4">
-          Folders matching these names are excluded from page discovery and
-          search indexing
+          Folders with these names never hold pages and stay out of search.
         </p>
         <IgnoredFoldersEditor key={workspace} />
       </section>
@@ -770,7 +777,12 @@ function IgnoredFoldersEditor() {
     getDefaultIgnoredPatterns()
       .then(setDefaults)
       .catch((error: unknown) => {
-        toast.error(errorMessage(error, "Failed to load ignored folders"));
+        toast.error(
+          errorMessage(
+            error,
+            "Could not load the ignored folders. Reopen Settings to try again.",
+          ),
+        );
         setDefaults([]);
       });
   }, []);
@@ -787,7 +799,9 @@ function IgnoredFoldersEditor() {
         );
       }
     } catch (error) {
-      toast.error(errorMessage(error, "Could not save the ignored folders"));
+      toast.error(
+        errorMessage(error, "Could not save the ignored folders. Try again."),
+      );
     } finally {
       setIsSaving(false);
     }
@@ -797,11 +811,11 @@ function IgnoredFoldersEditor() {
     const trimmed = newPattern.trim();
     if (!trimmed || !patterns) return;
     if (/[/\\]/.test(trimmed)) {
-      toast.error("Ignore patterns must be single directory names (no paths)");
+      toast.error("Enter a folder name, not a path, such as node_modules.");
       return;
     }
     if (patterns.includes(trimmed)) {
-      toast.error("Already in the list");
+      toast.error(`${trimmed} is already ignored.`);
       return;
     }
     setNewPattern("");
@@ -849,7 +863,8 @@ function IgnoredFoldersEditor() {
         ))}
         {patterns.length === 0 && (
           <span className="text-sm text-text-muted">
-            No folders ignored — all markdown files will be indexed
+            No folders ignored. Every markdown file is a page, except in app
+            folders such as .git.
           </span>
         )}
       </div>
@@ -864,7 +879,7 @@ function IgnoredFoldersEditor() {
               handleAdd();
             }
           }}
-          placeholder="Add folder name..."
+          placeholder="node_modules"
           className="flex-1"
           disabled={isSaving}
         />
@@ -892,14 +907,18 @@ function IgnoredFoldersEditor() {
   );
 }
 
-function RemoteInstructions() {
+function RemoteInstructions({ inputOpen }: { inputOpen: boolean }) {
   return (
     <div className="text-sm text-text-muted space-y-1.5 pt-2 pb-1.5">
       <p className="font-medium">To get your remote URL:</p>
       <ol className="list-decimal list-inside space-y-0.5 pl-1">
-        <li>Create a repository on GitHub, GitLab, etc.</li>
-        <li>Copy the repository URL (HTTPS or SSH)</li>
-        <li>Click "Add Remote" and paste the URL</li>
+        <li>Create a repository on GitHub, GitLab, or another host.</li>
+        <li>Copy the repository URL (HTTPS or SSH).</li>
+        <li>
+          {inputOpen
+            ? "Paste the URL in the field above."
+            : "Choose Add remote and paste the URL."}
+        </li>
       </ol>
       <p className="text-text-muted/70 pt-1">
         Example: https://github.com/username/my-notes.git

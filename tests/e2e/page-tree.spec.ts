@@ -267,14 +267,14 @@ test("Delete and Cmd+Backspace in the page list ask before deleting the selected
   const dialog = app.page.getByRole("alertdialog");
 
   await app.page.keyboard.press("Delete");
-  await expect(dialog).toContainText("Delete page?");
+  await expect(dialog).toContainText('Delete "Alpha"?');
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   expect(await app.file("Alpha.md")).toBeDefined();
 
   await app.row("Alpha").click();
   await app.page.keyboard.press("ControlOrMeta+Backspace");
-  await expect(dialog).toContainText("Delete page?");
+  await expect(dialog).toContainText('Delete "Alpha"?');
   await app.screenshot("delete-key-dialog");
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(dialog).toBeHidden();

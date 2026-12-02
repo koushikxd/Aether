@@ -825,6 +825,10 @@ fn a_pull_that_fails_on_a_damaged_blob_leaves_the_private_pages_in_place() {
         &[("b", &c.b)],
     );
     assert!(!pulled.success);
+    assert_eq!(
+        pulled.error.as_deref(),
+        Some("A private page could not be decrypted: its encrypted copy in .aether/vault is damaged or was changed outside Aether.")
+    );
     assert_eq!(c.b.read("Finance.md"), "# Finance\n\nsecret-balance-4242\n");
     assert!(c.b.root().join("Finance/Bank.md").is_file());
     assert!(!c.b.root().join(".git/aether-stash").exists());
@@ -1131,7 +1135,7 @@ fn the_app_refuses_to_commit_while_a_sync_is_stopped_on_conflicts() {
     assert!(!committed.success);
     assert_eq!(
         committed.error.as_deref(),
-        Some("A sync is stopped on conflicts: finish or cancel it, then commit")
+        Some("A sync is stopped on conflicts. Finish or cancel it, then commit.")
     );
     assert_eq!(git(c.b.root(), &["rev-parse", "HEAD"]), head);
     assert!(git::merge_in_progress(c.b.root()));

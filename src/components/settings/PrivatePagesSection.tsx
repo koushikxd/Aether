@@ -9,8 +9,8 @@ export function PrivatePagesSection() {
       <h2 className="text-xl font-medium mb-0.5">Private Pages</h2>
       <p className="text-sm text-text-muted mb-4 max-w-lg">
         Private pages are encrypted before they are committed, so only devices
-        with your key can read them. Right-click a page in the sidebar to make
-        it private.
+        with this workspace's key can read them. Right-click a page in the
+        sidebar to make it private.
       </p>
       {status &&
         (!status.hasVault ? (

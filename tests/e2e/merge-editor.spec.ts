@@ -111,16 +111,22 @@ test("a sync whose pull conflicts opens the merge editor with every conflicting 
 
   // The conflict is not also reported as a sync error
   await expect(app.page.getByText(/Merge conflict/)).toHaveCount(0);
-  await expect(app.page.getByText("An error occurred")).toHaveCount(0);
+  await expect(app.page.getByText("Git error", { exact: true })).toHaveCount(0);
+  // Nor as a success: the sync is not done yet
+  await expect(
+    app.page
+      .locator("[data-sonner-toast]")
+      .filter({ hasText: "Resolve conflicts to finish syncing" }),
+  ).toHaveAttribute("data-type", "info");
   await app.screenshot("merge-editor-open");
 });
 
-test("picks fill the result, an edit is kept, and Finish merge resolves, commits and pushes", async ({
+test("picks fill the result, an edit is kept, and Finish sync resolves, commits and pushes", async ({
   app,
 }) => {
   await seedConflicts(app, { files: [PLAN, BANK] });
   const editor = await syncIntoEditor(app);
-  const finish = editor.getByRole("button", { name: "Finish merge" });
+  const finish = editor.getByRole("button", { name: "Finish sync" });
   const save = editor.getByRole("button", { name: "Save" });
   const result = editor.getByLabel("Result");
   await expect(finish).toBeDisabled();
@@ -197,7 +203,7 @@ test("a file that can only keep one side offers both versions, deleted or not", 
   await expect(items.nth(1)).toContainText("Resolved");
   await app.screenshot("merge-editor-pick-only");
 
-  await editor.getByRole("button", { name: "Finish merge" }).click();
+  await editor.getByRole("button", { name: "Finish sync" }).click();
   await expect(mergeEditor(app)).toBeHidden();
   await expect(app.page.getByText("Merged and pushed")).toBeVisible();
   expect((await app.calls("git_resolve_conflict")).map((c) => c.args)).toEqual([

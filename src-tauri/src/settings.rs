@@ -116,7 +116,11 @@ fn private_pins(root: &Path) -> Result<Vec<String>, String> {
     let text = match std::fs::read_to_string(private_pins_path(root)) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(format!("Could not read the private pins: {e}")),
+        Err(e) => {
+            return Err(format!(
+                "Could not read this device's pinned private pages, in .git/aether-pins.json: {e}. Check that you can read the workspace folder, then try again."
+            ))
+        }
     };
     serde_json::from_str(&text).map_err(|e| {
         format!(
@@ -137,8 +141,7 @@ fn keep_private_pins(root: &Path, pinned: &[String]) -> Result<Vec<String>, Stri
         .partition(|id| private_pages.has_page(id));
     if kept != private {
         let text = serde_json::to_string(&private).map_err(|e| e.to_string())?;
-        std::fs::write(private_pins_path(root), text)
-            .map_err(|e| format!("Could not save the settings: {e}"))?;
+        std::fs::write(private_pins_path(root), text).map_err(could_not_save)?;
     }
     Ok(public)
 }
@@ -149,7 +152,11 @@ fn read_file(root: &Path) -> Result<Option<Settings>, String> {
     let text = match std::fs::read_to_string(path(root)) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
-        Err(e) => return Err(format!("Could not read the settings: {e}")),
+        Err(e) => {
+            return Err(format!(
+                "Could not read .aether/settings.json: {e}. Check that you can read the workspace folder, then try again."
+            ))
+        }
     };
     serde_json::from_str(&text).map(Some).map_err(|e| {
         format!(
@@ -202,12 +209,15 @@ pub fn save(root: &Path, settings: &Settings) -> Result<(), String> {
     }
     let file = path(root);
     let dir = file.parent().expect("settings file has a folder");
-    let could_not = |e: std::io::Error| format!("Could not save the settings: {e}");
-    std::fs::create_dir_all(dir).map_err(could_not)?;
+    std::fs::create_dir_all(dir).map_err(could_not_save)?;
     let text = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
     let temp = dir.join(format!(".settings.json.{}.tmp", std::process::id()));
-    std::fs::write(&temp, text).map_err(could_not)?;
-    std::fs::rename(&temp, &file).map_err(could_not)
+    std::fs::write(&temp, text).map_err(could_not_save)?;
+    std::fs::rename(&temp, &file).map_err(could_not_save)
+}
+
+fn could_not_save(e: std::io::Error) -> String {
+    format!("Could not save the settings: {e}. Check that you can write to the workspace folder, then try again.")
 }
 
 pub fn update(root: &Path, change: impl FnOnce(&mut Settings)) -> Result<Settings, String> {

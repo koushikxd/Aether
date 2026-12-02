@@ -169,7 +169,9 @@ export function MovePageDialog() {
         <div ref={listRef} className="max-h-80 overflow-y-auto space-y-0.5">
           {targets.length === 0 ? (
             <div className="text-sm font-medium opacity-50 text-text-muted p-2">
-              No pages found
+              {query.trim()
+                ? `No pages match "${query.trim()}".`
+                : "No other pages to move to."}
             </div>
           ) : (
             targets.map((target, i) => (

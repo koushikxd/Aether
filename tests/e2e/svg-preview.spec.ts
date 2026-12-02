@@ -80,8 +80,29 @@ test("scripts and event handlers in an svg do not run", async ({ app }) => {
 
 test("invalid svg shows an error in place of the image", async ({ app }) => {
   await openNote(app, noteWith("<svg><rect"));
-  await expect(app.editor.getByText("Invalid SVG")).toBeVisible();
+  await expect(
+    app.editor.getByText(
+      "This SVG can't be displayed. Select Edit to fix its markup.",
+    ),
+  ).toBeVisible();
   await expect(preview(app)).toHaveCount(0);
+});
+
+test("invalid mermaid shows the parser's message under the error", async ({
+  app,
+}) => {
+  await openNote(app, "# Note\n\nBody\n\n```mermaid\nfoo bar\n```\n\nEnd");
+  await expect(
+    app.editor.getByText(
+      "This diagram has a syntax error. Select Edit to fix it.",
+    ),
+  ).toBeVisible();
+  await expect(
+    app.editor.getByText('Invalid mermaid header: "foo bar".', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await app.screenshot("mermaid-syntax-error");
 });
 
 test("previewing leaves the saved markdown unchanged", async ({ app }) => {

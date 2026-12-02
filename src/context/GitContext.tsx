@@ -161,7 +161,9 @@ export function GitProvider({ children }: { children: ReactNode }) {
       setStatus(newStatus);
     } catch (err) {
       if (isStale()) return;
-      setLastError(errorMessage(err, "Failed to get git status"));
+      setLastError(
+        errorMessage(err, "Could not read the Git status. Try again."),
+      );
     } finally {
       refreshInFlightRef.current = false;
       if (isInitialLoad) {
@@ -180,7 +182,10 @@ export function GitProvider({ children }: { children: ReactNode }) {
         await update({ gitEnabled: enabled });
         return null;
       } catch (err) {
-        const error = errorMessage(err, "Could not save the Git setting");
+        const error = errorMessage(
+          err,
+          "Could not save the Git setting. Try again.",
+        );
         setLastError(error);
         return error;
       } finally {
@@ -224,14 +229,14 @@ export function GitProvider({ children }: { children: ReactNode }) {
   );
 
   const initRepo = useCallback(
-    () => run("Failed to initialize git", gitService.initGitRepo),
+    () => run("Could not initialize Git. Try again.", gitService.initGitRepo),
     [run],
   );
 
   const commit = useCallback(
     (message: string) =>
       run(
-        "Failed to commit",
+        "Could not commit. Try again.",
         () => gitService.gitCommit(message),
         setIsCommitting,
       ),
@@ -241,7 +246,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const addRemote = useCallback(
     (url: string) =>
       run(
-        "Failed to add remote",
+        "Could not add the remote. Check the URL and try again.",
         () => gitService.addRemote(url),
         setIsAddingRemote,
       ),
@@ -251,7 +256,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const setRemoteUrl = useCallback(
     (url: string) =>
       run(
-        "Failed to update remote",
+        "Could not change the remote. Check the URL and try again.",
         () => gitService.setRemoteUrl(url),
         setIsAddingRemote,
       ),
@@ -261,7 +266,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const removeRemote = useCallback(
     () =>
       run(
-        "Failed to remove remote",
+        "Could not remove the remote. Try again.",
         gitService.removeRemote,
         setIsAddingRemote,
       ),
@@ -269,7 +274,12 @@ export function GitProvider({ children }: { children: ReactNode }) {
   );
 
   const pushWithUpstream = useCallback(
-    () => run("Failed to push", gitService.pushWithUpstream, setIsPushing),
+    () =>
+      run(
+        "Could not push the branch. Check your connection and try again.",
+        gitService.pushWithUpstream,
+        setIsPushing,
+      ),
     [run],
   );
 
@@ -277,7 +287,12 @@ export function GitProvider({ children }: { children: ReactNode }) {
     try {
       setConflicts(await gitService.getConflicts());
     } catch (err) {
-      setLastError(errorMessage(err, "Failed to read merge conflicts"));
+      setLastError(
+        errorMessage(
+          err,
+          "Could not read the merge conflicts. Restart Aether to try again.",
+        ),
+      );
     }
   }, []);
 
@@ -302,11 +317,14 @@ export function GitProvider({ children }: { children: ReactNode }) {
       return {
         ok: false,
         error: outcome.pulled
-          ? `Pulled changes, but push failed: ${outcome.error}`
+          ? `Changes pulled, but not pushed. ${outcome.error}`
           : outcome.error,
       };
     } catch (err) {
-      const error = errorMessage(err, "Failed to sync");
+      const error = errorMessage(
+        err,
+        "Could not sync. Check your connection and try again.",
+      );
       setLastError(error);
       return { ok: false, error };
     } finally {
@@ -325,18 +343,19 @@ export function GitProvider({ children }: { children: ReactNode }) {
         }
         outcome = await gitService.finishMerge();
       } catch (err) {
-        return errorMessage(err, "Failed to finish the merge");
+        return errorMessage(err, "Could not finish the sync. Try again.");
       } finally {
         setIsSyncing(false);
       }
-      if (outcome.kind === "conflicts") return "Resolve every conflict first";
+      if (outcome.kind === "conflicts")
+        return "Resolve every conflict, then finish the sync.";
       // Not merged yet: the editor stays open with the error
       if (outcome.kind === "failed" && !outcome.pulled) return outcome.error;
 
       setConflicts([]);
       await refreshStatus();
       if (outcome.kind === "failed") {
-        toast.error(`Merged, but push failed: ${outcome.error}`);
+        toast.error(`Merged, but not pushed. ${outcome.error}`);
       } else {
         toast.success(outcome.pushed ? "Merged and pushed" : "Merged");
       }
@@ -350,7 +369,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
       const result = await gitService.abortMerge();
       if (result.error) return result.error;
     } catch (err) {
-      return errorMessage(err, "Failed to cancel the merge");
+      return errorMessage(err, "Could not cancel the sync. Try again.");
     }
     setConflicts([]);
     await refreshStatus();
@@ -405,7 +424,12 @@ export function GitProvider({ children }: { children: ReactNode }) {
       },
       (err: unknown) => {
         if (!cancelled) {
-          setLastError(errorMessage(err, "Failed to read merge conflicts"));
+          setLastError(
+            errorMessage(
+              err,
+              "Could not read the merge conflicts. Restart Aether to try again.",
+            ),
+          );
         }
       },
     );

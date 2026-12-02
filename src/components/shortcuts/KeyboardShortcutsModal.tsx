@@ -12,7 +12,7 @@ import { KeyCaps } from "./KeyboardKey";
 const categories = [
   ...shortcutCategories,
   {
-    title: "Markdown Syntax",
+    title: "Markdown syntax",
     rows: markdownSyntax.map(({ syntax, description }) => ({
       id: syntax,
       description,
