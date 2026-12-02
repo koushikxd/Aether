@@ -62,6 +62,7 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - Images can be pasted, dropped in, and resized. Other files show as file cards.
 - When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it shows Refresh and Overwrite instead, and saves nothing until you pick one or open another page.
 - Find in page (`Cmd+F`) and focus mode (`Cmd+Shift+Enter`), which fades the sidebar and toolbar.
+- The editor header's page actions (Pin, Find in page, Markdown source, Info, and Copy and export) start folded behind a chevron at its right end; the save status stays visible. The chevron unfolds them, and the device remembers the choice. `Cmd+Shift+C` unfolds them while its menu is open.
 - The Info button next to Export in the editor header shows the page's last modified date, created date (hidden when the system does not record it, common on Linux), word and character count, and path relative to the workspace. Click the path to copy the absolute path (for a page without its own file, its folder's path). Not shown in the preview window.
 
 ## Command menu and search

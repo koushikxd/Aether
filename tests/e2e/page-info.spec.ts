@@ -4,6 +4,7 @@ import { expect, test, type AetherApp } from "./app";
 const PLAN = "# Plan\n\nHello from the fake backend.\n";
 
 async function openInfo(app: AetherApp) {
+  await app.showPageActions();
   await app.page.getByRole("button", { name: "Page info" }).click();
   return app.page.getByRole("menu");
 }

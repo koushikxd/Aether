@@ -68,6 +68,7 @@ function imgSrcs(html: string): string[] {
 }
 
 async function exportMenu(app: AetherApp, item: string) {
+  await app.showPageActions();
   await app.page
     .getByRole("button", { name: "Copy and export", exact: true })
     .click();
