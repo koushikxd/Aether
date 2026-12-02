@@ -144,7 +144,7 @@ export const BLOCK_TYPES: BlockType[] = [
   },
 ];
 
-const TURN_INTO_TYPES = BLOCK_TYPES.filter((type) => !type.slashOnly);
+export const TURN_INTO_TYPES = BLOCK_TYPES.filter((type) => !type.slashOnly);
 
 export function currentBlockType(state: EditorState): BlockType | undefined {
   return TURN_INTO_TYPES.filter((type) => type.isActive(state)).pop();
@@ -241,7 +241,7 @@ export function stateWithBlockSelected(
 }
 
 /** The block that holds a position: the innermost list item, else the top-level node. */
-function blockAt($pos: ResolvedPos): Block | null {
+export function blockAt($pos: ResolvedPos): Block | null {
   if ($pos.depth === 0) {
     const node = $pos.nodeAfter;
     return node && !isFixed(node) ? { pos: $pos.pos, node } : null;
@@ -377,18 +377,26 @@ export function deleteBlock(editor: Editor, block: Block) {
   view.dispatch(state.tr.delete(range.pos, range.pos + range.node.nodeSize));
 }
 
-/** Adds a block holding `/` after `block`, so the slash menu opens there. */
-export function insertSlashBlockBelow(editor: Editor, block: Block) {
+/**
+ * Adds a block holding `text` after `block`, a list item in a list, with the
+ * caret at its end. With `/`, the slash menu opens there.
+ */
+export function insertBlockBelow(editor: Editor, block: Block, text = "") {
   const { state, view, schema } = editor;
   const at = block.pos + block.node.nodeSize;
-  const paragraph = schema.nodes.paragraph.create(null, schema.text("/"));
+  const paragraph = schema.nodes.paragraph.create(
+    null,
+    text ? schema.text(text) : null,
+  );
   const item = isListItem(state.doc, block);
   const tr = state.tr.insert(
     at,
     item ? block.node.type.create(null, paragraph) : paragraph,
   );
-  // Past the `/`: one step into the paragraph, one more into the list item.
-  tr.setSelection(TextSelection.create(tr.doc, at + (item ? 3 : 2)));
+  // Past the text: one step into the paragraph, one more into the list item.
+  tr.setSelection(
+    TextSelection.create(tr.doc, at + (item ? 2 : 1) + text.length),
+  );
   view.dispatch(tr);
   view.focus();
 }

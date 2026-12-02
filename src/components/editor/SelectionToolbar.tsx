@@ -23,7 +23,7 @@ import {
   TurnIntoItems,
 } from "./blocks";
 
-const MARKS: {
+export const MARKS: {
   name: string;
   label: string;
   icon: ComponentType<{ className?: string }>;

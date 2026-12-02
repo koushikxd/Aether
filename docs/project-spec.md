@@ -1,6 +1,6 @@
 # Aether: Product Spec
 
-Aether is an offline-first app for markdown pages on macOS, Windows, and Linux. Pages are plain `.md` files in a workspace, a folder you pick. There is no account and no cloud service. Optional git sync moves pages between devices, and private pages are encrypted before they leave the device.
+Aether is an offline-first app for markdown pages on macOS, Windows, and Linux, with an Android app that edits the same workspace through git sync. Pages are plain `.md` files in a workspace, a folder you pick. There is no account and no cloud service. Optional git sync moves pages between devices, and private pages are encrypted before they leave the device.
 
 ## Workspace
 
@@ -105,6 +105,68 @@ Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcu
 - Workspace: workspace location, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
 - Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including RTL). Reset to defaults shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
+
+## Android
+
+The Android app holds one workspace, a clone of a git repository, and keeps it in step with the desktop app through git sync. It uses the phone layout below. A desktop window 640 px wide or less uses the same layout too, without the parts marked Android only, and picks a folder instead of cloning. Building and debugging the app: [android.md](android.md).
+
+### Clone (Android only)
+
+- With no workspace, the app shows "Clone your workspace": repository URL, access token, and the commit author's name and email, all required. Clone stays at the bottom of the screen, above the keyboard.
+- The URL must start with `https://`. Otherwise: "Enter the repository's HTTPS address, like https://github.com/you/notes.git." The token is a fine-grained personal access token with Contents read and write access to that repository.
+- The clone goes into the app's private storage, which other apps cannot read, and opens as the workspace. A failed clone shows why ("Authentication failed. Check your access token.", "Remote repository not found. Check the URL.", "Could not connect to remote. Check your internet connection.") and keeps the form filled in.
+
+### Home
+
+- The header shows the repository's name (`notes` for `https://github.com/you/notes.git`, "Aether" with no remote), the sync state, and Settings.
+- Search pages searches titles and text as you type, with the matching line under each result, or "No pages match."
+- Below it, Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages, newest first, or "No pages yet.").
+- The round "+" at the bottom right creates a top-level page and opens it.
+
+### Pages
+
+- A page opens full screen. Its app bar has Back, the sync state, and a three-dots button. The page's title shows in the app bar once its heading scrolls out of view.
+- Sub-pages show as a row of buttons under the app bar, newest first, which scrolls sideways. Tapping one opens it. Opening a page slides it in from the right; going back slides in from the left.
+- Back, on screen or Android's system Back, goes up one level: from a page to its parent page, from a top-level page or Settings to home, whichever way the page was opened. Android's Back first closes an open sheet or hides the merge editor. At home it leaves the app.
+- Dialogs open as bottom sheets above the keyboard.
+
+### Page actions
+
+The three-dots button opens a sheet titled with the page's name: Pin or Unpin, Find in page (not in markdown view), View markdown or View formatted, New sub-page, Make private or Make public, Move to..., and Delete. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
+
+### Editor on a phone
+
+- The editor has no block handle, selection toolbar, export menu, info panel, or tabs. Saving is automatic, as on desktop, with no saved indicator. When the page changes on disk while it has unsaved edits, Refresh and Overwrite show in the app bar.
+- While the editor has focus, a toolbar sits on top of the keyboard. Left to right, scrolling sideways:
+  - "+" (Insert block) hides the keyboard for a list of the slash menu's blocks. The block replaces an empty line, or goes below the current one.
+  - "Aa" (Text style): the marks of the desktop selection toolbar, and Link.
+  - Turn into: converts the current block.
+  - Add image: pick an image file, which is added as a pasted image is.
+  - Undo and Redo.
+  - "@" (Link to page): search page titles and insert a relative link to the page, the link desktop writes.
+  - Indent and Outdent, for list and task items.
+  - Delete block.
+  - Close keyboard, pinned at the right end.
+- The slash menu (`/`) works as on desktop, without File and Image: Add image covers images.
+
+### Sync on a phone
+
+- The header shows the sync state, with a Sync now button: "Syncing", "Sync failed" (tap it for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". With conflicts, "Resolve conflicts" shows in their place. Nothing shows while the workspace has no remote.
+- A sync commits every change as "Sync from Aether", then pulls and pushes. One runs at a time; a sync asked for during one runs once after it.
+- Android only: a sync runs when the app opens, when it comes back to the foreground, 5 seconds after edits stop (not after a failed sync: tap Try again, or leave and come back), and when the app goes to the background with changes waiting. Nothing syncs while the app is closed.
+- Conflicts do not interrupt. "Resolve conflicts" opens the merge editor full screen, one page and one conflict at a time, with Cancel sync and Finish merge at the bottom. Back hides it and keeps the picks. No sync runs until the merge is finished or canceled. See [git-sync.md](git-sync.md).
+
+### Settings on a phone
+
+Settings are grouped rows, each opening a sheet.
+
+- Sync (Android only): Access token says whether one is saved, and its sheet saves a new token or removes the saved one. Commit author sets the name and email on this phone's commits.
+- Private pages: Generate key, Show key, or Enter key, whichever applies. To make a page private, use the page's three-dots sheet.
+- Workspace (Android only): Remove workspace deletes the clone and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes the remote does not have yet. Sync, then remove it."
+
+### Not on Android
+
+The `aether` CLI and the agent request mailbox, the agent skill, Notion import, copy and export, AI editing, tabs, the command menu, preview windows, the in-app updater (install a new APK from the release instead), more than one workspace, picking a folder, and the desktop settings (appearance, version control, default page name, ignored folders).
 
 ## Keyboard shortcuts
 

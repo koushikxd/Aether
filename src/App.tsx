@@ -16,7 +16,10 @@ import { Home } from "./components/layout/Home";
 import { WorkspacePicker } from "./components/layout/WorkspacePicker";
 import { CommandPalette } from "./components/command-palette/CommandPalette";
 import { SettingsPage } from "./components/settings/SettingsPage";
-import { SpinnerIcon, PanelLeftIcon } from "./components/icons";
+import { PanelLeftIcon } from "./components/icons";
+import { Initializing } from "./components/layout/Initializing";
+import { MobileApp } from "./components/mobile/MobileApp";
+import { useMobileShell } from "./components/mobile/useMobileShell";
 import { AI_PROVIDERS } from "./components/ai/providers";
 import { AiEditModal } from "./components/ai/AiEditModal";
 import { AiResponseToast } from "./components/ai/AiResponseToast";
@@ -34,7 +37,7 @@ import { showUpdateToast } from "./components/settings/UpdateToast";
 import * as aiService from "./services/ai";
 import type { AiProvider } from "./services/ai";
 import { errorMessage } from "./lib/errors";
-import { isMac, isWindows } from "./lib/platform";
+import { isAndroid, isMac, isWindows } from "./lib/platform";
 import { shortcutHint } from "./lib/shortcuts";
 import { usePageNavigation } from "./context/usePageNavigation";
 import { TabsProvider } from "./context/TabsContext";
@@ -218,14 +221,7 @@ function AppContent() {
   }, []);
 
   if (isLoading) {
-    return (
-      <div className="h-full min-h-0 flex items-center justify-center bg-bg-secondary">
-        <div className="text-text-muted/70 text-sm flex items-center gap-1.5 font-medium">
-          <SpinnerIcon className="w-4.5 h-4.5 stroke-[1.5] animate-spin" />
-          Initializing Aether...
-        </div>
-      </div>
-    );
+    return <Initializing />;
   }
 
   if (!workspace) {
@@ -342,14 +338,16 @@ function AiBusy({ provider }: { provider: AiProvider }) {
 
 function App() {
   const { isPreview, previewFile } = useMemo(() => getWindowMode(), []);
+  const mobile = useMobileShell();
 
   useEffect(() => {
     const os = isMac ? "mac" : isWindows ? "windows" : "linux";
     document.documentElement.classList.add(`platform-${os}`);
   }, []);
 
+  // Android installs updates by hand: the updater plugin is desktop-only
   useEffect(() => {
-    if (isPreview) return undefined;
+    if (isPreview || isAndroid) return undefined;
     const timer = setTimeout(() => showUpdateToast(), 3000);
     return () => clearTimeout(timer);
   }, [isPreview]);
@@ -375,9 +373,13 @@ function App() {
           <PagesProvider>
             <GitProvider>
               <VaultProvider>
-                <TabsProvider>
-                  <AppContent />
-                </TabsProvider>
+                {mobile ? (
+                  <MobileApp />
+                ) : (
+                  <TabsProvider>
+                    <AppContent />
+                  </TabsProvider>
+                )}
               </VaultProvider>
             </GitProvider>
           </PagesProvider>

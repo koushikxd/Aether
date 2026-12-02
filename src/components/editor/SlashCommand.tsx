@@ -13,6 +13,7 @@ import {
   PageIcon,
   PaperclipIcon,
 } from "../icons";
+import { isAndroid } from "../../lib/platform";
 import { BLOCK_TYPES } from "./blocks";
 import { suggestionPopup } from "./popups";
 import { SlashCommandList } from "./SlashCommandList";
@@ -34,7 +35,7 @@ export interface SlashCommandItem {
   run: (editor: TiptapEditor, options: SlashCommandOptions) => void;
 }
 
-const SLASH_COMMANDS: SlashCommandItem[] = [
+const ALL_COMMANDS: SlashCommandItem[] = [
   ...BLOCK_TYPES.map(
     ({ label, description, icon, aliases, apply }): SlashCommandItem => ({
       label,
@@ -122,6 +123,13 @@ const SLASH_COMMANDS: SlashCommandItem[] = [
     },
   },
 ];
+
+/** The slash menu, in its order. The phone toolbar's + sheet lists the same. */
+export const SLASH_COMMANDS = ALL_COMMANDS.filter(
+  // Android's file picker returns content:// URIs, which the asset commands
+  // cannot read. The phone toolbar's Add image covers images.
+  ({ label }) => !isAndroid || (label !== "File" && label !== "Image"),
+);
 
 const slashCommandPluginKey = new PluginKey("slashCommand");
 

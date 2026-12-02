@@ -1,0 +1,3 @@
+*.mp4
+*.gesture-telemetry.json
+.claude/

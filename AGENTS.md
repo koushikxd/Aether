@@ -1,6 +1,6 @@
 # Aether
 
-Offline-first markdown notes app for macOS, Windows, and Linux. Pages are plain `.md` files in a workspace, a folder the user picks: no account, no cloud. Optional git sync moves the workspace between devices, and private pages are encrypted before git sees them. An `aether` CLI lets AI agents work on the same pages.
+Offline-first markdown notes app for macOS, Windows, and Linux, plus an Android app that clones the workspace from git. Pages are plain `.md` files in a workspace, a folder the user picks: no account, no cloud. Optional git sync moves the workspace between devices, and private pages are encrypted before git sees them. An `aether` CLI lets AI agents work on the same pages.
 
 ## Docs
 
@@ -8,6 +8,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 
 - `docs/project-spec.md`: what the app does, from the user's side. Every feature and shortcut.
 - `docs/architecture.md`: code layout, data on disk, events, the save and rename flow, tests. Its feature table points to one doc per feature: `private-pages`, `git-sync`, `cli`, `tabs`, `export-import`, `notion-import`.
+- `docs/android.md`: the Android app: building, debugging on a phone, and where it differs from desktop.
 - `docs/releasing.md`: cutting a release.
 - `tests/README.md`: E2E fixture helpers and the fake backend.
 
@@ -22,7 +23,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 
 - Page behavior (naming, saving, moving, search) belongs in `src-tauri/src/pages.rs` and `pages/`, which the app and the CLI share. Put it there, not in a Tauri command or the CLI, so both keep it. Settings and pins: `settings.rs`.
 - Every Tauri command is in `src-tauri/src/commands/<area>.rs`, registered in `generate_handler!` in `lib.rs`. Each one also gets a wrapper in `src/services/` and a handler in `tests/e2e/fake-backend.ts` returning the same JSON shape.
-- Feature modules: `workspace.rs` (opening a workspace), `watcher.rs`, `search.rs`, `vault.rs` (private pages), `git.rs`, `git/sync.rs`, and `merge.rs` (sync), `agent_git.rs` (CLI requests), `relink.rs` (links after moves), `export.rs`, `notion_import.rs`, `bin/aether-cli.rs`.
+- Feature modules: `workspace.rs` (opening a workspace), `watcher.rs`, `search.rs`, `vault.rs` (private pages), `git.rs`, `git/sync.rs`, and `merge.rs` (sync), `agent_git.rs` (CLI requests), `relink.rs` (links after moves), `export.rs`, `notion_import.rs`, `bin/aether-cli/`.
 - Frontend state is in `src/context/`. Settings live in one store, `SettingsContext`; a setting's default and range go in `src/lib/settings.ts` and nowhere else. Contexts render no components. `PagesContext` splits data and actions into two contexts so action consumers skip data re-renders. Keep that split. Page id helpers are in `src/lib/pageIds.ts`; show failures with `errorMessage` from `src/lib/errors.ts`.
 - Tauri permissions: `src-tauri/capabilities/default.json`. Per-workspace settings (`.aether/settings.json`) are committed to git; device-only state goes in `localStorage` or `.git/`.
 - CLI commands or output changed: update `skills/aether/SKILL.md`, which the app installs for agents.

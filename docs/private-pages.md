@@ -4,7 +4,7 @@ Private pages let a workspace sync through git while some pages stay unreadable 
 
 ## Behavior
 
-- Right-click a page and choose "Make private". Its sub-pages, and assets used only by private pages, become private too. A lock icon marks private rows.
+- Right-click a page and choose "Make private". On a phone, open the page, tap the three dots, and choose "Make private". Its sub-pages, and assets used only by private pages, become private too. A lock icon marks private rows.
 - The first time, Aether asks the user to generate a key. Without it, private pages cannot be opened on another device or recovered.
 - On another device the pages show as locked ("Private pages locked") until the key is entered. Then they are decrypted into place and stay in sync on every pull.
 - Settings, Private Pages: generate, show, or enter the key.
@@ -22,11 +22,11 @@ Private pages let a workspace sync through git while some pages stay unreadable 
 
 Logic is in `src-tauri/src/vault.rs`, state and dialogs in `src/context/VaultContext.tsx` and `src/components/vault/`. Commit and pull run the vault's steps through `git::sync`: see [git-sync.md](git-sync.md). Every vault file on disk is listed in [architecture.md](architecture.md#data-on-disk).
 
-- **Key**: 32 random bytes, shown as `aether-key-<base64url>`, kept in the OS keychain (`keyring`, service `app.aether.vault`, account = vault id; an in-memory store under `cfg(test)`). `vault.json` holds a key check, so a wrong key is rejected.
+- **Key**: 32 random bytes, shown as `aether-key-<base64url>`, kept in the OS keychain (`keyring`, service `app.aether.vault`, account = vault id; an in-memory store under `cfg(test)`). On Android, `vault/android_store.rs` keeps it in SharedPreferences encrypted with an Android Keystore key, out of backups (see [android.md](android.md)). `vault.json` holds a key check, so a wrong key is rejected.
 - **Encryption**: XChaCha20-Poly1305. A blob is `nonce || ciphertext`, with its name (`files/<id>` or `roots/<id>`) as associated data, so blobs cannot be swapped. A file blob holds `path NUL content`. A root blob holds the marked page id. Unchanged files keep their blob bytes, so git sees no change.
 - **Private set**: each marked page, everything under its sub-page folder, and assets used only by private pages. Once encrypted, an asset stays private until a public page uses it. `vault::current_private_set` reads it from `.git/aether-vault.json` and needs no key.
 - **Exclusion**: `write_exclude` writes the private set as anchored patterns into the Aether block of `.git/info/exclude` and installs the hooks. Marking also runs `git rm --cached` on private files git still tracks.
-- **Hooks**: `pre-commit` and `pre-merge-commit`, marked `# aether-private-pages`, run `git ls-files --cached --ignored` with only the Aether block's patterns and refuse the commit if anything matches. Aether never overwrites a hook that is not its own, and skips the install when `core.hooksPath` is set. `--no-verify` bypasses them.
+- **Hooks**: `pre-commit` and `pre-merge-commit`, marked `# aether-private-pages`, run `git ls-files --cached --ignored` with only the Aether block's patterns and refuse the commit if anything matches. Aether never overwrites a hook that is not its own, and skips the install when `core.hooksPath` is set. `--no-verify` bypasses them. libgit2 runs no hooks, so the app's own commits make the same check in Rust (`vault::refuse_staged`) on every platform.
 - **Opening a workspace** runs `vault::decrypt`, which calls `sync_plaintext` when this device has the key.
 - **Saves and moves**: `vault::follow_moves` updates marks after a rename or move, `vault::page_saved` refreshes the exclude block when a private page starts using a new asset, and deletes call `vault::prune_marks`. A mark stays while its page file or its folder exists, so a bare private page (sub-pages, no page file) keeps its sub-pages private through any delete.
 - **Pins**: `settings.rs` owns `.git/aether-pins.json`. `settings::save` splits pins by `vault::private_pages` (marks only, no key), `settings::load` merges them back. `pages::set_private` re-splits right after marking, and `git::sync::commit` re-splits before every commit, so a mark changed by a pull or a move never leaves a private pin in the committed file. A damaged `.git/aether-pins.json` makes pin changes refuse with a sentence naming the file, instead of writing over the pins it holds.

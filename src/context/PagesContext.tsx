@@ -24,11 +24,11 @@ const movedFrom = (from: string, to: string) => (id: string) =>
 
 /**
  * How long the watcher's report of a page the app just wrote counts as the
- * app's own write. Longer than the backend watcher's 500 ms debounce, or the
- * report of our own save would come after the window and look like another
- * program's edit.
+ * app's own write. The watcher reports a path 500 to 625 ms after its last
+ * write; past the window, the report of our own save would look like another
+ * program's edit, on a slow phone too.
  */
-const OWN_WRITE_MS = 1000;
+const OWN_WRITE_MS = 1500;
 
 function showFailure(error: unknown, fallback: string) {
   console.error(fallback, error);
@@ -54,6 +54,8 @@ interface PagesDataContextValue {
 // to false then, so callers only act on success.
 interface PagesActionsContextValue {
   selectPage: (id: string) => Promise<void>;
+  /** Shows no page, which is the phone's home. */
+  closePage: () => void;
   /** Creates a top-level page and opens it. */
   createPage: () => Promise<boolean>;
   /**
@@ -80,6 +82,8 @@ interface PagesActionsContextValue {
   reloadCurrentPage: () => Promise<void>;
   /** Opens the workspace at `path`: its pages, watcher, and settings. */
   setWorkspace: (path: string) => Promise<boolean>;
+  /** Deletes the workspace from this device, on Android. */
+  removeWorkspace: () => Promise<boolean>;
   pinPage: (id: string) => Promise<boolean>;
   unpinPage: (id: string) => Promise<boolean>;
   /** Moves the page under `parentId` ("" for the top level). */
@@ -242,6 +246,15 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       if (requestId !== selectRequestIdRef.current) return;
       showFailure(err, "Failed to load page");
     }
+  }, []);
+
+  const closePage = useCallback(() => {
+    // A read still in flight must not open its page again
+    selectRequestIdRef.current += 1;
+    pendingNewPageIdRef.current = null;
+    setSelectedPageId(null);
+    setCurrentPage(null);
+    setHasExternalChanges(false);
   }, []);
 
   const reloadCurrentPage = useCallback(async () => {
@@ -481,6 +494,17 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [mutate, loadWorkspace],
   );
 
+  const removeWorkspace = useCallback(
+    () =>
+      mutate("Could not remove the workspace", async () => {
+        await pagesService.removeWorkspace();
+        closePage();
+        setListed([]);
+        setWorkspaceState(null);
+      }),
+    [mutate, closePage],
+  );
+
   useEffect(() => {
     async function init() {
       try {
@@ -556,6 +580,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   const actionsValue = useMemo<PagesActionsContextValue>(
     () => ({
       selectPage,
+      closePage,
       createPage,
       createSubPage,
       consumePendingNewPage,
@@ -566,12 +591,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       refreshPages,
       reloadCurrentPage,
       setWorkspace,
+      removeWorkspace,
       pinPage,
       unpinPage,
       movePage: movePageAction,
     }),
     [
       selectPage,
+      closePage,
       createPage,
       createSubPage,
       consumePendingNewPage,
@@ -582,6 +609,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       refreshPages,
       reloadCurrentPage,
       setWorkspace,
+      removeWorkspace,
       pinPage,
       unpinPage,
       movePageAction,

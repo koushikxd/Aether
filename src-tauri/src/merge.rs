@@ -51,16 +51,11 @@ struct Conflict {
     theirs: Option<Vec<u8>>,
 }
 
-/// Stage `n` (1 base, 2 ours, 3 theirs) of `path` in the index.
-fn stage(root: &Path, n: u8, path: &str) -> Option<Vec<u8>> {
-    git::run(root, &["show", &format!(":{n}:{path}")]).ok()
-}
-
 fn blob_conflict(root: &Path, key: &Key, path: &str, id: String) -> Result<Conflict, String> {
     let mut sides = Vec::new();
     for n in 1..=3 {
         sides.push(
-            stage(root, n, path)
+            git::stage(root, n, path)
                 .map(|blob| vault::open_file_blob(key, &id, &blob))
                 .transpose()?,
         );
@@ -94,17 +89,7 @@ fn duplicates(root: &Path, key: &Key, unmerged: &[String]) -> Result<Vec<Conflic
     }
     let mut found = Vec::new();
     for (path, mut blobs) in by_path.into_iter().filter(|(_, b)| b.len() > 1) {
-        let in_head = |id: &str| {
-            git::run(
-                root,
-                &[
-                    "cat-file",
-                    "-e",
-                    &format!("HEAD:{}", vault::file_blob_path(id)),
-                ],
-            )
-            .is_ok()
-        };
+        let in_head = |id: &str| git::in_head(root, &vault::file_blob_path(id));
         let ours_at = blobs.iter().position(|(id, _)| in_head(id)).unwrap_or(0);
         let (ours_id, ours) = blobs.remove(ours_at);
         let (theirs_id, theirs) = blobs.remove(0);
@@ -122,20 +107,11 @@ fn duplicates(root: &Path, key: &Key, unmerged: &[String]) -> Result<Vec<Conflic
     Ok(found)
 }
 
-fn unmerged_paths(root: &Path) -> Result<Vec<String>, String> {
-    let out = git::run(root, &["diff", "--name-only", "-z", "--diff-filter=U"])?;
-    Ok(String::from_utf8_lossy(&out)
-        .split('\0')
-        .filter(|p| !p.is_empty())
-        .map(str::to_string)
-        .collect())
-}
-
 fn find(root: &Path, key: Option<&Key>) -> Result<Vec<Conflict>, String> {
     if !git::merge_in_progress(root) {
         return Ok(Vec::new());
     }
-    let unmerged = unmerged_paths(root)?;
+    let unmerged = git::unmerged_paths(root)?;
     let mut found = Vec::new();
     for path in &unmerged {
         match vault::file_blob_id(path) {
@@ -146,9 +122,9 @@ fn find(root: &Path, key: Option<&Key>) -> Result<Vec<Conflict>, String> {
             None => found.push(Conflict {
                 path: path.clone(),
                 source: Source::Public,
-                base: stage(root, 1, path),
-                ours: stage(root, 2, path),
-                theirs: stage(root, 3, path),
+                base: git::stage(root, 1, path),
+                ours: git::stage(root, 2, path),
+                theirs: git::stage(root, 3, path),
             }),
         }
     }
@@ -165,7 +141,7 @@ pub fn has_conflicts(root: &Path, key: Option<&Key>) -> Result<bool, String> {
 }
 
 pub fn has_duplicates(root: &Path, key: &Key) -> Result<bool, String> {
-    Ok(!duplicates(root, key, &unmerged_paths(root)?)?.is_empty())
+    Ok(!duplicates(root, key, &git::unmerged_paths(root)?)?.is_empty())
 }
 
 /// The labels `merge_chunks` gives `git merge-file` for the two sides.
@@ -216,30 +192,14 @@ fn parse_chunks(merged: &str) -> Vec<ConflictChunk> {
     chunks
 }
 
-/// Merges the three texts with `git merge-file`, in temp files inside
-/// `.git` so private text stays in the workspace.
 fn merge_chunks(
     root: &Path,
     base: &str,
     ours: &str,
     theirs: &str,
 ) -> Result<Vec<ConflictChunk>, String> {
-    let dir = tempfile::tempdir_in(root.join(crate::paths::GIT_DIR)).map_err(|e| e.to_string())?;
-    let mut paths = Vec::new();
-    for (name, text) in [("ours", ours), ("base", base), ("theirs", theirs)] {
-        let path = dir.path().join(name);
-        std::fs::write(&path, text).map_err(|e| e.to_string())?;
-        paths.push(path.to_string_lossy().into_owned());
-    }
-    let mut args = vec!["-c", "merge.conflictStyle=merge", "merge-file", "-p"];
-    args.extend(["-L", OURS, "-L", "base", "-L", THEIRS]);
-    args.extend(paths.iter().map(String::as_str));
-    // merge-file exits with the number of conflicts, so only stdout tells.
-    let out = git::output(root, &args, b"")?;
-    if !out.status.code().is_some_and(|c| (0..128).contains(&c)) {
-        return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-    }
-    Ok(parse_chunks(&String::from_utf8_lossy(&out.stdout)))
+    let merged = git::merge_file(root, [OURS, "base", THEIRS], [ours, base, theirs])?;
+    Ok(parse_chunks(&merged))
 }
 
 fn as_text(side: &Option<Vec<u8>>) -> Option<&str> {
@@ -279,22 +239,7 @@ pub fn conflicts(root: &Path, store: &dyn vault::KeyStore) -> Result<Vec<Conflic
 
 /// Stages `path` as it is on disk, a removed file as deleted.
 pub fn stage_resolved(root: &Path, path: &str) -> Result<(), String> {
-    git::run(root, &["--literal-pathspecs", "add", "-A", "--", path]).map(drop)
-}
-
-fn remove_path(root: &Path, path: &str) -> Result<(), String> {
-    git::run(
-        root,
-        &[
-            "--literal-pathspecs",
-            "rm",
-            "--quiet",
-            "--force",
-            "--",
-            path,
-        ],
-    )
-    .map(drop)
+    git::add(root, &[path.to_string()])
 }
 
 pub fn resolve(
@@ -323,13 +268,13 @@ pub fn resolve(
             std::fs::write(target, content).map_err(|e| e.to_string())?;
             stage_resolved(root, path)
         }
-        (Source::Public, None) => remove_path(root, path),
+        (Source::Public, None) => git::remove(root, path),
         (Source::Blob(id), Some(content)) => {
             vault::write_private(root, key(), &id, path, &content)?;
             stage_resolved(root, &vault::file_blob_path(&id))
         }
         (Source::Blob(id), None) => {
-            remove_path(root, &vault::file_blob_path(&id))?;
+            git::remove(root, &vault::file_blob_path(&id))?;
             vault::remove_private(root, path)
         }
         (Source::Duplicate { ours, theirs }, content) => {
@@ -337,7 +282,7 @@ pub fn resolve(
                 vault::write_private(root, key(), &ours, path, &content)?;
                 stage_resolved(root, &vault::file_blob_path(&ours))?;
             }
-            remove_path(root, &vault::file_blob_path(&theirs))
+            git::remove(root, &vault::file_blob_path(&theirs))
         }
     }
 }

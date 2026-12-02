@@ -15,8 +15,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  IconButton,
 } from "../ui";
-import { CheckIcon, LockIcon } from "../icons";
+import { ArrowLeftIcon, CheckIcon, ChevronRightIcon, LockIcon } from "../icons";
 import { cn } from "../../lib/utils";
 
 type Pick = "ours" | "theirs" | "both";
@@ -123,15 +124,28 @@ interface ConflictCardProps {
   chunk: ConflictPart;
   pick: Pick | undefined;
   onPick: (pick: Pick) => void;
+  /** The two sides one above the other, for a phone. */
+  stacked?: boolean;
 }
 
-function ConflictCard({ number, chunk, pick, onPick }: ConflictCardProps) {
+function ConflictCard({
+  number,
+  chunk,
+  pick,
+  onPick,
+  stacked,
+}: ConflictCardProps) {
   return (
     <fieldset
       aria-label={`Conflict ${number}`}
       className="min-w-0 overflow-hidden rounded-lg border border-border"
     >
-      <div className="grid grid-cols-2 divide-x divide-border">
+      <div
+        className={cn(
+          "grid divide-border",
+          stacked ? "grid-cols-1 divide-y" : "grid-cols-2 divide-x",
+        )}
+      >
         <Side label="This device" text={chunk.ours} />
         <Side label="Other device" text={chunk.theirs} />
       </div>
@@ -142,6 +156,7 @@ function ConflictCard({ number, chunk, pick, onPick }: ConflictCardProps) {
             size="xs"
             variant={pick === value ? "primary" : "outline"}
             aria-pressed={pick === value}
+            className={cn(stacked && "h-11 flex-1 text-sm")}
             onClick={() => onPick(value)}
           >
             {label}
@@ -149,6 +164,96 @@ function ConflictCard({ number, chunk, pick, onPick }: ConflictCardProps) {
         ))}
       </div>
     </fieldset>
+  );
+}
+
+interface ConflictStepperProps {
+  chunks: ConflictChunk[];
+  picks: Draft["picks"];
+  onPick: (index: number, pick: Pick) => void;
+}
+
+/** A phone's view of a file's conflicts: one at a time, without the shared text. */
+function ConflictStepper({ chunks, picks, onPick }: ConflictStepperProps) {
+  const [step, setStep] = useState(0);
+  const conflicts = chunks.flatMap((chunk, index) =>
+    chunk.kind === "conflict" ? [{ chunk, index }] : [],
+  );
+  const current = conflicts[step];
+  // As on desktop, a file without a conflict chunk shows only its result
+  if (!current) return null;
+  return (
+    <section aria-label="Changes" className="space-y-3">
+      <div className="flex items-center gap-1.5">
+        <p className="flex-1 text-sm text-text-muted">
+          Conflict {step + 1} of {conflicts.length}
+        </p>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label="Previous conflict"
+          className="h-11 px-4"
+          disabled={step === 0}
+          onClick={() => setStep(step - 1)}
+        >
+          Previous
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label="Next conflict"
+          className="h-11 px-4"
+          disabled={step === conflicts.length - 1}
+          onClick={() => setStep(step + 1)}
+        >
+          Next
+        </Button>
+      </div>
+      <ConflictCard
+        stacked
+        number={step + 1}
+        chunk={current.chunk}
+        pick={picks[current.index]}
+        onPick={(pick) => onPick(current.index, pick)}
+      />
+    </section>
+  );
+}
+
+/** A conflicting file's name and folder, and whether it is private or resolved. */
+function FileLabel({
+  file,
+  resolved,
+}: {
+  file: ConflictFile;
+  resolved: boolean;
+}) {
+  const { name, folder } = splitPath(file.path);
+  return (
+    <>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1 text-sm font-medium text-text">
+          <span className="truncate">{name}</span>
+          {file.isPrivate && (
+            <>
+              <LockIcon className="w-3.5 h-3.5 shrink-0 text-text-muted" />
+              <span className="sr-only">Private</span>
+            </>
+          )}
+        </span>
+        {folder && (
+          <span className="block truncate text-xs text-text-muted">
+            {folder}
+          </span>
+        )}
+      </span>
+      {resolved && (
+        <>
+          <CheckIcon className="h-4 w-4 shrink-0 text-text-muted" />
+          <span className="sr-only">Resolved</span>
+        </>
+      )}
+    </>
   );
 }
 
@@ -163,9 +268,19 @@ interface MergeEditorProps {
   onFinish: (resolved: ResolvedFile[]) => Promise<string | null>;
   /** Aborts the merge. Returns an error message on failure. */
   onCancel: () => Promise<string | null>;
+  /**
+   * The phone layout: full screen, a page and a conflict at a time. It shows
+   * while `open`; `onClose` hides it and keeps the merge and the picks.
+   */
+  mobile?: { open: boolean; onClose: () => void };
 }
 
-export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
+export function MergeEditor({
+  files,
+  onFinish,
+  onCancel,
+  mobile,
+}: MergeEditorProps) {
   const resultId = useId();
   const [drafts, setDrafts] = useState<Record<string, Draft>>(() =>
     Object.fromEntries(
@@ -186,6 +301,7 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
   const [error, setError] = useState<string | null>(null);
 
   const file = files.find((f) => f.path === selected) ?? files[0];
+  const fileIndex = files.indexOf(file);
   const draft = drafts[file.path];
   const resolved = files.flatMap((f) => {
     const resolution = resolutionOf(drafts[f.path]);
@@ -209,6 +325,11 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
     update({ picks, result: buildResult(file.chunks, picks), edited: false });
   };
 
+  const choose = (index: number, pick: Pick) =>
+    draft.edited
+      ? setConfirm({ kind: "replace", index, pick })
+      : applyPick(index, pick);
+
   const save = () => {
     update({ saved: { kind: "text", content: draft.result } });
     const next = files.find((f) => f.path !== file.path && !isResolved(f.path));
@@ -228,27 +349,72 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
 
   return (
     <>
-      <AlertDialog open>
+      <AlertDialog open={mobile?.open ?? true}>
         <AlertDialogContent
-          className="flex h-[calc(100vh-6rem)] max-h-190 w-[calc(100vw-4rem)] max-w-5xl flex-col gap-0 p-0"
+          sheet={false}
+          className={cn(
+            "flex flex-col gap-0 p-0",
+            mobile
+              ? "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 pt-[env(safe-area-inset-top)]"
+              : "h-[calc(100vh-6rem)] max-h-190 w-[calc(100vw-4rem)] max-w-5xl",
+          )}
           onEscapeKeyDown={(e) => e.preventDefault()}
         >
-          <AlertDialogHeader className="border-b border-border px-5 py-4">
-            <AlertDialogTitle>Resolve conflicts</AlertDialogTitle>
-            <AlertDialogDescription>
-              These pages changed on this device and on another one. Pick what
-              to keep in each.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
+          <div className="flex items-start gap-1 border-b border-border px-5 py-4">
+            {mobile && (
+              <IconButton
+                size="xl"
+                aria-label="Back"
+                className="-my-3 -ml-3.5 size-12 shrink-0 rounded-full"
+                onClick={mobile.onClose}
+              >
+                <ArrowLeftIcon className="w-5 h-5 stroke-[1.5]" />
+              </IconButton>
+            )}
+            <AlertDialogHeader className="min-w-0 flex-1 text-left">
+              <AlertDialogTitle>Resolve conflicts</AlertDialogTitle>
+              <AlertDialogDescription>
+                These pages changed on this device and on another one. Pick what
+                to keep in each.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+          </div>
 
-          <div className="flex min-h-0 flex-1">
-            <ul
-              aria-label="Conflicting pages"
-              className="w-56 shrink-0 space-y-0.5 overflow-y-auto border-r border-border p-2"
-            >
-              {files.map((f) => {
-                const { name, folder } = splitPath(f.path);
-                return (
+          <div className={cn("flex min-h-0 flex-1", mobile && "flex-col")}>
+            {mobile ? (
+              <nav
+                aria-label="Conflicting pages"
+                className="flex shrink-0 items-center gap-2 border-b border-border px-1 py-1"
+              >
+                <IconButton
+                  size="xl"
+                  aria-label="Previous page"
+                  className="size-12 rounded-full"
+                  disabled={fileIndex === 0}
+                  onClick={() => setSelected(files[fileIndex - 1].path)}
+                >
+                  <ChevronRightIcon className="w-5 h-5 rotate-180" />
+                </IconButton>
+                <span className="shrink-0 text-xs text-text-muted">
+                  Page {fileIndex + 1} of {files.length}
+                </span>
+                <FileLabel file={file} resolved={isResolved(file.path)} />
+                <IconButton
+                  size="xl"
+                  aria-label="Next page"
+                  className="size-12 rounded-full"
+                  disabled={fileIndex === files.length - 1}
+                  onClick={() => setSelected(files[fileIndex + 1].path)}
+                >
+                  <ChevronRightIcon className="w-5 h-5" />
+                </IconButton>
+              </nav>
+            ) : (
+              <ul
+                aria-label="Conflicting pages"
+                className="w-56 shrink-0 space-y-0.5 overflow-y-auto border-r border-border p-2"
+              >
+                {files.map((f) => (
                   <li key={f.path}>
                     <button
                       type="button"
@@ -261,35 +427,20 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
                           : "hover:bg-bg-muted",
                       )}
                     >
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-1 text-sm font-medium text-text">
-                          <span className="truncate">{name}</span>
-                          {f.isPrivate && (
-                            <>
-                              <LockIcon className="w-3.5 h-3.5 shrink-0 text-text-muted" />
-                              <span className="sr-only">Private</span>
-                            </>
-                          )}
-                        </span>
-                        {folder && (
-                          <span className="block truncate text-xs text-text-muted">
-                            {folder}
-                          </span>
-                        )}
-                      </span>
-                      {isResolved(f.path) && (
-                        <>
-                          <CheckIcon className="h-4 w-4 shrink-0 text-text-muted" />
-                          <span className="sr-only">Resolved</span>
-                        </>
-                      )}
+                      <FileLabel file={f} resolved={isResolved(f.path)} />
                     </button>
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+            )}
 
-            <div key={file.path} className="min-w-0 flex-1 overflow-y-auto p-5">
+            <div
+              key={file.path}
+              className={cn(
+                "min-w-0 flex-1 overflow-y-auto",
+                mobile ? "overscroll-contain p-4" : "p-5",
+              )}
+            >
               {file.pickOnly ? (
                 <div className="space-y-3">
                   <p className="text-sm text-text-muted">
@@ -298,7 +449,12 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
                       : "This file can't be combined."}{" "}
                     Pick the version to keep.
                   </p>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div
+                    className={cn(
+                      "grid gap-3",
+                      mobile ? "grid-cols-1" : "grid-cols-2",
+                    )}
+                  >
                     {(["ours", "theirs"] as const).map((side) => (
                       <button
                         key={side}
@@ -331,30 +487,34 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
                 </div>
               ) : (
                 <>
-                  <section aria-label="Changes" className="space-y-3">
-                    {file.chunks.map((chunk, i) => {
-                      if (chunk.kind === "same") {
-                        return <SameChunk key={i} text={chunk.text} />;
-                      }
-                      return (
-                        <ConflictCard
-                          key={i}
-                          number={
-                            file.chunks
-                              .slice(0, i)
-                              .filter((c) => c.kind === "conflict").length + 1
-                          }
-                          chunk={chunk}
-                          pick={draft.picks[i]}
-                          onPick={(pick) =>
-                            draft.edited
-                              ? setConfirm({ kind: "replace", index: i, pick })
-                              : applyPick(i, pick)
-                          }
-                        />
-                      );
-                    })}
-                  </section>
+                  {mobile ? (
+                    <ConflictStepper
+                      chunks={file.chunks}
+                      picks={draft.picks}
+                      onPick={choose}
+                    />
+                  ) : (
+                    <section aria-label="Changes" className="space-y-3">
+                      {file.chunks.map((chunk, i) => {
+                        if (chunk.kind === "same") {
+                          return <SameChunk key={i} text={chunk.text} />;
+                        }
+                        return (
+                          <ConflictCard
+                            key={i}
+                            number={
+                              file.chunks
+                                .slice(0, i)
+                                .filter((c) => c.kind === "conflict").length + 1
+                            }
+                            chunk={chunk}
+                            pick={draft.picks[i]}
+                            onPick={(pick) => choose(i, pick)}
+                          />
+                        );
+                      })}
+                    </section>
+                  )}
                   <div className="mt-5 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <label
@@ -366,6 +526,7 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
                       <Button
                         size="sm"
                         variant="primary"
+                        className={cn(mobile && "h-11 px-5")}
                         disabled={!canSave}
                         onClick={save}
                       >
@@ -391,7 +552,13 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 border-t border-border px-5 py-3">
+          <div
+            className={cn(
+              "flex items-center gap-3 border-t border-border px-5 py-3",
+              mobile &&
+                "flex-wrap px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))]",
+            )}
+          >
             {error && (
               <p
                 role="alert"
@@ -400,7 +567,13 @@ export function MergeEditor({ files, onFinish, onCancel }: MergeEditorProps) {
                 {error}
               </p>
             )}
-            <div className="ml-auto flex shrink-0 gap-2">
+            <div
+              className={cn(
+                "ml-auto flex shrink-0 gap-2",
+                mobile &&
+                  "w-full [&>button]:h-12 [&>button]:flex-1 [&>button]:text-base",
+              )}
+            >
               <Button
                 variant="outline"
                 disabled={busy}

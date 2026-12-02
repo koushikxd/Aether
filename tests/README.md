@@ -9,6 +9,7 @@
 
 ## Frontend: Playwright with a fake backend
 
+- Two projects: `chromium` (desktop, every spec outside `tests/e2e/mobile/`) and `mobile` (Pixel 7: touch, an Android user agent, so the app shows its phone layout), which runs only `tests/e2e/mobile/*.spec.ts`. Run it with `pnpm test:e2e --project mobile`. In mobile specs, `app.pressBack()` presses Android's system Back through the handler the app registered (false when none is, as at home), and `app.gitAccount()` / `app.setGitAccount()` read and set the fake device's token and commit author.
 - Playwright starts `pnpm dev` on port 1420, or reuses a server already listening there.
 - `tests/e2e/app.ts` intercepts `index.html` and inserts `<script type="module" src="/tests/e2e/fake-backend.ts">` before `src/main.tsx`. Module scripts run in order, so the fake is in place before the app's first `invoke()`. Nothing in `src/` imports the fake, so it never reaches a production build.
 - `tests/e2e/fake-backend.ts` calls `mockIPC`, `mockWindows`, and `mockConvertFileSrc("macos")` from `@tauri-apps/api/mocks`. It keeps an in-memory workspace rooted at `/fake/workspace`: a map from relative path (`a/b/Note.md`, `assets/x.png`, `.aether/settings.json`) to content. Events (`listen`, `emit`) use the mock's built-in event bus.
@@ -37,6 +38,7 @@ await app.settings(); // parsed .aether/settings.json
 await app.clipboard(); // the text last copied
 await app.reload(); // page reload that keeps the fake files
 await app.screenshot("name"); // saved to the test's output dir and the report
+await app.screenshotThemes("name"); // name-light.png and name-dark.png
 ```
 
 Assert what the user sees or what lands on disk (`file`, `fileList`, `settings`), not which commands ran. Check `app.calls(cmd)` only where the args are the whole outcome, such as an export's destination or the zips handed to the importer. For timing, `await page.clock.install()` before `seed`, then `page.clock.runFor(1000)` passes the 500 ms autosave delay; to catch work in flight, `app.hold(cmd)` and `app.release(cmd)`. No fixed sleeps.

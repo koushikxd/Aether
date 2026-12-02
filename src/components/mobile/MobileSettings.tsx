@@ -1,0 +1,377 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { usePagesActions } from "../../context/PagesContext";
+import { useVault } from "../../context/VaultContext";
+import {
+  getAuthor,
+  hasToken,
+  removeToken,
+  setAuthor,
+  setToken,
+  type CommitAuthor,
+} from "../../services/git";
+import { errorMessage } from "../../lib/errors";
+import { isAndroid } from "../../lib/platform";
+import { cn } from "../../lib/utils";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  Button,
+  Input,
+} from "../ui";
+import { ArrowLeftIcon } from "../icons";
+import { AppBarButton } from "./AppBarButton";
+import { Field, TokenHint } from "./CloneScreen";
+
+/**
+ * The phone's settings, as Android's: rows in grouped cards, each opening a
+ * sheet. The git account parts exist only on Android, where the app cloned
+ * the workspace itself.
+ */
+export function MobileSettings({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="h-full flex flex-col">
+      <header className="h-16 shrink-0 flex items-center gap-1 px-1">
+        <AppBarButton aria-label="Back" onClick={onBack}>
+          <ArrowLeftIcon className="w-5.5 h-5.5 stroke-[1.5]" />
+        </AppBarButton>
+        <h1 className="text-[22px] font-medium tracking-[-0.01em]">Settings</h1>
+      </header>
+      <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-6">
+        {isAndroid && (
+          <Group title="Sync">
+            <TokenRow />
+            <AuthorRow />
+          </Group>
+        )}
+        <PrivatePagesGroup />
+        {isAndroid && (
+          <Group title="Workspace">
+            <RemoveWorkspaceRow onRemoved={onBack} />
+          </Group>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Group({
+  title,
+  footer,
+  children,
+}: {
+  title: string;
+  footer?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <h2 className="px-4 pb-2 text-sm font-medium text-text-muted">{title}</h2>
+      <div className="overflow-hidden rounded-3xl bg-bg-secondary divide-y divide-border dark:bg-bg-muted">
+        {children}
+      </div>
+      {footer && <p className="px-4 pt-2 text-sm text-text-muted">{footer}</p>}
+    </section>
+  );
+}
+
+function Row({
+  title,
+  detail,
+  danger,
+  onClick,
+}: {
+  title: string;
+  detail?: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "w-full min-h-16 flex flex-col justify-center px-4 py-3 text-left cursor-pointer",
+        danger ? "text-red-500" : "text-text",
+      )}
+    >
+      <span className="text-base">{title}</span>
+      {detail && <span className="text-sm text-text-muted">{detail}</span>}
+    </button>
+  );
+}
+
+/** A form in a sheet, which a tap outside it closes. */
+function FormSheet({
+  title,
+  open,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (e: FormEvent) => void;
+  children: ReactNode;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <AlertDialogContent aria-describedby={undefined} onOverlayClick={onClose}>
+        <form onSubmit={onSubmit} className="grid gap-4">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+          </AlertDialogHeader>
+          {children}
+        </form>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function TokenRow() {
+  const [saved, setSaved] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
+  const [token, setTokenText] = useState("");
+
+  useEffect(() => {
+    hasToken().then(setSaved, (err: unknown) =>
+      toast.error(errorMessage(err, "Could not check for a saved token")),
+    );
+  }, []);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      await setToken(token.trim());
+      setSaved(true);
+      setTokenText("");
+      setOpen(false);
+      toast.success("Token saved");
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not save the token"));
+    }
+  };
+
+  const remove = async () => {
+    try {
+      await removeToken();
+      setSaved(false);
+      setOpen(false);
+      toast.success("Token removed");
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not remove the token"));
+    }
+  };
+
+  return (
+    <>
+      <Row
+        title="Access token"
+        detail={
+          saved === null
+            ? undefined
+            : saved
+              ? "A token is saved on this phone."
+              : "No token is saved. Sync needs one."
+        }
+        onClick={() => setOpen(true)}
+      />
+      <FormSheet
+        title="Access token"
+        open={open}
+        onClose={() => setOpen(false)}
+        onSubmit={(e) => void save(e)}
+      >
+        <Field label="New token" hint={<TokenHint />}>
+          {(id) => (
+            <Input
+              id={id}
+              type="password"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="done"
+              className="h-12"
+              value={token}
+              onChange={(e) => setTokenText(e.target.value)}
+            />
+          )}
+        </Field>
+        <AlertDialogFooter>
+          {saved && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="text-red-500 hover:text-red-500"
+              onClick={() => void remove()}
+            >
+              Remove token
+            </Button>
+          )}
+          <Button type="submit" variant="primary" disabled={!token.trim()}>
+            Save token
+          </Button>
+        </AlertDialogFooter>
+      </FormSheet>
+    </>
+  );
+}
+
+function AuthorRow() {
+  const [author, setSavedAuthor] = useState<CommitAuthor | null>(null);
+  // What the open sheet holds; null while it is closed
+  const [draft, setDraft] = useState<CommitAuthor | null>(null);
+
+  useEffect(() => {
+    getAuthor().then(setSavedAuthor, (err: unknown) =>
+      toast.error(errorMessage(err, "Could not read the commit author")),
+    );
+  }, []);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!draft) return;
+    const next = { name: draft.name.trim(), email: draft.email.trim() };
+    try {
+      await setAuthor(next);
+      setSavedAuthor(next);
+      setDraft(null);
+      toast.success("Commit author saved");
+    } catch (err) {
+      toast.error(errorMessage(err, "Could not save the commit author"));
+    }
+  };
+
+  return (
+    <>
+      <Row
+        title="Commit author"
+        detail={author ? `${author.name}, ${author.email}` : "Not set"}
+        onClick={() => setDraft(author ?? { name: "", email: "" })}
+      />
+      <FormSheet
+        title="Commit author"
+        open={draft !== null}
+        onClose={() => setDraft(null)}
+        onSubmit={(e) => void save(e)}
+      >
+        <p className="-mt-2 text-sm text-text-muted">
+          The name and email on the commits this phone makes.
+        </p>
+        <Field label="Name">
+          {(id) => (
+            <Input
+              id={id}
+              required
+              autoComplete="name"
+              enterKeyHint="next"
+              className="h-12"
+              value={draft?.name ?? ""}
+              onChange={(e) =>
+                setDraft((d) => d && { ...d, name: e.target.value })
+              }
+            />
+          )}
+        </Field>
+        <Field label="Email">
+          {(id) => (
+            <Input
+              id={id}
+              type="email"
+              required
+              autoComplete="email"
+              autoCapitalize="none"
+              enterKeyHint="done"
+              className="h-12"
+              value={draft?.email ?? ""}
+              onChange={(e) =>
+                setDraft((d) => d && { ...d, email: e.target.value })
+              }
+            />
+          )}
+        </Field>
+        <AlertDialogFooter>
+          <Button type="submit" variant="primary">
+            Save author
+          </Button>
+        </AlertDialogFooter>
+      </FormSheet>
+    </>
+  );
+}
+
+function PrivatePagesGroup() {
+  const { status, generateKey, enterKey, showKey } = useVault();
+  return (
+    <Group
+      title="Private pages"
+      footer="Private pages are encrypted before they are committed, so only devices with your key can read them. To make a page private, open it, tap the three dots, and choose Make private."
+    >
+      {status &&
+        (!status.hasVault ? (
+          <Row
+            title="Generate key"
+            detail="Private pages need a key before they sync."
+            onClick={() => void generateKey()}
+          />
+        ) : status.unlocked ? (
+          <Row
+            title="Show key"
+            detail="Enter it on another device to read private pages there."
+            onClick={() => void showKey()}
+          />
+        ) : (
+          <Row
+            title="Enter key"
+            detail="Private pages stay locked on this phone until you do."
+            onClick={enterKey}
+          />
+        ))}
+    </Group>
+  );
+}
+
+function RemoveWorkspaceRow({ onRemoved }: { onRemoved: () => void }) {
+  const { removeWorkspace } = usePagesActions();
+  const [confirming, setConfirming] = useState(false);
+
+  // A refusal, such as changes not pushed yet, shows as a toast
+  const remove = async () => {
+    if (await removeWorkspace()) onRemoved();
+  };
+
+  return (
+    <>
+      <Row
+        title="Remove workspace"
+        detail="Deletes the pages from this phone. Your repository keeps everything you pushed."
+        danger
+        onClick={() => setConfirming(true)}
+      />
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove this workspace?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Aether deletes its copy from this phone. To use it again, clone
+              it.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void remove()}>
+              Remove
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
