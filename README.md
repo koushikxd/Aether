@@ -22,11 +22,31 @@ Get the latest build from [aether-notes-site.vercel.app](https://aether-notes-si
 - The editor shows formatted text and saves plain markdown that other apps can open. `Cmd+Shift+M` shows the source.
 - Pages nest. A page's sub-pages live in a folder next to it, and the sidebar shows them as a tree. Moving or renaming a page rewrites the links that point to it.
 - Type `/` for blocks: callouts, toggles, tables, task lists, Mermaid diagrams, KaTeX math, images, and `[[wikilinks]]`.
-- Import a Notion HTML export, and Aether rebuilds it as pages, sub-pages, and assets.
+- Import a Notion export, and Aether rebuilds it as pages, sub-pages, and assets. See [Moving from Notion](#moving-from-notion).
 - Pages open in tabs, and each tab has its own back and forward history.
 - Git sync is optional. Private pages are encrypted before git sees them, so they can sync through a shared remote.
 - The command menu can edit the open page with Claude Code, Codex, OpenCode, or Ollama. Ollama runs fully offline.
 - The app is 5 to 10 times smaller than Obsidian or Notion.
+
+## Moving from Notion
+
+1. In Notion, open a page's ••• menu and pick Export. Choose HTML as the format, and turn on Include subpages and Create folders for subpages.
+2. In Aether, open Settings, Workspace, Export and Import, then Import from Notion, and pick every zip Notion gave you. A large export comes in several parts.
+
+What comes across:
+
+- Pages and sub-pages, keeping their nesting, with links between them pointing at the imported pages.
+- Headings, lists, to-dos, quotes, code, callouts, toggles, equations, simple tables, dividers, images, files, bookmarks, text colors, and highlights.
+- Page properties, as YAML frontmatter at the top of the page.
+
+What does not:
+
+- Databases. Aether has no databases, so each one becomes a page with a plain markdown table of its rows, and each row becomes a sub-page. Views (board, calendar, gallery, timeline), filters, sorts, and editing as a database are lost.
+- Columns. Their blocks are stacked down the page.
+- Any other block Aether has no form for. Its text is kept as a plain paragraph, and the import summary lists it.
+- Links to pages that were not in the export. The link text stays, without the link.
+
+See [docs/notion-import.md](docs/notion-import.md) for the full mapping.
 
 ## For agents
 
@@ -72,3 +92,11 @@ pnpm tauri dev
 Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [TipTap](https://tiptap.dev/), [Tailwind CSS](https://tailwindcss.com/), and [Tantivy](https://github.com/quickwit-oss/tantivy).
 
 Cloned from [erictli/scratch](https://github.com/erictli/scratch).
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)
