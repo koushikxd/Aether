@@ -12,7 +12,7 @@ Optional git sync moves a workspace between devices. Aether commits, pulls with 
 
 ### On a phone
 
-The phone layout has no footer. Its header shows the sync state instead, with a Sync now button beside it: "Syncing", "Sync failed" (tap for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". While a merge is unfinished, "Resolve conflicts" replaces both. With no remote, the header shows neither.
+The phone layout has no footer. Home's header shows the sync state instead, under the title, with a Sync now button: "Syncing", "Sync failed" (tap for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". While a merge is unfinished, "Resolve conflicts" replaces both. A page's app bar shows only "Sync failed" and "Resolve conflicts". With no remote, the header shows neither.
 
 - A sync commits first ("Sync from Aether"), then pulls and pushes. A clone of an empty remote has no upstream, so its first sync commits and pushes with upstream instead.
 - On Android, a sync runs when the app opens, when it comes back to the foreground, 5 seconds after the last file change unless the last sync failed, and when it goes to the background with changes waiting. A failed sync moves private pages out of the workspace and back, which the watcher reports, so retrying on file changes would loop. There are no background jobs.
@@ -43,7 +43,7 @@ When a pull conflicts, a "Resolve conflicts" dialog lists the conflicting pages,
 | `src/context/GitContext.tsx`             | Status, commit, sync, the conflicts the merge editor shows                             |
 | `src/components/git/MergeEditor.tsx`     | The merge editor, mounted by App while there are conflicts; `mobile` for the phone     |
 | `src/components/mobile/useMobileSync.ts` | The phone's sync: commit, pull, push; its triggers and the one-at-a-time queue         |
-| `src/components/mobile/SyncStatus.tsx`   | The sync state in the phone header                                                     |
+| `src/components/mobile/SyncStatus.tsx`   | The sync state in the phone header, and Sync now                                       |
 
 Every `git_*` command runs through `with_git`, which holds `AppState.git_lock`. With no workspace open, each one that needs it rejects with the error "Open a workspace first." Agent requests from the CLI take the same lock, so the app and the CLI never run git in one workspace at once. `GitContext` refreshes status 1000 ms after a `file-change` event, and on `git-state-changed` (after an agent request) it refreshes status and conflicts.
 
