@@ -97,6 +97,10 @@ Cloned from [erictli/scratch](https://github.com/erictli/scratch).
 
 Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Sponsor
+
+Aether is free and open source. If it saves you time, you can support its development on [GitHub Sponsors](https://github.com/sponsors/koushikxd).
+
 ## License
 
 [MIT](LICENSE)
