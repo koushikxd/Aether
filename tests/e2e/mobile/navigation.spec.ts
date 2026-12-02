@@ -19,7 +19,7 @@ test("home lists pins and top-level pages; pages open full screen with their sub
   const { page } = app;
 
   const pinned = page.getByRole("list", { name: "Pinned", exact: true });
-  await expect(pinned.getByRole("button")).toHaveText([/^Aether/]);
+  await expect(pinned.getByRole("listitem")).toHaveText([/^Aether/]);
   const pages = page.getByRole("list", { name: "Pages", exact: true });
   await expect(pages.getByRole("button", { name: /^Projects/ })).toBeVisible();
   await expect(pages.getByRole("button", { name: /^Inbox/ })).toBeVisible();
@@ -46,6 +46,64 @@ test("home lists pins and top-level pages; pages open full screen with their sub
   // The on-screen Back goes up one level too
   await page.getByRole("button", { name: "Back" }).tap();
   await expect(title(app)).toHaveText("Aether");
+});
+
+test("at home a page's chevron shows its sub-pages under it, and they stay shown", async ({
+  app,
+}) => {
+  await app.seed(FILES);
+  const { page } = app;
+  const pages = page.getByRole("list", { name: "Pages", exact: true });
+  const row = (name: string) =>
+    pages.getByRole("button", { name: new RegExp(`^${name}`) });
+  const toggle = (name: string) =>
+    pages.getByRole("button", { name: `Sub-pages of ${name}`, exact: true });
+
+  // Only a page with sub-pages has one
+  await expect(toggle("Inbox")).toHaveCount(0);
+  await expect(toggle("Projects")).toHaveAttribute("aria-expanded", "false");
+  await expect(row("Aether")).toHaveCount(0);
+
+  await toggle("Projects").tap();
+  await expect(toggle("Projects")).toHaveAttribute("aria-expanded", "true");
+  await expect(row("Aether")).toBeVisible();
+  await toggle("Aether").tap();
+  await expect(row("Mobile")).toBeVisible();
+  // Still home: the chevron opens nothing
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Aether", exact: true }),
+  ).toBeVisible();
+  // Each level sits further in
+  const left = async (name: string) => (await toggle(name).boundingBox())!.x;
+  expect(await left("Aether")).toBeGreaterThan(await left("Projects"));
+  await app.screenshotThemes("home-tree");
+
+  await row("Mobile").tap();
+  await expect(title(app)).toHaveText("Mobile");
+  await page.getByRole("button", { name: "Back" }).tap();
+  await page.getByRole("button", { name: "Back" }).tap();
+  await page.getByRole("button", { name: "Back" }).tap();
+  await expect(row("Mobile")).toBeVisible();
+
+  await toggle("Projects").tap();
+  await expect(row("Aether")).toHaveCount(0);
+});
+
+test("the sub-pages scroll away with the page's text", async ({ app }) => {
+  const body = Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join(
+    "\n\n",
+  );
+  await app.seed({ ...FILES, "Projects.md": `# Projects\n\n${body}` });
+  await app.page
+    .getByRole("list", { name: "Pages", exact: true })
+    .getByRole("button", { name: /^Projects/ })
+    .tap();
+  await expect(subPages(app)).toBeInViewport();
+  await app.page
+    .locator("[data-editor-scroll]")
+    .evaluate((el) => el.scrollTo(0, 600));
+  await expect(subPages(app)).not.toBeInViewport();
+  await app.screenshot("sub-pages-scrolled");
 });
 
 test("system Back goes up one level, and leaves the app from home", async ({

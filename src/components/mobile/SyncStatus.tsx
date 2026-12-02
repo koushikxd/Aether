@@ -9,7 +9,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  Button,
 } from "../ui";
 import { RefreshCwIcon } from "../icons";
 import { cn } from "../../lib/utils";
@@ -19,71 +18,90 @@ import type { MobileSync } from "./useMobileSync";
 interface SyncStatusProps {
   sync: MobileSync;
   onOpenConflicts: () => void;
+  /** Shows only the states the user must act on: a failure or conflicts. */
+  alertsOnly?: boolean;
 }
 
-/** The phone header's sync state, with the button that syncs now. */
-export function SyncStatus({ sync, onOpenConflicts }: SyncStatusProps) {
+// A 44 px tap target around a line of text
+const alertClass =
+  "relative truncate text-[13px] font-medium cursor-pointer after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-['']";
+
+/** The sync state in words, and the failure or conflicts to tap. */
+export function SyncStatus({
+  sync,
+  onOpenConflicts,
+  alertsOnly,
+}: SyncStatusProps) {
   const { conflicts } = useGit();
   const [showError, setShowError] = useState(false);
 
   if (conflicts.length > 0) {
     return (
-      <Button
-        variant="outline"
-        className="h-11 shrink-0 rounded-full px-4"
+      <button
+        type="button"
         onClick={onOpenConflicts}
+        className={cn(alertClass, "text-amber-600 dark:text-amber-400")}
       >
         Resolve conflicts
-      </Button>
+      </button>
     );
   }
   if (!sync.ready) return null;
-
-  const label = "truncate text-xs text-text-muted";
-  return (
-    <div className="flex min-w-0 items-center">
-      {sync.syncing ? (
-        <span className={label}>Syncing</span>
-      ) : sync.error ? (
+  if (sync.error) {
+    return (
+      <>
         <button
           type="button"
           onClick={() => setShowError(true)}
-          className="h-11 truncate px-1 text-xs font-medium text-red-500 cursor-pointer"
+          className={cn(alertClass, "text-red-500")}
         >
           Sync failed
         </button>
-      ) : sync.waiting ? (
-        <span className={label}>Changes waiting</span>
-      ) : (
-        <span className={label}>
-          {sync.syncedAt
+        <AlertDialog open={showError} onOpenChange={setShowError}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Sync failed</AlertDialogTitle>
+              <AlertDialogDescription>{sync.error}</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Close</AlertDialogCancel>
+              <AlertDialogAction onClick={sync.syncNow}>
+                Try again
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </>
+    );
+  }
+  if (alertsOnly) return null;
+
+  return (
+    <span className="truncate text-[13px] text-text-muted tabular-nums">
+      {sync.syncing
+        ? "Syncing"
+        : sync.waiting
+          ? "Changes waiting"
+          : sync.syncedAt
             ? `Synced ${sync.syncedAt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
             : "Not synced yet"}
-        </span>
-      )}
-      <AppBarButton
-        aria-label="Sync now"
-        disabled={sync.syncing}
-        onClick={sync.syncNow}
-      >
-        <RefreshCwIcon
-          className={cn("w-5 h-5 stroke-[1.6]", sync.syncing && "animate-spin")}
-        />
-      </AppBarButton>
-      <AlertDialog open={showError} onOpenChange={setShowError}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Sync failed</AlertDialogTitle>
-            <AlertDialogDescription>{sync.error}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Close</AlertDialogCancel>
-            <AlertDialogAction onClick={sync.syncNow}>
-              Try again
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+    </span>
+  );
+}
+
+/** Syncs now; spins while a sync runs. */
+export function SyncNowButton({ sync }: { sync: MobileSync }) {
+  const { conflicts } = useGit();
+  if (!sync.ready || conflicts.length > 0) return null;
+  return (
+    <AppBarButton
+      aria-label="Sync now"
+      disabled={sync.syncing}
+      onClick={sync.syncNow}
+    >
+      <RefreshCwIcon
+        className={cn("w-5 h-5 stroke-[1.6]", sync.syncing && "animate-spin")}
+      />
+    </AppBarButton>
   );
 }

@@ -1,25 +1,33 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { useGit } from "../../context/GitContext";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
+import { savedStrings, usePersisted } from "../../context/usePersisted";
 import { searchPages, type SearchResult } from "../../services/pages";
 import { errorMessage } from "../../lib/errors";
-import { parentOf, parentTrail } from "../../lib/pageIds";
+import { parentTrail } from "../../lib/pageIds";
+import { buildPageTree, type PageNode } from "../../lib/pageTree";
 import { Input } from "../ui";
 import { PlusIcon, SearchIcon, SettingsIcon } from "../icons";
 import { AppBarButton } from "./AppBarButton";
 import { PageRow } from "./PageRow";
 import { slideTo } from "./screenSlide";
+import { useKeyboardInset } from "./useKeyboardInset";
 
 // Long enough to skip the keystrokes of a word typed on a phone
 const SEARCH_DELAY_MS = 200;
 
-/** "notes" for https://github.com/me/notes.git or git@github.com:me/notes.git. */
-function repoName(url: string): string | undefined {
-  return url
-    .replace(/\/+$/, "")
-    .replace(/\.git$/, "")
-    .split(/[/:]/)
-    .pop();
+const parseExpanded = (saved: unknown) => new Set(savedStrings(saved));
+const savedExpanded = (expanded: Set<string>) => [...expanded];
+
+function nodesById(tree: PageNode[]): Map<string, PageNode> {
+  const byId = new Map<string, PageNode>();
+  const walk = (nodes: PageNode[]) => {
+    for (const node of nodes) {
+      byId.set(node.page.id, node);
+      walk(node.children);
+    }
+  };
+  walk(tree);
+  return byId;
 }
 
 interface Search {
@@ -28,17 +36,25 @@ interface Search {
   error: string | null;
 }
 
-/** The phone's start: search, pinned pages, and the top-level pages. */
+/** The phone's start: pinned pages and the page tree, with search and New page at the bottom. */
 export function MobileHome({
   onOpenSettings,
   syncStatus,
+  syncButton,
 }: {
   onOpenSettings: () => void;
   syncStatus: ReactNode;
+  syncButton: ReactNode;
 }) {
   const { pages, pinnedIds } = usePagesData();
   const { selectPage, createPage } = usePagesActions();
-  const remoteUrl = useGit().status?.remoteUrl;
+  // Collapsed by default, unlike desktop's tree: a phone shows few rows
+  const [expanded, setExpanded] = usePersisted(
+    "mobile-expanded",
+    parseExpanded,
+    savedExpanded,
+  );
+  const keyboard = useKeyboardInset();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search | null>(null);
   const trimmed = query.trim();
@@ -65,48 +81,70 @@ export function MobileHome({
   }, [trimmed]);
 
   const { pinned, topLevel } = useMemo(() => {
-    const byId = new Map(pages.map((page) => [page.id, page]));
-    const roots = pages.filter((page) => !parentOf(page.id));
-    roots.sort((a, b) => b.modified - a.modified);
+    const tree = buildPageTree(pages);
+    const byId = nodesById(tree);
     return {
       pinned: [...pinnedIds].flatMap((id) => byId.get(id) ?? []),
-      topLevel: roots,
+      topLevel: tree,
     };
   }, [pages, pinnedIds]);
 
-  const open = (id: string) => {
+  const toggle = (id: string) =>
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+
+  const openPage = (id: string) => {
     slideTo(id);
     void selectPage(id);
   };
   const shown = search?.query === trimmed ? search : null;
-  const sectionTitle = "px-5 pt-5 pb-1 text-sm font-medium text-text-muted";
+
+  const treeRow = (node: PageNode, depth: number, detail?: string) => {
+    const { id, title } = node.page;
+    const open = node.children.length > 0 && expanded.has(id);
+    return (
+      <PageRow
+        key={id}
+        title={title}
+        detail={detail}
+        depth={depth}
+        onOpen={() => openPage(id)}
+        subPages={
+          node.children.length > 0
+            ? { expanded: open, onToggle: () => toggle(id) }
+            : undefined
+        }
+      >
+        {open && (
+          <ul>{node.children.map((child) => treeRow(child, depth + 1))}</ul>
+        )}
+      </PageRow>
+    );
+  };
+  const sectionTitle = "px-5 pt-4 pb-1 text-[13px] font-medium text-text-muted";
 
   return (
     <div className="h-full flex flex-col">
-      <header className="h-16 shrink-0 flex items-center gap-1 pl-5 pr-1">
-        <h1 className="flex-1 min-w-0 truncate text-[22px] font-medium tracking-[-0.01em]">
-          {(remoteUrl && repoName(remoteUrl)) || "Aether"}
-        </h1>
-        {syncStatus}
+      <header className="min-h-18 shrink-0 flex items-center gap-1 pl-5 pr-1">
+        <div className="flex-1 min-w-0 flex flex-col items-start [&>*]:max-w-full">
+          <h1 className="truncate text-[22px] leading-7 font-medium tracking-[-0.01em]">
+            Aether
+          </h1>
+          {syncStatus}
+        </div>
+        {syncButton}
         <AppBarButton aria-label="Settings" onClick={onOpenSettings}>
           <SettingsIcon className="w-5.5 h-5.5 stroke-[1.5]" />
         </AppBarButton>
       </header>
 
-      <div className="shrink-0 relative px-4 pb-2">
-        <SearchIcon className="absolute left-8 top-3.5 w-5 h-5 stroke-[1.6] text-text-muted pointer-events-none" />
-        <Input
-          type="search"
-          aria-label="Search pages"
-          placeholder="Search pages"
-          enterKeyHint="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="h-12 rounded-full border-0 bg-bg-muted pl-12 pr-4 text-base"
-        />
-      </div>
-
-      <div className="flex-1 overflow-y-auto overscroll-contain pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+      <div
+        className="flex-1 overflow-y-auto overscroll-contain pb-[calc(6rem+env(safe-area-inset-bottom,0px))]"
+        style={keyboard ? { paddingBottom: keyboard + 96 } : undefined}
+      >
         {trimmed ? (
           shown &&
           (shown.error ? (
@@ -122,7 +160,7 @@ export function MobileHome({
                   key={result.id}
                   title={result.title}
                   detail={result.preview}
-                  onOpen={() => open(result.id)}
+                  onOpen={() => openPage(result.id)}
                 />
               ))}
             </ul>
@@ -133,14 +171,9 @@ export function MobileHome({
               <section>
                 <h2 className={sectionTitle}>Pinned</h2>
                 <ul aria-label="Pinned">
-                  {pinned.map((page) => (
-                    <PageRow
-                      key={page.id}
-                      title={page.title}
-                      detail={parentTrail(page.id) || undefined}
-                      onOpen={() => open(page.id)}
-                    />
-                  ))}
+                  {pinned.map((node) =>
+                    treeRow(node, 0, parentTrail(node.page.id) || undefined),
+                  )}
                 </ul>
               </section>
             )}
@@ -153,13 +186,7 @@ export function MobileHome({
                 </p>
               ) : (
                 <ul aria-label="Pages">
-                  {topLevel.map((page) => (
-                    <PageRow
-                      key={page.id}
-                      title={page.title}
-                      onOpen={() => open(page.id)}
-                    />
-                  ))}
+                  {topLevel.map((node) => treeRow(node, 0))}
                 </ul>
               )}
             </section>
@@ -167,17 +194,36 @@ export function MobileHome({
         )}
       </div>
 
-      <button
-        type="button"
-        aria-label="New page"
-        onClick={() => {
-          slideTo(null);
-          void createPage();
-        }}
-        className="fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-10 size-14 flex items-center justify-center rounded-2xl bg-accent text-text-inverse shadow-lg transition-transform duration-100 ease-out active:scale-[0.97] cursor-pointer"
+      {/* Under the thumb, and above the keyboard while it is up. The list
+          fades out under it. */}
+      <div
+        className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 px-4 pt-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-linear-to-t from-bg from-60% to-transparent"
+        style={keyboard ? { paddingBottom: keyboard + 16 } : undefined}
       >
-        <PlusIcon className="w-6 h-6 stroke-2" />
-      </button>
+        <div className="relative flex-1 min-w-0">
+          <SearchIcon className="absolute left-4.5 top-1/2 -translate-y-1/2 w-5 h-5 stroke-[1.6] text-text-muted pointer-events-none" />
+          <Input
+            type="search"
+            aria-label="Search pages"
+            placeholder="Search pages"
+            enterKeyHint="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="h-14 rounded-full border-0 bg-bg-muted pl-12 pr-4 text-base"
+          />
+        </div>
+        <button
+          type="button"
+          aria-label="New page"
+          onClick={() => {
+            slideTo(null);
+            void createPage();
+          }}
+          className="shrink-0 size-14 flex items-center justify-center rounded-full bg-accent text-text-inverse shadow-lg transition-transform duration-100 ease-out active:scale-[0.96] cursor-pointer"
+        >
+          <PlusIcon className="w-6 h-6 stroke-2" />
+        </button>
+      </div>
     </div>
   );
 }

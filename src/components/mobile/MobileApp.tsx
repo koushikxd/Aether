@@ -21,7 +21,7 @@ import { MobileHome } from "./MobileHome";
 import { MobilePage } from "./MobilePage";
 import { MobileSettings } from "./MobileSettings";
 import { slideTo, useScreenSlide } from "./screenSlide";
-import { SyncStatus } from "./SyncStatus";
+import { SyncNowButton, SyncStatus } from "./SyncStatus";
 import { useMobileSync } from "./useMobileSync";
 import { useSystemBack } from "./useSystemBack";
 
@@ -39,9 +39,7 @@ export function MobileApp() {
   const [mergeOpen, setMergeOpen] = useState(false);
   // A finished or canceled merge closes it, so the next one waits again
   if (mergeOpen && conflicts.length === 0) setMergeOpen(false);
-  const syncStatus = (
-    <SyncStatus sync={sync} onOpenConflicts={() => setMergeOpen(true)} />
-  );
+  const openConflicts = () => setMergeOpen(true);
 
   const goUp = useCallback(() => {
     if (inSettings) {
@@ -99,14 +97,26 @@ export function MobileApp() {
         {inSettings ? (
           <MobileSettings onBack={goUp} />
         ) : selectedPageId ? (
-          <MobilePage onBack={goUp} syncStatus={syncStatus} />
+          <MobilePage
+            onBack={goUp}
+            syncAlert={
+              <SyncStatus
+                sync={sync}
+                onOpenConflicts={openConflicts}
+                alertsOnly
+              />
+            }
+          />
         ) : (
           <MobileHome
             onOpenSettings={() => {
               slideTo("settings");
               setInSettings(true);
             }}
-            syncStatus={syncStatus}
+            syncStatus={
+              <SyncStatus sync={sync} onOpenConflicts={openConflicts} />
+            }
+            syncButton={<SyncNowButton sync={sync} />}
           />
         )}
       </div>

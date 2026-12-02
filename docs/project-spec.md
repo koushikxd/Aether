@@ -118,21 +118,20 @@ The Android app holds one workspace, a clone of a git repository, and keeps it i
 
 ### Home
 
-- The header shows the repository's name (`notes` for `https://github.com/you/notes.git`, "Aether" with no remote), the sync state, and Settings.
-- Search pages searches titles and text as you type, with the matching line under each result, or "No pages match."
-- Below it, Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages, newest first, or "No pages yet.").
-- The round "+" at the bottom right creates a top-level page and opens it.
+- The header shows "Aether" with the sync state under it, then Sync now and Settings.
+- Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages, newest first, or "No pages yet."). Each row shows a page icon and the title. A page with sub-pages has a chevron before its icon, which shows them indented under it, newest first, without opening the page. Pages start collapsed, and the phone remembers which ones you opened.
+- A bar at the bottom holds Search pages and a round "+", and rides above the keyboard. Search pages searches titles and text as you type, with the matching line under each result, or "No pages match." The "+" creates a top-level page and opens it.
 
 ### Pages
 
-- A page opens full screen. Its app bar has Back, the sync state, and a three-dots button. The page's title shows in the app bar once its heading scrolls out of view.
-- Sub-pages show as a row of buttons under the app bar, newest first, which scrolls sideways. Tapping one opens it. Opening a page slides it in from the right; going back slides in from the left.
+- A page opens full screen. Its app bar has Back and a three-dots button, plus "Sync failed" or "Resolve conflicts" when sync needs you. The page's title shows in the app bar once its heading scrolls out of view.
+- Sub-pages show as a row of chips above the title, newest first, which scrolls sideways and scrolls away with the page. Tapping one opens it. Opening a page slides it in from the right; going back slides in from the left.
 - Back, on screen or Android's system Back, goes up one level: from a page to its parent page, from a top-level page or Settings to home, whichever way the page was opened. Android's Back first closes an open sheet or hides the merge editor. At home it leaves the app.
 - Dialogs open as bottom sheets above the keyboard.
 
 ### Page actions
 
-The three-dots button opens a sheet titled with the page's name: Pin or Unpin, Find in page (not in markdown view), View markdown or View formatted, New sub-page, Make private or Make public, Move to..., and Delete. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
+The three-dots button opens a sheet titled with the page's name, in three groups: Pin or Unpin, Find in page (not in markdown view), View markdown or View formatted; New sub-page, Make private or Make public, Move to...; and Delete. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
 
 ### Editor on a phone
 
@@ -151,7 +150,7 @@ The three-dots button opens a sheet titled with the page's name: Pin or Unpin, F
 
 ### Sync on a phone
 
-- The header shows the sync state, with a Sync now button: "Syncing", "Sync failed" (tap it for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". With conflicts, "Resolve conflicts" shows in their place. Nothing shows while the workspace has no remote.
+- Home's header shows the sync state under the title, with a Sync now button: "Syncing", "Sync failed" (tap it for the reason and Try again), "Changes waiting", "Synced <time>", or "Not synced yet". With conflicts, "Resolve conflicts" shows in their place. A page's app bar shows only "Sync failed" and "Resolve conflicts". Nothing shows while the workspace has no remote.
 - A sync commits every change as "Sync from Aether", then pulls and pushes. One runs at a time; a sync asked for during one runs once after it.
 - Android only: a sync runs when the app opens, when it comes back to the foreground, 5 seconds after edits stop (not after a failed sync: tap Try again, or leave and come back), and when the app goes to the background with changes waiting. Nothing syncs while the app is closed.
 - Conflicts do not interrupt. "Resolve conflicts" opens the merge editor full screen, one page and one conflict at a time, with Cancel sync and Finish merge at the bottom. Back hides it and keeps the picks. No sync runs until the merge is finished or canceled. See [git-sync.md](git-sync.md).
@@ -160,13 +159,14 @@ The three-dots button opens a sheet titled with the page's name: Pin or Unpin, F
 
 Settings are grouped rows, each opening a sheet.
 
+- Appearance: Theme picks System, Light, or Dark in place. It is the desktop's Theme setting, saved in the workspace, so it syncs both ways; System follows each device's own dark mode. Dark is the desktop's dark theme, custom colors included.
 - Sync (Android only): Access token says whether one is saved, and its sheet saves a new token or removes the saved one. Commit author sets the name and email on this phone's commits.
 - Private pages: Generate key, Show key, or Enter key, whichever applies. To make a page private, use the page's three-dots sheet.
 - Workspace (Android only): Remove workspace deletes the clone and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes the remote does not have yet. Sync, then remove it."
 
 ### Not on Android
 
-The `aether` CLI and the agent request mailbox, the agent skill, Notion import, copy and export, AI editing, tabs, the command menu, preview windows, the in-app updater (install a new APK from the release instead), more than one workspace, picking a folder, and the desktop settings (appearance, version control, default page name, ignored folders).
+The `aether` CLI and the agent request mailbox, the agent skill, Notion import, copy and export, AI editing, tabs, the command menu, preview windows, the in-app updater (install a new APK from the release instead), more than one workspace, picking a folder, and the desktop settings (appearance other than Theme, version control, default page name, ignored folders).
 
 ## Keyboard shortcuts
 

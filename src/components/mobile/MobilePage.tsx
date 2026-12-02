@@ -46,10 +46,10 @@ function useTitleScrolledAway(root: HTMLElement | null): boolean {
 /** The open page, full screen, with its sub-pages to drill into. */
 export function MobilePage({
   onBack,
-  syncStatus,
+  syncAlert,
 }: {
   onBack: () => void;
-  syncStatus: ReactNode;
+  syncAlert: ReactNode;
 }) {
   const { pages, selectedPageId, currentPage } = usePagesData();
   const { selectPage } = usePagesActions();
@@ -87,7 +87,7 @@ export function MobilePage({
           ),
           renderHeaderEnd: ({ sourceMode }) => (
             <>
-              {syncStatus}
+              {syncAlert}
               {currentPage && (
                 <PageActionsSheet
                   pageId={currentPage.id}
@@ -97,11 +97,12 @@ export function MobilePage({
               )}
             </>
           ),
-          belowHeader: subPages.length > 0 && (
-            // A row that scrolls sideways, so the page's text stays in view
+          aboveContent: subPages.length > 0 && (
+            // One row that scrolls sideways, so the page's text stays close.
+            // Each chip is 32 px tall with a 44 px tap target.
             <ul
               aria-label="Sub-pages"
-              className="shrink-0 flex gap-2 overflow-x-auto overscroll-contain px-3 pb-1"
+              className="flex gap-2 overflow-x-auto overscroll-contain px-6 py-1.5"
             >
               {subPages.map((page) => (
                 <li key={page.id} className="shrink-0">
@@ -111,9 +112,9 @@ export function MobilePage({
                       slideTo(page.id);
                       void selectPage(page.id);
                     }}
-                    className="h-11 max-w-56 flex items-center gap-1.5 px-3.5 rounded-full bg-bg-muted text-sm text-text cursor-pointer"
+                    className="relative h-8 max-w-56 flex items-center gap-1.5 pl-2.5 pr-3 rounded-full bg-bg-muted text-[13px] text-text cursor-pointer after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
                   >
-                    <PageIcon className="w-4 h-4 stroke-[1.6] text-text-muted shrink-0" />
+                    <PageIcon className="w-4 h-4 stroke-[1.5] text-text-muted shrink-0" />
                     <span className="truncate">{page.title}</span>
                   </button>
                 </li>

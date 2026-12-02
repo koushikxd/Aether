@@ -93,7 +93,8 @@ interface MobileSlots {
   headerStart: ReactNode;
   /** In place of the save state and the page's buttons. */
   renderHeaderEnd: (view: { sourceMode: boolean }) => ReactNode;
-  belowHeader: ReactNode;
+  /** Above the page's text, scrolling with it. */
+  aboveContent: ReactNode;
 }
 
 interface EditorProps {
@@ -972,7 +973,6 @@ export function Editor({
           )}
         </div>
       </div>
-      {mobile?.belowHeader}
 
       <div data-editor-content-area className="flex-1 relative overflow-hidden">
         <div
@@ -985,6 +985,7 @@ export function Editor({
           )}
           dir={textDirection}
         >
+          {mobile?.aboveContent}
           {sourceMode ? (
             <div className="h-full">
               <textarea

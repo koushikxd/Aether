@@ -24,10 +24,10 @@ async function openActions(app: AetherApp) {
   return sheet;
 }
 
-test("the app bar has Back, the sync status, and the overflow button; its sheet pins, finds, and shows the markdown", async ({
+test("the app bar has only Back and the overflow button while sync is fine; its sheet pins, finds, and shows the markdown", async ({
   app,
 }) => {
-  // A clone, so the sync status shows
+  // A clone, so home shows the sync status
   await app.page.addInitScript(
     (seed) => {
       window.aetherFakeConflicts = seed;
@@ -35,9 +35,15 @@ test("the app bar has Back, the sync status, and the overflow button; its sheet 
     { files: [] } satisfies FakeConflicts,
   );
   await app.seed(FILES);
+  await expect(app.page.getByText(/^Synced \d/)).toBeVisible();
   await openInbox(app);
   const { page } = app;
-  await expect(page.getByRole("button", { name: "Sync now" })).toBeEnabled();
+  const appBar = page.locator("[data-editor-header-start]").locator("..");
+  const buttons = appBar.getByRole("button");
+  await expect(buttons).toHaveCount(2);
+  await expect(buttons.first()).toHaveAccessibleName("Back");
+  await expect(buttons.last()).toHaveAccessibleName("More options");
+  await expect(appBar.getByText(/^Synced \d/)).toHaveCount(0);
   await app.screenshotThemes("page");
 
   const sheet = await openActions(app);

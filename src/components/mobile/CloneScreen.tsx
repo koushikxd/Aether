@@ -72,7 +72,7 @@ export function CloneScreen() {
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="next"
-                className="h-12"
+                className="h-12 rounded-xl"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
               />
@@ -88,13 +88,15 @@ export function CloneScreen() {
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="next"
-                className="h-12"
+                className="h-12 rounded-xl"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
               />
             )}
           </Field>
-          <p className="-mb-2 text-sm font-medium text-text">Commit author</p>
+          <p className="-mb-2 pt-2 text-[13px] font-medium text-text-muted">
+            Commit author
+          </p>
           <Field label="Name">
             {(id) => (
               <Input
@@ -102,7 +104,7 @@ export function CloneScreen() {
                 required
                 autoComplete="name"
                 enterKeyHint="next"
-                className="h-12"
+                className="h-12 rounded-xl"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
@@ -117,7 +119,7 @@ export function CloneScreen() {
                 autoComplete="email"
                 autoCapitalize="none"
                 enterKeyHint="go"
-                className="h-12"
+                className="h-12 rounded-xl"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
