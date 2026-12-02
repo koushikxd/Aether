@@ -159,13 +159,14 @@ The three-dots button opens a sheet titled with the page's name, in three groups
 
 Settings are grouped rows, each opening a sheet.
 
+- Appearance: Theme picks System, Light, or Dark in place. It is the desktop's Theme setting, saved in the workspace, so it syncs both ways; System follows each device's own dark mode. Dark is the desktop's dark theme, custom colors included.
 - Sync (Android only): Access token says whether one is saved, and its sheet saves a new token or removes the saved one. Commit author sets the name and email on this phone's commits.
 - Private pages: Generate key, Show key, or Enter key, whichever applies. To make a page private, use the page's three-dots sheet.
 - Workspace (Android only): Remove workspace deletes the clone and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes the remote does not have yet. Sync, then remove it."
 
 ### Not on Android
 
-The `aether` CLI and the agent request mailbox, the agent skill, Notion import, copy and export, AI editing, tabs, the command menu, preview windows, the in-app updater (install a new APK from the release instead), more than one workspace, picking a folder, and the desktop settings (appearance, version control, default page name, ignored folders).
+The `aether` CLI and the agent request mailbox, the agent skill, Notion import, copy and export, AI editing, tabs, the command menu, preview windows, the in-app updater (install a new APK from the release instead), more than one workspace, picking a folder, and the desktop settings (appearance other than Theme, version control, default page name, ignored folders).
 
 ## Keyboard shortcuts
 

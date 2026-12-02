@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { usePagesActions } from "../../context/PagesContext";
+import { useTheme } from "../../context/ThemeContext";
 import { useVault } from "../../context/VaultContext";
 import {
   getAuthor,
@@ -44,6 +45,7 @@ export function MobileSettings({ onBack }: { onBack: () => void }) {
         <h1 className="text-[22px] font-medium tracking-[-0.01em]">Settings</h1>
       </header>
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] flex flex-col gap-6">
+        <ThemeGroup />
         {isAndroid && (
           <Group title="Sync">
             <TokenRow />
@@ -104,6 +106,41 @@ function Row({
       <span className="text-base">{title}</span>
       {detail && <span className="text-sm text-text-muted">{detail}</span>}
     </button>
+  );
+}
+
+const THEMES = [
+  { mode: "system", label: "System" },
+  { mode: "light", label: "Light" },
+  { mode: "dark", label: "Dark" },
+] as const;
+
+/** The desktop's Theme setting: one per workspace, so it syncs with the rest. */
+function ThemeGroup() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <Group title="Appearance" footer="System follows this device's dark mode.">
+      <fieldset className="flex gap-1 p-1.5">
+        <legend className="sr-only">Theme</legend>
+        {THEMES.map(({ mode, label }) => (
+          <label
+            key={mode}
+            // 18 px inside the card's 24 px corners, 6 px in
+            className="flex-1 h-11 flex items-center justify-center rounded-[18px] text-[15px] text-text-muted cursor-pointer transition-colors duration-150 has-checked:bg-bg has-checked:text-text has-checked:font-medium has-checked:shadow-sm dark:has-checked:bg-bg-emphasis"
+          >
+            <input
+              type="radio"
+              name="theme"
+              value={mode}
+              checked={theme === mode}
+              onChange={() => setTheme(mode)}
+              className="sr-only"
+            />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+    </Group>
   );
 }
 
