@@ -198,7 +198,7 @@ function TokenRow() {
               autoCapitalize="none"
               spellCheck={false}
               enterKeyHint="done"
-              className="h-12"
+              className="h-12 rounded-xl"
               value={token}
               onChange={(e) => setTokenText(e.target.value)}
             />
@@ -272,7 +272,7 @@ function AuthorRow() {
               required
               autoComplete="name"
               enterKeyHint="next"
-              className="h-12"
+              className="h-12 rounded-xl"
               value={draft?.name ?? ""}
               onChange={(e) =>
                 setDraft((d) => d && { ...d, name: e.target.value })
@@ -289,7 +289,7 @@ function AuthorRow() {
               autoComplete="email"
               autoCapitalize="none"
               enterKeyHint="done"
-              className="h-12"
+              className="h-12 rounded-xl"
               value={draft?.email ?? ""}
               onChange={(e) =>
                 setDraft((d) => d && { ...d, email: e.target.value })
@@ -312,7 +312,7 @@ function PrivatePagesGroup() {
   return (
     <Group
       title="Private pages"
-      footer="Private pages are encrypted before they are committed, so only devices with your key can read them. To make a page private, open it, tap the three dots, and choose Make private."
+      footer="Encrypted before each commit, so only devices with your key can read them. To make a page private, tap the three dots on it."
     >
       {status &&
         (!status.hasVault ? (

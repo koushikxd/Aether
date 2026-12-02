@@ -62,6 +62,11 @@ function Item({
   );
 }
 
+/** Splits the sheet's rows into groups, so Delete stands apart. */
+function Divider() {
+  return <li aria-hidden className="mx-5 my-1 h-px bg-border" />;
+}
+
 interface PageActionsSheetProps {
   pageId: string;
   title: string;
@@ -156,6 +161,7 @@ export function PageActionsSheet({
               label={sourceMode ? "View formatted" : "View markdown"}
               onClick={run(() => editorHandle.current?.toggleSourceMode())}
             />
+            <Divider />
             <Item
               icon={AddPageIcon}
               label="New sub-page"
@@ -170,6 +176,7 @@ export function PageActionsSheet({
               label="Move to..."
               onClick={run(() => openMovePicker([pageId]))}
             />
+            <Divider />
             <Item
               icon={TrashIcon}
               label="Delete"
