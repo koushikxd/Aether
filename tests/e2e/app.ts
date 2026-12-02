@@ -458,6 +458,9 @@ export class AetherApp {
 export const test = base.extend<{ app: AetherApp }>({
   app: async ({ page }, use, testInfo) => {
     const app = new AetherApp(page, testInfo);
+    // The phone's update check stays off the network; a spec that needs a
+    // release routes the URL itself, which takes precedence.
+    await page.route("https://api.github.com/**", (route) => route.abort());
     await use(app);
     expect(
       await app.unhandledCommands(),

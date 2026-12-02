@@ -1025,6 +1025,8 @@ const handlers: Record<string, Handler> = {
       : Promise.reject(`Could not read ${path}`);
   },
   "plugin:updater|check": () => null,
+  // The phone's update check compares GitHub's latest release with this
+  "plugin:app|version": () => "1.0.1",
   // Cmd+W on the last tab; the call log is the record.
   "plugin:window|close": () => null,
   // Android's mobile setup. The clone lands in the folder every open shows,

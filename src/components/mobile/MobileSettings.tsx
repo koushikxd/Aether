@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
+import { getVersion } from "@tauri-apps/api/app";
 import { usePagesActions } from "../../context/PagesContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useVault } from "../../context/VaultContext";
@@ -28,6 +29,7 @@ import {
 } from "../ui";
 import { ArrowLeftIcon } from "../icons";
 import { AppBarButton } from "./AppBarButton";
+import { showApkUpdateToast } from "./apkUpdate";
 import { Field, TokenHint } from "./CloneScreen";
 
 /**
@@ -56,6 +58,11 @@ export function MobileSettings({ onBack }: { onBack: () => void }) {
         {isAndroid && (
           <Group title="Workspace">
             <RemoveWorkspaceRow onRemoved={onBack} />
+          </Group>
+        )}
+        {isAndroid && (
+          <Group title="About">
+            <UpdateRow />
           </Group>
         )}
       </div>
@@ -403,6 +410,39 @@ function PrivatePagesGroup() {
           />
         ))}
     </Group>
+  );
+}
+
+function UpdateRow() {
+  const [version, setVersion] = useState("");
+  const [checking, setChecking] = useState(false);
+
+  useEffect(() => {
+    getVersion().then(setVersion, () => setVersion("unknown"));
+  }, []);
+
+  const check = async () => {
+    if (checking) return;
+    setChecking(true);
+    const result = await showApkUpdateToast();
+    setChecking(false);
+    if (result === "no-update") {
+      toast.success("Aether is up to date");
+    } else if (result === "offline") {
+      toast.error(
+        "Could not reach GitHub to check for updates. Check your connection and try again.",
+      );
+    } else if (result === "error") {
+      toast.error("Could not check for updates. Try again later.");
+    }
+  };
+
+  return (
+    <Row
+      title="Check for updates"
+      detail={checking ? "Checking..." : `Aether ${version}`}
+      onClick={() => void check()}
+    />
   );
 }
 
