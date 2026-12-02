@@ -19,11 +19,12 @@ async function seedClone(app: AetherApp) {
   await app.seed(FILES);
 }
 
-test("the title is the repository's name", async ({ app }) => {
+test("the title is Aether, not the repository's name", async ({ app }) => {
   await seedClone(app);
   await expect(
-    app.page.getByRole("heading", { level: 1, name: "notes", exact: true }),
+    app.page.getByRole("heading", { level: 1, name: "Aether", exact: true }),
   ).toBeVisible();
+  await expect(app.page.getByRole("heading", { name: "notes" })).toHaveCount(0);
   await expect(
     app.page.getByRole("button", { name: "Sync now" }),
   ).toBeVisible();
@@ -39,6 +40,54 @@ test("without a remote the title is Aether", async ({ app }) => {
   await expect(
     app.page.getByRole("heading", { name: "workspace" }),
   ).toHaveCount(0);
+});
+
+test("search and New page share a bar at the bottom, which rides above the keyboard", async ({
+  app,
+}) => {
+  // The phone's keyboard shrinks the visual viewport and leaves the layout
+  // viewport alone; a stand-in visualViewport plays the keyboard here.
+  await app.page.addInitScript(() => {
+    const fake = Object.assign(new EventTarget(), {
+      height: window.innerHeight,
+      width: window.innerWidth,
+      offsetTop: 0,
+      offsetLeft: 0,
+      pageTop: 0,
+      pageLeft: 0,
+      scale: 1,
+    });
+    Object.defineProperty(window, "visualViewport", {
+      configurable: true,
+      value: fake,
+    });
+  });
+  await app.seed(FILES);
+  const { page } = app;
+  const search = page.getByRole("searchbox", { name: "Search pages" });
+  const fab = page.getByRole("button", { name: "New page", exact: true });
+  const middle = async (locator: typeof search) => {
+    const box = (await locator.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const viewport = page.viewportSize()!;
+  expect(await middle(search)).toBeGreaterThan(viewport.height - 60);
+  expect(await middle(search)).toBe(await middle(fab));
+  await app.screenshotThemes("bottom-bar");
+
+  await search.tap();
+  await page.evaluate(() => {
+    const visual = window.visualViewport;
+    if (!visual) throw new Error("no visualViewport");
+    Object.assign(visual, { height: 500 });
+    visual.dispatchEvent(new Event("resize"));
+  });
+  await expect
+    .poll(async () => (await search.boundingBox())!.y)
+    .toBeLessThan(500 - 48);
+  expect(await middle(search)).toBeGreaterThan(500 - 60);
+  expect(await middle(search)).toBe(await middle(fab));
+  await app.screenshot("bottom-bar-keyboard");
 });
 
 test("the New page button floats bottom-right and creates a page", async ({
@@ -62,7 +111,7 @@ test("the New page button floats bottom-right and creates a page", async ({
   await app.screenshot("new-page");
 });
 
-test("rows are full width, at least 56 px tall, under section headers", async ({
+test("rows are full width, at least 48 px tall, under section headers", async ({
   app,
 }) => {
   await app.seed(FILES);
@@ -75,5 +124,5 @@ test("rows are full width, at least 56 px tall, under section headers", async ({
   const box = (await row.boundingBox())!;
   expect(box.x).toBe(0);
   expect(box.width).toBe(page.viewportSize()!.width);
-  expect(box.height).toBeGreaterThanOrEqual(56);
+  expect(box.height).toBeGreaterThanOrEqual(48);
 });

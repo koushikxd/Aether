@@ -117,8 +117,8 @@ test("a sync runs a few seconds after edits stop", async ({ app }) => {
   await app.page.clock.runFor(1000);
   await expect.poll(() => app.file("Inbox.md")).toContain("today");
   await app.page.clock.runFor(1000);
-  await expect(app.page.getByText("Changes waiting")).toBeVisible();
-  await app.screenshot("changes-waiting");
+  // The page's app bar shows sync state only when it needs the user
+  await expect(app.page.getByText("Changes waiting")).toHaveCount(0);
 
   // More typing starts the wait again
   await app.page.keyboard.type(" and tomorrow");
@@ -128,10 +128,11 @@ test("a sync runs a few seconds after edits stop", async ({ app }) => {
   await expect
     .poll(() => gitRuns(app))
     .toEqual(["git_sync", "git_commit", "git_sync"]);
-  await expect(synced(app)).toBeVisible();
   expect(await app.file("Inbox.md")).toBe(
     "# Inbox\n\nTo sort today and tomorrow",
   );
+  await app.page.getByRole("button", { name: "Back" }).tap();
+  await expect(synced(app)).toBeVisible();
 });
 
 test("going to the background syncs waiting changes at once, and nothing else", async ({
@@ -143,7 +144,9 @@ test("going to the background syncs waiting changes at once, and nothing else", 
   await openInbox(app);
   await app.typeAtEnd("To sort", " today");
   await app.page.clock.runFor(2000);
+  await app.page.getByRole("button", { name: "Back" }).tap();
   await expect(app.page.getByText("Changes waiting")).toBeVisible();
+  await app.screenshot("changes-waiting");
 
   await setVisibility(app, "hidden");
   await expect
@@ -271,10 +274,12 @@ test("after the first push to an empty repository fails, Try again pushes the co
   const before = await pushes();
 
   await app.recover("git_push_with_upstream");
-  await syncNow(app).tap();
+  await failed.tap();
+  await app.page.getByRole("button", { name: "Try again" }).tap();
   await expect.poll(pushes).toBe(before + 1);
-  await expect(synced(app)).toBeVisible();
   await expect(failed).toHaveCount(0);
+  await app.page.getByRole("button", { name: "Back" }).tap();
+  await expect(synced(app)).toBeVisible();
 });
 
 async function seedConflicts(app: AetherApp) {
