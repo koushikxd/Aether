@@ -162,11 +162,16 @@ Settings are grouped rows, each opening a sheet.
 - Appearance: Theme picks System, Light, or Dark in place. It is the desktop's Theme setting, saved in the workspace, so it syncs both ways; System follows each device's own dark mode. Dark is the desktop's dark theme, custom colors included.
 - Sync (Android only): Access token says whether one is saved, and its sheet saves a new token or removes the saved one after a confirmation. Commit author sets the name and email on this phone's commits.
 - Private pages: Generate key, Show key, or Enter key, whichever applies. To make a page private, use the page's three-dots sheet.
+- About (Android only): Check for updates shows the installed version. Tapping it checks GitHub's latest release and says "Aether is up to date", or shows the update toast.
 - Workspace (Android only): Remove workspace deletes the clone and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes your repository does not have yet. Sync, then remove it."
+
+### Updates on a phone
+
+Android only. 3 seconds after the app opens, it checks GitHub's latest release. If it is newer than the installed version, a toast shows "Aether <version> is available" with Download, which opens the release's APK in the browser. Opening the downloaded file installs it over the app, keeping the workspace, since every release APK is signed with the same key. Offline or failed checks at launch show nothing.
 
 ### Not on Android
 
-The `aether` CLI and the agent request mailbox, the agent skill, Notion import, copy and export, AI editing, tabs, the command menu, preview windows, the in-app updater (install a new APK from the release instead), more than one workspace, picking a folder, and the desktop settings (appearance other than Theme, version control, default page name, ignored folders).
+The `aether` CLI and the agent request mailbox, the agent skill, Notion import, copy and export, AI editing, tabs, the command menu, preview windows, installing an update inside the app (the update toast downloads the APK in the browser; Android installs it), more than one workspace, picking a folder, and the desktop settings (appearance other than Theme, version control, default page name, ignored folders).
 
 ## Keyboard shortcuts
 

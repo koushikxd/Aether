@@ -67,7 +67,7 @@ The app's own libgit2 code runs on the host: `vault_tests_libgit` and the clone 
 - **Long-press selects a word.** Android fires `contextmenu` after the long-press selects; the editor's table menu would put the caret at the finger and drop that selection, so the phone skips it.
 - **No block handle.** In the first typing test on a phone, a tap moved a list item, and that reached the saved file. The cause is unknown. The phone layout has no block handle, so blocks do not move on touch.
 - **Opening files.** The manifest lists Aether for markdown files, generated from `tauri.conf.json`'s file associations. I found no code that opens such a file on Android (`handle_cli_args` reads the command line, and `RunEvent::Opened` is macOS only), so I believe it only launches the app.
-- **Updates.** No updater. Users install the next APK from the release, which Android accepts only when it is signed with the same key.
+- **Updates.** The updater plugin is desktop-only. `mobile/apkUpdate.ts` fetches `api.github.com/repos/koushikxd/Aether/releases/latest`, compares its tag with `getVersion()`, and offers the release's `.apk` in a toast that opens it in the browser; Android installs it only when it is signed with the same key. The webview's CSP blocks that fetch on desktop, so `tauri.android.conf.json` repeats the CSP with `connect-src` adding `https://api.github.com`: change both CSPs together. Unauthenticated, GitHub allows 60 requests an hour per IP, far above one check per launch.
 
 ## Not verified on a phone yet
 

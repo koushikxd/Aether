@@ -34,6 +34,7 @@ import { useShortcutKeys } from "./components/actions/useShortcutKeys";
 import { pageList } from "./components/pages/pageList";
 import { PreviewApp } from "./components/preview/PreviewApp";
 import { showUpdateToast } from "./components/settings/UpdateToast";
+import { showApkUpdateToast } from "./components/mobile/apkUpdate";
 import * as aiService from "./services/ai";
 import type { AiProvider } from "./services/ai";
 import { errorMessage } from "./lib/errors";
@@ -351,10 +352,12 @@ function App() {
     document.documentElement.classList.add(`platform-${os}`);
   }, []);
 
-  // Android installs updates by hand: the updater plugin is desktop-only
   useEffect(() => {
-    if (isPreview || isAndroid) return undefined;
-    const timer = setTimeout(() => showUpdateToast(), 3000);
+    if (isPreview) return undefined;
+    const timer = setTimeout(
+      () => (isAndroid ? showApkUpdateToast() : showUpdateToast()),
+      3000,
+    );
     return () => clearTimeout(timer);
   }, [isPreview]);
 
