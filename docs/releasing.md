@@ -9,7 +9,7 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
 
 The version lives in `package.json`. `tauri.conf.json` reads it from there, and release-please also writes it to `src-tauri/Cargo.toml` and `Cargo.lock`, which the CLI's `aether --version` reports. Do not bump any of them by hand. To force a version, add a `Release-As: 2.0.0` footer to a commit.
 
-The landing page (`site/index.html`) links each download to the latest published release's asset whose name ends in `aarch64.dmg`, `x64.dmg`, `x64-setup.exe`, `.AppImage`, `.deb`, or `.rpm`. If the bundle names change, update the `data-suffix` attributes there. Until a release is published, its buttons open the Releases page.
+The landing page (`site/index.html`) links each download to the latest published release's asset whose name ends in `aarch64.dmg`, `x64.dmg`, `x64-setup.exe`, `.AppImage`, `.deb`, `.rpm`, or `android_arm64.apk`. If the bundle names change, update the `data-suffix` attributes there. Until a release is published, its buttons open the Releases page.
 
 ## Android signing
 

@@ -6,9 +6,9 @@
     <title>Aether: an agent-first, local markdown alternative to Notion</title>
     <meta
       name="description"
-      content="Aether is an agent-first, local markdown alternative to Notion for macOS, Windows, and Linux. Pages are plain .md files, and AI agents edit them through a CLI."
+      content="Aether is an agent-first, local markdown alternative to Notion for macOS, Windows, Linux, and Android. Pages are plain .md files, and AI agents edit them through a CLI."
     />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content="#141414" />
     <link rel="canonical" href="https://aether-notes-site.vercel.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Aether" />
@@ -21,7 +21,7 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Aether, with a Download now button, over dithered hills"
+      content="Aether, with a Download button, over a dithered bookshelf"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
@@ -49,6 +49,15 @@
         font-display: swap;
       }
 
+      /* The desktop app's dark theme, from src/App.css. */
+      :root {
+        --bg: #141414;
+        --text: #f4f4f4;
+        --muted: #a0a0a0;
+        --border: rgba(255, 255, 255, 0.1);
+        color-scheme: dark;
+      }
+
       * {
         box-sizing: border-box;
       }
@@ -56,42 +65,67 @@
       body {
         margin: 0;
         font-family: Geist, ui-sans-serif, system-ui, sans-serif;
-        color: #000;
+        color: var(--text);
         -webkit-font-smoothing: antialiased;
-        background: #fff url(hills.png) center bottom / cover no-repeat;
-        /* Keeps the 1-bit dither crisp instead of blurring it when scaled. */
-        image-rendering: pixelated;
+        background: var(--bg);
+        padding: 64px;
       }
 
       main {
-        min-height: 100svh;
+        min-height: calc(100svh - 128px);
         display: flex;
+        flex-direction: column;
         justify-content: center;
         align-items: center;
         padding: 48px 20px;
+        text-align: center;
+        border-radius: 16px;
+        /* Raised like a glossy button: lit top rim, dark outer ring, drop shadow. */
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.14),
+          inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+          0 0 0 1px rgba(0, 0, 0, 0.6),
+          0 2px 4px rgba(0, 0, 0, 0.4),
+          0 24px 60px -12px rgba(0, 0, 0, 0.8);
+        background:
+          linear-gradient(rgba(255, 255, 255, 0.05), transparent 40%),
+          radial-gradient(
+            ellipse 60% 55% at 50% 50%,
+            rgba(20, 20, 20, 0.92),
+            rgba(20, 20, 20, 0.55) 70%,
+            rgba(20, 20, 20, 0.15)
+          ),
+          var(--bg) url(shelf.png) center / cover no-repeat;
+        /* Keeps the dither crisp instead of blurring it when scaled. */
+        image-rendering: pixelated;
       }
 
-      .card {
-        width: min(100%, 520px);
-        padding: 44px 32px 32px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        background: #fff;
-        border: 2px solid #000;
-        box-shadow: 6px 6px 0 #000;
+      main > * {
         image-rendering: auto;
       }
 
+      /* On phones the frame would squeeze the buttons, so the image fills the screen. */
+      @media (max-width: 640px) {
+        body {
+          padding: 0;
+        }
+        main {
+          min-height: 100svh;
+          border-radius: 0;
+          box-shadow: none;
+        }
+      }
+
       .icon {
-        width: 72px;
-        height: 72px;
+        width: 64px;
+        height: 64px;
+        border-radius: 15px;
+        box-shadow: 0 0 0 1px var(--border);
       }
 
       h1 {
-        margin: 20px 0 0;
-        font-size: clamp(48px, 8vw, 72px);
+        margin: 24px 0 0;
+        font-size: clamp(44px, 7vw, 64px);
         font-weight: 600;
         letter-spacing: -0.045em;
         line-height: 1;
@@ -99,152 +133,189 @@
 
       p {
         margin: 14px 0 0;
-        max-width: 32ch;
+        max-width: 34ch;
         font-size: 17px;
         line-height: 1.5;
-        color: #333;
+        color: var(--muted);
         text-wrap: balance;
       }
 
       .actions {
-        margin-top: 28px;
+        margin-top: 32px;
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
-        gap: 12px;
+        gap: 10px;
       }
 
       .btn {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        height: 44px;
-        padding: 0 20px;
-        border: 2px solid #000;
-        font: 500 15px/1 inherit;
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 9px;
+        font: 500 14px/1 inherit;
         text-decoration: none;
-        transition: transform 120ms ease-out;
+        transition:
+          background-color 150ms ease-out,
+          transform 120ms ease-out;
       }
 
       .btn:active {
-        transform: translate(2px, 2px);
+        transform: scale(0.97);
       }
 
       .primary {
-        background: #000;
-        color: #fff;
+        background: var(--text);
+        color: var(--bg);
       }
 
       .ghost {
-        background: #fff;
-        color: #000;
+        background: rgba(255, 255, 255, 0.05);
+        color: var(--text);
+        box-shadow: inset 0 0 0 1px var(--border);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+
+      .stars {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-left: 4px;
+        padding-left: 10px;
+        border-left: 1px solid var(--border);
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .stars[hidden] {
+        display: none;
       }
 
       .others {
-        margin-top: 20px;
+        margin-top: 24px;
         display: flex;
         flex-wrap: wrap;
         justify-content: center;
         gap: 6px 18px;
         font-size: 13px;
-        color: #555;
+        color: var(--muted);
       }
 
       .others a {
         color: inherit;
-        text-underline-offset: 3px;
+        text-decoration: none;
+        transition: color 150ms ease-out;
       }
 
       @media (hover: hover) {
-        .ghost:hover {
-          background: #000;
-          color: #fff;
-        }
         .primary:hover {
-          background: #fff;
-          color: #000;
+          background: #d4d4d4;
+        }
+        .ghost:hover {
+          background: rgba(255, 255, 255, 0.1);
         }
         .others a:hover {
-          color: #000;
+          color: var(--text);
         }
       }
 
       a:focus-visible {
-        outline: 2px solid #000;
+        outline: 2px solid var(--text);
         outline-offset: 3px;
+        border-radius: 4px;
       }
     </style>
   </head>
   <body>
     <main>
-      <section class="card">
-        <img class="icon" src="icon.svg" alt="" width="80" height="80" />
-        <h1>Aether</h1>
-        <p>An agent-first, local markdown alternative to Notion.</p>
-        <div class="actions">
-          <a
-            id="download"
-            class="btn primary"
-            href="https://github.com/koushikxd/Aether/releases/latest"
-            >Download</a
-          >
-          <a class="btn ghost" href="https://github.com/koushikxd/Aether">
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <img class="icon" src="icon.svg" alt="" width="64" height="64" />
+      <h1>Aether</h1>
+      <p>An agent-first, local markdown alternative to Notion.</p>
+      <div class="actions">
+        <a
+          id="download"
+          class="btn primary"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >Download</a
+        >
+        <a
+          class="btn ghost"
+          href="https://github.com/koushikxd/Aether"
+          aria-label="Aether on GitHub"
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+            />
+          </svg>
+          <span class="stars" hidden>
+            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
               <path
                 fill="currentColor"
-                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+                d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.75.75 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"
               />
             </svg>
-            GitHub
-          </a>
-        </div>
-        <!-- Suffixes match the file names tauri-action gives release assets. -->
-        <nav class="others" aria-label="All downloads">
-          <a
-            data-os="mac"
-            data-suffix="aarch64.dmg"
-            href="https://github.com/koushikxd/Aether/releases/latest"
-            >Mac (Apple Silicon)</a
-          >
-          <a
-            data-os="mac"
-            data-suffix="x64.dmg"
-            href="https://github.com/koushikxd/Aether/releases/latest"
-            >Mac (Intel)</a
-          >
-          <a
-            data-os="windows"
-            data-suffix="x64-setup.exe"
-            href="https://github.com/koushikxd/Aether/releases/latest"
-            >Windows</a
-          >
-          <a
-            data-os="linux"
-            data-suffix=".AppImage"
-            href="https://github.com/koushikxd/Aether/releases/latest"
-            >Linux (AppImage)</a
-          >
-          <a
-            data-os="linux"
-            data-suffix=".deb"
-            href="https://github.com/koushikxd/Aether/releases/latest"
-            >.deb</a
-          >
-          <a
-            data-os="linux"
-            data-suffix=".rpm"
-            href="https://github.com/koushikxd/Aether/releases/latest"
-            >.rpm</a
-          >
-        </nav>
-      </section>
+            <span id="star-count"></span>
+          </span>
+        </a>
+      </div>
+      <!-- Suffixes match the file names tauri-action gives release assets. -->
+      <nav class="others" aria-label="All downloads">
+        <a
+          data-os="mac"
+          data-suffix="aarch64.dmg"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >Mac (Apple Silicon)</a
+        >
+        <a
+          data-os="mac"
+          data-suffix="x64.dmg"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >Mac (Intel)</a
+        >
+        <a
+          data-os="windows"
+          data-suffix="x64-setup.exe"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >Windows</a
+        >
+        <a
+          data-os="linux"
+          data-suffix=".AppImage"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >Linux (AppImage)</a
+        >
+        <a
+          data-os="linux"
+          data-suffix=".deb"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >.deb</a
+        >
+        <a
+          data-os="linux"
+          data-suffix=".rpm"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >.rpm</a
+        >
+        <a
+          data-os="android"
+          data-suffix="android_arm64.apk"
+          href="https://github.com/koushikxd/Aether/releases/latest"
+          >Android (APK)</a
+        >
+      </nav>
     </main>
     <script>
-      // Browsers report Intel and Apple Silicon Macs alike, so the Mac button names its architecture.
+      // Browsers report Intel and Apple Silicon Macs alike, so the button's tooltip names the architecture.
       const names = {
         mac: "macOS (Apple Silicon)",
         windows: "Windows",
         linux: "Linux",
+        android: "Android",
       };
 
       function detectOs() {
@@ -254,11 +325,12 @@
           navigator.platform ||
           ""
         ).toLowerCase();
+        if (/android/i.test(ua)) return "android";
         // iPads report a Mac platform; touch points tell them apart.
-        const mobile =
-          /android|iphone|ipad/i.test(ua) ||
+        const ios =
+          /iphone|ipad/i.test(ua) ||
           (platform.startsWith("mac") && navigator.maxTouchPoints > 1);
-        if (mobile) return null;
+        if (ios) return null;
         if (platform.startsWith("mac")) return "mac";
         if (platform.startsWith("win")) return "windows";
         if (platform.includes("linux")) return "linux";
@@ -270,7 +342,7 @@
       const primary = document.getElementById("download");
       const mine = links.find((a) => a.dataset.os === os);
       if (mine) {
-        primary.textContent = `Download for ${names[os]}`;
+        primary.title = `Download for ${names[os]}`;
         mine.hidden = true;
       }
 
@@ -286,6 +358,18 @@
             if (asset) a.href = asset.browser_download_url;
           }
           if (mine) primary.href = mine.href;
+        })
+        .catch(() => {});
+
+      fetch("https://api.github.com/repos/koushikxd/Aether")
+        .then((res) => (res.ok ? res.json() : null))
+        .then((repo) => {
+          if (typeof repo?.stargazers_count !== "number") return;
+          document.getElementById("star-count").textContent =
+            new Intl.NumberFormat("en", { notation: "compact" }).format(
+              repo.stargazers_count,
+            );
+          document.querySelector(".stars").hidden = false;
         })
         .catch(() => {});
     </script>
