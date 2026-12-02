@@ -73,6 +73,8 @@ function colorsEqual(a: RgbaColor, b: RgbaColor): boolean {
 }
 
 interface ColorPickerProps {
+  /** What the color is for, such as "Background". Names the swatch button. */
+  label: string;
   color: string;
   defaultColor: string;
   onChange: (color: string) => void;
@@ -80,6 +82,7 @@ interface ColorPickerProps {
 }
 
 export function ColorPicker({
+  label,
   color,
   defaultColor,
   onChange,
@@ -160,7 +163,7 @@ export function ColorPicker({
           isOpen ? "border-accent" : "border-border hover:border-text-muted",
         )}
         style={{ backgroundColor: color }}
-        aria-label="Pick color"
+        aria-label={`Pick ${label.toLowerCase()} color`}
       />
       {isOpen && (
         <div

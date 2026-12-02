@@ -586,7 +586,7 @@ export function MergeEditor({
                 disabled={busy || resolved.length < files.length}
                 onClick={() => void run(() => onFinish(resolved))}
               >
-                Finish merge
+                Finish sync
               </Button>
             </div>
           </div>
@@ -606,7 +606,8 @@ export function MergeEditor({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Replace your edits?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Changing a pick rebuilds the result from your picks.
+                    Changing a pick rebuilds the result from your picks, and the
+                    text you typed in it is lost.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -614,7 +615,7 @@ export function MergeEditor({
                   <AlertDialogAction
                     onClick={() => applyPick(confirm.index, confirm.pick)}
                   >
-                    Replace
+                    Replace edits
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </>
@@ -623,8 +624,9 @@ export function MergeEditor({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Cancel sync?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Your pages go back to how they were before the sync. The
-                    other device's changes stay on the remote.
+                    Your pages go back to how they were before the sync, and the
+                    picks and edits you made here are discarded. The other
+                    device's changes stay on the remote for the next sync.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>

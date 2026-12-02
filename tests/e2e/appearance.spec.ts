@@ -17,7 +17,7 @@ test("reset unsets every appearance setting, custom colors included", async ({
   });
   await openAppearance(app);
 
-  const reset = app.page.getByRole("button", { name: "Reset to defaults" });
+  const reset = app.page.getByRole("button", { name: "Reset appearance" });
   await reset.click();
   await expect
     .poll(() => app.settings())
@@ -62,16 +62,22 @@ test("a color written by hand in any CSS form keeps its opacity in the picker", 
   });
   await openAppearance(app);
   await app.page.getByText("Customize colors").click();
-  const pickers = app.page.getByRole("button", { name: "Pick color" });
+  const background = app.page.getByRole("button", {
+    name: "Pick background color",
+    exact: true,
+  });
+  const text = app.page.getByRole("button", {
+    name: "Pick text color",
+    exact: true,
+  });
   const opacity = app.page
     .locator("div:has(> .react-colorful)")
     .getByRole("spinbutton");
 
-  // Background is the first row, Text the fifth
-  await pickers.nth(0).click();
+  await background.click();
   await expect(opacity).toHaveValue("50");
   await app.screenshot("hsla-color-opacity");
-  await pickers.nth(0).click();
-  await pickers.nth(4).click();
+  await background.click();
+  await text.click();
   await expect(opacity).toHaveValue("53");
 });

@@ -32,7 +32,7 @@ test("selecting text shows the toolbar, and its marks save as markdown", async (
   await button("Underline").click();
   await app.select("epsilon");
   await button("Link").click();
-  await app.page.getByPlaceholder("Enter URL...").fill("example.com");
+  await app.page.getByRole("textbox", { name: "Link URL" }).fill("example.com");
   await app.page.keyboard.press("Enter");
 
   await expect
@@ -78,7 +78,7 @@ test("Turn into in the toolbar changes the selected block's type", async ({
   await turnInto("first", "Heading 2");
   await turnInto("second", "Numbered list");
   await turnInto("third", "Quote");
-  await turnInto("fourth", "Code");
+  await turnInto("fourth", "Code block");
   await turnInto("fifth", "Callout");
   await turnInto("sixth", "Toggle");
 
@@ -113,7 +113,7 @@ test("submitting a relative page link unchanged keeps it relative", async ({
     .getByRole("toolbar", { name: "Formatting" })
     .getByRole("button", { name: /^Link/ })
     .click();
-  const url = app.page.getByPlaceholder("Enter URL...");
+  const url = app.page.getByRole("textbox", { name: "Link URL" });
   await expect(url).toHaveValue("../Child.md");
   await url.press("Enter");
   await app.resave("End");

@@ -12,7 +12,9 @@ test("ignoring a folder in settings hides its pages, and resetting shows them", 
   const back = app.page.getByRole("button", { name: /^Back/ });
 
   await app.openSettings();
-  await app.page.getByPlaceholder("Add folder name...").fill("Archive");
+  await app.page
+    .getByPlaceholder("node_modules", { exact: true })
+    .fill("Archive");
   await app.page.getByRole("button", { name: "Add", exact: true }).click();
   await expect
     .poll(() => app.settings())

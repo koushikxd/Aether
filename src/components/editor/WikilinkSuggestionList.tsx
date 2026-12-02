@@ -19,7 +19,7 @@ export const WikilinkSuggestionList = forwardRef<
     command={command}
     itemKey={(item) => item.id}
     width="w-72"
-    emptyText="No matching pages"
+    emptyText="No matching pages."
     renderItem={(item) => (
       <div className="flex flex-col min-w-0">
         <span className="text-sm leading-snug font-medium truncate">

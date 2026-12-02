@@ -37,20 +37,20 @@ export async function showTableMenu(
     const items = await Promise.all([
       ...(isFirstColumn
         ? []
-        : [item("Add Column Before", () => chain().addColumnBefore().run())]),
-      item("Add Column After", () => chain().addColumnAfter().run()),
-      item("Delete Column", () => chain().deleteColumn().run()),
+        : [item("Add column before", () => chain().addColumnBefore().run())]),
+      item("Add column after", () => chain().addColumnAfter().run()),
+      item("Delete column", () => chain().deleteColumn().run()),
       separator(),
       ...(isFirstRow
         ? []
-        : [item("Add Row Above", () => chain().addRowBefore().run())]),
-      item("Add Row Below", () => chain().addRowAfter().run()),
-      item("Delete Row", () => chain().deleteRow().run()),
+        : [item("Add row above", () => chain().addRowBefore().run())]),
+      item("Add row below", () => chain().addRowAfter().run()),
+      item("Delete row", () => chain().deleteRow().run()),
       separator(),
-      item("Toggle Header Row", () => chain().toggleHeaderRow().run()),
-      item("Toggle Header Column", () => chain().toggleHeaderColumn().run()),
+      item("Toggle header row", () => chain().toggleHeaderRow().run()),
+      item("Toggle header column", () => chain().toggleHeaderColumn().run()),
       separator(),
-      item("Delete Table", () => chain().deleteTable().run()),
+      item("Delete table", () => chain().deleteTable().run()),
     ]);
     await (await Menu.new({ items })).popup();
   } catch (err) {

@@ -175,6 +175,12 @@ const SHORTCUTS = {
     description: "Focus mode",
     keys: [{ mod: true, shift: true, key: "Enter" }],
   },
+  // Listed only: the editor's own Mod-d binding handles it
+  duplicateBlock: {
+    description: "Duplicate block",
+    keys: [],
+    caps: [mod, "D"],
+  },
   slashCommands: { description: "Slash commands", keys: [], caps: ["/"] },
 
   // Not listed: keys the app takes so the webview does nothing with them
@@ -326,6 +332,7 @@ export const shortcutCategories: ShortcutCategory[] = [
     "print",
     "sourceMode",
     "focusMode",
+    "duplicateBlock",
     "slashCommands",
   ]),
 ];
@@ -339,8 +346,8 @@ export const markdownSyntax: { syntax: string; description: string }[] = [
   { syntax: "~~text~~", description: "Strikethrough" },
   { syntax: "-", description: "Bullet list" },
   { syntax: "1.", description: "Numbered list" },
-  { syntax: "- [ ]", description: "Task list" },
-  { syntax: ">", description: "Blockquote" },
+  { syntax: "- [ ]", description: "To-do list" },
+  { syntax: ">", description: "Quote" },
   { syntax: "`code`", description: "Inline code" },
   { syntax: "```", description: "Code block" },
   { syntax: "---", description: "Horizontal rule" },

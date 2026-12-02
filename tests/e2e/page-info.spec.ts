@@ -35,7 +35,7 @@ test("info panel shows modified, created, counts, and the relative path", async 
   await app.screenshot("page-info-panel");
 
   await path.click();
-  await expect(app.page.getByText("Copied file path")).toBeVisible();
+  await expect(app.page.getByText("File path copied")).toBeVisible();
   // Shown relative to the workspace, copied whole
   expect(await app.clipboard()).toBe("/fake/workspace/Projects/Plan.md");
   await expect(panel).toBeHidden();

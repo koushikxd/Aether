@@ -109,7 +109,9 @@ export function vaultHandlers(ctx: FakeContext): Record<string, Handler> {
     vault_status: status,
     vault_generate_key: () => {
       if (key !== null)
-        return Promise.reject("This workspace already has a key");
+        return Promise.reject(
+          "This workspace already has a key. Enter that key instead.",
+        );
       key = FAKE_KEY;
       unlocked = true;
       return key;
@@ -118,16 +120,18 @@ export function vaultHandlers(ctx: FakeContext): Record<string, Handler> {
     vault_enter_key: (args) => {
       const text = String(args.key);
       if (key === null) {
-        return Promise.reject("This workspace has no private pages yet");
+        return Promise.reject(
+          "This workspace has no private pages yet. Sync first, or generate a key.",
+        );
       }
       if (!isKeyText(text)) {
         return Promise.reject(
-          "That is not a valid key. Paste the whole key, starting with aether-key-",
+          "That is not a valid key. Paste the whole key, starting with aether-key-.",
         );
       }
       if (text.trim() !== key) {
         return Promise.reject(
-          "That key does not match this workspace's private pages",
+          "That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again.",
         );
       }
       unlocked = true;
@@ -138,17 +142,21 @@ export function vaultHandlers(ctx: FakeContext): Record<string, Handler> {
       return status();
     },
     vault_show_key: () => {
-      if (key === null) return Promise.reject("This workspace has no key yet");
+      if (key === null) {
+        return Promise.reject(
+          "This workspace has no key yet. Generate one first.",
+        );
+      }
       return unlocked
         ? key
-        : Promise.reject("This device does not have the key. Enter it first");
+        : Promise.reject("This device does not have the key. Enter it first.");
     },
     // Mirrors pages::set_private and vault::set_private: marking a page drops
     // its sub-pages' marks, a page under a private one is already private,
     // and a sub-page of a private page cannot be unmarked.
     vault_set_private: (args) => {
       if (key === null || !unlocked) {
-        return Promise.reject("Generate or enter a key first");
+        return Promise.reject("Generate or enter a key first.");
       }
       const ids = Array.isArray(args.ids) ? args.ids.map(String) : [];
       if (args.isPrivate) ids.forEach(ctx.createBarePageFile);
@@ -158,7 +166,9 @@ export function vaultHandlers(ctx: FakeContext): Record<string, Handler> {
           if (marks.some((m) => m === id || inside(id, m))) continue;
           marks = [...marks.filter((m) => !inside(m, id)), id];
         } else if (marks.some((m) => inside(id, m))) {
-          return Promise.reject("This page is inside a private page");
+          return Promise.reject(
+            "This page is inside a private page. Make that page public first.",
+          );
         } else {
           marks = marks.filter((m) => m !== id);
         }

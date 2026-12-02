@@ -69,7 +69,10 @@ export function MobileHome({
         if (current) setSearch({ query: trimmed, results, error: null });
       } catch (error) {
         if (current) {
-          const message = errorMessage(error, "Search failed");
+          const message = errorMessage(
+            error,
+            "Could not search pages. Try again.",
+          );
           setSearch({ query: trimmed, results: [], error: message });
         }
       }
@@ -152,7 +155,9 @@ export function MobileHome({
               {shown.error}
             </p>
           ) : shown.results.length === 0 ? (
-            <p className="px-5 py-4 text-sm text-text-muted">No pages match.</p>
+            <p className="px-5 py-4 text-sm text-text-muted">
+              No pages match "{shown.query}".
+            </p>
           ) : (
             <ul aria-label="Search results" className="mt-2">
               {shown.results.map((result) => (
@@ -182,7 +187,7 @@ export function MobileHome({
               <h2 className={sectionTitle}>Pages</h2>
               {topLevel.length === 0 ? (
                 <p className="px-5 py-2 text-sm text-text-muted">
-                  No pages yet.
+                  No pages yet. Select + to create one.
                 </p>
               ) : (
                 <ul aria-label="Pages">

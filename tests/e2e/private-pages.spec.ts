@@ -110,7 +110,7 @@ test("sidebar: lock icons, Make private, Make public only on roots with a confir
   await app.page.getByRole("menuitem", { name: "Make public" }).click();
   const confirm = app.page.getByRole("alertdialog");
   await expect(confirm).toContainText(
-    "Its contents will be pushed to GitHub unencrypted on the next commit.",
+    "On the next commit, this page and its sub-pages are committed without encryption, and the next sync sends them to the remote. Git history keeps that copy even if you make the page private again.",
   );
   await app.screenshot("make-public-confirm");
   await confirm.getByRole("button", { name: "Cancel" }).click();
@@ -223,12 +223,12 @@ test("a locked device shows one banner, and entering the key unlocks the pages",
   await dialog.getByLabel("Key").fill("aether-key-wrong");
   await dialog.getByRole("button", { name: "Unlock" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "That is not a valid key. Paste the whole key, starting with aether-key-",
+    "That is not a valid key. Paste the whole key, starting with aether-key-.",
   );
   await dialog.getByLabel("Key").fill(OTHER_KEY);
   await dialog.getByRole("button", { name: "Unlock" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "That key does not match this workspace's private pages",
+    "That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again.",
   );
 
   await dialog.getByLabel("Key").fill(KEY);
@@ -239,7 +239,7 @@ test("a locked device shows one banner, and entering the key unlocks the pages",
   await expect(app.row("Bank")).toBeVisible();
 });
 
-test("Export Workspace asks whether to include private pages, off by default", async ({
+test("Export workspace asks whether to include private pages, off by default", async ({
   app,
 }) => {
   await app.seedVault({ key: KEY, unlocked: true, privateRoots: ["Finance"] });
@@ -247,7 +247,7 @@ test("Export Workspace asks whether to include private pages, off by default", a
   await app.openSettings();
 
   const exportButton = app.page.getByRole("button", {
-    name: "Export Workspace",
+    name: "Export workspace",
   });
   const dialog = app.page.getByRole("alertdialog");
   const include = dialog.getByLabel("Include private pages (unencrypted)");
@@ -255,12 +255,12 @@ test("Export Workspace asks whether to include private pages, off by default", a
   await exportButton.click();
   await expect(include).not.toBeChecked();
   await app.screenshot("export-workspace-dialog");
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
   await expect(dialog).toBeHidden();
 
   await exportButton.click();
   await include.check();
-  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
 
   await expect.poll(() => app.calls("export_workspace_zip")).toHaveLength(2);
   expect(

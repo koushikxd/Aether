@@ -83,7 +83,8 @@ export const LinkEditor = ({
           type="url"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="Enter URL..."
+          placeholder="https://example.com"
+          aria-label="Link URL"
           className={needsText ? "w-70 h-9" : "w-55 h-9"}
           onKeyDown={handleKeyDown}
           tabIndex={0}

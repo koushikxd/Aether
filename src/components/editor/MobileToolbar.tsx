@@ -127,7 +127,9 @@ function LinkPagePanel({
         />
       </div>
       {matches.length === 0 ? (
-        <p className="px-4 pb-3 text-sm text-text-muted">No matching pages</p>
+        <p className="px-4 pb-3 text-sm text-text-muted">
+          No pages match "{query}".
+        </p>
       ) : (
         <div
           role="menu"

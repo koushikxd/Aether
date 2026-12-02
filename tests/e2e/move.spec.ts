@@ -156,7 +156,7 @@ test("clicking a relative link to a page opens that page", async ({ app }) => {
 
   await app.editor.getByRole("link", { name: "Gone" }).click();
   await expect(
-    app.page.getByText('Page "a/Gone" does not exist'),
+    app.page.getByText('No page at "a/Gone". Fix the link or create the page.'),
   ).toBeVisible();
 
   await app.editor.getByRole("link", { name: "Other note" }).click();

@@ -56,7 +56,7 @@ export function WorkspacePicker() {
             className="mt-2 text-xs text-text-muted/60 animate-fade-in-up"
             style={{ animationDelay: "300ms" }}
           >
-            You can change this later
+            You can change it later in Settings.
           </p>
         </div>
       </div>

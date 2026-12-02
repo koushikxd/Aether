@@ -31,7 +31,7 @@ declare global {
 
 // sync::MERGING and libgit::pull's sentence with no upstream.
 const MERGING =
-  "A sync is stopped on conflicts: finish or cancel it, then commit";
+  "A sync is stopped on conflicts. Finish or cancel it, then commit.";
 const NO_UPSTREAM =
   "This branch has no upstream on the remote yet. Push it first, then sync again.";
 
@@ -124,7 +124,7 @@ export function mergeHandlers(ctx: FakeContext): Record<string, Handler> {
         return {
           kind: "failed",
           pulled: false,
-          error: "Resolve every conflict first",
+          error: "Resolve every conflict, then finish the sync.",
         };
       }
       seed.midMerge = false;

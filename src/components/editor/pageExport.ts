@@ -78,7 +78,7 @@ export async function copyPage(
     toast.success(COPIED[format]);
     return true;
   } catch (error) {
-    toast.error(errorMessage(error, "Failed to copy"));
+    toast.error(errorMessage(error, "Could not copy the page. Try again."));
     return false;
   }
 }
@@ -94,10 +94,12 @@ export async function exportMarkdown(
       name: "Markdown",
       extensions: ["md"],
     });
-    if (saved) toast.success("Markdown saved successfully");
+    if (saved) toast.success("Markdown exported");
     return saved;
   } catch (error) {
-    toast.error(errorMessage(error, "Failed to save markdown"));
+    toast.error(
+      errorMessage(error, "Could not export the Markdown. Try again."),
+    );
     return false;
   }
 }
@@ -109,7 +111,8 @@ async function exportZip(name: string, write: (dest: string) => Promise<void>) {
   toast.promise(write(dest), {
     loading: "Exporting zip...",
     success: "Zip exported",
-    error: (error: unknown) => errorMessage(error, "Failed to export zip"),
+    error: (error: unknown) =>
+      errorMessage(error, "Could not export the zip. Try again."),
   });
 }
 
@@ -138,8 +141,15 @@ export async function importZipFile(): Promise<boolean> {
   const imported = exportService.importZip(path);
   toast.promise(imported, {
     loading: "Importing zip...",
-    success: (count) => `Imported ${plural(count, "file")}`,
-    error: (error: unknown) => errorMessage(error, "Failed to import zip"),
+    success: (count) =>
+      count === 0
+        ? "Nothing new to import. Every file in the zip is already in this workspace."
+        : `Imported ${plural(count, "file")}`,
+    error: (error: unknown) =>
+      errorMessage(
+        error,
+        "Could not import the zip. Check that it is a zip exported from Aether, then try again.",
+      ),
   });
   return imported.then(
     (count) => count > 0,

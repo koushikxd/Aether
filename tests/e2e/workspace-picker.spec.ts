@@ -25,12 +25,12 @@ test("Choose your workspace folder on the welcome screen opens the picked folder
   await app.screenshot("welcome-picked-workspace");
 });
 
-test("Change Workspace in Settings starts the picker in the current workspace", async ({
+test("Change workspace in Settings starts the picker in the current workspace", async ({
   app,
 }) => {
   await app.seed({ "Page.md": "# Page\n" });
   await app.openSettings();
-  await app.page.getByRole("button", { name: "Change Workspace" }).click();
+  await app.page.getByRole("button", { name: "Change workspace" }).click();
   await expect
     .poll(() => app.calls("plugin:dialog|open"))
     .toEqual([

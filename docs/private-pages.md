@@ -8,7 +8,7 @@ Private pages let a workspace sync through git while some pages stay unreadable 
 - The first time, Aether asks the user to generate a key. Without it, private pages cannot be opened on another device or recovered.
 - On another device the pages show as locked ("Private pages locked") until the key is entered. Then they are decrypted into place and stay in sync on every pull.
 - Settings, Private Pages: generate, show, or enter the key.
-- "Make public" asks for confirmation, because the page will be pushed unencrypted on the next commit. A sub-page of a private page cannot be made public on its own.
+- "Make public" asks for confirmation, because the next commit stores the page and its sub-pages without encryption, the next sync sends them to the remote, and git history keeps that copy. A sub-page of a private page cannot be made public on its own.
 - Duplicating a private page makes a private copy. A copy inside a private page is private already; a copy of a marked page gets its own mark (`pages::duplicate`). If the mark fails, the copy is deleted rather than left public.
 - A commit is refused while a public page links to a private page, since the link would expose its path. A `[[wikilink]]` counts when it matches a private page's first heading as written or its shown title, ignoring case.
 - A sync is refused while private changes are uncommitted.

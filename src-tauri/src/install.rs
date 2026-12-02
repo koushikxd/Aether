@@ -36,17 +36,34 @@ pub fn skill_status(home: &Path) -> SkillStatus {
 pub fn install_skill(home: &Path) -> Result<(), String> {
     for file in skill_files(home) {
         if let Some(dir) = file.parent() {
-            fs::create_dir_all(dir)
-                .map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
+            fs::create_dir_all(dir).map_err(|e| could_not_write("create", dir, dir, e))?;
         }
-        fs::write(&file, SKILL).map_err(|e| format!("Failed to write {}: {e}", file.display()))?;
+        let dir = file.parent().unwrap_or(&file);
+        fs::write(&file, SKILL).map_err(|e| could_not_write("write", &file, dir, e))?;
     }
     Ok(())
 }
 
+/// "Could not `verb` `path`", with the fix of a folder Aether may not write to.
+fn could_not_write(verb: &str, path: &Path, dir: &Path, e: std::io::Error) -> String {
+    format!(
+        "Could not {verb} {}: {e}. Check that you can write to {}, then install again.",
+        path.display(),
+        dir.display()
+    )
+}
+
+fn could_not_remove(file: &Path, e: std::io::Error) -> String {
+    format!(
+        "Could not remove {}: {e}. Check that you can write to {}, then try again.",
+        file.display(),
+        file.parent().unwrap_or(file).display()
+    )
+}
+
 /// The CLI binary the bundler ships next to the app binary.
 pub fn bundled_cli() -> Result<PathBuf, String> {
-    let exe = std::env::current_exe().map_err(|e| format!("Cannot find the app: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| format!("Could not find the app: {e}."))?;
     cli_beside(&exe, std::env::var_os("APPIMAGE").is_some())
 }
 
@@ -83,10 +100,13 @@ mod copy {
 
     pub fn install(target: &Path, cli: &Path, app: &Path) -> Result<(), String> {
         let dir = target.parent().ok_or("Invalid CLI path")?;
-        fs::create_dir_all(dir).map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
-        fs::copy(cli, target).map_err(|e| format!("Failed to copy the CLI: {e}"))?;
+        fs::create_dir_all(dir).map_err(|e| could_not_write("create", dir, dir, e))?;
+        // Windows refuses to replace an aether.exe that is running.
+        fs::copy(cli, target).map_err(|e| {
+            format!("Could not copy the CLI: {e}. Close any terminal running aether, then install again.")
+        })?;
         fs::write(app_file(target), app.to_string_lossy().as_bytes())
-            .map_err(|e| format!("Failed to write {}: {e}", app_file(target).display()))
+            .map_err(|e| could_not_write("write", &app_file(target), dir, e))
     }
 
     /// Brings an installed copy up to date after an app update or move. Installs nothing new.
@@ -100,8 +120,7 @@ mod copy {
     pub fn remove(target: &Path) -> Result<(), String> {
         for file in [target.to_path_buf(), app_file(target)] {
             if file.exists() {
-                fs::remove_file(&file)
-                    .map_err(|e| format!("Failed to remove {}: {e}", file.display()))?;
+                fs::remove_file(&file).map_err(|e| could_not_remove(&file, e))?;
             }
         }
         Ok(())
@@ -135,7 +154,7 @@ mod unix {
     pub fn cli_target() -> Result<PathBuf, String> {
         dirs::home_dir()
             .map(|home| home.join(".local/bin/aether"))
-            .ok_or_else(|| "Cannot find the home folder".to_string())
+            .ok_or_else(|| "Could not find the home folder.".to_string())
     }
 
     pub fn cli_installed(target: &Path, cli: &Path) -> bool {
@@ -160,17 +179,16 @@ mod unix {
                 target.display()
             ));
         }
-        fs::remove_file(target).map_err(|e| format!("Failed to remove {}: {e}", target.display()))
+        fs::remove_file(target).map_err(|e| could_not_remove(target, e))
     }
 
     pub fn install_cli(target: &Path, cli: &Path) -> Result<(), String> {
         remove_ours(target)?;
         if let Some(dir) = target.parent() {
-            fs::create_dir_all(dir)
-                .map_err(|e| format!("Failed to create {}: {e}", dir.display()))?;
+            fs::create_dir_all(dir).map_err(|e| could_not_write("create", dir, dir, e))?;
         }
         std::os::unix::fs::symlink(cli, target)
-            .map_err(|e| format!("Failed to link {}: {e}", target.display()))
+            .map_err(|e| could_not_write("link", target, target.parent().unwrap_or(target), e))
     }
 
     pub fn uninstall_cli(target: &Path) -> Result<(), String> {
@@ -209,11 +227,11 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
                     .join("bin")
                     .join("aether.exe")
             })
-            .ok_or_else(|| "Cannot find the local app data folder".to_string())
+            .ok_or_else(|| "Could not find the local app data folder.".to_string())
     }
 
     fn app() -> Result<PathBuf, String> {
-        std::env::current_exe().map_err(|e| format!("Cannot find the app: {e}"))
+        std::env::current_exe().map_err(|e| format!("Could not find the app: {e}."))
     }
 
     pub fn cli_installed(target: &Path, cli: &Path) -> bool {
@@ -236,20 +254,30 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
     }
 
     fn set_user_path(dir: &Path, add: bool) -> Result<(), String> {
+        let failed = |e: &dyn std::fmt::Display| {
+            if add {
+                format!(
+                    "Could not add the CLI to your PATH: {e}. Add {} to your PATH by hand, then open a new terminal.",
+                    dir.display()
+                )
+            } else {
+                format!(
+                    "Could not remove the CLI from your PATH: {e}. Remove {} from your PATH by hand.",
+                    dir.display()
+                )
+            }
+        };
         let out = Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", PATH_SCRIPT])
             .env("AETHER_BIN", dir)
             .env("AETHER_ADD", if add { "1" } else { "0" })
             .creation_flags(CREATE_NO_WINDOW)
             .output()
-            .map_err(|e| format!("Failed to run PowerShell: {e}"))?;
+            .map_err(|e| failed(&e))?;
         if out.status.success() {
             Ok(())
         } else {
-            Err(format!(
-                "Failed to update PATH: {}",
-                String::from_utf8_lossy(&out.stderr).trim()
-            ))
+            Err(failed(&String::from_utf8_lossy(&out.stderr).trim()))
         }
     }
 }

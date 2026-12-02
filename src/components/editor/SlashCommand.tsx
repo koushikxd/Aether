@@ -48,7 +48,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     }),
   ),
   {
-    label: "Mermaid Diagram",
+    label: "Mermaid diagram",
     description: "Mermaid diagram block",
     icon: WorkflowIcon,
     aliases: ["mermaid", "diagram", "flowchart", "chart"],
@@ -57,21 +57,21 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     },
   },
   {
-    label: "Block Math",
+    label: "Block math",
     description: "Display math block",
     icon: BlockMathIcon,
     aliases: ["math", "equation"],
     run: (_editor, options) => options.onBlockMath(),
   },
   {
-    label: "Inline Math",
+    label: "Inline math",
     description: "Formula inside a line of text",
     icon: BlockMathIcon,
     aliases: ["math", "equation", "latex"],
     run: (_editor, options) => options.onInlineMath(),
   },
   {
-    label: "Horizontal Rule",
+    label: "Horizontal rule",
     description: "Visual divider",
     icon: SeparatorIcon,
     aliases: ["divider", "separator", "hr", "line"],
@@ -114,7 +114,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     run: (_editor, options) => options.onSubPage(),
   },
   {
-    label: "Wikilink",
+    label: "Link to page",
     description: "Link to another page",
     icon: BracketsIcon,
     aliases: ["link", "wikilink", "[["],

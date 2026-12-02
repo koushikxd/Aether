@@ -73,11 +73,11 @@ import { pageList } from "../pages/pageList";
 import { exportPageHtml } from "./pageHtml";
 import type { Page } from "../../types/page";
 import { ExportZipDialog } from "../vault/ExportZipDialog";
+import { ChangedElsewhereDialog } from "./ChangedElsewhereDialog";
 import {
   SpinnerIcon,
   CircleCheckIcon,
   ShareIcon,
-  RefreshCwIcon,
   PinIcon,
   SearchIcon,
   MarkdownIcon,
@@ -163,8 +163,13 @@ export function Editor({
   const loadedPageIdRef = useRef<string | null>(null);
   const needsSaveRef = useRef(false);
   // The file changed on disk while the editor had edits not yet saved: saves
-  // wait until the user picks Refresh or Overwrite, or opens another page
+  // wait until the user picks a version, or opens another page
   const heldRef = useRef(false);
+  const [held, setHeld] = useState(false);
+  const hold = useCallback((on: boolean) => {
+    heldRef.current = on;
+    setHeld(on);
+  }, []);
   const tabs = useOptionalTabs();
   const vault = useOptionalVault();
   // The editor's extensions and listeners are set up once and read these
@@ -471,7 +476,7 @@ export function Editor({
       void flushPendingSave();
     }
     if (!isSamePage) {
-      heldRef.current = false;
+      hold(false);
       setSourceMode(false);
       if (sourceTimeoutRef.current) {
         clearTimeout(sourceTimeoutRef.current);
@@ -480,12 +485,12 @@ export function Editor({
     }
 
     if (isSamePage) {
-      // Refresh, or Cmd+R: show the file as it is now. Otherwise this is our
+      // Load the new version, or Cmd+R: show the file as it is now. Otherwise this is our
       // own save coming back, already in the editor.
       if (reloadVersion !== lastReloadVersionRef.current) {
         lastReloadVersionRef.current = reloadVersion;
-        heldRef.current = false;
-        // A pending source-mode save holds the draft Refresh just dropped
+        hold(false);
+        // A pending source-mode save holds the draft the reload just dropped
         if (sourceTimeoutRef.current) {
           clearTimeout(sourceTimeoutRef.current);
           sourceTimeoutRef.current = null;
@@ -558,6 +563,7 @@ export function Editor({
     consumePendingNewPage,
     showMarkdown,
     tabsRef,
+    hold,
   ]);
 
   // Scroll to top on mount (e.g., when returning from settings)
@@ -707,18 +713,18 @@ export function Editor({
   );
 
   // A file changed on disk: reload it unless the editor has unsaved edits,
-  // which then wait for Refresh or Overwrite
+  // which then wait for the user to pick a version
   useEffect(() => {
     if (!hasExternalChanges) return;
     if (needsSaveRef.current || sourceTimeoutRef.current !== null) {
-      heldRef.current = true;
+      hold(true);
     } else {
       void reloadCurrentPage();
     }
-  }, [hasExternalChanges, reloadCurrentPage]);
+  }, [hasExternalChanges, reloadCurrentPage, hold]);
 
   const overwriteExternalChanges = useCallback(() => {
-    heldRef.current = false;
+    hold(false);
     const pageId = loadedPageIdRef.current;
     if (sourceMode) {
       if (pageId) void queueSave(pageId, () => sourceContent);
@@ -726,7 +732,7 @@ export function Editor({
       needsSaveRef.current = true;
       void flushPendingSave();
     }
-  }, [sourceMode, sourceContent, queueSave, flushPendingSave]);
+  }, [sourceMode, sourceContent, queueSave, flushPendingSave, hold]);
 
   if (!currentPage) {
     // Still loading
@@ -775,35 +781,7 @@ export function Editor({
         <div
           className={`titlebar-no-drag flex items-center gap-px shrink-0 transition-opacity duration-400 ${needsSidebarDelay ? "delay-200" : ""} ${focusMode ? "opacity-0 pointer-events-none" : "opacity-100"}`}
         >
-          {hasExternalChanges ? (
-            <>
-              <Tooltip
-                content={`The file changed on disk. Load it and drop your unsaved edits (${shortcutHint("reloadPage")})`}
-              >
-                <button
-                  onClick={reloadCurrentPage}
-                  className={cn(
-                    "h-7 px-2 flex items-center gap-1 text-xs text-text-muted hover:bg-bg-emphasis rounded transition-colors font-medium",
-                    mobile && "h-11",
-                  )}
-                >
-                  <RefreshCwIcon className="w-4 h-4 stroke-[1.6]" />
-                  <span>Refresh</span>
-                </button>
-              </Tooltip>
-              <Tooltip content="Save your edits over the file on disk">
-                <button
-                  onClick={overwriteExternalChanges}
-                  className={cn(
-                    "h-7 px-2 flex items-center text-xs text-text-muted hover:bg-bg-emphasis rounded transition-colors font-medium",
-                    mobile && "h-11",
-                  )}
-                >
-                  Overwrite
-                </button>
-              </Tooltip>
-            </>
-          ) : mobile ? null : isSaving ? (
+          {hasExternalChanges ? null : mobile ? null : isSaving ? (
             <Tooltip content="Saving...">
               <div className="h-7 w-7 flex items-center justify-center">
                 <SpinnerIcon className="w-4.5 h-4.5 text-text-muted/40 stroke-[1.5] animate-spin" />
@@ -860,8 +838,8 @@ export function Editor({
                     <Tooltip
                       content={
                         sourceMode
-                          ? `View Formatted (${shortcutHint("sourceMode")})`
-                          : `View Markdown Source (${shortcutHint("sourceMode")})`
+                          ? `View formatted (${shortcutHint("sourceMode")})`
+                          : `View Markdown source (${shortcutHint("sourceMode")})`
                       }
                     >
                       <IconButton onClick={toggleSourceMode}>
@@ -1051,9 +1029,14 @@ export function Editor({
           )}
         </div>
       </div>
+      <ChangedElsewhereDialog
+        open={hasExternalChanges && held}
+        onLoad={() => void reloadCurrentPage()}
+        onKeep={overwriteExternalChanges}
+      />
       {pageToExport && (
         <ExportZipDialog
-          title={`Export ${pageToExport.title}`}
+          title={`Export "${pageToExport.title}"`}
           description="This page and its sub-pages, with their assets, in one zip."
           privateWarning={
             pageToExport.isPrivate

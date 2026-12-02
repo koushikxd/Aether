@@ -23,6 +23,8 @@ export {
 interface ToolbarButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   isActive?: boolean;
   children: ReactNode;
+  /** Shown in the tooltip after the title, and kept out of the button's name. */
+  shortcut?: string;
 }
 
 export function ToolbarButton({
@@ -30,6 +32,7 @@ export function ToolbarButton({
   className = "",
   children,
   title,
+  shortcut,
   ...props
 }: ToolbarButtonProps) {
   const button = (
@@ -52,7 +55,11 @@ export function ToolbarButton({
   );
 
   if (title) {
-    return <Tooltip content={title}>{button}</Tooltip>;
+    return (
+      <Tooltip content={shortcut ? `${title} (${shortcut})` : title}>
+        {button}
+      </Tooltip>
+    );
   }
 
   return button;
@@ -63,6 +70,8 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   variant?: "primary" | "default" | "secondary" | "ghost" | "outline";
   title?: string;
+  /** Shown in the tooltip after the title, and kept out of the button's name. */
+  shortcut?: string;
 }
 
 const iconButtonSizes = {
@@ -84,7 +93,15 @@ const iconButtonVariants = {
 
 export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
   (
-    { className, children, title, size = "sm", variant = "ghost", ...props },
+    {
+      className,
+      children,
+      title,
+      shortcut,
+      size = "sm",
+      variant = "ghost",
+      ...props
+    },
     ref,
   ) => {
     const button = (
@@ -107,7 +124,11 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     );
 
     if (title) {
-      return <Tooltip content={title}>{button}</Tooltip>;
+      return (
+        <Tooltip content={shortcut ? `${title} (${shortcut})` : title}>
+          {button}
+        </Tooltip>
+      );
     }
 
     return button;

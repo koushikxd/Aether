@@ -21,7 +21,11 @@ export function AboutSettingsSection() {
     const result = await showUpdateToast();
     setCheckingUpdate(false);
     if (result === "no-update") {
-      toast.success("You're on the latest version!");
+      toast.success("Aether is up to date");
+    } else if (result === "offline") {
+      toast.error(
+        "Could not reach the update server. Check your connection and try again.",
+      );
     } else if (result === "error") {
       toast.error("Could not check for updates. Try again later.");
     }
@@ -32,7 +36,7 @@ export function AboutSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-0.5">Version</h2>
         <p className="text-sm text-text-muted mb-4">
-          You are currently using Aether v{appVersion || "..."}
+          You are currently using Aether v{appVersion || "..."}.
         </p>
         <Button
           onClick={handleCheckForUpdates}
@@ -49,7 +53,7 @@ export function AboutSettingsSection() {
           ) : (
             <>
               <RefreshCwIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-              Check for Updates
+              Check for updates
             </>
           )}
         </Button>
@@ -60,10 +64,10 @@ export function AboutSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-1">About Aether</h2>
         <p className="text-sm text-text-muted mb-4">
-          Aether is a minimalist markdown scratchpad for capturing quick
-          thoughts, todos, and ideas. We're offline-first, keyboard-optimized,
-          AI-compatible, and open source with no cloud, no accounts, and no
-          subscriptions.
+          Aether is an offline-first app for markdown pages. Your pages are
+          plain markdown files in a folder you pick, with no account, no cloud,
+          and no subscription. It is open source, built for the keyboard, and
+          works with AI agents through its CLI.
         </p>
         <div className="flex items-center gap-1">
           <Button
@@ -83,7 +87,7 @@ export function AboutSettingsSection() {
             size="md"
             className="gap-1.25 text-text"
           >
-            Submit Feedback
+            Submit feedback
           </Button>
         </div>
       </section>

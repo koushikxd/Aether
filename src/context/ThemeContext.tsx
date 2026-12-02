@@ -182,7 +182,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const save = useCallback(
     (patch: SettingsPatch) => {
       update(patch).catch((error: unknown) =>
-        toast.error(errorMessage(error, "Could not save the setting")),
+        toast.error(
+          errorMessage(error, "Could not save the setting. Try again."),
+        ),
       );
     },
     [update],

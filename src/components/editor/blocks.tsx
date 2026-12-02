@@ -119,7 +119,7 @@ export const BLOCK_TYPES: BlockType[] = [
     apply: (chain) => chain.toggleBlockquote(),
   },
   {
-    label: "Code",
+    label: "Code block",
     icon: CodeIcon,
     description: "Fenced code block",
     aliases: ["fenced", "pre"],

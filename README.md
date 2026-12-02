@@ -30,7 +30,7 @@ Get the latest build from [aether-notes-site.vercel.app](https://aether-notes-si
 
 ## For agents
 
-In Settings, Integrations, Install CLI Tool puts `aether` on your PATH, and Install Agent Skill teaches Claude Code, Codex, and other agents how to use it.
+In Settings, Integrations, Install CLI tool puts `aether` on your PATH, and Install agent skill teaches Claude Code, Codex, and other agents how to use it.
 
 ```bash
 aether search "launch"

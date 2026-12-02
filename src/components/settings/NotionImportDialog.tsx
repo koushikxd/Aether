@@ -52,7 +52,10 @@ export function NotionImportDialog({
     } catch (error) {
       setStatus({
         step: "ready",
-        error: errorMessage(error, "Failed to import the Notion export"),
+        error: errorMessage(
+          error,
+          "Could not import the Notion export. Try again.",
+        ),
       });
     }
     // A failed import can still have written some pages.
@@ -121,7 +124,7 @@ export function NotionImportDialog({
               <output className="block text-sm text-text-muted">
                 {status.total === 0
                   ? "Reading the export..."
-                  : `Imported ${status.current} of ${status.total} pages`}
+                  : `Imported ${status.current} of ${plural(status.total, "page")}`}
               </output>
             )}
             {status.step === "ready" && status.error && (

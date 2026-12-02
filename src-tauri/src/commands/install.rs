@@ -34,12 +34,12 @@ pub(crate) fn uninstall_cli() -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) fn get_skill_status() -> Result<install::SkillStatus, String> {
-    let home = dirs::home_dir().ok_or("Cannot find the home folder")?;
+    let home = dirs::home_dir().ok_or("Could not find the home folder.")?;
     Ok(install::skill_status(&home))
 }
 
 #[tauri::command]
 pub(crate) fn install_skill() -> Result<(), String> {
-    let home = dirs::home_dir().ok_or("Cannot find the home folder")?;
+    let home = dirs::home_dir().ok_or("Could not find the home folder.")?;
     install::install_skill(&home)
 }

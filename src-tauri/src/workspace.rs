@@ -30,7 +30,9 @@ pub fn load_config(app_data: &Path) -> AppConfig {
 fn save_config<R: Runtime>(app: &AppHandle<R>, config: &AppConfig) -> Result<(), String> {
     let text = serde_json::to_string_pretty(config).map_err(|e| e.to_string())?;
     std::fs::write(app_data(app)?.join("config.json"), text)
-        .map_err(|e| format!("Could not remember the workspace: {e}"))
+        .map_err(|e| {
+            format!("Could not remember the workspace: {e}. Check that you can write to Aether's app data folder, then try again.")
+        })
 }
 
 /// A workspace path from a plain path or a `file://` URL, which older builds saved.
@@ -50,12 +52,15 @@ pub fn normalize_path(path: &str) -> Result<PathBuf, String> {
 }
 
 pub fn choose<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(root.join(paths::ASSETS_DIR)).map_err(|e| e.to_string())?;
+    let unusable = |e: std::io::Error| {
+        format!("Could not use this folder as a workspace: {e}. Pick a folder you can edit.")
+    };
+    std::fs::create_dir_all(root.join(paths::ASSETS_DIR)).map_err(unusable)?;
     let aether_dir = root.join(paths::APP_DIR);
-    std::fs::create_dir_all(&aether_dir).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&aether_dir).map_err(unusable)?;
     // Fail now rather than on the first save
     let write_test = aether_dir.join(".write-test");
-    std::fs::write(&write_test, b"ok").map_err(|e| format!("Workspace is not writable: {}", e))?;
+    std::fs::write(&write_test, b"ok").map_err(unusable)?;
     let _ = std::fs::remove_file(&write_test);
 
     save_config(

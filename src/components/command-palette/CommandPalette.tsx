@@ -147,7 +147,10 @@ export function CommandPalette({
           setSearchError(null);
         }
       } catch (error) {
-        if (current) setSearchError(errorMessage(error, "Search failed"));
+        if (current)
+          setSearchError(
+            errorMessage(error, "Could not search pages. Try again."),
+          );
       }
     }, 150);
 
@@ -310,7 +313,10 @@ export function CommandPalette({
             <div className="text-sm font-medium opacity-50 text-text-muted p-2">
               {view === "search" && searchError
                 ? searchError
-                : "No results found"}
+                : query.trim()
+                  ? `No results for "${query.trim()}".`
+                  : // Only Recent and Search pages list nothing for an empty query
+                    "No recent pages yet."}
             </div>
           ) : (
             <>

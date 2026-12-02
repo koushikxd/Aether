@@ -94,7 +94,9 @@ pub enum PageError {
 impl std::fmt::Display for PageError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            PageError::NotFound => f.write_str("Page not found"),
+            PageError::NotFound => {
+                f.write_str("Page not found. It may have been moved or deleted.")
+            }
             PageError::Unavailable => {
                 f.write_str("That name belongs to a page that can't be changed here.")
             }
@@ -105,7 +107,9 @@ impl std::fmt::Display for PageError {
 
 impl From<std::io::Error> for PageError {
     fn from(e: std::io::Error) -> Self {
-        PageError::Failed(e.to_string())
+        PageError::Failed(format!(
+            "Could not read or write the page's file: {e}. Check that the workspace folder still exists and that you can edit it."
+        ))
     }
 }
 
@@ -379,8 +383,12 @@ pub fn duplicate(
 }
 
 pub fn import_file(root: &Path, ignored: &[String], source: &Path) -> Result<Page, PageError> {
-    let content = std::fs::read_to_string(source)
-        .map_err(|e| PageError::Failed(format!("Could not read {}: {e}", source.display())))?;
+    let content = std::fs::read_to_string(source).map_err(|e| {
+        PageError::Failed(format!(
+            "Could not read {}: {e}. Check that the file still exists.",
+            source.display()
+        ))
+    })?;
     create_with_content(root, ignored, None, &content, &nothing_forbidden)
 }
 
@@ -464,7 +472,11 @@ pub fn save(
         &new_path,
         sub_pages.as_deref().map(|dir| (dir, new_dir.as_path())),
     )
-    .map_err(|e| PageError::Failed(format!("Could not rename the page: {e}")))?;
+    .map_err(|e| {
+        PageError::Failed(format!(
+            "Could not rename the page: {e}. Check that you can write to the workspace folder, then change the title again."
+        ))
+    })?;
     let renamed = after_moves(root, ignored, page_moves(id, &new_id, sub_pages.is_some()))?;
     // A rename can rewrite links in this page too (links to itself)
     let content = std::fs::read_to_string(&new_path)?;
@@ -482,7 +494,8 @@ fn saved_page(
     let metadata = std::fs::metadata(path)?;
     crate::vault::page_saved(root, ignored, id, &content).map_err(|e| {
         PageError::Failed(format!(
-            "The page was saved, but its private files could not be updated: {e}"
+            "The page was saved, but its private files could not be updated: {}. Save the page again before you commit.",
+            e.trim_end_matches('.')
         ))
     })?;
     Ok(Page {
@@ -519,7 +532,7 @@ pub fn move_page(
     }
     if parent_id == id || parent_id.starts_with(&format!("{id}/")) {
         return Err(PageError::Invalid(
-            "Cannot move a page into its own sub-pages".to_string(),
+            "A page can't move into its own sub-pages. Pick a different destination.".to_string(),
         ));
     }
     if forbidden(&new_id) {
@@ -527,7 +540,8 @@ pub fn move_page(
     }
     if page_name_taken(root, &new_id, &[]) {
         return Err(PageError::Invalid(
-            "A page with that name already exists there".to_string(),
+            "A page with that name is already there. Rename this page, then move it again."
+                .to_string(),
         ));
     }
     let dest_path = abs_path_from_id(root, &new_id)?;
@@ -553,7 +567,8 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
     // After the relink, so private assets are found through the rewritten links.
     crate::vault::follow_moves(root, ignored, &moves).map_err(|e| {
         PageError::Failed(format!(
-            "The page moved, but its private-page marks could not follow it: {e}"
+            "The page moved, but its private-page marks could not follow it: {}. If this page or its sub-pages were private, mark them private again before you commit.",
+            e.trim_end_matches('.')
         ))
     })?;
     if let Err(e) = crate::settings::follow_moves(root, &moves) {

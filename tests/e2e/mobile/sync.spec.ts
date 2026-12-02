@@ -157,7 +157,7 @@ test("going to the background syncs waiting changes at once, and nothing else", 
   expect(await gitRuns(app)).toHaveLength(3);
 
   // With nothing waiting, hiding the app does not sync; coming back does
-  const syncing = app.page.getByText("Syncing", { exact: true });
+  const syncing = app.page.getByText("Syncing...", { exact: true });
   await expect(syncing).toHaveCount(0);
   await setVisibility(app, "hidden");
   await setVisibility(app, "visible");
@@ -175,7 +175,7 @@ test("Sync now runs one sync at a time, and triggers during it make one more", a
 
   await app.hold("git_sync");
   await syncNow(app).tap();
-  await expect(app.page.getByText("Syncing", { exact: true })).toBeVisible();
+  await expect(app.page.getByText("Syncing...", { exact: true })).toBeVisible();
   await expect(syncNow(app)).toBeDisabled();
   await app.screenshot("syncing");
   await setVisibility(app, "visible");
@@ -333,7 +333,7 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
     .getByRole("button", { name: "Cancel sync" })
     .boundingBox())!;
   const finishBox = (await editor
-    .getByRole("button", { name: "Finish merge" })
+    .getByRole("button", { name: "Finish sync" })
     .boundingBox())!;
   expect(cancelBox.x).toBeLessThanOrEqual(16);
   expect(finishBox.x + finishBox.width).toBeGreaterThanOrEqual(
@@ -368,7 +368,7 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
   await expect(pages).toContainText("Resolved");
   await app.screenshot("merge-editor-resolved");
 
-  await editor.getByRole("button", { name: "Finish merge" }).tap();
+  await editor.getByRole("button", { name: "Finish sync" }).tap();
   await expect(editor).toBeHidden();
   await expect(app.page.getByText("Merged and pushed")).toBeVisible();
   await expect(conflicts).toHaveCount(0);

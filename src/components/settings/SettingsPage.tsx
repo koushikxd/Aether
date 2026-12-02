@@ -36,7 +36,8 @@ export function SettingsPage({ onBack }: SettingsPageProps) {
           <div className="flex items-center gap-1">
             <IconButton
               onClick={onBack}
-              title={`Back (${shortcutHint("settings")})`}
+              title="Back"
+              shortcut={shortcutHint("settings")}
             >
               <ArrowLeftIcon className="w-4.5 h-4.5 stroke-[1.5]" />
             </IconButton>

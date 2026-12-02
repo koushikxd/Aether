@@ -86,9 +86,11 @@ function AgentSkillSection() {
     try {
       await cliService.installSkill();
       setStatus(await cliService.getSkillStatus());
-      toast.success("Agent skill installed.");
+      toast.success("Agent skill installed");
     } catch (err) {
-      toast.error(errorMessage(err, "Failed to install agent skill"));
+      toast.error(
+        errorMessage(err, "Could not install the agent skill. Try again."),
+      );
     } finally {
       setInstalling(false);
     }
@@ -108,7 +110,7 @@ function AgentSkillSection() {
       {status === "error" ? (
         <div className="bg-red-500/10 border border-red-500/20 rounded-md p-3">
           <p className="text-sm text-red-500">
-            Failed to check the agent skill. Please restart the app.
+            Could not check the agent skill. Restart Aether to try again.
           </p>
         </div>
       ) : status === null ? (
@@ -144,9 +146,9 @@ function AgentSkillSection() {
                   Installing...
                 </>
               ) : status === "update_available" ? (
-                "Update Agent Skill"
+                "Update agent skill"
               ) : (
-                "Install Agent Skill"
+                "Install agent skill"
               )}
             </Button>
           )}
@@ -185,10 +187,14 @@ export function ToolsSettingsSection() {
       await cliService.installCli();
       const status = await cliService.getCliStatus();
       dispatchCli({ type: "operated", status });
-      toast.success("CLI tool installed. Open a new terminal to use `aether`.");
+      toast.success(
+        "CLI tool installed. Open a new terminal to use the aether command.",
+      );
     } catch (err) {
       dispatchCli({ type: "operate_failed" });
-      toast.error(errorMessage(err, "Failed to install CLI tool"));
+      toast.error(
+        errorMessage(err, "Could not install the CLI tool. Try again."),
+      );
     }
   };
 
@@ -198,10 +204,12 @@ export function ToolsSettingsSection() {
       await cliService.uninstallCli();
       const status = await cliService.getCliStatus();
       dispatchCli({ type: "operated", status });
-      toast.success("CLI tool uninstalled.");
+      toast.success("CLI tool uninstalled");
     } catch (err) {
       dispatchCli({ type: "operate_failed" });
-      toast.error(errorMessage(err, "Failed to uninstall CLI tool"));
+      toast.error(
+        errorMessage(err, "Could not uninstall the CLI tool. Try again."),
+      );
     }
   };
 
@@ -211,7 +219,7 @@ export function ToolsSettingsSection() {
         <h2 className="text-xl font-medium mb-0.5">AI Providers</h2>
         <p className="text-sm text-text-muted mb-4">
           Edit pages with AI from the command menu (
-          {shortcutHint("commandMenu")} while editing a page)
+          {shortcutHint("commandMenu")} while editing a page).
         </p>
 
         {aiProvidersLoading ? (
@@ -249,7 +257,7 @@ export function ToolsSettingsSection() {
                       rel="noopener noreferrer"
                       className="text-sm text-text font-medium hover:text-text-muted transition-colors cursor-pointer"
                     >
-                      Install
+                      Install {info.name}
                     </a>
                   )}
                 </div>
@@ -268,13 +276,13 @@ export function ToolsSettingsSection() {
           <code className="font-mono text-xs bg-bg-muted px-1.5 py-0.5 rounded">
             aether
           </code>{" "}
-          command
+          command.
         </p>
 
         {cli.error ? (
           <div className="bg-red-500/10 border border-red-500/20 rounded-md p-3">
             <p className="text-sm text-red-500">
-              Failed to check CLI status. Please restart the app.
+              Could not check the CLI tool. Restart Aether to try again.
             </p>
           </div>
         ) : cli.status === null ? (
@@ -298,10 +306,13 @@ export function ToolsSettingsSection() {
                     onClick={async () => {
                       try {
                         await copyToClipboard(cli.status!.path!);
-                        toast.success("Path copied to clipboard");
+                        toast.success("Path copied");
                       } catch (error) {
                         toast.error(
-                          errorMessage(error, "Could not copy the path"),
+                          errorMessage(
+                            error,
+                            "Could not copy the path. Try again.",
+                          ),
                         );
                       }
                     }}
@@ -326,7 +337,7 @@ export function ToolsSettingsSection() {
                   Uninstalling...
                 </>
               ) : (
-                "Uninstall CLI Tool"
+                "Uninstall CLI tool"
               )}
             </Button>
           </>
@@ -347,7 +358,7 @@ export function ToolsSettingsSection() {
                   Installing...
                 </>
               ) : (
-                "Install CLI Tool"
+                "Install CLI tool"
               )}
             </Button>
           </>

@@ -9,7 +9,7 @@ use serde::Serialize;
 use std::path::Path;
 use vault::KeyStore;
 
-pub const MERGING: &str = "A sync is stopped on conflicts: finish or cancel it, then commit";
+pub const MERGING: &str = "A sync is stopped on conflicts. Finish or cancel it, then commit.";
 
 /// How a sync, or the merge that finishes one, ended.
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -34,7 +34,7 @@ pub fn status(root: &Path, ignored: &[String]) -> GitStatus {
 }
 
 pub const UNSYNCED: &str =
-    "This workspace has changes the remote does not have yet. Sync, then remove it.";
+    "This workspace has changes your repository does not have yet. Sync, then remove it.";
 
 /// Refuses unless deleting the workspace loses nothing the remote lacks.
 pub fn check_removable(root: &Path, ignored: &[String]) -> Result<(), String> {
@@ -84,7 +84,9 @@ pub fn pull(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<boo
         stashed().map_err(|error| match vault::unstash_all(root) {
             Ok(()) => error,
             Err(e) => format!(
-                "{error}. Private pages could not be moved back from .git/aether-stash: {e}"
+                "{}. Private pages could not be moved back from .git/aether-stash: {}. Move everything in .git/aether-stash back into the workspace folder, keeping its folders.",
+                error.trim_end_matches('.'),
+                e.trim_end_matches('.')
             ),
         })?;
     if duplicates {
@@ -102,7 +104,7 @@ pub fn pull(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<boo
 pub fn finish_merge(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<(), String> {
     let key = vault::key_for(root, store)?;
     if merge::has_conflicts(root, key.as_ref())? {
-        return Err("Resolve every conflict first".to_string());
+        return Err("Resolve every conflict, then finish the sync.".to_string());
     }
     vault::commit_merge(root, ignored, key.as_ref())?;
     match key {

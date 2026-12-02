@@ -84,7 +84,7 @@ fn check_cli_exists(command_name: &str, path: &str) -> Result<bool, String> {
         .arg(command_name)
         .env("PATH", path)
         .output()
-        .map_err(|e| format!("Failed to check for {} CLI: {}", command_name, e))?;
+        .map_err(|e| format!("Could not check whether {command_name} is installed: {e}."))?;
 
     Ok(check_output.status.success())
 }
@@ -92,7 +92,7 @@ fn check_cli_exists(command_name: &str, path: &str) -> Result<bool, String> {
 async fn cli_installed(command: &'static str, name: &str) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || check_cli_exists(command, &get_expanded_path()))
         .await
-        .map_err(|e| format!("Failed to check {name} CLI: {e}"))?
+        .map_err(|e| format!("Could not check whether {name} is installed: {e}."))?
 }
 
 #[tauri::command]
@@ -161,7 +161,7 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
         (path, exists)
     })
     .await
-    .map_err(|e| format!("Failed to check {cli_name} CLI: {e}"))?;
+    .map_err(|e| format!("Could not check whether {cli_name} is installed: {e}."))?;
     match exists {
         Ok(true) => {}
         Ok(false) => return Ok(failed(not_found_msg.to_string())),
@@ -180,10 +180,16 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
         .kill_on_drop(true);
     let mut child = match cmd.spawn() {
         Ok(child) => child,
-        Err(e) => return Ok(failed(format!("Failed to execute {cli_name}: {e}"))),
+        Err(e) => {
+            return Ok(failed(format!(
+                "Could not run {cli_name}: {e}. Check that it runs in a terminal, then try again."
+            )))
+        }
     };
     let Some(mut stdin) = child.stdin.take() else {
-        return Ok(failed(format!("Failed to open stdin for {cli_name}")));
+        return Ok(failed(format!(
+            "Could not send the prompt to {cli_name}. Try again."
+        )));
     };
     // The prompt goes in while stdout and stderr drain, so the CLI never
     // waits on a full pipe. Dropping stdin sends EOF.
@@ -191,11 +197,17 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
         tauri::async_runtime::spawn(async move { stdin.write_all(stdin_input.as_bytes()).await });
     let Ok(output) = tokio::time::timeout(Duration::from_secs(300), child.wait_with_output()).await
     else {
-        return Ok(failed(format!("{cli_name} CLI timed out after 5 minutes")));
+        return Ok(failed(format!(
+            "{cli_name} took longer than 5 minutes, so Aether stopped it. Try a smaller edit."
+        )));
     };
-    let output = output.map_err(|e| format!("Failed to run {cli_name}: {e}"))?;
+    let output = output.map_err(|e| {
+        format!("Could not run {cli_name}: {e}. Check that it runs in a terminal, then try again.")
+    })?;
     if let Ok(Err(e)) = write.await {
-        return Ok(failed(format!("Failed to write to {cli_name} stdin: {e}")));
+        return Ok(failed(format!(
+            "Could not send the prompt to {cli_name}: {e}. Try again."
+        )));
     }
 
     // Strip ANSI escape sequences from output (e.g. Ollama progress spinners)
@@ -230,9 +242,9 @@ pub(crate) fn workspace_markdown_file(
     if !crate::paths::is_markdown_extension(&path) {
         return Err("AI editing is only supported for markdown files".to_string());
     }
-    let canonical = path
-        .canonicalize()
-        .map_err(|_| "Invalid file path".to_string())?;
+    let canonical = path.canonicalize().map_err(|_| {
+        "Could not find this page's file. Save the page, then try again.".to_string()
+    })?;
     let workspace_root = root
         .canonicalize()
         .map_err(|_| "Invalid workspace".to_string())?;
@@ -259,7 +271,7 @@ fn claude_run(state: &AppState, file_path: &str, prompt: String) -> Result<CliRu
         ..CliRun::new(
             "Claude",
             "claude",
-            "Claude CLI not found. Please install it from https://claude.ai/code",
+            "Claude CLI not found. Install it from https://claude.ai/code, then try again.",
         )
     })
 }
@@ -293,7 +305,7 @@ fn codex_run(state: &AppState, file_path: &str, prompt: String) -> Result<CliRun
         ..CliRun::new(
             "Codex",
             "codex",
-            "Codex CLI not found. Please install it from https://github.com/openai/codex",
+            "Codex CLI not found. Install it from https://github.com/openai/codex, then try again.",
         )
     })
 }
@@ -331,7 +343,7 @@ fn opencode_run(state: &AppState, file_path: &str, prompt: String) -> Result<Cli
         ..CliRun::new(
             "OpenCode",
             "opencode",
-            "OpenCode CLI not found. Please install it from https://opencode.ai",
+            "OpenCode CLI not found. Install it from https://opencode.ai, then try again.",
         )
     })
 }
@@ -350,6 +362,12 @@ pub(crate) async fn ai_check_ollama_cli() -> Result<bool, String> {
     cli_installed("ollama", "Ollama").await
 }
 
+fn model_not_installed(model: &str) -> String {
+    format!(
+        "Model '{model}' is not installed. Run ollama pull {model} in a terminal, then try again."
+    )
+}
+
 #[tauri::command]
 pub(crate) async fn ai_execute_ollama(
     file_path: String,
@@ -361,7 +379,7 @@ pub(crate) async fn ai_execute_ollama(
 
     let file_content = tokio::fs::read_to_string(&canonical)
         .await
-        .map_err(|e| format!("Failed to read file: {}", e))?;
+        .map_err(|e| format!("Could not read the page: {e}. Try again."))?;
 
     let stdin_input = format!(
         "You are a markdown editor. Edit the markdown content below according to the user's instructions.\n\
@@ -395,10 +413,7 @@ pub(crate) async fn ai_execute_ollama(
             return Ok(AiExecutionResult {
                 success: false,
                 output: String::new(),
-                error: Some(format!(
-                    "Model '{}' is not installed. Run: ollama pull {}",
-                    model_name, model_name
-                )),
+                error: Some(model_not_installed(&model_name)),
             });
         }
     }
@@ -409,7 +424,7 @@ pub(crate) async fn ai_execute_ollama(
         ..CliRun::new(
             "Ollama",
             "ollama",
-            "Ollama CLI not found. Please install it from https://ollama.com",
+            "Ollama CLI not found. Install it from https://ollama.com, then try again.",
         )
     })
     .await?;
@@ -425,10 +440,7 @@ pub(crate) async fn ai_execute_ollama(
                 return Ok(AiExecutionResult {
                     success: false,
                     output: String::new(),
-                    error: Some(format!(
-                        "Model '{}' not found. Run `ollama pull {}` in your terminal to download it.",
-                        model_name, model_name
-                    )),
+                    error: Some(model_not_installed(&model_name)),
                 });
             }
             if err.contains("401") || err.contains("Unauthorized") {
@@ -436,7 +448,7 @@ pub(crate) async fn ai_execute_ollama(
                     success: false,
                     output: String::new(),
                     error: Some(
-                        "Authentication required. Run `ollama login` in your terminal to sign in."
+                        "Ollama needs you to sign in. Run ollama login in a terminal, then try again."
                             .to_string(),
                     ),
                 });
@@ -450,16 +462,18 @@ pub(crate) async fn ai_execute_ollama(
             return Ok(AiExecutionResult {
                 success: false,
                 output: String::new(),
-                error: Some("Ollama returned empty output. Please try again.".to_string()),
+                error: Some(
+                    "Ollama returned nothing, so the page was not changed. Try again.".to_string(),
+                ),
             });
         }
         tokio::fs::write(&canonical, edited_content.as_bytes())
             .await
-            .map_err(|e| format!("Failed to write edited file: {}", e))?;
+            .map_err(|e| format!("Could not save Ollama's edit: {e}. Check that you can write to the workspace folder, then try again."))?;
 
         Ok(AiExecutionResult {
             success: true,
-            output: "Page edited successfully with Ollama.".to_string(),
+            output: "Page edited with Ollama.".to_string(),
             error: None,
         })
     } else {

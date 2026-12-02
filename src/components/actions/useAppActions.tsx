@@ -351,7 +351,12 @@ export function useAppActions(ui: AppUi): AppActions {
           await openInFileManager(workspace);
           return true;
         } catch (error) {
-          toast.error(errorMessage(error, "Failed to open the folder"));
+          toast.error(
+            errorMessage(
+              error,
+              "Could not open the workspace folder. Check that it still exists.",
+            ),
+          );
           return false;
         }
       },

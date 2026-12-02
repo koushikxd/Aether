@@ -51,7 +51,9 @@ const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
       console.error("Failed to open file:", error);
       // The backend says why, such as refusing to run an executable
       toast.error(
-        typeof error === "string" ? error : "Could not open the file",
+        typeof error === "string"
+          ? error
+          : "Could not open the file. Try again.",
       );
     });
   };

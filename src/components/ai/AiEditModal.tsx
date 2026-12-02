@@ -87,7 +87,9 @@ export function AiEditModal({
     const model = ollamaModel.trim();
     if (provider === "ollama" && model !== settings.ollamaModel) {
       update({ ollamaModel: model || null }).catch((error: unknown) =>
-        toast.error(errorMessage(error, "Could not save the Ollama model")),
+        toast.error(
+          errorMessage(error, "Could not save the Ollama model. Try again."),
+        ),
       );
     }
 
@@ -143,19 +145,19 @@ export function AiEditModal({
             <>
               <div className="text-sm space-y-0.5 p-3 bg-orange-500/10 rounded-md ">
                 <div className="font-medium text-orange-700 dark:text-orange-400">
-                  {cliName} Not Found
+                  {cliName} not found
                 </div>
                 <div className="text-orange-700/80 dark:text-orange-400/80">
-                  You'll need {cliName} to use this feature. Visit{" "}
+                  {providerName} edits need {cliName}.{" "}
                   <a
                     href={installUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-orange-700 dark:text-orange-400 font-medium hover:underline"
                   >
-                    {providerName}
-                  </a>{" "}
-                  to install it, then restart Aether.
+                    Install {cliName}
+                  </a>
+                  , then restart Aether.
                 </div>
               </div>
               <div className="w-full flex justify-between">
@@ -199,8 +201,9 @@ export function AiEditModal({
               <div className="text-sm space-y-1 p-3 bg-bg-muted rounded-md">
                 <span className="font-medium text-text">How does it work?</span>{" "}
                 <span className="text-text-muted">
-                  {providerName} will edit the current page directly using your
-                  local {cliName}. You'll be able to undo changes.
+                  {provider === "ollama"
+                    ? "Ollama edits this page with a model on this computer, unless you choose a cloud model. It reads no other files."
+                    : `${providerName} edits this page through ${cliName}, which sends the page to its model. It can also read other files, private pages included.`}
                 </span>
               </div>
 

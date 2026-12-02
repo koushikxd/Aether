@@ -17,6 +17,7 @@ import {
 } from "../../lib/pageTree";
 import { savedStrings, usePersisted } from "../../context/usePersisted";
 import { parentOf } from "../../lib/pageIds";
+import { shortcutHint } from "../../lib/shortcuts";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 import { useProvideHandle } from "../../lib/handle";
 import { pageList } from "./pageList";
@@ -531,7 +532,7 @@ export function PageTree({
   if (pages.length === 0) {
     return (
       <div className="p-4 text-center text-sm text-text-muted select-none">
-        No pages yet
+        No pages yet. Press {shortcutHint("newPage")} or click + to create one.
       </div>
     );
   }

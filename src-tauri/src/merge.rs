@@ -116,7 +116,7 @@ fn find(root: &Path, key: Option<&Key>) -> Result<Vec<Conflict>, String> {
     for path in &unmerged {
         match vault::file_blob_id(path) {
             Some(id) => {
-                let key = key.ok_or("Enter the key to resolve conflicts in private pages")?;
+                let key = key.ok_or("Enter the key to resolve conflicts in private pages.")?;
                 found.push(blob_conflict(root, key, path, id)?);
             }
             None => found.push(Conflict {
@@ -263,9 +263,11 @@ pub fn resolve(
     match (conflict.source, content) {
         (Source::Public, Some(content)) => {
             let target = crate::paths::abs_path(root, path);
-            std::fs::create_dir_all(target.parent().expect("file has a parent"))
-                .map_err(|e| e.to_string())?;
-            std::fs::write(target, content).map_err(|e| e.to_string())?;
+            let failed = |e: std::io::Error| {
+                format!("Could not save the resolved file: {e}. Check that you can write to the workspace folder, then finish the sync again.")
+            };
+            std::fs::create_dir_all(target.parent().expect("file has a parent")).map_err(failed)?;
+            std::fs::write(target, content).map_err(failed)?;
             stage_resolved(root, path)
         }
         (Source::Public, None) => git::remove(root, path),

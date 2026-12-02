@@ -5,9 +5,9 @@ Copy or export one page, zip a page with its sub-pages or the whole workspace, a
 ## Behavior
 
 - Per page (`Cmd+Shift+C`): copy as markdown, plain text, or HTML; print as PDF; export markdown; export a zip (the page, its sub-pages, and their assets); export self-contained HTML.
-- Zip export of a page: when a sub-page is private, a dialog asks whether to include private pages (off by default). When the page itself is private, it shows a warning instead, and Export includes the page and its sub-pages unencrypted.
-- Settings, Workspace, Export and Import, "Export Workspace" zips every page and asset. When the workspace has private pages, a dialog asks whether to include them unencrypted (off by default).
-- "Import Zip" unpacks a zip into the workspace. Files identical to ones already there are skipped. If any file would overwrite one with different content, or any path would leave the workspace, nothing is written.
+- Zip export of a page: when a sub-page is private, a dialog asks whether to include private pages (off by default). When the page itself is private, it shows a warning instead, and Export zip includes the page and its sub-pages unencrypted.
+- Settings, Workspace, Export and Import, "Export workspace" zips every page and asset. When the workspace has private pages, a dialog asks whether to include them unencrypted (off by default).
+- "Import zip" unpacks a zip into the workspace. Files identical to ones already there are skipped. If any file would overwrite one with different content, or any path would leave the workspace, nothing is written.
 
 ## Implementation
 

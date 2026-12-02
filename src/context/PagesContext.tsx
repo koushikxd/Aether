@@ -167,7 +167,10 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       ]);
       setListed(pagesList);
     } catch (err) {
-      showFailure(err, "Failed to load pages");
+      showFailure(
+        err,
+        "Could not load the pages. Check that the workspace folder still exists.",
+      );
     }
   }, [workspace, reloadSettings]);
 
@@ -244,7 +247,10 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       setCurrentPage(page);
     } catch (err) {
       if (requestId !== selectRequestIdRef.current) return;
-      showFailure(err, "Failed to load page");
+      showFailure(
+        err,
+        "Could not open the page. Check that its file still exists.",
+      );
     }
   }, []);
 
@@ -268,7 +274,10 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       setReloadVersion((v) => v + 1);
     } catch (err) {
       if (requestId !== selectRequestIdRef.current) return;
-      showFailure(err, "Failed to reload page");
+      showFailure(
+        err,
+        "Could not reload the page. Check that its file still exists.",
+      );
     }
   }, []);
 
@@ -293,7 +302,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const createSubPage = useCallback(
     (parentId: string, onCreated?: (id: string) => void) =>
-      mutate("Failed to create page", async (current) => {
+      mutate("Could not create the page. Try again.", async (current) => {
         const page = await pagesService.createPage(current(parentId));
         await openCreated(page, true, onCreated);
       }),
@@ -302,7 +311,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const createPage = useCallback(
     () =>
-      mutate("Failed to create page", async () => {
+      mutate("Could not create the page. Try again.", async () => {
         await openCreated(await pagesService.createPage(), true);
       }),
     [mutate, openCreated],
@@ -310,7 +319,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const duplicatePage = useCallback(
     (id: string) =>
-      mutate("Failed to duplicate page", async (current) => {
+      mutate("Could not duplicate the page. Try again.", async (current) => {
         const copy = await pagesService.duplicatePage(current(id));
         await openCreated(await pagesService.readPage(copy.id), false);
       }),
@@ -403,7 +412,10 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         // Schedule refresh with debounce - avoids blocking typing during rapid saves
         scheduleRefresh();
       } catch (err) {
-        showFailure(err, "Failed to save page");
+        showFailure(
+          err,
+          "Could not save the page. Check that the workspace folder still exists.",
+        );
         ownWritesRef.current.delete(savingPageId);
         if (updatedId) ownWritesRef.current.delete(updatedId);
       }
@@ -413,7 +425,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const deletePage = useCallback(
     (id: string) =>
-      mutate("Failed to delete page", async (current) => {
+      mutate("Could not delete the page. Try again.", async (current) => {
         const deleted = current(id);
         // A page's sub-pages, and their pins, go with it
         const isDeleted = (pageId: string) => isInside(pageId, deleted);
@@ -433,7 +445,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const pinPage = useCallback(
     (id: string) =>
-      mutate("Failed to pin page", async (current) => {
+      mutate("Could not pin the page. Try again.", async (current) => {
         await setPinned(current(id), true);
       }),
     [mutate, setPinned],
@@ -441,7 +453,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const unpinPage = useCallback(
     (id: string) =>
-      mutate("Failed to unpin page", async (current) => {
+      mutate("Could not unpin the page. Try again.", async (current) => {
         await setPinned(current(id), false);
       }),
     [mutate, setPinned],
@@ -456,7 +468,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const movePageAction = useCallback(
     (id: string, parentId: string) =>
-      mutate("Failed to move page", async (current) => {
+      mutate("Could not move the page. Try again.", async (current) => {
         const from = current(id);
         const newId = await whileMoving(() =>
           pagesService.movePage(from, current(parentId)),
@@ -487,16 +499,19 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const setWorkspace = useCallback(
     (path: string) =>
-      mutate("Failed to open the workspace", async () => {
-        await pagesService.setWorkspace(path);
-        await loadWorkspace(path);
-      }),
+      mutate(
+        "Could not open the workspace. Check that the folder still exists.",
+        async () => {
+          await pagesService.setWorkspace(path);
+          await loadWorkspace(path);
+        },
+      ),
     [mutate, loadWorkspace],
   );
 
   const removeWorkspace = useCallback(
     () =>
-      mutate("Could not remove the workspace", async () => {
+      mutate("Could not remove the workspace. Try again.", async () => {
         await pagesService.removeWorkspace();
         closePage();
         setListed([]);
@@ -511,7 +526,10 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         const folder = await pagesService.getWorkspace();
         if (folder) await loadWorkspace(folder);
       } catch (err) {
-        showFailure(err, "Failed to open the workspace");
+        showFailure(
+          err,
+          "Could not open the workspace. Check that the folder still exists.",
+        );
       } finally {
         setIsLoading(false);
       }
@@ -522,7 +540,10 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   // The CLI (`aether .`) opened a workspace in the backend
   useTauriEvent("set-workspace", (path) => {
     loadWorkspace(path).catch((err: unknown) =>
-      showFailure(err, "Failed to open the workspace"),
+      showFailure(
+        err,
+        "Could not open the workspace. Check that the folder still exists.",
+      ),
     );
   });
 
@@ -530,7 +551,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     const externalChanges = changedIds.filter((id) => !isOwnWrite(id));
     if (externalChanges.length === 0) return;
     void refreshPages();
-    // The editor reloads it, or holds its unsaved edits for Refresh or Overwrite
+    // The editor reloads it, or holds its unsaved edits until the user picks a version
     const currentId = selectedPageIdRef.current;
     if (currentId && externalChanges.includes(currentId)) {
       setHasExternalChanges(true);

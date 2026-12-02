@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, XIcon } from "../icons";
 import { IconButton } from "../ui";
+import { mod, shortcut } from "../../lib/platform";
 
 export interface BlockMathEditorProps {
   initialLatex: string;
@@ -46,14 +47,16 @@ export const BlockMathEditor = ({
         value={latex}
         onChange={(e) => setLatex(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="Enter KaTeX expression..."
+        placeholder="E = mc^2"
+        aria-label="Formula"
         className="w-full h-30 resize-y rounded-md border border-border bg-bg px-2.5 py-2 text-sm text-text focus:outline-none focus:ring-2 focus:ring-accent/40"
       />
       <div className="flex items-center justify-end gap-1 mr-0.5 mb-0.5">
         <IconButton
           type="button"
           onClick={handleSubmit}
-          title="Apply (Cmd/Ctrl+Enter)"
+          title="Apply"
+          shortcut={shortcut(mod, "Enter")}
           size="xs"
           variant="ghost"
         >

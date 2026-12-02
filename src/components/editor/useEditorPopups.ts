@@ -118,7 +118,7 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
           onSubmit: (latex: string) => {
             const trimmed = latex.trim();
             if (!trimmed) {
-              toast.error("Please enter a formula.");
+              toast.error("Type a formula first.");
               return;
             }
             editor
@@ -190,7 +190,7 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
         onSubmit: (latex: string) => {
           const trimmed = latex.trim();
           if (!trimmed) {
-            toast.error("Please enter a formula.");
+            toast.error("Type a formula first.");
             return;
           }
           const inserted = editor
@@ -254,7 +254,7 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
         onSubmit: (latex: string) => {
           const trimmed = latex.trim();
           if (!trimmed) {
-            toast.error("Please enter a formula.");
+            toast.error("Type a formula first.");
             return;
           }
           editor

@@ -24,25 +24,29 @@ pub(crate) async fn save_clipboard_image(
     base64_data: String,
     state: State<'_, AppState>,
 ) -> Result<String, String> {
+    const NO_IMAGE: &str =
+        "Could not paste the image: the clipboard held no image data. Copy the image again, then paste.";
     if base64_data.trim().is_empty() {
-        return Err("Clipboard data is empty".to_string());
+        return Err(NO_IMAGE.to_string());
     }
 
     let root = state.require_workspace()?;
 
     let image_data = base64::engine::general_purpose::STANDARD
         .decode(&base64_data)
-        .map_err(|_| "Failed to decode base64 image data".to_string())?;
+        .map_err(|_| NO_IMAGE.to_string())?;
 
     if image_data.is_empty() {
-        return Err("Decoded image data is empty".to_string());
+        return Err(NO_IMAGE.to_string());
     }
-    let extension = image_extension(&image_data).ok_or("Unsupported image type")?;
+    let extension = image_extension(&image_data).ok_or(
+        "Could not paste this image: Aether reads only PNG, JPEG, GIF, WebP, BMP, and TIFF. Paste one of those instead.",
+    )?;
 
     let assets_dir = root.join(paths::ASSETS_DIR);
     fs::create_dir_all(&assets_dir)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(assets_folder_error)?;
 
     let timestamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -62,7 +66,9 @@ pub(crate) async fn save_clipboard_image(
 
     fs::write(&target_path, &image_data)
         .await
-        .map_err(|_| "Failed to write image".to_string())?;
+        .map_err(|e| {
+            format!("Could not save the pasted image: {e}. Check that you can write to the workspace folder.")
+        })?;
 
     Ok(format!("{}/{target_name}", paths::ASSETS_DIR))
 }
@@ -72,13 +78,19 @@ async fn copy_into_assets(state: &AppState, source: &Path) -> Result<String, Str
 
     fs::create_dir_all(&assets_dir)
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(assets_folder_error)?;
 
     let target_name = pages::asset_name(&assets_dir, source);
     fs::copy(source, assets_dir.join(&target_name))
         .await
-        .map_err(|_| "Failed to copy file".to_string())?;
+        .map_err(|e| {
+            format!("Could not copy the file into the workspace: {e}. Check that it still exists and that you can write to the workspace folder.")
+        })?;
     Ok(format!("{}/{target_name}", paths::ASSETS_DIR))
+}
+
+fn assets_folder_error(e: std::io::Error) -> String {
+    format!("Could not create the assets folder: {e}. Check that you can write to the workspace folder.")
 }
 
 pub(crate) const IMAGE_EXTENSIONS: &[&str] = &[
@@ -92,7 +104,10 @@ pub(crate) async fn copy_image_to_assets(
 ) -> Result<String, String> {
     let source = PathBuf::from(&source_path);
     if !source.exists() {
-        return Err("Source image file does not exist".to_string());
+        return Err(
+            "Could not find that image. It may have been moved or deleted, so pick it again."
+                .to_string(),
+        );
     }
 
     let extension = source
@@ -180,7 +195,9 @@ pub(crate) async fn open_asset(
     {
         let _ = app;
         tauri_plugin_opener::open_path(&path, None::<&str>)
-            .map_err(|e| format!("Could not open the file: {e}"))
+            .map_err(|e| {
+                format!("Could not open the file: {e}. Check that an app that opens this kind of file is installed.")
+            })
     }
 }
 

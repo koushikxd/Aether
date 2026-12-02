@@ -21,7 +21,9 @@ pub(crate) async fn open_in_file_manager(path: String) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) async fn open_url_safe(url: String) -> Result<(), String> {
-    let parsed = url::Url::parse(&url).map_err(|e| format!("Invalid URL: {}", e))?;
+    let parsed = url::Url::parse(&url).map_err(|e| {
+        format!("This link is not a valid web address: {e}. Edit the link, then try again.")
+    })?;
 
     match parsed.scheme() {
         "http" | "https" | "mailto" => {}
@@ -33,8 +35,11 @@ pub(crate) async fn open_url_safe(url: String) -> Result<(), String> {
         }
     }
 
-    tauri_plugin_opener::open_url(&url, None::<&str>)
-        .map_err(|e| format!("Failed to open URL: {}", e))
+    tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| {
+        format!(
+            "Could not open the link: {e}. Check that a default app is set for this kind of link."
+        )
+    })
 }
 
 #[cfg(target_os = "windows")]

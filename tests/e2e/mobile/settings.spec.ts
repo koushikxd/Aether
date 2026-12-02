@@ -30,9 +30,25 @@ test("replaces and removes the token", async ({ app }) => {
   await expect(sheet).toBeHidden();
   await app.screenshot("token-replaced");
 
+  // Removing asks first, and Cancel keeps the token
+  const confirm = page.getByRole("alertdialog", {
+    name: "Remove the access token?",
+  });
   await row.tap();
   await sheet.getByRole("button", { name: "Remove token" }).tap();
   await expect(sheet).toBeHidden();
+  await expect(confirm).toContainText(
+    "Sync stops on this phone until you save a token again.",
+  );
+  await app.screenshot("token-remove-confirm");
+  await confirm.getByRole("button", { name: "Cancel" }).tap();
+  await expect(confirm).toBeHidden();
+  expect((await app.gitAccount()).gitToken).toBe("github_pat_new");
+
+  await row.tap();
+  await sheet.getByRole("button", { name: "Remove token" }).tap();
+  await confirm.getByRole("button", { name: "Remove token" }).tap();
+  await expect(confirm).toBeHidden();
   await expect(
     page.getByText("No token is saved.", { exact: false }),
   ).toBeVisible();
@@ -70,7 +86,7 @@ test("changes the commit author", async ({ app }) => {
 });
 
 const UNPUSHED =
-  "This workspace has changes that are not pushed yet. Sync, then remove it.";
+  "This workspace has changes your repository does not have yet. Sync, then remove it.";
 
 test("remove workspace shows the refusal and keeps the workspace", async ({
   app,
@@ -82,7 +98,7 @@ test("remove workspace shows the refusal and keeps the workspace", async ({
   await page.getByRole("button", { name: "Remove workspace" }).tap();
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Remove" })
+    .getByRole("button", { name: "Remove workspace" })
     .tap();
 
   await expect(page.getByText(UNPUSHED)).toBeVisible();
@@ -98,7 +114,7 @@ test("remove workspace goes back to the clone screen", async ({ app }) => {
   await app.screenshot("remove-confirm");
   await page
     .getByRole("alertdialog")
-    .getByRole("button", { name: "Remove" })
+    .getByRole("button", { name: "Remove workspace" })
     .tap();
 
   await expect(
@@ -121,7 +137,7 @@ test("private pages take the key here, as on desktop", async ({ app }) => {
   const { page } = app;
   // The desktop's sidebar hint has no place on the phone
   await expect(page.getByText(/Right-click/)).toHaveCount(0);
-  await expect(page.getByText(/tap the three dots/)).toBeVisible();
+  await expect(page.getByText(/select the three dots/)).toBeVisible();
   await page.getByRole("button", { name: "Enter key" }).tap();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByLabel("Key").fill(VAULT_KEY);

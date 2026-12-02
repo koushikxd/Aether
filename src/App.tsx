@@ -123,7 +123,7 @@ function AppContent() {
   const handleAiEdit = useCallback(
     async (prompt: string, ollamaModel: string) => {
       if (!currentPage) {
-        toast.error("No page selected");
+        toast.error("Open a page, then choose Edit with AI.");
         return;
       }
 
@@ -153,14 +153,19 @@ function AppContent() {
         } else {
           toast.error(
             <div className="space-y-1">
-              <div className="font-medium">AI Edit Failed</div>
-              <div className="text-xs">{result.error || "Unknown error"}</div>
+              <div className="font-medium">AI edit failed</div>
+              <div className="text-xs">
+                {result.error ||
+                  `${AI_PROVIDERS[aiProvider].agent} stopped without an error message. Run it in a terminal to check it works, then try again.`}
+              </div>
             </div>,
             { duration: Infinity, closeButton: true },
           );
         }
       } catch (error) {
-        toast.error(errorMessage(error, "The AI edit failed"));
+        toast.error(
+          errorMessage(error, "Could not run the AI edit. Try again."),
+        );
       } finally {
         setAiEditing(false);
       }
@@ -256,7 +261,8 @@ function AppContent() {
               // Pinned so it stays beside the window dots whether the sidebar is open or not
               <IconButton
                 onClick={toggleSidebar}
-                title={`${sidebarVisible ? "Hide" : "Show"} sidebar (${shortcutHint("toggleSidebar")})`}
+                title={`${sidebarVisible ? "Hide" : "Show"} sidebar`}
+                shortcut={shortcutHint("toggleSidebar")}
                 className={`titlebar-no-drag fixed top-2 z-30 ${isWindows ? "left-2" : "left-19"}`}
               >
                 <PanelLeftIcon className="w-4.5 h-4.5 stroke-[1.5]" />

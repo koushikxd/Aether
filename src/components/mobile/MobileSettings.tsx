@@ -176,10 +176,16 @@ function TokenRow() {
   const [saved, setSaved] = useState<boolean | null>(null);
   const [open, setOpen] = useState(false);
   const [token, setTokenText] = useState("");
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   useEffect(() => {
     hasToken().then(setSaved, (err: unknown) =>
-      toast.error(errorMessage(err, "Could not check for a saved token")),
+      toast.error(
+        errorMessage(
+          err,
+          "Could not check for a saved token. Reopen Settings to try again.",
+        ),
+      ),
     );
   }, []);
 
@@ -192,7 +198,7 @@ function TokenRow() {
       setOpen(false);
       toast.success("Token saved");
     } catch (err) {
-      toast.error(errorMessage(err, "Could not save the token"));
+      toast.error(errorMessage(err, "Could not save the token. Try again."));
     }
   };
 
@@ -200,10 +206,9 @@ function TokenRow() {
     try {
       await removeToken();
       setSaved(false);
-      setOpen(false);
       toast.success("Token removed");
     } catch (err) {
-      toast.error(errorMessage(err, "Could not remove the token"));
+      toast.error(errorMessage(err, "Could not remove the token. Try again."));
     }
   };
 
@@ -247,7 +252,10 @@ function TokenRow() {
               type="button"
               variant="ghost"
               className="text-red-500 hover:text-red-500"
-              onClick={() => void remove()}
+              onClick={() => {
+                setOpen(false);
+                setConfirmingRemove(true);
+              }}
             >
               Remove token
             </Button>
@@ -257,6 +265,22 @@ function TokenRow() {
           </Button>
         </AlertDialogFooter>
       </FormSheet>
+      <AlertDialog open={confirmingRemove} onOpenChange={setConfirmingRemove}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove the access token?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Sync stops on this phone until you save a token again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void remove()}>
+              Remove token
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
@@ -268,7 +292,12 @@ function AuthorRow() {
 
   useEffect(() => {
     getAuthor().then(setSavedAuthor, (err: unknown) =>
-      toast.error(errorMessage(err, "Could not read the commit author")),
+      toast.error(
+        errorMessage(
+          err,
+          "Could not read the commit author. Reopen Settings to try again.",
+        ),
+      ),
     );
   }, []);
 
@@ -282,7 +311,9 @@ function AuthorRow() {
       setDraft(null);
       toast.success("Commit author saved");
     } catch (err) {
-      toast.error(errorMessage(err, "Could not save the commit author"));
+      toast.error(
+        errorMessage(err, "Could not save the commit author. Try again."),
+      );
     }
   };
 
@@ -349,7 +380,7 @@ function PrivatePagesGroup() {
   return (
     <Group
       title="Private pages"
-      footer="Encrypted before each commit, so only devices with your key can read them. To make a page private, tap the three dots on it."
+      footer="Encrypted before each commit, so only devices with this workspace's key can read them. To make a page private, open it and select the three dots at the top."
     >
       {status &&
         (!status.hasVault ? (
@@ -367,7 +398,7 @@ function PrivatePagesGroup() {
         ) : (
           <Row
             title="Enter key"
-            detail="Private pages stay locked on this phone until you do."
+            detail="Private pages stay locked on this device until you enter the key."
             onClick={enterKey}
           />
         ))}
@@ -388,7 +419,7 @@ function RemoveWorkspaceRow({ onRemoved }: { onRemoved: () => void }) {
     <>
       <Row
         title="Remove workspace"
-        detail="Deletes the pages from this phone. Your repository keeps everything you pushed."
+        detail="Deletes the pages and the access token from this phone. Your repository keeps every page."
         danger
         onClick={() => setConfirming(true)}
       />
@@ -397,14 +428,16 @@ function RemoveWorkspaceRow({ onRemoved }: { onRemoved: () => void }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove this workspace?</AlertDialogTitle>
             <AlertDialogDescription>
-              Aether deletes its copy from this phone. To use it again, clone
-              it.
+              Aether deletes the pages and the access token from this phone.
+              Your repository keeps every page. To use the workspace here again,
+              clone it with a token. The private pages key stays, so private
+              pages unlock when you do.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={() => void remove()}>
-              Remove
+              Remove workspace
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

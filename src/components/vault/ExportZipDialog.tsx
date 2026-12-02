@@ -66,7 +66,7 @@ export function ExportZipDialog({
           <AlertDialogAction
             onClick={() => onExport(!!privateWarning || includePrivate)}
           >
-            Export
+            Export zip
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

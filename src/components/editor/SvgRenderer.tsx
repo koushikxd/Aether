@@ -13,11 +13,19 @@ export function SvgRenderer({ code }: SvgRendererProps) {
   const [failedCode, setFailedCode] = useState<string | null>(null);
 
   if (!code.trim()) {
-    return <div className={messageClass}>Empty SVG</div>;
+    return (
+      <div className={messageClass}>
+        Empty SVG. Select Edit to add its markup.
+      </div>
+    );
   }
 
   if (failedCode === code) {
-    return <div className={messageClass}>Invalid SVG</div>;
+    return (
+      <div className={messageClass}>
+        This SVG can't be displayed. Select Edit to fix its markup.
+      </div>
+    );
   }
 
   return (

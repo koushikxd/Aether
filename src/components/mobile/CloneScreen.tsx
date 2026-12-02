@@ -39,7 +39,12 @@ export function CloneScreen() {
       });
       await setWorkspace(path);
     } catch (err) {
-      setError(errorMessage(err, "Could not clone the repository."));
+      setError(
+        errorMessage(
+          err,
+          "Could not clone the repository. Check the URL and token, then try again.",
+        ),
+      );
     } finally {
       setCloning(false);
     }

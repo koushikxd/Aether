@@ -17,6 +17,7 @@ export const SlashCommandList = forwardRef<
     ref={ref}
     items={items}
     command={command}
+    emptyText="No matching blocks."
     itemKey={(item) => item.label}
     renderItem={(item) => (
       <div className="flex items-center gap-3">

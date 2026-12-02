@@ -108,7 +108,10 @@ export function PageActionsSheet({
       <Item
         icon={LockIcon}
         label="Make public"
-        detail={root && `${leafOf(root)} is private, so this page is too`}
+        detail={
+          root &&
+          `${leafOf(root)} is private, so this page is too. Make ${leafOf(root)} public instead.`
+        }
         disabled
       />
     );
@@ -158,7 +161,7 @@ export function PageActionsSheet({
             )}
             <Item
               icon={sourceMode ? MarkdownOffIcon : MarkdownIcon}
-              label={sourceMode ? "View formatted" : "View markdown"}
+              label={sourceMode ? "View formatted" : "View Markdown source"}
               onClick={run(() => editorHandle.current?.toggleSourceMode())}
             />
             <Divider />
