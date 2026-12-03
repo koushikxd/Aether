@@ -343,6 +343,9 @@
       const mine = links.find((a) => a.dataset.os === os);
       if (mine) {
         primary.title = `Download for ${names[os]}`;
+        // Until the release lookup lands, or if it fails, open the right
+        // Releases page: Latest is desktop's, so Android falls back to all.
+        primary.href = mine.href;
         mine.hidden = true;
       }
 
