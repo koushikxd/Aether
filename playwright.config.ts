@@ -5,6 +5,8 @@ const baseURL = "http://localhost:1420";
 export default defineConfig({
   testDir: "tests/e2e",
   outputDir: "test-results/e2e",
+  // One worker per core in CI; Playwright's default is half
+  workers: process.env.CI ? "100%" : undefined,
   reporter: [
     ["list"],
     ["html", { outputFolder: "test-results/e2e-report", open: "never" }],

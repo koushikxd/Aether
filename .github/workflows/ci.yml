@@ -5,9 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# A new push to a PR cancels its older run. Runs on main finish, since they
+# seed the caches every PR restores.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # The small checks share one setup and run side by side.
@@ -57,20 +59,22 @@ jobs:
           filter: blob:none
 
       - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev \
-            libappindicator3-dev librsvg2-dev patchelf
+        uses: awalsh128/cache-apt-pkgs-action@v2
+        with:
+          packages: libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          version: "1"
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
 
+      # Saved only on main, so every PR restores main's build.
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # tauri's build script needs the frontend folder to exist, not its contents.
       - name: Create frontend folder
@@ -89,18 +93,20 @@ jobs:
           filter: blob:none
 
       - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev \
-            libappindicator3-dev librsvg2-dev patchelf
+        uses: awalsh128/cache-apt-pkgs-action@v2
+        with:
+          packages: libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          version: "1"
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
 
+      # Saved only on main, so every PR restores main's build.
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Create frontend folder
         run: mkdir -p dist
@@ -136,7 +142,15 @@ jobs:
       - name: Install frontend dependencies
         run: bun install --frozen-lockfile
 
+      - name: Restore Chromium
+        id: chromium
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
       - name: Install Chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
         run: bun x playwright install chromium
 
       - name: Playwright
@@ -168,15 +182,16 @@ jobs:
         with:
           filter: blob:none
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: clippy
+      # The runner image's stable Rust, with clippy; updating it took 20 s.
+      - name: Show Rust version
+        run: rustc --version && cargo clippy --version
 
+      # Saved only on main, so every PR restores main's build.
       - name: Rust cache
         uses: swatinem/rust-cache@v2
         with:
           workspaces: ./src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Create frontend folder
         run: mkdir dist
