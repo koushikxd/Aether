@@ -80,6 +80,10 @@ export function suggestionPopup<Item>(
         });
       },
       onUpdate: (props) => {
+        // Each keystroke first reports no items while it fetches them. Placed
+        // at that empty list's height, the list never flips above the text
+        // near the window's bottom, so keep the last list until items come.
+        if (props.loading) return;
         component?.updateProps({ items: props.items, command: props.command });
         popup?.setProps({ getReferenceClientRect: rect(props) });
       },

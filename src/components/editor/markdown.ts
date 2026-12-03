@@ -22,6 +22,52 @@ export function editorMarkdown(
     .replace(/(?:&nbsp;|&#160;)(?=[ \t]*(?:\||$))/gm, " ");
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+const ASCII_PUNCTUATION = /[!-/:-@[-`{-~]/;
+
+/**
+ * `text` with only the characters escaped that would otherwise read as
+ * markup, so text another app wrote, such as snake_case, Q&A or C:\Users,
+ * saves as it was. A character at either end of `text` may touch markup in
+ * the next node, so it is escaped.
+ */
+export function escapeMarkdownText(text: string): string {
+  return text.replace(/[\\`*_[\]~&<>]/g, (char, i: number) => {
+    const before = text[i - 1] ?? "";
+    const after = text[i + 1] ?? "";
+    switch (char) {
+      // An underscore inside a word never starts or ends emphasis
+      case "_":
+        return WORD_CHAR.test(before) && WORD_CHAR.test(after) ? "_" : "\\_";
+      // A backslash escapes only the punctuation after it
+      case "\\":
+        return after && !ASCII_PUNCTUATION.test(after) ? "\\" : "\\\\";
+      case "&":
+        return /^&(?:#\d+|#x[\da-f]+|\w+);/i.test(text.slice(i))
+          ? "&amp;"
+          : "&";
+      // Only a < before a tag name, a closing slash, ! or ? opens HTML
+      case "<":
+        return !after || /[a-z/!?]/i.test(after) ? "&lt;" : "<";
+      // A > starting a line would start a quote
+      case ">":
+        return !before || before === "\n" ? "&gt;" : ">";
+      default:
+        return `\\${char}`;
+    }
+  });
+}
+
+/** Whether a link reading `text` to `href` is written as a bare URL. */
+export function isAutolink(text: string, href: string): boolean {
+  if (/^(?:https?:\/\/|www\.)\S+$/i.test(text)) {
+    return href === text || href === `http://${text}`;
+  }
+  return (
+    /^[\w.+-]+@[\w-]+(?:\.[\w-]+)+$/.test(text) && href === `mailto:${text}`
+  );
+}
+
 /** Link hrefs, image srcs and file card hrefs, in document order. */
 function targets(node: JSONContent, out: string[] = []): string[] {
   for (const mark of node.marks ?? []) {

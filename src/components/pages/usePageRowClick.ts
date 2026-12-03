@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { usePages } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
+import { useLatest } from "../editor/useLatest";
 
 export type SetPageIds = React.Dispatch<React.SetStateAction<Set<string>>>;
 
@@ -15,25 +16,34 @@ export function usePageRowClick(
 ) {
   const { selectedPageId, selectPage } = usePages();
   const { openInNewTab } = useTabs();
+  // Read at click time, so the handler stays the same as rows collapse or the
+  // selection moves and a large tree's memoized rows skip re-rendering
+  const latest = useLatest({ orderedIds, selecting, selectedPageId });
   return useCallback(
     (pageId: string, event: React.MouseEvent) => {
+      const now = latest.current;
       if (event.metaKey || event.ctrlKey) {
         openInNewTab(pageId);
         return;
       }
       if (event.shiftKey) {
-        const from = selectedPageId ? orderedIds.indexOf(selectedPageId) : -1;
-        const to = orderedIds.indexOf(pageId);
+        const from = now.selectedPageId
+          ? now.orderedIds.indexOf(now.selectedPageId)
+          : -1;
+        const to = now.orderedIds.indexOf(pageId);
         setSelectedIds(
           new Set(
             from === -1
               ? [pageId]
-              : orderedIds.slice(Math.min(from, to), Math.max(from, to) + 1),
+              : now.orderedIds.slice(
+                  Math.min(from, to),
+                  Math.max(from, to) + 1,
+                ),
           ),
         );
         return;
       }
-      if (selecting) {
+      if (now.selecting) {
         setSelectedIds((prev) => {
           const next = new Set(prev);
           if (!next.delete(pageId)) next.add(pageId);
@@ -43,13 +53,6 @@ export function usePageRowClick(
       }
       void selectPage(pageId);
     },
-    [
-      orderedIds,
-      selecting,
-      selectedPageId,
-      selectPage,
-      openInNewTab,
-      setSelectedIds,
-    ],
+    [latest, selectPage, openInNewTab, setSelectedIds],
   );
 }

@@ -12,8 +12,8 @@ const toolbar = (app: AetherApp) =>
 const button = (app: AetherApp, name: string) =>
   toolbar(app).getByRole("button", { name, exact: true });
 
-async function openInbox(app: AetherApp) {
-  await app.seed(FILES);
+async function openInbox(app: AetherApp, extra: Record<string, string> = {}) {
+  await app.seed({ ...FILES, ...extra });
   await app.page
     .getByRole("list", { name: "Pages", exact: true })
     .getByRole("button", { name: /^Inbox/ })
@@ -257,6 +257,29 @@ test("@ searches pages and inserts the relative link desktop writes", async ({
     .poll(() => app.savedMarkdown("Inbox"))
     .toContain("First line see [Mobile App](Projects/Mobile%20App.md) now");
   await app.screenshot("link-to-page-inserted");
+});
+
+test("Link to page tells same-title pages apart by their parent", async ({
+  app,
+}) => {
+  await openInbox(app, {
+    "Projects/Meeting notes.md": "# Meeting notes\n\nA",
+    "Archive/2025/Meeting notes.md": "# Meeting notes\n\nB",
+  });
+  await tapInto(app, "First line");
+  await button(app, "Link to page").tap();
+  await app.page
+    .getByRole("searchbox", { name: "Link to page" })
+    .fill("meeting");
+  const results = app.page.getByRole("menu", { name: "Pages to link" });
+  await expect(results.getByRole("menuitem")).toHaveCount(2);
+  await expect(
+    results.getByRole("menuitem", { name: "Meeting notes Projects" }),
+  ).toBeVisible();
+  await expect(
+    results.getByRole("menuitem", { name: "Meeting notes Archive / 2025" }),
+  ).toBeVisible();
+  await app.screenshot("link-to-page-same-titles");
 });
 
 test("Indent and Outdent move list and task items", async ({ app }) => {

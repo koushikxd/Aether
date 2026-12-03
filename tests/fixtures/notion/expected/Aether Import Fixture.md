@@ -77,7 +77,7 @@ Open the child page: [Child Page](Aether%20Import%20Fixture/Child%20Page.md).
 
 [Example Domain](https://example.com)
 
-[https://www.youtube.com/watch?v=aqz-KE-bpKQ](https://www.youtube.com/watch?v=aqz-KE-bpKQ)
+https://www.youtube.com/watch?v=aqz-KE-bpKQ
 
 Synced fixture paragraph.
 

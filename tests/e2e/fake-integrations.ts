@@ -9,6 +9,8 @@ export interface FakeIntegrationsSeed {
   cli?: boolean;
   skill?: SkillStatus;
   aiClis?: AiProvider[];
+  /** What `ai_execute_claude` reports; the page is left unchanged. */
+  aiOutput?: string;
 }
 
 declare global {
@@ -47,5 +49,10 @@ export function integrationsHandlers(): Record<string, Handler> {
     ai_check_codex_cli: () => aiClis.has("codex"),
     ai_check_opencode_cli: () => aiClis.has("opencode"),
     ai_check_ollama_cli: () => aiClis.has("ollama"),
+    ai_execute_claude: () => ({
+      success: true,
+      output: window.aetherFakeIntegrations?.aiOutput ?? "",
+      error: null,
+    }),
   };
 }

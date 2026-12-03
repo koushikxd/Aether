@@ -120,3 +120,25 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
   await app.page.getByRole("button", { name: /^Back/ }).click();
   await expect(app.sidebar.getByText("Roadmap", { exact: true })).toBeVisible();
 });
+
+test("a long export file name truncates inside the import dialog", async ({
+  app,
+}) => {
+  await app.seed({ "Plan.md": "# Plan\n" });
+  const name =
+    "63045508-5336-4f9b-9612-6c04f9b251b2_Export-684eafe5-5920-4af9-b9b4-c2247c3b7519.zip";
+  await app.openSettings();
+  await app.pickFile([`/Users/me/Downloads/${name}`]);
+  await app.page.getByRole("button", { name: "Import from Notion" }).click();
+
+  const dialog = app.page.getByRole("alertdialog");
+  const box = await dialog.boundingBox();
+  const item = await dialog.getByTitle(name).boundingBox();
+  const button = await dialog
+    .getByRole("button", { name: "Import", exact: true })
+    .boundingBox();
+  if (!box || !item || !button) throw new Error("Dialog is not laid out");
+  expect(item.x + item.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width);
+  await app.screenshot("notion-import-long-name");
+});

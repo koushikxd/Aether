@@ -147,7 +147,8 @@ export function MovePageDialog() {
           e.preventDefault();
           inputRef.current?.focus();
         }}
-        className="max-w-lg gap-3 p-4"
+        // A column whose list shrinks, so the picker fits a 400 px tall window
+        className="max-w-lg flex flex-col gap-3 p-4"
       >
         <AlertDialogTitle className="text-base font-medium text-text">
           {ids && ids.length > 1 ? `Move ${ids.length} pages to` : "Move to"}
@@ -166,7 +167,10 @@ export function MovePageDialog() {
           autoCapitalize="off"
           spellCheck={false}
         />
-        <div ref={listRef} className="max-h-80 overflow-y-auto space-y-0.5">
+        <div
+          ref={listRef}
+          className="max-h-80 min-h-0 overflow-y-auto space-y-0.5"
+        >
           {targets.length === 0 ? (
             <div className="text-sm font-medium opacity-50 text-text-muted p-2">
               {query.trim()

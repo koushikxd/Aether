@@ -137,7 +137,10 @@ export function PageActionsSheet({
           onCloseAutoFocus={(e) => e.preventDefault()}
           className="gap-0 px-0"
         >
-          <AlertDialogTitle className="truncate px-5 pt-2 pb-2 text-sm font-medium text-text-muted">
+          <AlertDialogTitle
+            dir="auto"
+            className="truncate px-5 pt-2 pb-2 text-sm font-medium text-text-muted"
+          >
             {title}
           </AlertDialogTitle>
           <ul>

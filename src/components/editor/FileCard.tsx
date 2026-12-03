@@ -7,6 +7,7 @@ import {
 } from "@tiptap/react";
 import { toast } from "sonner";
 import { PaperclipIcon } from "../icons";
+import { TruncateMiddle } from "../ui";
 import { assetFilePath } from "../../lib/assetPaths";
 import { getAssetSize, openAsset } from "../../services/assets";
 
@@ -22,6 +23,10 @@ function assetSize(path: string): Promise<number | null> {
   return size;
 }
 
+// Kept in view when the name is truncated: names often differ only there,
+// as in "report-v11.pdf" and "report-v12.pdf"
+const NAME_END = 12;
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -31,6 +36,7 @@ function formatSize(bytes: number): string {
 const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
   const href: unknown = node.attrs.href;
   const name: unknown = node.attrs.name;
+  const label = typeof name === "string" ? name : "";
   const path = typeof href === "string" ? assetFilePath(href) : null;
   const [bytes, setBytes] = useState<number | null>(null);
 
@@ -58,15 +64,29 @@ const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
     });
   };
 
+  const size = bytes === null ? null : formatSize(bytes);
+
   return (
     <NodeViewWrapper data-file-card="" className="file-card">
-      <button type="button" contentEditable={false} onClick={open}>
+      <button
+        type="button"
+        contentEditable={false}
+        onClick={open}
+        title={label}
+        // The name is split in two below, which a screen reader would read
+        // as two words
+        aria-label={size ? `${label} ${size}` : label}
+      >
         <PaperclipIcon className="w-5 h-5 stroke-[1.6] text-text-muted shrink-0" />
-        <span className="file-card-name">
-          {typeof name === "string" ? name : ""}
-        </span>
-        {bytes !== null && (
-          <span className="file-card-size">{formatSize(bytes)}</span>
+        <TruncateMiddle
+          text={label}
+          tail={label.slice(-NAME_END)}
+          className="file-card-name"
+        />
+        {size && (
+          <span className="file-card-size shrink-0 whitespace-nowrap">
+            {size}
+          </span>
         )}
       </button>
     </NodeViewWrapper>

@@ -74,6 +74,7 @@ export function MobilePage({
                 <ArrowLeftIcon className="w-5.5 h-5.5 stroke-[1.5]" />
               </AppBarButton>
               <span
+                dir="auto"
                 className={cn(
                   "min-w-0 flex-1 truncate text-lg font-medium transition-[opacity,translate,visibility] duration-150 ease-out",
                   titleAway
@@ -115,7 +116,11 @@ export function MobilePage({
                     className="relative h-8 max-w-56 flex items-center gap-1.5 pl-2.5 pr-3 rounded-full bg-bg-muted text-[13px] text-text cursor-pointer after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
                   >
                     <PageIcon className="w-4 h-4 stroke-[1.5] text-text-muted shrink-0" />
-                    <span className="truncate">{page.title}</span>
+                    {/* Its own direction, so an Arabic title does not set
+                        the direction of the editor's auto around it */}
+                    <span dir="auto" className="truncate">
+                      {page.title}
+                    </span>
                   </button>
                 </li>
               ))}

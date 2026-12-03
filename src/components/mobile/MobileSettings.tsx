@@ -111,7 +111,11 @@ function Row({
       )}
     >
       <span className="text-base">{title}</span>
-      {detail && <span className="text-sm text-text-muted">{detail}</span>}
+      {detail && (
+        <span className="text-sm text-text-muted [overflow-wrap:anywhere]">
+          {detail}
+        </span>
+      )}
     </button>
   );
 }

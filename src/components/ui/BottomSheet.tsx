@@ -59,7 +59,7 @@ export const BottomSheetContent = React.forwardRef<
         ref={ref}
         role={onOverlayClick ? "dialog" : "alertdialog"}
         className={cn(
-          "bottom-sheet fixed inset-x-0 z-50 mx-auto flex max-w-160 flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-3xl bg-bg-secondary px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-text shadow-lg dark:bg-bg",
+          "bottom-sheet fixed inset-x-0 z-50 mx-auto flex max-w-160 flex-col gap-4 overflow-y-auto overscroll-contain rounded-t-3xl [overflow-wrap:anywhere] bg-bg-secondary px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] text-text shadow-lg dark:bg-bg",
           "[&_[data-dialog-header]]:text-left [&_[data-dialog-footer]_button]:h-12 [&_[data-dialog-footer]_button]:text-base",
           className,
         )}

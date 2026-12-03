@@ -8,6 +8,7 @@ export { Tooltip, TooltipProvider } from "./Tooltip";
 export { Button } from "./Button";
 export { Input } from "./Input";
 export { Select } from "./Select";
+export { TruncateMiddle } from "./TruncateMiddle";
 export { BottomSheetContent, closeTopSheet, useSheetOpen } from "./BottomSheet";
 export {
   AlertDialog,
@@ -189,7 +190,14 @@ export function CommandItem({
           </div>
         )}
         <div className="flex flex-col min-w-0">
-          <span className="text-[15px] font-medium truncate">{label}</span>
+          {/* dir="auto" keeps the start of a right-to-left title in view when it truncates */}
+          <span
+            dir="auto"
+            title={label}
+            className="text-[15px] font-medium truncate"
+          >
+            {label}
+          </span>
           {subtitle && (
             <span className="text-sm truncate text-text-muted">{subtitle}</span>
           )}
@@ -198,7 +206,7 @@ export function CommandItem({
       {shortcut && (
         <kbd
           className={cn(
-            "text-xs px-2 py-0.5 rounded-md ml-2",
+            "text-xs px-2 py-0.5 rounded-md ml-2 shrink-0 whitespace-nowrap",
             isSelected
               ? "bg-bg-muted text-text"
               : "bg-bg-muted text-text-muted",
