@@ -154,7 +154,8 @@ jobs:
         run: bun x playwright install chromium
 
       - name: Playwright
-        run: bun x playwright test --shard=${{ matrix.shard }}/8
+        # One worker per core; Playwright's default is half
+        run: bun x playwright test --workers=100% --shard=${{ matrix.shard }}/8
 
       # Per-test results and timings from every run; traces and screenshots when a test fails.
       - name: Upload test results
