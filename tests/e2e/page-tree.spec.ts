@@ -39,6 +39,12 @@ test("pages nest under their parent, newest first at every level, and collapse",
     "Beta/Two/Deep.md": "# Deep\n\nDeep body.\n",
   });
 
+  // Pages start collapsed
+  await expect(app.row("Beta")).toHaveAttribute("aria-expanded", "false");
+  await expect(app.row("One")).toBeHidden();
+  await toggle(app, "Beta").click();
+  await expect(app.row("Two")).toHaveAttribute("aria-expanded", "false");
+  await toggle(app, "Two").click();
   await expect(app.row("Beta")).toHaveAttribute("aria-expanded", "true");
   await expect(app.row("Two")).toHaveAttribute("aria-expanded", "true");
   expect(await app.indent("One")).toBeGreaterThan(await app.indent("Beta"));
@@ -89,6 +95,7 @@ test("a pinned sub-page shows in Pinned and still under its page", async ({
     "Other.md": "# Other\n",
   });
   await expect(pinned(app)).toHaveCount(0);
+  await app.expand("Page");
 
   await app.rowMenu("Child", "Pin");
 
@@ -120,7 +127,7 @@ test("the + on a row creates a sub-page of that page, expanding it", async ({
     "Other.md": "# Other\n\nOther body.\n",
   });
   await app.row("Other").click();
-  await toggle(app, "Page").click();
+  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
   await expect(app.row("Old")).toBeHidden();
 
   await app.row("Page").hover();
@@ -144,6 +151,7 @@ test("Cmd+N and the header + create a top-level page while a sub-page is open", 
     "Page/Child.md": "# Child\n\nChild body.\n",
   });
 
+  await app.expand("Page");
   await app.row("Child").click();
   await expect(app.editor).toContainText("Child body.");
   await app.page.keyboard.press("ControlOrMeta+n");
@@ -177,6 +185,7 @@ test("Move to... in the row menu and the selection bar opens the picker", async 
     "Other.md": "# Other\n",
   });
 
+  await app.expand("Page");
   await app.rowMenu("Child", "Move to...");
   await expect(movePickerTitle(app)).toHaveText("Move to");
   await app.page.keyboard.press("Escape");
@@ -203,6 +212,7 @@ test("arrow keys outside the tree follow the tree order", async ({ app }) => {
   // Newest first: Alpha, then Zed. Child sits under Alpha in the tree.
   await touch(app, "Zed");
   await touch(app, "Alpha");
+  await toggle(app, "Alpha").click();
   await expect(app.row("Child")).toBeVisible();
 
   await app.page.evaluate(() => {
@@ -216,6 +226,48 @@ test("arrow keys outside the tree follow the tree order", async ({ app }) => {
   await app.screenshot("arrow-down-follows-tree");
 });
 
+test("the tree does not follow the open page: it neither expands nor scrolls", async ({
+  app,
+}) => {
+  const fillers = Object.fromEntries(
+    Array.from({ length: 40 }, (_, i) => [
+      `Filler ${String(i).padStart(2, "0")}.md`,
+      `# Filler ${i}\n`,
+    ]),
+  );
+  await app.seed({
+    ...fillers,
+    "Parent.md": "# Parent\n\n[Child](Parent/Child.md)\n",
+    "Parent/Child.md": "# Child\n\nChild body.\n",
+  });
+  const scroller = app.sidebar.locator("[data-page-list]").locator("..");
+  const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
+  const rows = tree(app).getByRole("button");
+  const first = (await rows.first().textContent()) ?? "";
+  const last = (await rows.last().textContent()) ?? "";
+
+  // A link opens the sub-page; its page stays collapsed
+  await app.openRow("Parent");
+  await app.editor.getByRole("link", { name: "Child" }).click();
+  await expect(app.editor).toContainText("Child body.");
+  await expect(app.row("Parent")).toHaveAttribute("aria-expanded", "false");
+  await expect(app.row("Child")).toBeHidden();
+
+  // Switching between tabs of the first and last rows leaves the scroll alone
+  await app.row(first).click();
+  await app.row(last).click({ modifiers: ["ControlOrMeta"] });
+  await expect(app.editor.locator("h1").first()).toHaveText(last);
+  await scroller.evaluate((el) => (el.scrollTop = 0));
+  const strip = app.page.getByRole("tablist", { name: "Open pages" });
+  await strip.getByRole("tab", { name: first, exact: true }).click();
+  await strip.getByRole("tab", { name: last, exact: true }).click();
+  await expect(app.editor.locator("h1").first()).toHaveText(last);
+  // Give a smooth scroll time to start before reading the position
+  await app.page.waitForTimeout(300);
+  expect(await scrollTop()).toBe(0);
+  await app.screenshot("tree-ignores-open-page");
+});
+
 test("right-click and the ... on a row open the row menu, the ... below it", async ({
   app,
 }) => {
@@ -223,6 +275,7 @@ test("right-click and the ... on a row open the row menu, the ... below it", asy
     "Page.md": "# Page\n",
     "Page/Child.md": "# Child\n",
   });
+  await app.expand("Page");
   const items = [
     "New sub-page",
     "Pin",

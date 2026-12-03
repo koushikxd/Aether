@@ -35,6 +35,7 @@ async function longestTask(app: AetherApp): Promise<number> {
 
 test.beforeEach(async ({ app }) => {
   await app.seed(largeWorkspace());
+  for (let i = 1; i <= 33; i++) await app.expand(`Project ${i}`);
   await expect(app.page.locator("[data-page-tree] [role=button]")).toHaveCount(
     1320,
   );

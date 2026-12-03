@@ -85,6 +85,10 @@ function AppContent() {
     () => openPaletteIn("search"),
     [openPaletteIn],
   );
+  const openNewTab = useCallback(
+    () => openPaletteIn("search", true),
+    [openPaletteIn],
+  );
   const [view, setView] = useState<ViewState>("main");
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [aiModalOpen, setAiModalOpen] = useState(false);
@@ -270,7 +274,11 @@ function AppContent() {
               </IconButton>
             )}
             {selectedPageId ? (
-              <Editor sidebarVisible={sidebarVisible} focusMode={focusMode} />
+              <Editor
+                sidebarVisible={sidebarVisible}
+                focusMode={focusMode}
+                onNewTab={openNewTab}
+              />
             ) : (
               <Home onOpenSearch={openSearch} />
             )}

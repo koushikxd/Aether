@@ -27,6 +27,17 @@ function summaryText({ pages, images, files }: NotionImportSummary) {
   return `Imported ${plural(pages, "page")}, ${plural(images, "image")} and ${plural(files, "file")}`;
 }
 
+/** Skipped items by reason, in first-seen order, so a reason many pages share shows once. */
+function byReason(skipped: NotionImportSummary["skipped"]) {
+  const pages = new Map<string, string[]>();
+  for (const { page, reason } of skipped) {
+    const list = pages.get(reason);
+    if (list) list.push(page);
+    else pages.set(reason, [page]);
+  }
+  return [...pages];
+}
+
 interface NotionImportDialogProps {
   /** The zips of the export. */
   paths: string[];
@@ -101,12 +112,28 @@ export function NotionImportDialog({
                 Skipped items ({status.summary.skipped.length})
               </p>
               <ul className="max-h-60 overflow-y-auto space-y-1.5 text-sm">
-                {status.summary.skipped.map((item, i) => (
-                  <li key={i} className="rounded-md bg-bg-muted px-2.5 py-1.5">
-                    <p className="font-mono text-2xs text-text-muted break-all">
-                      {item.page}
-                    </p>
-                    <p className="text-text">{item.reason}</p>
+                {byReason(status.summary.skipped).map(([reason, pages]) => (
+                  <li
+                    key={reason}
+                    className="rounded-md bg-bg-muted px-2.5 py-1.5"
+                  >
+                    {pages.length === 1 ? (
+                      <p className="font-mono text-2xs text-text-muted break-all">
+                        {pages[0]}
+                      </p>
+                    ) : (
+                      <details className="font-mono text-2xs text-text-muted">
+                        <summary className="cursor-pointer select-none">
+                          {plural(pages.length, "page")}
+                        </summary>
+                        {pages.map((page, i) => (
+                          <p key={i} className="break-all">
+                            {page}
+                          </p>
+                        ))}
+                      </details>
+                    )}
+                    <p className="text-text">{reason}</p>
                   </li>
                 ))}
               </ul>

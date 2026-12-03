@@ -323,6 +323,7 @@ test("the last page row clears the floating Settings button", async ({
   app,
 }) => {
   await app.seed(worstCase());
+  for (const title of NESTED.slice(0, -1)) await app.expand(title);
   await app.sidebar
     .locator("[data-page-list]")
     .evaluate((list) => list.parentElement?.scrollTo(0, 1e6));

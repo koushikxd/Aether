@@ -9,7 +9,8 @@ test("a folder without its page file shows as a page that gets its file on the f
     "Work/a.md": "# a\n\nInside work.",
   });
 
-  await expect(app.row("Work")).toHaveAttribute("aria-expanded", "true");
+  await expect(app.row("Work")).toHaveAttribute("aria-expanded", "false");
+  await app.expand("Work");
   expect(await app.indent("a")).toBeGreaterThan(await app.indent("Work"));
 
   await app.open("Work");

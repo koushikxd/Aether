@@ -281,6 +281,37 @@ body {
   }
 }
 
+/* A paragraph holding only a link to a page: a page block, as in Notion.
+   The icon is PageIcon. */
+.prose p[data-page-link-block] {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin-inline: -0.35em;
+  padding: 0.15em 0.35em;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+.prose p[data-page-link-block]::before {
+  content: "";
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
+  background-color: var(--color-text-muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 20l7 -7'/%3E%3Cpath d='M13 20v-6a1 1 0 0 1 1 -1h6v-7a2 2 0 0 0 -2 -2h-12a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.prose p[data-page-link-block] a {
+  font-weight: 500;
+  text-decoration-color: color-mix(in srgb, currentColor, transparent 60%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .prose p[data-page-link-block]:hover {
+    background-color: var(--color-bg-muted);
+  }
+}
+
 /* Native scrollbars and form controls follow the theme */
 html {
   color-scheme: light;

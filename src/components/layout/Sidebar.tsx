@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { pageList } from "../pages/pageList";
 import {
   DndContext,
   DragOverlay,
@@ -86,6 +87,8 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
       // sub-pages along, so only the outermost move.
       const dragged = selected.has(pageId) ? outermostIds(selected) : [pageId];
       if (!(await movePages(dragged, parentId))) return;
+      // The target shows what was dropped on it
+      if (parentId) pageList.current?.expand(parentId);
       if (selected.has(pageId)) exitSelection();
     },
     [movePages, exitSelection],

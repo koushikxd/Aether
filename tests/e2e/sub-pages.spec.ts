@@ -16,8 +16,9 @@ test("a page and its sub-page folder show as one item that opens the page", asyn
   });
 
   await expect(app.row("Page")).toHaveCount(1);
-  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "true");
-  await expect(app.row("Nested")).toHaveAttribute("aria-expanded", "true");
+  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
+  await app.expand("Page");
+  await app.expand("Nested");
   expect(await app.indent("Child")).toBeGreaterThan(await app.indent("Page"));
   expect(await app.indent("Deep")).toBeGreaterThan(await app.indent("Nested"));
   await expect(app.row("Lonely")).not.toHaveAttribute("aria-expanded");
@@ -75,14 +76,16 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
     "a/My Page.md": "# My Page\n\nIntro\n",
   });
   await app.open("a/My Page");
+  await app.expand("a");
   await app.slash("Intro", "sub-page");
 
   await expect.poll(() => app.file("a/My Page/Untitled.md")).toBe("");
   await expect
     .poll(() => app.savedMarkdown("a/My Page"))
     .toBe("# My Page\n\nIntro\n\n[Untitled](My%20Page/Untitled.md)");
-  await expect(app.row("My Page")).toHaveAttribute("aria-expanded", "true");
-  await expect(app.row("Untitled")).toBeVisible();
+  // The tree expands only when the user expands it
+  await expect(app.row("My Page")).toHaveAttribute("aria-expanded", "false");
+  await expect(app.row("Untitled")).toBeHidden();
 
   // The sub-page opens in a new tab; the link in the page leads to that tab
   const tabs = app.page.getByRole("tablist", { name: "Open pages" });
@@ -97,6 +100,32 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
   await app.screenshot("sub-page-from-slash-command");
 });
 
+test("a line holding only a link to a page shows as a page block that opens it", async ({
+  app,
+}) => {
+  const markdown =
+    "# Index\n\n[Child](Index/Child.md)\n\nSee [Child](Index/Child.md) inline.\n\n[Site](https://example.com)\n\nEnd";
+  await app.seed({
+    "Index.md": markdown,
+    "Index/Child.md": "# Child\n\nChild body.\n",
+  });
+  await app.open("Index");
+  const blocks = app.editor.locator("[data-page-link-block]");
+  await expect(blocks).toHaveCount(1);
+  await expect(blocks).toHaveText("Child");
+  await app.screenshot("page-link-block");
+
+  // A click anywhere on the block, not just on the title, opens the page
+  const box = await blocks.boundingBox();
+  if (!box) throw new Error("page block is not visible");
+  await app.page.mouse.click(box.x + box.width - 10, box.y + box.height / 2);
+  await expect(app.editor).toContainText("Child body.");
+
+  await app.row("Index").click();
+  await app.resave("End");
+  await expect.poll(() => app.savedMarkdown("Index")).toBe(markdown);
+});
+
 test("renaming a page through its title moves its sub-pages", async ({
   app,
 }) => {
@@ -108,6 +137,7 @@ test("renaming a page through its title moves its sub-pages", async ({
     "Page/Child.md": "# Child\n\n[Up](../Page.md)\n",
     "Index.md": "# Index\n\n[Child](Page/Child.md)\n",
   });
+  await app.expand("Page");
   await app.row("Page").click();
   await app.editor.locator("h1").click();
   await app.page.keyboard.press("End");
@@ -140,6 +170,7 @@ test("opening a sub-page right after renaming its page follows the rename", asyn
     "Page.md": "# Page\n",
     "Page/Child.md": "# Child\n\nChild body\n",
   });
+  await app.expand("Page");
   await app.row("Page").click();
   await app.editor.locator("h1").click();
   await app.page.keyboard.press("End");
@@ -172,6 +203,7 @@ test("deleting a page asks first, counting what goes, then deletes it all", asyn
     "Page/spec.pdf": "pdf",
     "Keep.md": "# Keep\n",
   });
+  await app.expand("Page");
   await app.row("A").click();
   await expect(app.editor).toContainText("Inside A");
 
@@ -248,7 +280,6 @@ test("dropping a page onto a collapsed page expands it to show the moved page", 
     "Archive/Old.md": "# Old\n",
     "Loose.md": "# Loose\n",
   });
-  await toggle(app, "Archive").click();
   await expect(app.row("Archive")).toHaveAttribute("aria-expanded", "false");
 
   await app.drag("Loose", "Archive");

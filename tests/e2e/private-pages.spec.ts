@@ -93,6 +93,7 @@ test("sidebar: lock icons, Make private, Make public only on roots with a confir
     "Finance/Bank.md": "# Bank\n",
     "Ideas.md": "# Ideas\n",
   });
+  await app.expand("Finance");
   await expect(lockIcon(app, "Finance")).toBeVisible();
   await expect(lockIcon(app, "Bank")).toBeVisible();
   await expect(lockIcon(app, "Ideas")).toHaveCount(0);
@@ -236,6 +237,7 @@ test("a locked device shows one banner, and entering the key unlocks the pages",
   await expect(dialog).toBeHidden();
   await expect(banner).toHaveCount(0);
   await expect(app.row("Finance")).toBeVisible();
+  await app.expand("Finance");
   await expect(app.row("Bank")).toBeVisible();
 });
 
@@ -293,6 +295,7 @@ test("Edit with AI is offered on public pages only, since AI tools send the page
     .getByRole("button")
     .filter({ hasText: "Edit with AI" });
 
+  await app.expand("Finance");
   await app.openRow("Ideas");
   await app.openMenu();
   await expect(editWithAi).toBeVisible();

@@ -18,8 +18,9 @@ import { usePages } from "../../context/PagesContext";
 import { tabPageId, useTabs } from "../../context/TabsContext";
 import { leafOf } from "../../lib/pageIds";
 import { cn } from "../../lib/utils";
-import { Tooltip } from "../ui";
-import { XIcon } from "../icons";
+import { shortcutHint } from "../../lib/shortcuts";
+import { IconButton, Tooltip } from "../ui";
+import { PlusIcon, XIcon } from "../icons";
 
 const horizontalOnly: Modifier = ({ transform }) => ({ ...transform, y: 0 });
 
@@ -27,7 +28,6 @@ interface SortableTabProps {
   id: string;
   title: string;
   active: boolean;
-  closable: boolean;
   onActivate: (id: string) => void;
   onClose: (id: string) => void;
 }
@@ -36,7 +36,6 @@ const SortableTab = memo(function SortableTab({
   id,
   title,
   active,
-  closable,
   onActivate,
   onClose,
 }: SortableTabProps) {
@@ -72,37 +71,33 @@ const SortableTab = memo(function SortableTab({
           onClick={() => onActivate(id)}
           // An Arabic or Hebrew title reads, and truncates, from the right
           dir="auto"
-          className={cn(
-            "flex-1 min-w-0 h-full pl-2.5 text-start text-xs font-medium truncate outline-none",
-            closable ? "pr-6" : "pr-2.5",
-          )}
+          className="flex-1 min-w-0 h-full pl-2.5 pr-6 text-start text-xs font-medium truncate outline-none"
         >
           {title}
         </button>
       </Tooltip>
-      {closable && (
-        <button
-          type="button"
-          aria-label={`Close ${title}`}
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => onClose(id)}
-          className={cn(
-            "absolute right-1 w-5 h-5 flex items-center justify-center rounded text-text-muted hover:bg-bg-emphasis hover:text-text group-hover:opacity-100 focus-visible:opacity-100",
-            active ? "opacity-100" : "opacity-0",
-          )}
-        >
-          <XIcon className="w-3.5 h-3.5 stroke-[1.8]" />
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label={`Close ${title}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => onClose(id)}
+        className={cn(
+          "absolute right-1 w-5 h-5 flex items-center justify-center rounded text-text-muted hover:bg-bg-emphasis hover:text-text group-hover:opacity-100 focus-visible:opacity-100",
+          active ? "opacity-100" : "opacity-0",
+        )}
+      >
+        <XIcon className="w-3.5 h-3.5 stroke-[1.8]" />
+      </button>
     </div>
   );
 });
 
 /**
- * The open tabs, in the editor header. Tabs shrink to a minimum width, then
- * the strip scrolls. Empty strip space still drags the window.
+ * The open tabs, in the editor header, then a + that opens a page in a new
+ * tab. Tabs shrink to a minimum width, then the strip scrolls. Empty strip
+ * space still drags the window.
  */
-export function TabStrip() {
+export function TabStrip({ onNewTab }: { onNewTab: () => void }) {
   const { tabs, activeTabId, activateTab, closeTab, moveTab } = useTabs();
   const { pages, currentPage } = usePages();
   const sensors = useSensors(
@@ -151,11 +146,18 @@ export function TabStrip() {
               id={t.id}
               title={titles.get(t.id) ?? ""}
               active={t.id === activeTabId}
-              closable={tabs.length > 1}
               onActivate={activateTab}
               onClose={closeTab}
             />
           ))}
+          <IconButton
+            title="New tab"
+            shortcut={shortcutHint("newTab")}
+            onClick={onNewTab}
+            className="titlebar-no-drag shrink-0"
+          >
+            <PlusIcon className="w-4 h-4 stroke-[1.6]" />
+          </IconButton>
         </div>
       </SortableContext>
     </DndContext>
