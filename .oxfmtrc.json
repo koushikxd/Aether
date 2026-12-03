@@ -8,6 +8,7 @@
     "tests/fixtures",
     "spikes/android-device/fixture",
     "spikes/android-device/*-result.md",
-    "CHANGELOG.md"
+    "CHANGELOG.md",
+    "CHANGELOG-android.md"
   ]
 }
