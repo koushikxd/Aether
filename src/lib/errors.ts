@@ -7,3 +7,7 @@ export function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
+
+export function probe() { debugger; }
+export const probe2 = {a:1,
+ b:2}
