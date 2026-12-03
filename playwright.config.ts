@@ -5,6 +5,8 @@ const baseURL = "http://localhost:1420";
 export default defineConfig({
   testDir: "tests/e2e",
   outputDir: "test-results/e2e",
+  // Shards split by test, not file, so one long file cannot hold up a shard
+  fullyParallel: true,
   reporter: [
     ["list"],
     ["html", { outputFolder: "test-results/e2e-report", open: "never" }],
