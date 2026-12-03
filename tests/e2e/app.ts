@@ -229,6 +229,30 @@ export class AetherApp {
     await this.page.evaluate((name) => window.aetherFake?.release(name), cmd);
   }
 
+  /**
+   * Before `seed`: answers each command in `answers` with its value instead of
+   * the fake backend, for commands the fake answers only with demo data.
+   */
+  async answer(answers: Record<string, unknown>) {
+    await this.page.addInitScript((fixed) => {
+      type Invoke = (cmd: string, args: unknown, options: unknown) => unknown;
+      const internals: Record<string, unknown> = {};
+      let inner: Invoke | undefined;
+      // mockIPC assigns invoke onto an existing __TAURI_INTERNALS__
+      Object.defineProperty(internals, "invoke", {
+        configurable: true,
+        get: () => (cmd: string, args: unknown, options: unknown) =>
+          cmd in fixed
+            ? Promise.resolve(fixed[cmd])
+            : inner?.(cmd, args, options),
+        set: (fn: Invoke) => {
+          inner = fn;
+        },
+      });
+      Object.assign(window, { __TAURI_INTERNALS__: internals });
+    }, answers);
+  }
+
   /** Makes later calls to `cmd` reject with `message`. */
   async fail(cmd: string, message: string) {
     await this.page.evaluate(

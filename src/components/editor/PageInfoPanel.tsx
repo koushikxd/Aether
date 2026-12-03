@@ -76,7 +76,7 @@ export function PageInfoPanel({
       </Tooltip>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="w-72 bg-bg border border-border rounded-md shadow-lg py-1 z-50 text-sm"
+          className="w-88 bg-bg border border-border rounded-md shadow-lg py-1 z-50 text-sm"
           sideOffset={5}
           align="end"
           onCloseAutoFocus={(e) => e.preventDefault()}

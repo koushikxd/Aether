@@ -44,16 +44,18 @@ export function SelectionBar({ ids, onExit }: SelectionBarProps) {
   };
 
   return (
-    // pr-12 clears the floating settings button the footer shows without git
+    // pr-12 clears the floating settings button the footer shows without git;
+    // with git the footer is a row of its own, so the bar keeps the width
     <div
       data-selection-bar
-      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-4 pr-12 py-2 border-t border-border shrink-0"
+      className="flex flex-wrap items-center gap-x-1.5 gap-y-1 pl-4 pr-4 [&:has(~[data-floating-settings])]:pr-12 py-2 border-t border-border shrink-0"
     >
       <span className="flex-1 text-sm text-text whitespace-nowrap">
         {ids.size} selected
       </span>
-      {/* Wraps below the count when the sidebar is too narrow for one line */}
-      <div className="flex gap-1.5 ml-auto">
+      {/* Wraps below the count when the sidebar is too narrow for one line,
+          then onto more lines rather than under the settings button */}
+      <div className="flex flex-wrap justify-end gap-1.5 ml-auto">
         <Button size="xs" variant="outline" onClick={handleMove}>
           Move to...
         </Button>

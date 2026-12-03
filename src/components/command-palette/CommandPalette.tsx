@@ -310,7 +310,7 @@ export function CommandPalette({
 
         <div ref={listRef} className="overflow-y-auto h-full p-2.5 flex-1">
           {rowCount === 0 ? (
-            <div className="text-sm font-medium opacity-50 text-text-muted p-2">
+            <div className="text-sm font-medium opacity-50 text-text-muted p-2 [overflow-wrap:anywhere]">
               {view === "search" && searchError
                 ? searchError
                 : query.trim()
@@ -354,7 +354,10 @@ export function CommandPalette({
                   )}
                   {visiblePages.map((page, i) => {
                     const title = page.title;
-                    const firstLetter = title.charAt(0).toUpperCase();
+                    // By code point, so an emoji-first title keeps its emoji
+                    const firstLetter = (
+                      Array.from(title)[0] ?? ""
+                    ).toUpperCase();
                     const cleanSubtitle = page.preview
                       ?.replace(/&nbsp;/g, " ")
                       .replace(/\u00A0/g, " ")

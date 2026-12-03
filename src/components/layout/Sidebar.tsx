@@ -14,7 +14,7 @@ import { PageTree } from "../pages/PageTree";
 import { useMovePages } from "../pages/MovePageDialog";
 import { Footer } from "./Footer";
 import { SelectionBar } from "./SelectionBar";
-import { leafOf, outermostIds } from "../../lib/pageIds";
+import { outermostIds } from "../../lib/pageIds";
 import { Button, IconButton } from "../ui";
 import { PlusIcon, PageIcon, LockIcon, SearchIcon } from "../icons";
 import { shortcutHint } from "../../lib/shortcuts";
@@ -23,6 +23,10 @@ interface SidebarProps {
   onOpenSettings?: () => void;
   onOpenSearch?: () => void;
 }
+
+// Outside the component: dnd-kit memoizes on this object, and a new one each
+// render would re-render every page row in the tree
+const POINTER = { activationConstraint: { distance: 5 } };
 
 export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
   const { createPage } = usePagesActions();
@@ -43,15 +47,17 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
     [],
   );
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, POINTER));
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
     const data = event.active.data.current;
-    if (data?.type === "page" && typeof data.id === "string") {
+    if (
+      data?.type === "page" &&
+      typeof data.id === "string" &&
+      typeof data.title === "string"
+    ) {
       const pageId = data.id;
-      setDragLabel(leafOf(pageId));
+      setDragLabel(data.title);
 
       // A page in the selection drags the whole selection
       const selected = multiSelectedRef.current;
@@ -146,9 +152,10 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
         {dragLabel && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-bg border border-border rounded-md shadow-lg text-sm text-text">
             <PageIcon className="w-3.5 h-3.5 stroke-[1.6] opacity-50 shrink-0" />
-            {dragLabel}
+            {/* One line at the dragged row's width, so it hides no drop target */}
+            <span className="truncate">{dragLabel}</span>
             {dragCount > 1 && (
-              <span className="ml-1 px-1.5 py-0.5 bg-accent text-text-inverse text-xs rounded-full leading-none">
+              <span className="ml-1 shrink-0 px-1.5 py-0.5 bg-accent text-text-inverse text-xs rounded-full leading-none">
                 +{dragCount - 1}
               </span>
             )}

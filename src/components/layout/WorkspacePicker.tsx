@@ -9,8 +9,10 @@ export function WorkspacePicker() {
     <div className="h-full flex flex-col bg-bg-secondary">
       {!isWindows && <div className="h-10 shrink-0" data-tauri-drag-region />}
 
-      <div className="flex-1 flex items-center justify-center">
-        <div className="text-center p-8 max-w-lg select-none">
+      {/* Auto margins center the content and, unlike align-items, let it
+          scroll when a short window cuts it off */}
+      <div className="flex-1 min-h-0 flex overflow-y-auto">
+        <div className="m-auto text-center p-8 max-w-lg select-none">
           <div
             // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the SVG is used as a CSS mask so it can be tinted with the theme text color, which an <img> cannot do
             role="img"

@@ -36,8 +36,11 @@ export const SearchHighlight = Extension.create({
   },
 });
 
-/** Case-insensitive matches of `query` in the page's text, at most 500. */
-function findMatches(editor: Editor, query: string): Match[] {
+/** Matches highlighted and stepped through; more show as "500+". */
+const SHOWN = 500;
+
+/** Case-insensitive matches of `query` in the page's text, at most `limit`. */
+function findMatches(editor: Editor, query: string, limit: number): Match[] {
   if (!query.trim()) return [];
   const lowerQuery = query.toLowerCase();
   const matches: Match[] = [];
@@ -45,7 +48,7 @@ function findMatches(editor: Editor, query: string): Match[] {
     if (!node.isText || !node.text) return;
     const lowerText = node.text.toLowerCase();
     let searchPos = 0;
-    while (searchPos < lowerText.length && matches.length < 500) {
+    while (searchPos < lowerText.length && matches.length < limit) {
       const index = lowerText.indexOf(lowerQuery, searchPos);
       if (index === -1) break;
       const from = nodePos + index;
@@ -113,13 +116,13 @@ export function useFindReplace(editor: Editor | null, pageId: string | null) {
   }
 
   useEffect(() => {
-    if (editor) highlight(editor, matches, current);
+    if (editor) highlight(editor, matches.slice(0, SHOWN), current);
   }, [editor, matches, current]);
 
   useEffect(() => {
     if (!editor || !query.trim()) return undefined;
     const timer = setTimeout(() => {
-      setMatches(findMatches(editor, query));
+      setMatches(findMatches(editor, query, SHOWN + 1));
       setCurrent(0);
     }, 150);
     return () => clearTimeout(timer);
@@ -135,22 +138,22 @@ export function useFindReplace(editor: Editor | null, pageId: string | null) {
   const replaceCurrent = () => {
     if (!editor || !query.trim()) return;
     // From the document as it is now: the debounced matches can be stale
-    const now = findMatches(editor, query);
+    const now = findMatches(editor, query, SHOWN + 1);
     const match = now[Math.min(current, now.length - 1)];
     if (!match) return;
     editor.view.dispatch(
       editor.state.tr.insertText(replaceQuery, match.from, match.to),
     );
-    const next = findMatches(editor, query);
+    const next = findMatches(editor, query, SHOWN + 1);
     const after = match.from + replaceQuery.length;
     const index = next.findIndex((m) => m.from >= after);
     setMatches(next);
-    setCurrent(index === -1 ? 0 : index);
+    setCurrent(index === -1 || index >= SHOWN ? 0 : index);
   };
 
   const replaceAll = () => {
     if (!editor || !query) return;
-    const now = findMatches(editor, query);
+    const now = findMatches(editor, query, Infinity);
     if (now.length === 0) return;
     const { tr } = editor.state;
     // Last first, so earlier positions stay valid
@@ -158,14 +161,13 @@ export function useFindReplace(editor: Editor | null, pageId: string | null) {
       tr.insertText(replaceQuery, now[i].from, now[i].to);
     }
     editor.view.dispatch(tr);
-    setMatches(findMatches(editor, query));
+    setMatches(findMatches(editor, query, SHOWN + 1));
     setCurrent(0);
   };
 
+  const shown = Math.min(matches.length, SHOWN);
   const step = (by: 1 | -1) => {
-    if (matches.length > 0) {
-      setCurrent((current + by + matches.length) % matches.length);
-    }
+    if (shown > 0) setCurrent((current + by + shown) % shown);
   };
 
   const toolbar: SearchToolbarProps | null = isOpen
@@ -185,8 +187,9 @@ export function useFindReplace(editor: Editor | null, pageId: string | null) {
           reset();
           editor?.commands.focus();
         },
-        currentMatch: matches.length === 0 ? 0 : current + 1,
-        totalMatches: matches.length,
+        currentMatch: shown === 0 ? 0 : current + 1,
+        totalMatches: shown,
+        moreMatches: matches.length > SHOWN,
         replaceQuery,
         onReplaceChange: setReplaceQuery,
         onReplace: replaceCurrent,

@@ -46,7 +46,9 @@ export function PageRow({
         >
           <PageIcon className="shrink-0 w-5 h-5 stroke-[1.5] text-text-muted" />
           <span className="flex-1 min-w-0">
-            <span className="block truncate text-base text-text">{title}</span>
+            <span dir="auto" className="block truncate text-base text-text">
+              {title}
+            </span>
             {detail && (
               <span className="block truncate text-sm text-text-muted">
                 {detail}

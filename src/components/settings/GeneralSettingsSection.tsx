@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { usePages } from "../../context/PagesContext";
 import { useSettings } from "../../context/SettingsContext";
 import { useGit } from "../../context/GitContext";
-import { Button } from "../ui";
+import { Button, TruncateMiddle } from "../ui";
 import { Input } from "../ui";
 import {
   FolderIcon,
@@ -22,7 +22,7 @@ import { rebuildSearchIndex } from "../../services/pages";
 import { openInFileManager } from "../../services/system";
 import { openInBrowser } from "../editor/links";
 import { errorMessage } from "../../lib/errors";
-import { plural, UNTITLED } from "../../lib/utils";
+import { fileName, plural, UNTITLED } from "../../lib/utils";
 import { pickNotionZips } from "../../services/export";
 import { exportWorkspaceZip, importZipFile } from "../editor/pageExport";
 import { NotionImportDialog } from "./NotionImportDialog";
@@ -53,16 +53,6 @@ function getRemoteWebUrl(url: string | null): string | null {
     return httpsMatch[1];
   }
   return null;
-}
-
-function formatPath(path: string | null): string {
-  if (!path) return "Not set";
-  const maxLength = 50;
-  if (path.length <= maxLength) return path;
-
-  const start = path.slice(0, 20);
-  const end = path.slice(-25);
-  return `${start}...${end}`;
 }
 
 export function GeneralSettingsSection() {
@@ -238,14 +228,19 @@ export function GeneralSettingsSection() {
           <div className="p-2 rounded-md bg-bg-muted">
             <FolderIcon className="w-4.5 h-4.5 stroke-[1.5] text-text-muted" />
           </div>
-          <p
-            className="text-sm text-text-muted truncate"
-            title={workspace || undefined}
-          >
-            {formatPath(workspace)}
-          </p>
+          {workspace ? (
+            <span title={workspace} className="min-w-0">
+              <TruncateMiddle
+                text={workspace}
+                tail={fileName(workspace)}
+                className="text-sm text-text-muted"
+              />
+            </span>
+          ) : (
+            <p className="text-sm text-text-muted">Not set</p>
+          )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
           <Button
             onClick={handleChangeFolder}
             variant="outline"
@@ -279,7 +274,7 @@ export function GeneralSettingsSection() {
               Notion export into this folder. Existing files are never
               overwritten.
             </p>
-            <div className="flex items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1">
               <Button
                 onClick={handleExportWorkspace}
                 variant="outline"
@@ -392,9 +387,11 @@ export function GeneralSettingsSection() {
         ) : (
           <>
             <div className="rounded-[10px] border border-border p-4 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm text-text font-medium">Status</span>
-                <span className="text-sm text-text-muted">
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-sm text-text font-medium shrink-0">
+                  Status
+                </span>
+                <span className="text-sm text-text-muted text-right">
                   {status.currentBranch
                     ? `On branch ${status.currentBranch}`
                     : "Git enabled"}
@@ -498,11 +495,11 @@ export function GeneralSettingsSection() {
                   )}
 
                   {status.hasUpstream ? (
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-text font-medium">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-sm text-text font-medium shrink-0">
                         Tracking
                       </span>
-                      <span className="text-sm text-text-muted">
+                      <span className="text-sm text-text-muted text-right">
                         origin/{status.currentBranch}
                       </span>
                     </div>
@@ -525,7 +522,8 @@ export function GeneralSettingsSection() {
                           onClick={handlePushWithUpstream}
                           disabled={isPushing}
                           size="sm"
-                          className="mb-1.5"
+                          className="mb-1.5 max-w-full"
+                          title={`Push & track '${status.currentBranch}'`}
                         >
                           {isPushing ? (
                             <>
@@ -533,7 +531,9 @@ export function GeneralSettingsSection() {
                               Pushing...
                             </>
                           ) : (
-                            `Push & track '${status.currentBranch}'`
+                            <span className="truncate">
+                              Push & track '{status.currentBranch}'
+                            </span>
                           )}
                         </Button>
                       </div>
@@ -847,15 +847,17 @@ function IgnoredFoldersEditor() {
         {patterns.map((pattern) => (
           <span
             key={pattern}
-            className="inline-flex items-center gap-1 pl-2 pr-1 py-0.75 rounded-md bg-bg-muted text-2xs font-mono"
+            className="inline-flex max-w-full items-center gap-1 pl-2 pr-1 py-0.75 rounded-md bg-bg-muted text-2xs font-mono"
           >
-            {pattern}
+            <span className="truncate" title={pattern}>
+              {pattern}
+            </span>
             <button
               type="button"
               aria-label={`Remove ${pattern}`}
               onClick={() => handleRemove(pattern)}
               disabled={isSaving}
-              className="p-0.5 rounded hover:bg-bg-hover text-text-muted hover:text-text cursor-pointer"
+              className="p-0.5 rounded hover:bg-bg-hover text-text-muted hover:text-text cursor-pointer shrink-0"
             >
               <XIcon className="w-3 h-3 stroke-[1.7]" />
             </button>

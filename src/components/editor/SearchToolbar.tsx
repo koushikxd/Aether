@@ -19,6 +19,8 @@ export interface SearchToolbarProps {
   onClose: () => void;
   currentMatch: number;
   totalMatches: number;
+  /** More matches than the find bar steps through. */
+  moreMatches: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   replaceQuery: string;
   onReplaceChange: (value: string) => void;
@@ -36,6 +38,7 @@ export function SearchToolbar({
   onClose,
   currentMatch,
   totalMatches,
+  moreMatches,
   inputRef,
   replaceQuery,
   onReplaceChange,
@@ -112,7 +115,9 @@ export function SearchToolbar({
         />
 
         <span className="text-xs text-text-muted whitespace-nowrap px-1 min-w-10 text-right">
-          {totalMatches > 0 ? `${currentMatch}/${totalMatches}` : "0/0"}
+          {totalMatches > 0
+            ? `${currentMatch}/${totalMatches}${moreMatches ? "+" : ""}`
+            : "0/0"}
         </span>
 
         <div className="flex items-center gap-px shrink-0">

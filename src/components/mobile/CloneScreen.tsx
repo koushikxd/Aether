@@ -131,7 +131,10 @@ export function CloneScreen() {
             )}
           </Field>
           {error && (
-            <p role="alert" className="text-sm text-red-500">
+            <p
+              role="alert"
+              className="text-sm text-red-500 [overflow-wrap:anywhere]"
+            >
               {error}
             </p>
           )}

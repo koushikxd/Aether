@@ -161,8 +161,9 @@ function parseInlineMarkdown(text: string): React.ReactNode {
       ),
     },
     {
-      // Italic: *text* or _text_ (but not ** or __)
-      regex: /(?<!\*)\*(?!\*)(.+?)\*(?!\*)|(?<!_)_(?!_)(.+?)_(?!_)/g,
+      // Italic: *text* or _text_ (but not ** or __). As in CommonMark, an
+      // underscore inside a word, as in snake_case or a URL, is text.
+      regex: /(?<!\*)\*(?!\*)(.+?)\*(?!\*)|(?<!\w)_(?!_)(.+?)_(?!\w)/g,
       render: (match: string) => (
         <em key={key++} className="italic">
           {match}

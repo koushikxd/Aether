@@ -37,3 +37,19 @@ export function pagesToMove(ids: readonly string[], target: string): string[] {
 export function parentTrail(id: string): string {
   return parentOf(id).split("/").join(" / ");
 }
+
+/**
+ * Where `page` is, to tell it from other pages with its title: its parent
+ * pages, or "Top level". Undefined when no other page in `pages` shares its title.
+ */
+export function placeIfAmbiguous(
+  page: { id: string; title: string },
+  pages: readonly { id: string; title: string }[],
+): string | undefined {
+  if (
+    !pages.some((other) => other.id !== page.id && other.title === page.title)
+  ) {
+    return undefined;
+  }
+  return parentTrail(page.id) || "Top level";
+}
