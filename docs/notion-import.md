@@ -6,8 +6,9 @@ Imports a Notion HTML export into the workspace. Notion pages become Aether page
 
 - Settings, Workspace, Export and Import, "Import from Notion". In Notion, export as HTML with sub-pages included and folders for sub-pages. Pick every zip of the export: a large export comes in parts, and a zip whose root holds other zips (Notion's wrapper) is opened as part of the same export.
 - Top-level Notion pages land at the root of the workspace. A name taken on disk or earlier in the same import (case-insensitive), or one that matches an app or ignored folder, gets `-1`, `-2`.
-- The dialog shows progress, then a summary: pages, images, and files imported, and every skipped item with its reason. "Select private pages" then offers only the imported pages.
-- A block or header element with no mapping is kept as plain text and listed as skipped. So are links to pages missing from the export (the label stays), and zip entries whose path would leave the workspace.
+- The dialog shows progress, then a summary: pages, images, and files imported, and every skipped item with its reason. Items that share a reason show once, with a fold listing their pages. "Select private pages" then offers only the imported pages.
+- A page icon or cover image is not imported, and is listed as skipped with that reason: Aether pages have neither. Another header element is listed the same way.
+- A block with no mapping is kept as plain text and listed as skipped. So are links to pages missing from the export (the label stays), and zip entries whose path would leave the workspace.
 
 ## Mapping
 
@@ -28,6 +29,7 @@ Imports a Notion HTML export into the workspace. Notion pages become Aether page
 | Image                           | Copied to `assets/`, `![](...)`, or `<img width>` when Notion set a width                   |
 | File                            | Copied to `assets/`, linked as a file card                                                  |
 | Bookmark                        | `[title](url)`                                                                              |
+| Embed, link preview             | `[url](url)`, the link a pasted URL makes                                                   |
 | Link to a page                  | Relative link to the imported page, found by path or by `data-notion-page-id`               |
 | Text color, background          | `<span style="color: ...">` with the editor's palette, `<mark>`                             |
 | Underline                       | `<u>`                                                                                       |
@@ -57,5 +59,5 @@ To map a new Notion block, add a case to `Importer::block` (or `inline_element` 
 
 ## Tests
 
-- `src-tauri/src/tests.rs`, `notion_import_*`: the fixture export in `tests/fixtures/notion`, multi-part and wrapped zips, name clashes, reserved and ignored names, unsafe entries, unknown blocks, backticks in code.
+- `src-tauri/src/tests.rs`, `notion_import_*`: the fixture export in `tests/fixtures/notion`, multi-part and wrapped zips, name clashes, reserved and ignored names, unsafe entries, unknown blocks, page icons and covers, bare-URL embeds, backticks in code.
 - `tests/e2e/notion-import.spec.ts`: imported pages save back unchanged from the editor; the dialog's progress, summary, and private page picker.

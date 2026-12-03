@@ -19,6 +19,7 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 
 - The sidebar has no title row. Its top row shares the title bar with the window controls and holds Search (opens Search pages) and "+" (new top-level page).
 - The sidebar is a page tree. Sub-pages sit under their page, which expands and collapses. Pages are ordered by last modified, newest first, at every level.
+- Pages start collapsed. Only the user expands or collapses a page: the chevron, the row's "+" or New sub-page, and dropping a page onto it (or moving one there with Move to...). Opening a page from a tab, link, or search neither expands nor scrolls the tree; the arrow keys in the tree scroll it to the selected row. A renamed or moved page keeps its expanded state.
 - A "Pinned" section above the tree lists pinned pages, sub-pages included, in the order they were pinned. Pinned pages also stay in their place in the tree.
 - The "+" on a row (shown on hover) creates a sub-page of that page. `Cmd+N`, the "+" at the top of the sidebar, the New page row on the home view, and New page in the command menu create a top-level page.
 - The row menu opens on right-click or from the "..." shown on hover. It has new sub-page, pin, duplicate, copy file path (the page's absolute path, as in the info panel), select multiple, make private or public, move to, move to parent page, and delete.
@@ -59,6 +60,7 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - Code blocks have syntax highlighting. Mermaid blocks render as diagrams. KaTeX renders math.
 - SVG code blocks show a preview with an Edit toggle.
 - Wikilinks: type `[[` to link to another page with autocomplete.
+- A line holding only a link to a page shows as a page block: a page icon and the title. A click anywhere on it opens the page. The markdown stays a plain link.
 - Images can be pasted, dropped in, and resized. Other files show as file cards.
 - When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it saves nothing and asks "This page changed elsewhere": Load the new version drops your edits, Keep my edits saves them over the change. Keys typed while it opens pick nothing.
 - Find in page (`Cmd+F`) and focus mode (`Cmd+Shift+Enter`), which fades the sidebar and toolbar.
@@ -192,7 +194,7 @@ The `aether` CLI and the agent request mailbox, the agent skill, Notion import, 
 | `Cmd+\`                                     | Toggle sidebar                                                  |
 | `Cmd+,`                                     | Settings                                                        |
 | `Cmd+/`                                     | Keyboard shortcuts                                              |
-| `Cmd+W`                                     | Close tab (the last tab closes the window)                      |
+| `Cmd+W`                                     | Close tab (with no tab open, close the window)                  |
 | `Cmd+=` / `Cmd+-` / `Cmd+0`                 | Zoom in / out / reset                                           |
 | `Cmd+1` to `Cmd+5` in Settings              | Go to a Settings tab                                            |
 | `Cmd+N`                                     | New top-level page                                              |

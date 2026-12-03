@@ -83,6 +83,7 @@ test("dragging the page of the open sub-page right after typing saves the typing
     "Page/Child.md": "# Child\n\nNotes\n",
     "Box.md": "# Box\n",
   });
+  await app.expand("Page");
   await app.row("Child").click();
   await app.typeAtEnd("Notes", " kept");
   await app.drag("Page", "Box");

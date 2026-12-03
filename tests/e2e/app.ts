@@ -138,6 +138,15 @@ export class AetherApp {
       .getByRole("button", { name, exact: true });
   }
 
+  /** Shows the sub-pages of a sidebar row; pages start collapsed. */
+  async expand(name: string) {
+    const row = this.row(name);
+    if ((await row.getAttribute("aria-expanded")) === "false") {
+      await row.locator("[data-sub-pages-toggle]").click();
+    }
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+  }
+
   /** Clicks a sidebar row and waits for its page's title in the editor. */
   async openRow(name: string) {
     await this.row(name).click();

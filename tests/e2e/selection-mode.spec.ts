@@ -90,6 +90,7 @@ test("bulk delete counts each sub-page once", async ({ app }) => {
     "Page/Child.md": "# Child\n",
     "Page/Child/Grand.md": "# Grand\n",
   });
+  await app.expand("Page");
   await app.rowMenu("Page", "Select multiple");
   await app.row("Child").click();
   await app.row("Alpha").click();

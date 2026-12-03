@@ -9,7 +9,7 @@ Aether opens pages in tabs, like a browser. Each tab shows one page and keeps it
 - A plain open replaces the page in the active tab. This covers a sidebar click, a link or wikilink click, a command menu pick, and the arrow keys in the page list.
 - A page has at most one tab. Opening a page that already has a tab switches to that tab.
 - These open the page in a new tab, placed right after the active tab:
-  - `Cmd+T`, then pick a page.
+  - `Cmd+T`, or the + after the last tab, then pick a page.
   - `Cmd+Enter` on a page in the command menu (root, Search Pages, or Recent Pages).
   - `Cmd+click` on a sidebar page row, a link to a page or sub-page in the editor, or a wikilink.
   - Every create action: `Cmd+N`, `Cmd+Shift+N`, the sidebar + button, New Page in the command menu, a row's + or New sub-page, Duplicate (`Cmd+D` or the menu item), and the Sub-page slash command. The slash command inserts the link first, then opens the sub-page.
@@ -32,9 +32,10 @@ Aether opens pages in tabs, like a browser. Each tab shows one page and keeps it
 
 ### Closing and reopening
 
-- The x on a tab closes it. The x shows on the active tab and on hover. With one tab left, there is no x.
+- The x on a tab closes it. The x shows on the active tab and on hover.
 - Closing the active tab switches to the tab on its right, or to the one on its left if it was last.
-- `Cmd+W` closes the active tab. With one tab left, `Cmd+W` closes the window. In Settings and in the preview window, `Cmd+W` closes the window.
+- Closing the last tab shows the home view. `Cmd+Shift+T` brings the tab back.
+- `Cmd+W` closes the active tab. With no tab open, `Cmd+W` closes the window. In Settings and in the preview window, `Cmd+W` closes the window.
 - `Cmd+Shift+T` reopens the most recently closed tab at its old position. It skips tabs whose page was deleted or is open again. The closed list lasts for the session.
 
 ### Pages that change
@@ -51,6 +52,7 @@ Switching tabs restores the scroll position the tab had when you left it. Cursor
 - Each tab shows the page title. Hover a tab for the full title.
 - Tabs share the space evenly and shrink to a minimum of 100px. Past that, the strip scrolls sideways and keeps the active tab in view.
 - Drag a tab to reorder it.
+- The + after the last tab opens the `Cmd+T` menu.
 - Empty space in the strip still drags the window.
 - Hiding the sidebar (`Cmd+\`) gives the strip more room.
 - Focus mode hides the strip with the rest of the header. Tab shortcuts still work.
@@ -69,7 +71,7 @@ Open tabs, their order, and the active tab are saved per workspace and restored 
 | `Cmd+T`                       | Open a page in a new tab                           |
 | `Cmd+Enter` (in command menu) | Open the selected page in a new tab                |
 | `Cmd+click`                   | Open a sidebar row, link, or wikilink in a new tab |
-| `Cmd+W`                       | Close tab (the last tab closes the window)         |
+| `Cmd+W`                       | Close tab (with no tab open, close the window)     |
 | `Cmd+Shift+T`                 | Reopen closed tab                                  |
 | `Cmd+1` to `Cmd+8`            | Go to tab 1 to 8                                   |
 | `Cmd+9`                       | Go to the last tab                                 |

@@ -36,7 +36,7 @@ interface TabsContextValue {
   activateIndex: (index: number) => void;
   cycleTab: (step: 1 | -1) => void;
   closeTab: (tabId: string) => void;
-  /** Closes the active tab. Returns false, closing nothing, on the last tab. */
+  /** Closes the active tab. Returns false, closing nothing, when no tab is open. */
   closeActiveTab: () => boolean;
   reopenClosedTab: () => void;
   moveTab: (tabId: string, toIndex: number) => void;
@@ -147,7 +147,7 @@ function nearest(
  */
 export function TabsProvider({ children }: { children: ReactNode }) {
   const { pages, selectedPageId } = usePagesData();
-  const { selectPage } = usePagesActions();
+  const { selectPage, closePage } = usePagesActions();
   const [state, setState] = usePersisted("tabs", parseTabs, savedTabs);
   // The id of a page just created, which opens in a new tab
   const [createdId, setCreatedId] = useState<string | null>(null);
@@ -271,26 +271,28 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     [state, activateTab],
   );
 
+  // Closing the last tab closes its page, which shows the home view
   const closeTab = useCallback(
     (tabId: string) => {
       scrollsRef.current.delete(tabId);
+      if (state.tabs.length === 1 && state.tabs[0].id === tabId) closePage();
       setState((s) => {
         const index = s.tabs.findIndex((t) => t.id === tabId);
-        if (index < 0 || s.tabs.length < 2) return s;
+        if (index < 0) return s;
         return {
           ...removeTabs(s, (t) => t.id === tabId),
           closed: [...s.closed, { pageId: tabPageId(s.tabs[index]), index }],
         };
       });
     },
-    [setState],
+    [state.tabs, setState, closePage],
   );
 
   const closeActiveTab = useCallback(() => {
-    if (!state.activeTabId || state.tabs.length < 2) return false;
+    if (!state.activeTabId) return false;
     closeTab(state.activeTabId);
     return true;
-  }, [state, closeTab]);
+  }, [state.activeTabId, closeTab]);
 
   // Skips closed tabs whose page is gone or open again
   const reopenClosedTab = useCallback(() => {

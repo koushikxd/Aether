@@ -170,7 +170,8 @@ test("Cmd+Shift+N creates and opens a sub-page of the open page", async ({
   await app.page.keyboard.press("ControlOrMeta+Shift+n");
   await expect.poll(() => app.file("Page/Untitled.md")).toBe("");
   await expect(app.editor.locator("h1")).toHaveText("");
-  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "true");
+  // The tree expands only when the user expands it
+  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
   expect(await app.fileList()).toEqual(["Page.md", "Page/Untitled.md"]);
   await app.screenshot("new-sub-page-shortcut");
 
@@ -193,6 +194,7 @@ test("Cmd+Alt+Up opens the parent page", async ({ app }) => {
   await closeMenu(app);
 
   // From the sidebar, where plain arrows move between rows
+  await app.expand("Page");
   await app.openRow("Child");
   await app.page.keyboard.press("ControlOrMeta+Alt+ArrowUp");
   await expect(app.editor).toContainText("Page body.");

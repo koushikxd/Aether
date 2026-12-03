@@ -2,6 +2,7 @@ import { expect, test, type AetherApp } from "./app";
 
 // The Rust importer's output for tests/fixtures/notion/aether-import-fixture.zip;
 // `cargo test notion_import` checks it byte for byte.
+const COVER = "Cover image not imported, Aether pages have no covers";
 const EXPECTED = "/tests/fixtures/notion/expected/";
 const IMPORTED = [
   "Aether Import Fixture",
@@ -84,30 +85,42 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
   await app.emit("notion-import-progress", { current: 4, total: 9 });
   await expect(dialog).toContainText("Imported 4 of 9 pages");
 
-  await app.page.evaluate(() =>
-    window.aetherFake?.finishNotionImport?.(
-      {
-        "Roadmap.md": "# Roadmap\n",
-        "Roadmap/Q1.md": "# Q1\n",
-      },
-      {
-        ids: ["Roadmap", "Roadmap/Q1"],
-        pages: 9,
-        images: 2,
-        files: 1,
-        skipped: [
-          {
-            page: "Roadmap",
-            reason: "Unsupported block div.timeline, kept as plain text",
-          },
-        ],
-      },
-    ),
+  await app.page.evaluate(
+    (cover) =>
+      window.aetherFake?.finishNotionImport?.(
+        {
+          "Roadmap.md": "# Roadmap\n",
+          "Roadmap/Q1.md": "# Q1\n",
+        },
+        {
+          ids: ["Roadmap", "Roadmap/Q1"],
+          pages: 9,
+          images: 2,
+          files: 1,
+          skipped: [
+            {
+              page: "Roadmap",
+              reason: "Unsupported block div.timeline, kept as plain text",
+            },
+            { page: "Roadmap", reason: cover },
+            { page: "Roadmap/Q1", reason: cover },
+            { page: "Roadmap/Q2", reason: cover },
+          ],
+        },
+      ),
+    COVER,
   );
   await expect(dialog).toContainText("Imported 9 pages, 2 images and 1 file");
-  await expect(dialog).toContainText(
+  await expect(dialog).toContainText("Skipped items (4)");
+  const skipped = dialog.getByRole("listitem");
+  await expect(skipped).toHaveCount(2);
+  await expect(skipped.nth(0)).toContainText(
     "Unsupported block div.timeline, kept as plain text",
   );
+  await expect(skipped.nth(1)).toContainText(COVER);
+  await expect(skipped.nth(1).getByText("Roadmap/Q2")).toBeHidden();
+  await skipped.nth(1).getByText("3 pages").click();
+  await expect(skipped.nth(1).getByText("Roadmap/Q2")).toBeVisible();
   await app.screenshot("notion-import-summary");
 
   await dialog.getByRole("button", { name: "Select private pages" }).click();
@@ -119,4 +132,7 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
   await expect(dialog).toBeHidden();
   await app.page.getByRole("button", { name: /^Back/ }).click();
   await expect(app.sidebar.getByText("Roadmap", { exact: true })).toBeVisible();
+  // Imported pages start collapsed
+  await expect(app.row("Roadmap")).toHaveAttribute("aria-expanded", "false");
+  await expect(app.row("Q1")).toBeHidden();
 });

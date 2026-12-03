@@ -30,6 +30,7 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
     "Plans/Travel.md": "# Travel\n",
     "assets/beach.png": "png",
   });
+  await app.expand("Plans");
   await app.row("Trip").click();
   await expect(app.editor.locator("img")).toHaveAttribute(
     "src",
@@ -61,6 +62,7 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
   await app.page.keyboard.press("Escape");
 
   // The link from Packing still leads to the moved page
+  await app.expand("Lists");
   await app.row("Packing").click();
   await app.editor.getByRole("link", { name: "Back to trip" }).click();
   await expect(app.editor).toContainText("Day one done");
@@ -79,6 +81,7 @@ test("the open page reloads when a move rewrites its links", async ({
   await app.row("Index").click();
   await expect(app.editor).toContainText("Plans");
 
+  await app.expand("Plans");
   await app.drag("Trip", "Travel");
   await expect(app.editor.getByRole("link", { name: "Trip" })).toHaveAttribute(
     "href",
@@ -104,6 +107,8 @@ test("dropping a sub-page below the tree moves it to the top level", async ({
     "Plans/Travel/Trip.md": "# Trip\n\nTrip body\n",
   });
 
+  await app.expand("Plans");
+  await app.expand("Travel");
   await dragToTopLevel(app, "Trip");
 
   await expect.poll(() => app.file("Trip.md")).toBe("# Trip\n\nTrip body\n");
@@ -125,6 +130,8 @@ test("a page dropped on itself, its own sub-page, or its own parent stays put", 
     "Index.md": "# Index\n",
   });
 
+  await app.expand("Plans");
+  await app.expand("Travel");
   await app.drag("Plans", "Travel");
   await app.drag("Plans", "Trip");
   await app.drag("Trip", "Travel");

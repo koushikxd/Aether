@@ -104,6 +104,8 @@ interface EditorProps {
   onAddToWorkspace?: () => void;
   addToWorkspaceDisabled?: boolean;
   mobile?: MobileSlots;
+  /** Opens a page in a new tab, from the + after the tabs. */
+  onNewTab?: () => void;
 }
 
 // Device-wide, so the header looks the same in every workspace and window
@@ -116,6 +118,7 @@ export function Editor({
   onAddToWorkspace,
   addToWorkspaceDisabled,
   mobile,
+  onNewTab,
 }: EditorProps) {
   const source = usePageSource(previewMode);
   // Workspace features, which a preview file has none of
@@ -770,8 +773,8 @@ export function Editor({
         >
           {mobile ? (
             mobile.headerStart
-          ) : tabs ? (
-            <TabStrip />
+          ) : tabs && onNewTab ? (
+            <TabStrip onNewTab={onNewTab} />
           ) : (
             <span className="text-xs text-text-muted mb-px truncate">
               {formatDateTime(currentPage.modified)}

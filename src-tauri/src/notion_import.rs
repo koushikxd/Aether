@@ -594,9 +594,19 @@ impl Importer<'_> {
                     if !description.trim().is_empty() {
                         blocks.push(Block::paragraph(description.trim().to_string()));
                     }
+                } else if has_class(el, "page-cover-image") {
+                    self.skip(
+                        page,
+                        "Cover image not imported, Aether pages have no covers".into(),
+                    );
+                } else if has_class(el, "page-header-icon") {
+                    self.skip(
+                        page,
+                        "Page icon not imported, Aether pages have no icons".into(),
+                    );
                 } else if !has_class(el, "page-title") && !has_class(el, "properties") {
                     let reason = format!(
-                        "Unsupported page header element {}, not imported",
+                        "Page header element {} not imported, Aether pages have no place for it",
                         describe(el)
                     );
                     self.skip(page, reason);
@@ -854,6 +864,10 @@ impl Importer<'_> {
             } else {
                 Block::paragraph(link)
             }]
+        } else if let Some(url) = embed_url(el) {
+            // Notion exports a link preview or embed as its bare URL; write it
+            // the way the editor saves a pasted URL.
+            vec![Block::paragraph(format!("[{}]({url})", escape(url)))]
         } else {
             return self.unsupported(page, el);
         };
@@ -1082,6 +1096,14 @@ impl Importer<'_> {
             }
         }
     }
+}
+
+/// The URL of a figure whose only text is a web address.
+fn embed_url<'a>(el: ElementRef<'a>) -> Option<&'a str> {
+    let mut words = el.text().flat_map(str::split_whitespace);
+    let url = words.next()?;
+    let web = url.starts_with("https://") || url.starts_with("http://");
+    (web && words.next().is_none()).then_some(url)
 }
 
 /// Blocks inside a list item, quote, toggle or callout. Lists follow the

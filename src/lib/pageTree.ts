@@ -50,16 +50,16 @@ export function buildPageTree(pages: PageMetadata[]): PageNode[] {
   return roots;
 }
 
-/** Ids of the rows a tree shows, top to bottom, skipping collapsed pages' sub-pages. */
+/** Ids of the rows a tree shows, top to bottom, skipping the sub-pages of pages not expanded. */
 export function visiblePageIds(
   tree: PageNode[],
-  collapsed: Set<string>,
+  expanded: Set<string>,
 ): string[] {
   const ids: string[] = [];
   function walk(nodes: PageNode[]) {
     for (const node of nodes) {
       ids.push(node.page.id);
-      if (!collapsed.has(node.page.id)) walk(node.children);
+      if (expanded.has(node.page.id)) walk(node.children);
     }
   }
   walk(tree);

@@ -1,5 +1,8 @@
 import { useEffect } from "react";
 import { Extension, InputRule, type Editor } from "@tiptap/core";
+import type { Node as PmNode } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { toast } from "sonner";
 import { linkedPageId } from "../../lib/assetPaths";
 import { errorMessage } from "../../lib/errors";
@@ -56,6 +59,58 @@ export const MarkdownLinkInputRule = Extension.create({
   },
 });
 
+/** A relative link to a `.md` file: a link to a page. */
+function isPageHref(href: unknown): boolean {
+  return (
+    typeof href === "string" &&
+    !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) &&
+    /\.md$/i.test(href.split(/[?#]/)[0])
+  );
+}
+
+function pageLinkBlocks(doc: PmNode): DecorationSet {
+  const decorations: Decoration[] = [];
+  doc.descendants((node, pos) => {
+    if (node.type.name !== "paragraph") return true;
+    const only = node.childCount === 1 ? node.firstChild : null;
+    const link = only?.isText
+      ? only.marks.find((m) => m.type.name === "link")
+      : undefined;
+    if (link && isPageHref(link.attrs.href)) {
+      decorations.push(
+        Decoration.node(pos, pos + node.nodeSize, {
+          "data-page-link-block": "",
+        }),
+      );
+    }
+    return false;
+  });
+  return DecorationSet.create(doc, decorations);
+}
+
+/**
+ * Shows a paragraph that holds only a link to a page as a page block, the way
+ * a sub-page link looks in Notion. The markdown stays a plain link.
+ */
+export const PageLinkBlocks = Extension.create({
+  name: "pageLinkBlocks",
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        state: {
+          init: (_, state) => pageLinkBlocks(state.doc),
+          apply: (tr, set) => (tr.docChanged ? pageLinkBlocks(tr.doc) : set),
+        },
+        props: {
+          decorations(state) {
+            return this.getState(state);
+          },
+        },
+      }),
+    ];
+  },
+});
+
 /** The pages a click can open; there are none for a file outside the workspace. */
 export interface LinkTargets {
   pages: PageMetadata[];
@@ -99,7 +154,10 @@ export function useLinkClicks(
         return;
       }
 
-      const link = target.closest("a");
+      // A page block opens its page from anywhere on the block
+      const link =
+        target.closest("a") ??
+        target.closest("[data-page-link-block]")?.querySelector("a");
       if (!link) return;
       e.preventDefault();
       const href = link.getAttribute("href") ?? "";

@@ -1,12 +1,4 @@
-import {
-  Fragment,
-  useCallback,
-  useMemo,
-  useState,
-  useEffect,
-  useRef,
-  memo,
-} from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, memo } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useDroppable, useDraggable } from "@dnd-kit/core";
 import { usePages } from "../../context/PagesContext";
@@ -17,6 +9,7 @@ import {
 } from "../../lib/pageTree";
 import { savedStrings, usePersisted } from "../../context/usePersisted";
 import { parentOf } from "../../lib/pageIds";
+import { onPageEvent } from "../../lib/pageEvents";
 import { shortcutHint } from "../../lib/shortcuts";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 import { useProvideHandle } from "../../lib/handle";
@@ -44,17 +37,8 @@ import { PrivacyMenuItem } from "../vault/PrivacyMenuItem";
 import { copyPagePath } from "./copyPagePath";
 import type { PageMetadata } from "../../types/page";
 
-const parseCollapsed = (saved: unknown) => new Set(savedStrings(saved));
-const savedCollapsed = (collapsed: Set<string>) => [...collapsed];
-
-/** `collapsed` without the pages that hide `id`'s row. */
-function revealing(collapsed: Set<string>, id: string): Set<string> {
-  const next = new Set(collapsed);
-  for (let parent = parentOf(id); parent; parent = parentOf(parent)) {
-    next.delete(parent);
-  }
-  return next.size === collapsed.size ? collapsed : next;
-}
+const parseExpanded = (saved: unknown) => new Set(savedStrings(saved));
+const savedExpanded = (expanded: Set<string>) => [...expanded];
 
 interface FileItemProps {
   page: PageMetadata;
@@ -120,12 +104,6 @@ const FileItem = memo(function FileItem({
     data: { path: page.id },
   });
 
-  useEffect(() => {
-    if (isSelected) {
-      itemRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    }
-  }, [isSelected]);
-
   return (
     <ContextMenu.Root>
       <ContextMenu.Trigger asChild>
@@ -149,6 +127,7 @@ const FileItem = memo(function FileItem({
                     ? "bg-bg-muted"
                     : "hover:bg-bg-muted"
           }`}
+          data-tree-row={section === "tree" ? page.id : undefined}
           style={{ paddingLeft: `${depth * 12 + 8}px`, paddingRight: "8px" }}
           onClick={handleClick}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native button changes click focus (WebKit focuses the tree container instead, showing its focus ring) and makes Space activate the row
@@ -307,8 +286,8 @@ const FileItem = memo(function FileItem({
 
 /** What every row of the tree, and of Pinned, needs. */
 interface TreeProps {
-  collapsed: Set<string>;
-  onToggleCollapse: (id: string) => void;
+  expanded: Set<string>;
+  onToggleExpand: (id: string) => void;
   selectedPageId: string | null;
   pinnedIds: Set<string>;
   privateIds: Set<string>;
@@ -350,7 +329,7 @@ function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
       onMoveToParent={tree.onMovePageToParent}
       onNewSubPage={tree.onNewSubPage}
       subPagesExpanded={subPagesExpanded}
-      onToggleSubPages={tree.onToggleCollapse}
+      onToggleSubPages={tree.onToggleExpand}
     />
   );
 }
@@ -363,7 +342,7 @@ function PageRows({
 }: TreeProps & { nodes: PageNode[]; depth: number }) {
   return nodes.map(({ page, children }) => {
     const expanded =
-      children.length > 0 ? !tree.collapsed.has(page.id) : undefined;
+      children.length > 0 ? tree.expanded.has(page.id) : undefined;
     return (
       <Fragment key={page.id}>
         <Row
@@ -416,20 +395,24 @@ export function PageTree({
   } = usePages();
   const { privateIds } = useVault();
 
-  // Pages whose sub-pages are hidden
-  const [collapsed, setCollapsed] = usePersisted(
-    "collapsedPages",
-    parseCollapsed,
-    savedCollapsed,
+  // Pages whose sub-pages show. Only the user expands a page, so opening a
+  // page from elsewhere leaves the tree as it was.
+  const [expanded, setExpanded] = usePersisted(
+    "expandedPages",
+    parseExpanded,
+    savedExpanded,
   );
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // The selected page's row shows, wherever it was selected from
-  const [revealedId, setRevealedId] = useState(selectedPageId);
-  if (selectedPageId !== revealedId) {
-    setRevealedId(selectedPageId);
-    if (selectedPageId) setCollapsed((prev) => revealing(prev, selectedPageId));
-  }
+  // A renamed or moved page stays expanded
+  useEffect(
+    () =>
+      onPageEvent((event) => {
+        if (event.type !== "moved") return;
+        setExpanded((prev) => new Set([...prev].map(event.newIdOf)));
+      }),
+    [setExpanded],
+  );
 
   const tree = useMemo(() => buildPageTree(pages), [pages]);
 
@@ -438,20 +421,34 @@ export function PageTree({
     return [...pinnedIds].flatMap((id) => byId.get(id) ?? []);
   }, [pages, pinnedIds]);
 
-  const handleToggleCollapse = useCallback(
+  const handleToggleExpand = useCallback(
     (id: string) => {
-      setCollapsed((prev) => {
+      setExpanded((prev) => {
         const next = new Set(prev);
         if (!next.delete(id)) next.add(id);
         return next;
       });
     },
-    [setCollapsed],
+    [setExpanded],
   );
 
+  const expand = useCallback(
+    (id: string) =>
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        for (let page = id; page; page = parentOf(page)) next.add(page);
+        return next.size === prev.size ? prev : next;
+      }),
+    [setExpanded],
+  );
+
+  // A sub-page made from a row shows under it
   const handleNewSubPage = useCallback(
-    (id: string) => void createSubPage(id),
-    [createSubPage],
+    (id: string) => {
+      expand(id);
+      void createSubPage(id);
+    },
+    [expand, createSubPage],
   );
 
   const selectOnly = useCallback(
@@ -461,8 +458,8 @@ export function PageTree({
 
   // Visible rows in order, for keyboard navigation and Shift+click ranges
   const visibleIds = useMemo(
-    () => visiblePageIds(tree, collapsed),
-    [tree, collapsed],
+    () => visiblePageIds(tree, expanded),
+    [tree, expanded],
   );
 
   const handlePageClick = usePageRowClick(
@@ -479,7 +476,12 @@ export function PageTree({
         at < 0 && delta < 0
           ? visibleIds.length - 1
           : (at + delta + visibleIds.length) % visibleIds.length;
-      void selectPage(visibleIds[next]);
+      const id = visibleIds[next];
+      void selectPage(id);
+      // The tree scrolls only to keep up with its own keys
+      containerRef.current
+        ?.querySelector(`[data-tree-row="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: "nearest" });
     },
     [visibleIds, selectedPageId, selectPage],
   );
@@ -494,20 +496,15 @@ export function PageTree({
       blur: () => containerRef.current?.blur(),
       hasFocus: () => !!containerRef.current?.contains(document.activeElement),
       contains: (node: Node) => !!containerRef.current?.contains(node),
-      expand: (id: string) =>
-        setCollapsed((prev) => {
-          const next = new Set(prev);
-          for (let page = id; page; page = parentOf(page)) next.delete(page);
-          return next.size === prev.size ? prev : next;
-        }),
+      expand,
     }),
-    [step, setCollapsed],
+    [step, expand],
   );
   useProvideHandle(pageList, listHandle);
 
   const treeProps: TreeProps = {
-    collapsed,
-    onToggleCollapse: handleToggleCollapse,
+    expanded,
+    onToggleExpand: handleToggleExpand,
     selectedPageId,
     pinnedIds,
     privateIds,

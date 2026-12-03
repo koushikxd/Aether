@@ -224,7 +224,7 @@ test.describe("tab state", () => {
 });
 
 test.describe("tab strip", () => {
-  test("close activates the right neighbor, then the left; the last tab has no close button", async ({
+  test("close activates the right neighbor, then the left; closing the last tab shows the home view", async ({
     app,
   }) => {
     await app.seed(PAGES);
@@ -237,9 +237,41 @@ test.describe("tab strip", () => {
     await expectTabs(app, ["Alpha", "Gamma"], "Gamma");
     await strip(app).getByRole("button", { name: "Close Gamma" }).click();
     await expectTabs(app, ["Alpha"], "Alpha");
-    await expect(
-      strip(app).getByRole("button", { name: /^Close/ }),
-    ).toHaveCount(0);
+    await strip(app).getByRole("button", { name: "Close Alpha" }).click();
+    await expect(app.page.locator("[data-home]")).toBeVisible();
+  });
+
+  test("a tab's x shows on the active tab, and on another tab only while hovered", async ({
+    app,
+  }) => {
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
+    await newTabFromPalette(app, "Beta");
+    const closeAlpha = strip(app).getByRole("button", { name: "Close Alpha" });
+    const closeBeta = strip(app).getByRole("button", { name: "Close Beta" });
+
+    await expect(closeBeta).toHaveCSS("opacity", "1");
+    await expect(closeAlpha).toHaveCSS("opacity", "0");
+    await tab(app, "Alpha").hover();
+    await expect(closeAlpha).toHaveCSS("opacity", "1");
+    await app.screenshot("tab-strip-close-on-hover");
+  });
+
+  test("the + after the tabs opens a page in a new tab", async ({ app }) => {
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
+    await app.page.getByRole("button", { name: "New tab" }).click();
+    const input = app.menu.getByRole("textbox");
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute(
+      "placeholder",
+      "Open a page in a new tab...",
+    );
+    await app.screenshot("tab-strip-new-tab");
+    await input.fill("Beta");
+    await expect(app.menu.getByRole("button").first()).toContainText("Beta");
+    await app.page.keyboard.press("Enter");
+    await expectTabs(app, ["Alpha", "Beta"], "Beta");
   });
 
   test("tabs reorder by drag", async ({ app }) => {
@@ -340,7 +372,7 @@ test.describe("tab shortcuts", () => {
     await expectTabs(app, ["Alpha", "Beta", "Gamma"], "Beta");
   });
 
-  test("Cmd+W closes the tab, Cmd+Shift+T reopens it, and the last Cmd+W closes the window", async ({
+  test("Cmd+W closes the tab, Cmd+Shift+T reopens it, the last Cmd+W shows the home view, and one more closes the window", async ({
     app,
   }) => {
     await app.seed(PAGES);
@@ -360,8 +392,17 @@ test.describe("tab shortcuts", () => {
     await expectTabs(app, ["Alpha"], "Alpha");
     expect(await app.calls("plugin:window|close")).toHaveLength(0);
     await app.page.keyboard.press("ControlOrMeta+w");
-    await expect.poll(() => app.calls("plugin:window|close")).toHaveLength(1);
+    await expect(app.page.locator("[data-home]")).toBeVisible();
+    await expect(strip(app)).toHaveCount(0);
+    expect(await app.calls("plugin:window|close")).toHaveLength(0);
+    await app.screenshot("last-tab-closed-home");
+
+    await app.page.keyboard.press("ControlOrMeta+Shift+t");
     await expectTabs(app, ["Alpha"], "Alpha");
+    await app.page.keyboard.press("ControlOrMeta+w");
+    await expect(app.page.locator("[data-home]")).toBeVisible();
+    await app.page.keyboard.press("ControlOrMeta+w");
+    await expect.poll(() => app.calls("plugin:window|close")).toHaveLength(1);
   });
 });
 

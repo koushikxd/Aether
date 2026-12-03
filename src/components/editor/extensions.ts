@@ -32,7 +32,7 @@ import {
   EscapedDollar,
 } from "./MathExtensions";
 import { SearchHighlight } from "./findReplace";
-import { MarkdownLinkInputRule } from "./links";
+import { MarkdownLinkInputRule, PageLinkBlocks } from "./links";
 
 // Standard number-field shortcuts for KaTeX, in inline and block math
 const katexMacros: Record<string, string> = {
@@ -114,6 +114,7 @@ function editorExtensions({
       HTMLAttributes: { class: "underline cursor-pointer" },
     }),
     MarkdownLinkInputRule,
+    PageLinkBlocks,
     ResizableImage,
     FileCard,
     Callout,

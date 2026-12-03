@@ -1537,6 +1537,65 @@ fn notion_import_keeps_unknown_blocks_and_missing_files_as_text_and_lists_them()
 }
 
 #[test]
+fn notion_import_writes_a_link_embed_as_a_pasted_link() {
+    let workspace = TestWorkspace::new();
+    let out = tempfile::TempDir::new().expect("zip dir");
+    let zip = out.path().join("export.zip");
+    let body = r#"<figure id="a"><div class="source">https://github.com/anomalyco/opencode/pull/8738</div></figure><figure id="b"><div class="source">
+https://docs.google.com/spreadsheets/d/11Abk_a_ELP/edit?usp=sharing
+</div></figure>"#;
+    write_zip(
+        &zip,
+        &[(
+            format!("Page {NOTION_PAGE_ID}.html"),
+            notion_page("Page", body).into_bytes(),
+        )],
+    );
+
+    let summary = import_notion(&workspace, &[zip]);
+
+    assert_eq!(
+        workspace.read("Page.md"),
+        "# Page\n\n[https://github.com/anomalyco/opencode/pull/8738](https://github.com/anomalyco/opencode/pull/8738)\n\n[https://docs.google.com/spreadsheets/d/11Abk\\_a\\_ELP/edit?usp=sharing](https://docs.google.com/spreadsheets/d/11Abk_a_ELP/edit?usp=sharing)"
+    );
+    assert_eq!(summary.skipped, []);
+}
+
+#[test]
+fn notion_import_explains_that_page_icons_and_covers_are_not_imported() {
+    let workspace = TestWorkspace::new();
+    let out = tempfile::TempDir::new().expect("zip dir");
+    let zip = out.path().join("export.zip");
+    let html = r#"<html><body><article class="page sans"><header><img class="page-cover-image" src="cover.jpg"/><div class="page-header-icon undefined"><span class="icon">📄</span></div><h1 class="page-title">Page</h1></header><div class="page-body"><p>Body</p></div></article></body></html>"#;
+    write_zip(
+        &zip,
+        &[(
+            format!("Page {NOTION_PAGE_ID}.html"),
+            html.as_bytes().to_vec(),
+        )],
+    );
+
+    let summary = import_notion(&workspace, &[zip]);
+
+    assert_eq!(workspace.read("Page.md"), "# Page\n\nBody");
+    let skipped: Vec<(&str, &str)> = summary
+        .skipped
+        .iter()
+        .map(|s| (s.page.as_str(), s.reason.as_str()))
+        .collect();
+    assert_eq!(
+        skipped,
+        [
+            (
+                "Page",
+                "Cover image not imported, Aether pages have no covers"
+            ),
+            ("Page", "Page icon not imported, Aether pages have no icons"),
+        ]
+    );
+}
+
+#[test]
 fn notion_import_skips_zip_entries_that_leave_the_folder() {
     let workspace = TestWorkspace::new();
     let out = tempfile::TempDir::new().expect("zip dir");

@@ -408,7 +408,7 @@ export function useAppActions(ui: AppUi): AppActions {
       scope: "always",
       run: ui.openPalette,
     },
-    // The last tab, or Settings, closes the window
+    // With no tab open, or in Settings, Cmd+W closes the window
     closeTab: {
       shortcut: "closeTab",
       scope: "always",
