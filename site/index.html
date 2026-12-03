@@ -304,7 +304,7 @@
         <a
           data-os="android"
           data-suffix="android_arm64.apk"
-          href="https://github.com/koushikxd/Aether/releases/latest"
+          href="https://github.com/koushikxd/Aether/releases"
           >Android (APK)</a
         >
       </nav>
@@ -346,19 +346,55 @@
         mine.hidden = true;
       }
 
+      const repo = "https://api.github.com/repos/koushikxd/Aether";
+
+      function linkAssets(release, targets) {
+        if (!release) return;
+        for (const a of targets) {
+          const asset = release.assets.find((x) =>
+            x.name.endsWith(a.dataset.suffix),
+          );
+          if (asset) a.href = asset.browser_download_url;
+        }
+        if (mine) primary.href = mine.href;
+      }
+
       // Asset names carry the version, so look them up in the latest release.
-      fetch("https://api.github.com/repos/koushikxd/Aether/releases/latest")
+      // Latest is desktop's; Android releases apart, tagged android-vX.Y.Z.
+      fetch(`${repo}/releases/latest`)
         .then((res) => (res.ok ? res.json() : null))
-        .then((release) => {
-          if (!release) return;
-          for (const a of links) {
-            const asset = release.assets.find((x) =>
-              x.name.endsWith(a.dataset.suffix),
-            );
-            if (asset) a.href = asset.browser_download_url;
-          }
-          if (mine) primary.href = mine.href;
+        .then((release) =>
+          linkAssets(
+            release,
+            links.filter((a) => a.dataset.os !== "android"),
+          ),
+        )
+        .catch(() => {});
+
+      // Tags list in name order, so pick the highest version. A draft's tag
+      // has no public release yet and leaves the link on the Releases page.
+      fetch(`${repo}/git/matching-refs/tags/android-v`)
+        .then((res) => (res.ok ? res.json() : []))
+        .then((refs) => {
+          const versions = refs
+            .map((r) =>
+              r.ref.match(/^refs\/tags\/android-v(\d+)\.(\d+)\.(\d+)$/),
+            )
+            .filter(Boolean)
+            .map((m) => m.slice(1).map(Number))
+            .sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]);
+          if (!versions.length) return null;
+          return fetch(
+            `${repo}/releases/tags/android-v${versions[0].join(".")}`,
+          );
         })
+        .then((res) => (res?.ok ? res.json() : null))
+        .then((release) =>
+          linkAssets(
+            release,
+            links.filter((a) => a.dataset.os === "android"),
+          ),
+        )
         .catch(() => {});
 
       fetch("https://api.github.com/repos/koushikxd/Aether")

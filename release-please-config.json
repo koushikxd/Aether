@@ -20,6 +20,12 @@
           "path": "src-tauri/Cargo.lock",
           "jsonpath": "$.package[?(@.name.value==='Aether')].version"
         }
+      ],
+      "exclude-paths": [
+        "src/components/mobile",
+        "src-tauri/gen/android",
+        "src-tauri/icons/android",
+        "tests/e2e/mobile"
       ]
     }
   }

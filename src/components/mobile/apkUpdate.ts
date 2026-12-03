@@ -2,26 +2,59 @@ import { getVersion } from "@tauri-apps/api/app";
 import { toast } from "sonner";
 import { openInBrowser } from "../editor/links";
 
-// Drafts and prereleases never show here, so a release is final once listed
-const LATEST_RELEASE =
-  "https://api.github.com/repos/koushikxd/Aether/releases/latest";
+const REPO = "https://api.github.com/repos/koushikxd/Aether";
+// Android releases are tagged android-vX.Y.Z apart from desktop's vX.Y.Z,
+// and desktop's release holds GitHub's "Latest" for its updater.
+const TAG_PREFIX = "android-v";
 
-/** The latest release's version and its APK, or its page if it has none. */
-async function fetchLatestRelease(): Promise<{ version: string; url: string }> {
-  const response = await fetch(LATEST_RELEASE, {
+/** The newest Android tag's version, by version rather than name order. */
+async function fetchNewestTag(): Promise<string | null> {
+  const response = await fetch(`${REPO}/git/matching-refs/tags/${TAG_PREFIX}`, {
     headers: { Accept: "application/vnd.github+json" },
   });
+  if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
+  const refs: unknown = await response.json();
+  if (!Array.isArray(refs)) throw new Error("GitHub's tag list is not a list");
+  const versions = refs.flatMap((ref: unknown) =>
+    typeof ref === "object" &&
+    ref !== null &&
+    "ref" in ref &&
+    typeof ref.ref === "string" &&
+    /^refs\/tags\/android-v\d+\.\d+\.\d+$/.test(ref.ref)
+      ? [ref.ref.slice(`refs/tags/${TAG_PREFIX}`.length)]
+      : [],
+  );
+  return versions.reduce<string | null>(
+    (newest, v) => (newest === null || isNewer(v, newest) ? v : newest),
+    null,
+  );
+}
+
+/**
+ * The newest Android release's version and its APK, or its page if it has
+ * none. Null when there is none, or when its release is still a draft:
+ * release-please tags drafts, and GitHub hides them from anonymous requests.
+ */
+async function fetchLatestRelease(): Promise<{
+  version: string;
+  url: string;
+} | null> {
+  const version = await fetchNewestTag();
+  if (version === null) return null;
+  const response = await fetch(
+    `${REPO}/releases/tags/${TAG_PREFIX}${version}`,
+    { headers: { Accept: "application/vnd.github+json" } },
+  );
+  if (response.status === 404) return null;
   if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
   const data: unknown = await response.json();
   if (
     typeof data !== "object" ||
     data === null ||
-    !("tag_name" in data) ||
-    typeof data.tag_name !== "string" ||
     !("html_url" in data) ||
     typeof data.html_url !== "string"
   ) {
-    throw new Error("GitHub's release has no tag or page");
+    throw new Error("GitHub's release has no page");
   }
   const assets: unknown[] =
     "assets" in data && Array.isArray(data.assets) ? data.assets : [];
@@ -40,10 +73,7 @@ async function fetchLatestRelease(): Promise<{ version: string; url: string }> {
     typeof apk.browser_download_url === "string"
       ? apk.browser_download_url
       : null;
-  return {
-    version: data.tag_name.replace(/^v/, ""),
-    url: apkUrl ?? data.html_url,
-  };
+  return { version, url: apkUrl ?? data.html_url };
 }
 
 /** Whether `a` is a later `x.y.z` than `b`. */
@@ -56,14 +86,14 @@ function isNewer(a: string, b: string): boolean {
 }
 
 /**
- * Android has no updater plugin, so the phone compares GitHub's latest
- * release with its own version and offers the APK, which the browser
+ * Android has no updater plugin, so the phone compares GitHub's newest
+ * Android release with its own version and offers the APK, which the browser
  * downloads and Android installs.
  */
 export async function showApkUpdateToast(): Promise<
   "update" | "no-update" | "offline" | "error"
 > {
-  let release: { version: string; url: string };
+  let release: { version: string; url: string } | null;
   try {
     release = await fetchLatestRelease();
   } catch (err) {
@@ -72,7 +102,9 @@ export async function showApkUpdateToast(): Promise<
     console.error("Update check failed:", err);
     return "error";
   }
-  if (!isNewer(release.version, await getVersion())) return "no-update";
+  if (release === null || !isNewer(release.version, await getVersion())) {
+    return "no-update";
+  }
   toast(`Aether ${release.version} is available`, {
     id: "update-toast",
     description: "Download it in your browser, then open the file to install.",

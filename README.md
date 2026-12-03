@@ -15,7 +15,7 @@ Get the latest build from [aether-notes-site.vercel.app](https://aether-notes-si
 - macOS: the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`). Aether is not notarized yet, so the first time you open it, go to System Settings, Privacy & Security, and click Open Anyway.
 - Windows: the `-setup.exe` installer. It downloads WebView2 if your system lacks it.
 - Linux: the `.AppImage`, `.deb`, or `.rpm`.
-- Android: the `_android_arm64.apk` from Releases. The app clones your workspace from a git repository over HTTPS with an access token, and syncs it. See [the Android section of the spec](docs/project-spec.md#android).
+- Android: the `_android_arm64.apk` from the newest `android-v` release on [Releases](https://github.com/koushikxd/Aether/releases). The app clones your workspace from a git repository over HTTPS with an access token, and syncs it. See [the Android section of the spec](docs/project-spec.md#android).
 
 ## What it does
 
