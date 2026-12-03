@@ -1,12 +1,30 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  pointerWithin,
+  TouchSensor,
+  useSensor,
+  useSensors,
+  type DragMoveEvent,
+  type Modifier,
+} from "@dnd-kit/core";
+import { getEventCoordinates } from "@dnd-kit/utilities";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
+import { useSettings } from "../../context/SettingsContext";
 import { savedStrings, usePersisted } from "../../context/usePersisted";
 import { searchPages, type SearchResult } from "../../services/pages";
 import { errorMessage } from "../../lib/errors";
 import { parentTrail } from "../../lib/pageIds";
-import { buildPageTree, type PageNode } from "../../lib/pageTree";
+import {
+  buildPageTree,
+  type PageNode,
+  type PlaceSide,
+} from "../../lib/pageTree";
+import { placeTarget } from "../pages/placeTarget";
+import { usePlacePages } from "../pages/usePlacePages";
 import { Input } from "../ui";
-import { PlusIcon, SearchIcon, SettingsIcon } from "../icons";
+import { PageIcon, PlusIcon, SearchIcon, SettingsIcon } from "../icons";
 import { AppBarButton } from "./AppBarButton";
 import { PageRow } from "./PageRow";
 import { slideTo } from "./screenSlide";
@@ -14,6 +32,35 @@ import { useKeyboardInset } from "./useKeyboardInset";
 
 // Long enough to skip the keystrokes of a word typed on a phone
 const SEARCH_DELAY_MS = 200;
+
+// Held this long before a row lifts, so a swipe still scrolls and a tap still opens
+const HOLD_MS = 250;
+// A finger drifts this much while holding still
+const HOLD_TOLERANCE_PX = 8;
+
+// The dragged page's label floats over the finger, which would hide it and the drop line
+const ABOVE_FINGER: Modifier = ({
+  transform,
+  activatorEvent,
+  activeNodeRect,
+  overlayNodeRect,
+}) => {
+  const finger = activatorEvent && getEventCoordinates(activatorEvent);
+  return finger && activeNodeRect
+    ? {
+        ...transform,
+        y:
+          transform.y +
+          finger.y -
+          activeNodeRect.top -
+          (overlayNodeRect?.height ?? 0) -
+          24,
+      }
+    : transform;
+};
+
+// Every drop goes next to a row: nesting stays in the Move action
+const placeAt = (event: DragMoveEvent) => placeTarget(event, 0.5);
 
 const parseExpanded = (saved: unknown) => new Set(savedStrings(saved));
 const savedExpanded = (expanded: Set<string>) => [...expanded];
@@ -47,7 +94,18 @@ export function MobileHome({
   syncButton: ReactNode;
 }) {
   const { pages, pinnedIds } = usePagesData();
+  const { pageOrder } = useSettings().settings;
   const { selectPage, createPage } = usePagesActions();
+  const sensors = useSensors(
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: HOLD_MS, tolerance: HOLD_TOLERANCE_PX },
+    }),
+  );
+  const [dragged, setDragged] = useState<PageNode | null>(null);
+  const [dropLine, setDropLine] = useState<{
+    id: string;
+    side: PlaceSide;
+  } | null>(null);
   // Collapsed by default, unlike desktop's tree: a phone shows few rows
   const [expanded, setExpanded] = usePersisted(
     "mobile-expanded",
@@ -83,14 +141,21 @@ export function MobileHome({
     };
   }, [trimmed]);
 
-  const { pinned, topLevel } = useMemo(() => {
-    const tree = buildPageTree(pages);
+  const { pinned, topLevel, nodes } = useMemo(() => {
+    const tree = buildPageTree(pages, pageOrder);
     const byId = nodesById(tree);
     return {
       pinned: [...pinnedIds].flatMap((id) => byId.get(id) ?? []),
       topLevel: tree,
+      nodes: byId,
     };
-  }, [pages, pinnedIds]);
+  }, [pages, pinnedIds, pageOrder]);
+  const place = usePlacePages(topLevel);
+
+  const endDrag = () => {
+    setDragged(null);
+    setDropLine(null);
+  };
 
   const toggle = (id: string) =>
     setExpanded((current) => {
@@ -105,7 +170,13 @@ export function MobileHome({
   };
   const shown = search?.query === trimmed ? search : null;
 
-  const treeRow = (node: PageNode, depth: number, detail?: string) => {
+  // Only the Pages tree drags: a pin's place is not its page's place
+  const treeRow = (
+    node: PageNode,
+    depth: number,
+    drags: boolean,
+    detail?: string,
+  ) => {
     const { id, title } = node.page;
     const open = node.children.length > 0 && expanded.has(id);
     return (
@@ -115,6 +186,14 @@ export function MobileHome({
         detail={detail}
         depth={depth}
         onOpen={() => openPage(id)}
+        drag={
+          drags
+            ? {
+                id,
+                dropLine: dropLine?.id === id ? dropLine.side : undefined,
+              }
+            : undefined
+        }
         subPages={
           node.children.length > 0
             ? { expanded: open, onToggle: () => toggle(id) }
@@ -122,7 +201,9 @@ export function MobileHome({
         }
       >
         {open && (
-          <ul>{node.children.map((child) => treeRow(child, depth + 1))}</ul>
+          <ul>
+            {node.children.map((child) => treeRow(child, depth + 1, drags))}
+          </ul>
         )}
       </PageRow>
     );
@@ -177,7 +258,12 @@ export function MobileHome({
                 <h2 className={sectionTitle}>Pinned</h2>
                 <ul aria-label="Pinned">
                   {pinned.map((node) =>
-                    treeRow(node, 0, parentTrail(node.page.id) || undefined),
+                    treeRow(
+                      node,
+                      0,
+                      false,
+                      parentTrail(node.page.id) || undefined,
+                    ),
                   )}
                 </ul>
               </section>
@@ -190,9 +276,51 @@ export function MobileHome({
                   No pages yet. Select + to create one.
                 </p>
               ) : (
-                <ul aria-label="Pages">
-                  {topLevel.map((node) => treeRow(node, 0))}
-                </ul>
+                <DndContext
+                  sensors={sensors}
+                  collisionDetection={pointerWithin}
+                  onDragStart={({ active }) =>
+                    setDragged(nodes.get(String(active.id)) ?? null)
+                  }
+                  onDragMove={(event) => {
+                    const next = placeAt(event);
+                    setDropLine((prev) =>
+                      prev?.id === next?.id && prev?.side === next?.side
+                        ? prev
+                        : next,
+                    );
+                  }}
+                  onDragEnd={(event) => {
+                    const target = placeAt(event);
+                    endDrag();
+                    if (target) {
+                      void place(
+                        [String(event.active.id)],
+                        target.id,
+                        target.side,
+                      );
+                    }
+                  }}
+                  onDragCancel={endDrag}
+                >
+                  <ul aria-label="Pages">
+                    {topLevel.map((node) => treeRow(node, 0, true))}
+                  </ul>
+                  {/* The row is already in its new place: nothing to fly back to */}
+                  <DragOverlay modifiers={[ABOVE_FINGER]} dropAnimation={null}>
+                    {dragged && (
+                      <div className="mx-4 flex items-center gap-3 px-4 min-h-12 rounded-xl bg-bg border border-border shadow-lg">
+                        <PageIcon className="shrink-0 w-5 h-5 stroke-[1.5] text-text-muted" />
+                        <span
+                          dir="auto"
+                          className="truncate text-base text-text"
+                        >
+                          {dragged.page.title}
+                        </span>
+                      </div>
+                    )}
+                  </DragOverlay>
+                </DndContext>
               )}
             </section>
           </>

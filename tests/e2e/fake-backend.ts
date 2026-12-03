@@ -134,6 +134,7 @@ const DEFAULT_SETTINGS: Settings = {
   editorFont: null,
   gitEnabled: null,
   pinnedPageIds: null,
+  pageOrder: null,
   textDirection: null,
   editorWidth: null,
   defaultPageName: null,
@@ -360,6 +361,9 @@ const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
   ),
   gitEnabled: optional((value) => typeof value === "boolean"),
   pinnedPageIds: optional(isStringList),
+  pageOrder: optional(
+    (value) => isArgs(value) && Object.values(value).every(isU32),
+  ),
   textDirection: optional((value) =>
     ["auto", "ltr", "rtl"].includes(String(value)),
   ),
@@ -458,6 +462,22 @@ function setPagePinned(args: Args): Settings {
     if (args.pinned !== true) pinned = pinned.filter((pin) => pin !== id);
     else if (!pinned.includes(id)) pinned = [...pinned, id];
     return { ...settings, pinnedPageIds: pinned };
+  });
+}
+
+// Mirrors set_page_order: ranks `ids`, one level's pages, in that order.
+function setPageOrder(args: Args): Settings {
+  const ids: unknown = args.ids;
+  if (
+    !Array.isArray(ids) ||
+    !ids.every((id): id is string => typeof id === "string")
+  ) {
+    throw new Error('[fake-backend] arg "ids" must be a list of strings');
+  }
+  return updateSettings((settings) => {
+    const pageOrder = { ...settings.pageOrder };
+    ids.forEach((id, rank) => (pageOrder[id] = rank));
+    return { ...settings, pageOrder };
   });
 }
 
@@ -671,8 +691,9 @@ function moveFiles(from: string, to: string) {
   }
 }
 
-// settings::follow_moves: pinned ids follow their pages. A settings file that
-// does not parse is left alone, as Rust logs and goes on.
+// settings::follow_moves: pinned ids and ranks follow their pages, and a page
+// that changed parent loses its rank. A settings file that does not parse is
+// left alone, as Rust logs and goes on.
 function followPins(moves: Move[]) {
   const follow = (id: string) => {
     const path = moves
@@ -680,10 +701,23 @@ function followPins(moves: Move[]) {
       .find((p) => p !== null);
     return path ? path.slice(0, -3) : id;
   };
+  const followRank = ([id, rank]: [string, number]): [string, number][] => {
+    const moved = follow(id);
+    const parent = parentOf(id);
+    const kept = parent
+      ? follow(parent) === parentOf(moved)
+      : parentOf(moved) === "";
+    return kept ? [[moved, rank]] : [];
+  };
   try {
     updateSettings((settings) => ({
       ...settings,
       pinnedPageIds: settings.pinnedPageIds?.map(follow) ?? null,
+      pageOrder: settings.pageOrder
+        ? Object.fromEntries(
+            Object.entries(settings.pageOrder).flatMap(followRank),
+          )
+        : null,
     }));
   } catch {
     // Pins stay as they were
@@ -772,7 +806,8 @@ function createPage(args: Args): Page {
   return page(id);
 }
 
-// Mirrors delete_page: a page takes its sub-page folder, and their pins, with it.
+// Mirrors delete_page: a page takes its sub-page folder, and their pins and
+// ranks, with it.
 function deletePage(args: Args): null {
   const id = str(args, "id");
   delete files[`${id}.md`];
@@ -784,9 +819,16 @@ function deletePage(args: Args): null {
       ...settings,
       pinnedPageIds:
         settings.pinnedPageIds?.filter((pin) => !isInside(pin, id)) ?? null,
+      pageOrder: settings.pageOrder
+        ? Object.fromEntries(
+            Object.entries(settings.pageOrder).filter(
+              ([pageId]) => !isInside(pageId, id),
+            ),
+          )
+        : null,
     }));
   } catch {
-    // As settings::unpin_deleted's failure: logged, and the delete stands
+    // As settings::forget_deleted's failure: logged, and the delete stands
   }
   return null;
 }
@@ -956,6 +998,7 @@ const handlers: Record<string, Handler> = {
     workspace === null ? structuredClone(DEFAULT_SETTINGS) : readSettings(),
   patch_settings: patchSettings,
   set_page_pinned: setPagePinned,
+  set_page_order: setPageOrder,
   duplicate_page: duplicatePage,
   git_is_available: () => false,
   // Mirrors git_is_enabled: the setting, else whether the workspace is a repo (it is not).

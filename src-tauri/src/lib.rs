@@ -208,6 +208,7 @@ pub fn run() {
             commands::settings::get_settings,
             commands::settings::patch_settings,
             commands::settings::set_page_pinned,
+            commands::settings::set_page_order,
             commands::settings::preview_page_name,
             commands::settings::get_default_ignored_patterns,
             commands::assets::copy_image_to_assets,

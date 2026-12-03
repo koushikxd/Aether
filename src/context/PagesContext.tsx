@@ -108,6 +108,8 @@ interface PagesActionsContextValue {
   unpinPage: (id: string) => Promise<boolean>;
   /** Moves the page under `parentId` ("" for the top level). */
   movePage: (id: string, parentId: string) => Promise<boolean>;
+  /** Puts `ids`, the pages of one sidebar level, in that order. */
+  orderPages: (ids: string[]) => Promise<boolean>;
 }
 
 const PagesDataContext = createContext<PagesDataContextValue | null>(null);
@@ -120,6 +122,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     settings,
     reload: reloadSettings,
     setPinned,
+    setPageOrder,
     settled: settingsSettled,
   } = useSettings();
   const [listed, setListed] = useState<PageMetadata[]>([]);
@@ -479,6 +482,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [mutate, setPinned],
   );
 
+  const orderPages = useCallback(
+    (ids: string[]) =>
+      mutate("Could not reorder the pages. Try again.", async (current) => {
+        await setPageOrder(ids.map(current));
+      }),
+    [mutate, setPageOrder],
+  );
+
   const setPendingSaveFlush = useCallback(
     (flush: (() => Promise<void>) | null) => {
       flushPendingSaveRef.current = flush;
@@ -636,6 +647,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       pinPage,
       unpinPage,
       movePage: movePageAction,
+      orderPages,
     }),
     [
       selectPage,
@@ -654,6 +666,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       pinPage,
       unpinPage,
       movePageAction,
+      orderPages,
     ],
   );
 

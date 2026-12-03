@@ -1,8 +1,13 @@
-// Pure checks of buildPageTree in src/lib/pageTree.ts for a case the E2E fake
-// cannot reach: a page whose parent is missing from the page list (the backend
-// lists a bare page for every folder). Runs in Node, no browser.
+// Pure checks of buildPageTree and placedOrder in src/lib/pageTree.ts, for
+// cases the E2E fake cannot reach: a page whose parent is missing from the
+// page list (the backend lists a bare page for every folder), and exact
+// modified times. Runs in Node, no browser.
 import { expect, test } from "@playwright/test";
-import { buildPageTree, type PageNode } from "../../src/lib/pageTree";
+import {
+  buildPageTree,
+  placedOrder,
+  type PageNode,
+} from "../../src/lib/pageTree";
 import type { PageMetadata } from "../../src/types/page";
 
 function page(id: string, modified: number): PageMetadata {
@@ -39,5 +44,40 @@ test("a stand-in parent is shared by its pages and keeps them newest first", () 
         ["Work/Old", []],
       ],
     ],
+  ]);
+});
+
+test("ranked pages follow their ranks, below the unranked pages, which stay newest first", () => {
+  const tree = buildPageTree(
+    [page("A", 1), page("B", 2), page("C", 3), page("New", 4), page("Old", 0)],
+    { A: 1, B: 0, C: 2 },
+  );
+  expect(shape(tree)).toEqual([
+    ["New", []],
+    ["Old", []],
+    ["B", []],
+    ["A", []],
+    ["C", []],
+  ]);
+});
+
+test("placing pages next to a row orders its level with their ids after the move", () => {
+  const tree = buildPageTree(
+    [page("Plans", 1), page("Plans/A", 1), page("Plans/B", 1), page("Trip", 1)],
+    { "Plans/A": 0, "Plans/B": 1 },
+  );
+  expect(placedOrder(tree, ["Trip"], "Plans/B", "before")).toEqual([
+    "Plans/A",
+    "Trip",
+    "Plans/B",
+  ]);
+  expect(placedOrder(tree, ["Plans/A"], "Plans/B", "after")).toEqual([
+    "Plans/B",
+    "Plans/A",
+  ]);
+  expect(placedOrder(tree, ["Trip", "Plans/B"], "Plans/A", "before")).toEqual([
+    "Trip",
+    "Plans/B",
+    "Plans/A",
   ]);
 });

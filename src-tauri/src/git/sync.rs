@@ -47,13 +47,13 @@ pub fn check_removable(root: &Path, ignored: &[String]) -> Result<(), String> {
     }
 }
 
-/// Commits every change, private pages encrypted and pins of private pages
+/// Commits every change, private pages encrypted and their pins and ranks
 /// out of the settings file, whatever changed the marks since the last commit.
 pub fn commit(root: &Path, ignored: &[String], store: &dyn KeyStore, message: &str) -> GitResult {
     if git::merge_in_progress(root) {
         return GitResult::err(MERGING);
     }
-    if let Err(error) = settings::resplit_pins(root) {
+    if let Err(error) = settings::resplit_private(root) {
         return GitResult::err(error);
     }
     vault::commit(root, ignored, store, message)
