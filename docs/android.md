@@ -18,12 +18,12 @@ The Android app is the same Tauri app as desktop: the Rust core and the React + 
 
 ```sh
 . spikes/android-device/env.sh
-pnpm tauri android build --debug --apk --target aarch64
+bun tauri android build --debug --apk --target aarch64
 adb install -r src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk
 adb shell monkey -p com.aether.app -c android.intent.category.LAUNCHER 1
 ```
 
-The build runs `pnpm build` for the frontend, then Gradle, which builds the Rust library. Only arm64 is built, here and in CI. A debug build needs no keystore. Android refuses to install over an app signed with another key, so between a debug build and a release APK, uninstall first (`adb uninstall com.aether.app`), which deletes the clone and anything not yet pushed.
+The build runs `bun run build` for the frontend, then Gradle, which builds the Rust library. Only arm64 is built, here and in CI. A debug build needs no keystore. Android refuses to install over an app signed with another key, so between a debug build and a release APK, uninstall first (`adb uninstall com.aether.app`), which deletes the clone and anything not yet pushed.
 
 `src-tauri/gen/android/` is tracked: `MainActivity.kt` (edge to edge, `setDarkBars`), `AndroidManifest.xml`, the backup rules that keep the key store out of backups, and the signing block in `app/build.gradle.kts`. Edit them in place. A release build runs R8, which strips any method only Rust calls over JNI, so mark each one `@Keep`. A debug build does not minify and will not show the crash. The files Tauri writes on each build (`tauri.properties`, `tauri.build.gradle.kts`, `jniLibs`, `assets/tauri.conf.json`) are git-ignored. I believe `tauri android init` would regenerate the project over the tracked changes; I have not tried it.
 
@@ -49,7 +49,7 @@ The forward names the process, so repeat it after the app restarts.
 
 `spikes/android-device/run-core.sh` builds the tests of `spikes/git2-sync` (a standalone crate, not the app) for `aarch64-linux-android`, pushes each test binary to `/data/local/tmp/aether-spike` on the phone, runs them one thread at a time, and writes the output to `spikes/android-device/core-result.txt`. It skips the two tests that compare with the `git` program, which Android lacks. The HTTPS clone, commit, and push test reads `/data/local/tmp/aether-spike/creds` on the phone (line 1 a throwaway repository's `https://` URL, line 2 a fine-grained token) and skips without it.
 
-The app's own libgit2 code runs on the host: `vault_tests_libgit` and the clone tests in `tests.rs`, under `pnpm test:rust`.
+The app's own libgit2 code runs on the host: `vault_tests_libgit` and the clone tests in `tests.rs`, under `bun run test:rust`.
 
 ## Differences from desktop
 
@@ -61,7 +61,7 @@ The app's own libgit2 code runs on the host: `vault_tests_libgit` and the clone 
 - **Key store.** `vault/android_store.rs` keeps the vault key and the git token through `keyring-core` and `android-native-keyring-store`: entries in SharedPreferences (`keyring-default.xml`) encrypted with an Android Keystore key. Backups and device transfers leave that file out, since the Keystore key never leaves the device. They leave out the workspace too, which holds private pages in plaintext, and `config.json`, which points to it. I believe a restored phone opens to the clone screen.
 - **Keyboard.** No native insets code. The keyboard shrinks `window.visualViewport` and leaves the layout viewport alone (seen on WebView 158), so `mobile/useKeyboardInset.ts` measures the gap under the visual viewport. The editor toolbar, bottom sheets, and the clone screen's button sit on it.
 - **Edge to edge and the status bar.** `MainActivity` calls `enableEdgeToEdge()`, so the app draws under the status bar and pads its top by `env(safe-area-inset-top)`. Android picks the status bar icons' color from the system theme; `set_title_bar_theme` calls `MainActivity.setDarkBars` over JNI so they follow the app's theme.
-- **Launcher icon.** An adaptive icon: `src-tauri/icons/android/` holds the stack shrunk into the launcher's safe zone (`foreground.svg`) and the dark backdrop (`background.svg`). After changing them, regenerate the mipmaps without touching the desktop icons: `pnpm tauri icon src-tauri/icons/android/icon.json -o "$TMPDIR/icons" && cp -R "$TMPDIR/icons/android/" src-tauri/gen/android/app/src/main/res/`.
+- **Launcher icon.** An adaptive icon: `src-tauri/icons/android/` holds the stack shrunk into the launcher's safe zone (`foreground.svg`) and the dark backdrop (`background.svg`). After changing them, regenerate the mipmaps without touching the desktop icons: `bun tauri icon src-tauri/icons/android/icon.json -o "$TMPDIR/icons" && cp -R "$TMPDIR/icons/android/" src-tauri/gen/android/app/src/main/res/`.
 - **System Back.** `mobile/useSystemBack.ts` registers `onBackButtonPress` only while Back has somewhere to go. At home nothing is registered, and Android closes the app.
 - **File cards.** The opener plugin hands Android a bare path, which no other app may read. `open_asset` calls `MainActivity.openFile` over JNI instead, which grants a `content://` URI from the FileProvider (`res/xml/file_paths.xml` exposes only `workspace/assets/`) and lets the user pick the app.
 - **No File or Image in the slash menu.** The dialog plugin returns `content://` URIs, which `copy_*_to_assets` cannot read, so the phone drops both. The toolbar's Add image uses a file input and adds the bytes the way a paste does.

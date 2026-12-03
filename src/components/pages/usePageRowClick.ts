@@ -18,10 +18,10 @@ export function usePageRowClick(
   const { openInNewTab } = useTabs();
   // Read at click time, so the handler stays the same as rows collapse or the
   // selection moves and a large tree's memoized rows skip re-rendering
-  const latest = useLatest({ orderedIds, selecting, selectedPageId });
+  const latestRef = useLatest({ orderedIds, selecting, selectedPageId });
   return useCallback(
     (pageId: string, event: React.MouseEvent) => {
-      const now = latest.current;
+      const now = latestRef.current;
       if (event.metaKey || event.ctrlKey) {
         openInNewTab(pageId);
         return;
@@ -53,6 +53,6 @@ export function usePageRowClick(
       }
       void selectPage(pageId);
     },
-    [latest, selectPage, openInNewTab, setSelectedIds],
+    [latestRef, selectPage, openInNewTab, setSelectedIds],
   );
 }

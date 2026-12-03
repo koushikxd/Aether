@@ -1,5 +1,4 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": [
     "eslint",
     "typescript",
@@ -11,7 +10,10 @@
   ],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
+    "suspicious": "warn",
+    "perf": "error",
+    "pedantic": "error",
+    "nursery": "error"
   },
   "env": {
     "browser": true,
@@ -22,12 +24,66 @@
   },
   "rules": {
     "react/react-in-jsx-scope": "off",
-    "import/no-unassigned-import": [
-      "warn",
-      {
-        "allow": ["**/*.css"]
-      }
-    ]
+    "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }],
+    // False positives in bun lint: it calls a dependency read after an
+    // `await` or inside `.then` unnecessary, and dropping it goes stale
+    "react/memo-dependencies": "off",
+    // Backlog: each rule here has violations today. Fix them, then delete the line
+    "eqeqeq": "off",
+    "import/max-dependencies": "off",
+    "max-lines": "off",
+    "max-lines-per-function": "off",
+    "no-await-in-loop": "off",
+    "no-inline-comments": "off",
+    "no-negated-condition": "off",
+    "no-promise-executor-return": "off",
+    "no-throw-literal": "off",
+    "no-undef": "off",
+    "no-useless-assignment": "off",
+    "prefer-promise-reject-errors": "off",
+    "react-hooks/rules-of-hooks": "off",
+    "react/jsx-no-useless-fragment": "off",
+    "react/no-array-index-key": "off",
+    "react/no-unescaped-entities": "off",
+    "require-await": "off",
+    "require-unicode-regexp": "off",
+    "typescript/no-confusing-void-expression": "off",
+    "typescript/no-deprecated": "off",
+    "typescript/no-misused-promises": "off",
+    "typescript/no-unnecessary-condition": "off",
+    "typescript/no-unsafe-argument": "off",
+    "typescript/no-unsafe-assignment": "off",
+    "typescript/no-unsafe-call": "off",
+    "typescript/no-unsafe-member-access": "off",
+    "typescript/no-unsafe-return": "off",
+    "typescript/only-throw-error": "off",
+    "typescript/prefer-includes": "off",
+    "typescript/prefer-nullish-coalescing": "off",
+    "typescript/prefer-promise-reject-errors": "off",
+    "typescript/prefer-readonly-parameter-types": "off",
+    "typescript/require-await": "off",
+    "typescript/strict-boolean-expressions": "off",
+    "typescript/strict-void-return": "off",
+    "typescript/switch-exhaustiveness-check": "off",
+    "unicorn/escape-case": "off",
+    "unicorn/explicit-length-check": "off",
+    "unicorn/no-array-callback-reference": "off",
+    "unicorn/no-hex-escape": "off",
+    "unicorn/no-lonely-if": "off",
+    "unicorn/no-negated-condition": "off",
+    "unicorn/no-object-as-default-parameter": "off",
+    "unicorn/no-useless-undefined": "off",
+    "unicorn/prefer-array-find": "off",
+    "unicorn/prefer-at": "off",
+    "unicorn/prefer-dom-node-append": "off",
+    "unicorn/prefer-dom-node-dataset": "off",
+    "unicorn/prefer-dom-node-remove": "off",
+    "unicorn/prefer-number-coercion": "off",
+    "unicorn/prefer-query-selector": "off",
+    "unicorn/prefer-regexp-test": "off",
+    "unicorn/prefer-set-has": "off",
+    "unicorn/prefer-string-replace-all": "off",
+    "unicorn/prefer-type-error": "off"
   },
   "ignorePatterns": ["dist", "src-tauri/target", "src-tauri/gen"]
 }

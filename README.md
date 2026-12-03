@@ -85,16 +85,16 @@ Use `Ctrl` instead of `Cmd` on Windows and Linux.
 
 ## Build from source
 
-You need Node.js 18+, pnpm, Rust 1.70+, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
+You need Node.js (the current LTS), Bun at the version in `package.json` (`packageManager`; install it with `npm i -g bun@<version>`, since `bun lint` ships only in canary builds), Rust 1.70+, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
 ```bash
 git clone https://github.com/koushikxd/Aether.git
 cd Aether
-pnpm install
-pnpm tauri dev
+bun install
+bun tauri dev
 ```
 
-`pnpm tauri build` makes a release build. [docs/project-spec.md](docs/project-spec.md) describes every feature, and [docs/architecture.md](docs/architecture.md) explains how the code fits together.
+`bun tauri build` makes a release build. [docs/project-spec.md](docs/project-spec.md) describes every feature, and [docs/architecture.md](docs/architecture.md) explains how the code fits together.
 
 Built with [Tauri](https://tauri.app/), [React](https://react.dev/), [TipTap](https://tiptap.dev/), [Tailwind CSS](https://tailwindcss.com/), and [Tantivy](https://github.com/quickwit-oss/tantivy).
 

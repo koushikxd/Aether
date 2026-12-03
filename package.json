@@ -5,14 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "bun check -b && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
-    "fmt": "oxfmt",
-    "fmt:check": "oxfmt --check",
-    "test": "pnpm test:rust && pnpm test:e2e",
+    "test": "bun run test:rust && bun run test:e2e",
     "test:e2e": "playwright test",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml"
   },
@@ -70,12 +66,8 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.3.0",
-    "oxfmt": "0.79.0",
-    "oxlint": "1.94.0",
-    "oxlint-tsgolint": "7.0.2007",
     "tailwindcss": "^4.1.18",
-    "typescript": "~7.0.2",
     "vite": "^8.3.8"
   },
-  "packageManager": "pnpm@11.21.0"
+  "packageManager": "bun@1.4.5-canary.20261203.1"
 }

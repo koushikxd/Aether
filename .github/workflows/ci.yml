@@ -4,33 +4,63 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # The small checks share one setup and run side by side.
   check:
     runs-on: ubuntu-22.04
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+
+      # Vite runs on Node, as in the release build.
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      # From npm, where each canary stays downloadable: `bun lint` ships only in canary.
+      - name: Install bun
+        run: |
+          version=$(jq -r '.packageManager | sub("^bun@"; "")' package.json)
+          curl -fsSL "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-$version.tgz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - parallel:
+          - name: Lint
+            run: bun lint --max-warnings=0 --format=github
+
+          - name: Check formatting
+            run: bun fmt --check
+
+          - name: Typecheck
+            run: bun check -b
+
+          - name: Build frontend
+            run: bunx vite build
+
+  rust:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
 
       - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev \
             libappindicator3-dev librsvg2-dev patchelf
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: pnpm
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -42,21 +72,9 @@ jobs:
         with:
           workspaces: ./src-tauri -> target
 
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Check formatting
-        run: pnpm fmt:check
-
-      - name: Lint
-        run: pnpm lint --deny-warnings
-
-      - name: Build frontend
-        run: pnpm build
-
-      - name: Cargo check
-        working-directory: src-tauri
-        run: cargo check
+      # tauri's build script needs the frontend folder to exist, not its contents.
+      - name: Create frontend folder
+        run: mkdir -p dist
 
       - name: Cargo clippy
         working-directory: src-tauri
@@ -68,15 +86,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node
-        uses: actions/setup-node@v7
         with:
-          node-version: lts/*
-          cache: pnpm
+          filter: blob:none
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -88,12 +99,8 @@ jobs:
         with:
           workspaces: ./src-tauri -> target
 
-      - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
-
-      # tauri's build script needs the frontend bundle to exist.
-      - name: Build frontend
-        run: pnpm build
+      - name: Create frontend folder
+        run: mkdir dist
 
       - name: Cargo clippy
         working-directory: src-tauri

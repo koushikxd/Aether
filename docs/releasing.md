@@ -54,7 +54,7 @@ The job needs three repo secrets. Without them it fails and the release stays a 
 
 Android installs an update only if it is signed with the same key as the installed app. If the keystore is lost, a new one cannot update existing installs: every user must uninstall Aether, losing local changes that have not synced, and install the new APK.
 
-To build a signed APK locally, create `src-tauri/gen/android/keystore.properties` (git-ignored) with `keyAlias=`, `password=`, and `storeFile=` set to the keystore's absolute path, then run `pnpm tauri android build --apk --target aarch64`. Without that file, release builds come out unsigned and debug builds are unaffected.
+To build a signed APK locally, create `src-tauri/gen/android/keystore.properties` (git-ignored) with `keyAlias=`, `password=`, and `storeFile=` set to the keystore's absolute path, then run `bun tauri android build --apk --target aarch64`. Without that file, release builds come out unsigned and debug builds are unaffected.
 
 ## macOS signing
 

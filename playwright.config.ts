@@ -28,7 +28,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev",
+    command: "bun run dev",
     url: baseURL,
     reuseExistingServer: true,
   },
