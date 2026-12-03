@@ -1,14 +1,26 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, memo } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  memo,
+} from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { useDroppable, useDraggable } from "@dnd-kit/core";
+import { useDroppable, useDraggable, useDndMonitor } from "@dnd-kit/core";
 import { usePages } from "../../context/PagesContext";
+import { useSettings } from "../../context/SettingsContext";
 import {
   buildPageTree,
   visiblePageIds,
   type PageNode,
+  type PlaceSide,
 } from "../../lib/pageTree";
 import { savedStrings, usePersisted } from "../../context/usePersisted";
 import { parentOf } from "../../lib/pageIds";
+import { placeTarget } from "./placeTarget";
+import { usePlacePages } from "./usePlacePages";
 import { onPageEvent } from "../../lib/pageEvents";
 import { shortcutHint } from "../../lib/shortcuts";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
@@ -60,6 +72,8 @@ interface FileItemProps {
   /** Set only for a page with sub-pages: whether they are shown. */
   subPagesExpanded?: boolean;
   onToggleSubPages: (id: string) => void;
+  /** Set while a dragged page would be placed on this side of the row. */
+  dropLine?: PlaceSide;
 }
 
 const FileItem = memo(function FileItem({
@@ -79,6 +93,7 @@ const FileItem = memo(function FileItem({
   onNewSubPage,
   subPagesExpanded,
   onToggleSubPages,
+  dropLine,
 }: FileItemProps) {
   const itemRef = useRef<HTMLDivElement>(null);
   const handleClick = useCallback(
@@ -98,10 +113,14 @@ const FileItem = memo(function FileItem({
     data: { type: "page", id: page.id, title: page.title },
   });
 
-  // Dropping onto a page makes the dropped page its sub-page
+  // Dropping onto a page makes the dropped page its sub-page. Near the
+  // edges of a tree row it goes next to the page instead (`placeId`).
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: `drop-${section}:${page.id}`,
-    data: { path: page.id },
+    data: {
+      path: page.id,
+      placeId: section === "tree" ? page.id : undefined,
+    },
   });
 
   return (
@@ -116,10 +135,10 @@ const FileItem = memo(function FileItem({
           }}
           {...attributes}
           {...listeners}
-          className={`group/row flex items-center gap-2 py-[7px] cursor-pointer rounded-md select-none transition-colors data-[state=open]:bg-bg-muted ${
+          className={`group/row relative flex items-center gap-2 py-[7px] cursor-pointer rounded-md select-none transition-colors data-[state=open]:bg-bg-muted ${
             isDragging
               ? "opacity-40"
-              : isOver
+              : isOver && !dropLine
                 ? "bg-accent/10 ring-1 ring-accent"
                 : isSelected
                   ? "bg-bg-muted group-focus/pagelist:ring-1 group-focus/pagelist:ring-text-muted"
@@ -136,6 +155,17 @@ const FileItem = memo(function FileItem({
           aria-expanded={subPagesExpanded}
           tabIndex={-1}
         >
+          {dropLine && (
+            // In the 2px gap between rows, from where this row's icon starts
+            <span
+              data-drop-line={dropLine}
+              aria-hidden="true"
+              className={`pointer-events-none absolute right-1 h-0.5 rounded-full bg-accent ${
+                dropLine === "before" ? "-top-0.5" : "-bottom-0.5"
+              }`}
+              style={{ left: `${depth * 12 + 8}px` }}
+            />
+          )}
           {subPagesExpanded !== undefined && (
             // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse shortcut inside the row; the row itself carries aria-expanded
             <span
@@ -304,6 +334,8 @@ interface TreeProps {
   onUnpinPage: (id: string) => Promise<boolean>;
   onDuplicatePage: (id: string) => Promise<boolean>;
   onMovePageToParent: (id: string, parentId: string) => Promise<boolean>;
+  /** The tree row a dragged page would be placed next to, if any. */
+  dropLine: { id: string; side: PlaceSide } | null;
 }
 
 interface RowProps extends TreeProps {
@@ -335,6 +367,11 @@ function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
       onNewSubPage={tree.onNewSubPage}
       subPagesExpanded={subPagesExpanded}
       onToggleSubPages={tree.onToggleExpand}
+      dropLine={
+        section === "tree" && tree.dropLine?.id === page.id
+          ? tree.dropLine.side
+          : undefined
+      }
     />
   );
 }
@@ -403,6 +440,7 @@ export function PageTree({
     movePage,
   } = usePages();
   const { privateIds } = useVault();
+  const { pageOrder } = useSettings().settings;
 
   // Pages whose sub-pages show. Only the user expands a page, so opening a
   // page from elsewhere leaves the tree as it was.
@@ -423,7 +461,24 @@ export function PageTree({
     [setExpanded],
   );
 
-  const tree = useMemo(() => buildPageTree(pages), [pages]);
+  const tree = useMemo(
+    () => buildPageTree(pages, pageOrder),
+    [pages, pageOrder],
+  );
+
+  const [dropLine, setDropLine] = useState<TreeProps["dropLine"]>(null);
+  useDndMonitor({
+    onDragMove: (event) => {
+      const next = placeTarget(event);
+      setDropLine((prev) =>
+        prev?.id === next?.id && prev?.side === next?.side ? prev : next,
+      );
+    },
+    onDragEnd: () => setDropLine(null),
+    onDragCancel: () => setDropLine(null),
+  });
+
+  const place = usePlacePages(tree);
 
   const pinnedPages = useMemo(() => {
     const byId = new Map(pages.map((page) => [page.id, page]));
@@ -506,8 +561,9 @@ export function PageTree({
       hasFocus: () => !!containerRef.current?.contains(document.activeElement),
       contains: (node: Node) => !!containerRef.current?.contains(node),
       expand,
+      place,
     }),
-    [step, expand],
+    [step, expand, place],
   );
   useProvideHandle(pageList, listHandle);
 
@@ -525,6 +581,7 @@ export function PageTree({
     onUnpinPage: unpinPage,
     onDuplicatePage: duplicatePage,
     onMovePageToParent: movePage,
+    dropLine,
   };
 
   if (isLoading && pages.length === 0) {

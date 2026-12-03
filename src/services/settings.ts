@@ -18,6 +18,11 @@ export function setPagePinned(id: string, pinned: boolean): Promise<Settings> {
   return invoke("set_page_pinned", { id, pinned });
 }
 
+/** Ranks `ids`, the sibling pages of one sidebar level, in that order. */
+export function setPageOrder(ids: string[]): Promise<Settings> {
+  return invoke("set_page_order", { ids });
+}
+
 /** The file name a page-name template gives a new page today. */
 export function pageNamePreview(template: string): Promise<string> {
   return invoke("preview_page_name", { template });

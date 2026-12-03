@@ -2399,6 +2399,106 @@ fn pinning_appends_once_and_unpinning_keeps_the_order() {
     assert_eq!(pinned(&workspace), ["A", "C"]);
 }
 
+fn set_order(workspace: &TestWorkspace, ids: &[&str]) {
+    crate::commands::settings::set_page_order(
+        ids.iter().map(|id| id.to_string()).collect(),
+        workspace.state(),
+    )
+    .expect("set_page_order");
+}
+
+fn order(workspace: &TestWorkspace) -> Vec<(String, u32)> {
+    crate::settings::load(workspace.root())
+        .page_order
+        .unwrap_or_default()
+        .into_iter()
+        .collect()
+}
+
+fn ranks(pairs: &[(&str, u32)]) -> Vec<(String, u32)> {
+    pairs
+        .iter()
+        .map(|(id, rank)| (id.to_string(), *rank))
+        .collect()
+}
+
+#[test]
+fn ordering_a_level_ranks_its_pages_and_keeps_other_levels() {
+    let workspace = TestWorkspace::new();
+    set_order(&workspace, &["P/y", "P/x"]);
+    set_order(&workspace, &["B", "A"]);
+    set_order(&workspace, &["A", "B"]);
+
+    workspace.save_artifact("ordering_a_level_ranks_its_pages_and_keeps_other_levels");
+    assert_eq!(
+        order(&workspace),
+        ranks(&[("A", 0), ("B", 1), ("P/x", 1), ("P/y", 0)])
+    );
+}
+
+#[test]
+fn page_order_follows_renames_and_a_page_that_changes_parent_loses_its_rank() {
+    let workspace = TestWorkspace::new();
+    workspace.write("A.md", "# A\n");
+    workspace.write("B.md", "# B\n");
+    workspace.write("P.md", "# P\n");
+    workspace.write("P/x.md", "# x\n");
+    workspace.write("P/y.md", "# y\n");
+    set_order(&workspace, &["B", "A", "P"]);
+    set_order(&workspace, &["P/y", "P/x"]);
+
+    save(&workspace, Some("B"), "# Bee\n").expect("rename");
+    move_page(&workspace, "P", "A");
+
+    workspace
+        .save_artifact("page_order_follows_renames_and_a_page_that_changes_parent_loses_its_rank");
+    assert_eq!(
+        order(&workspace),
+        ranks(&[("A", 1), ("A/P/x", 1), ("A/P/y", 0), ("Bee", 0)])
+    );
+}
+
+#[test]
+fn deleting_a_page_drops_its_rank_and_its_sub_pages_ranks() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Page.md", "# Page\n");
+    workspace.write("Page/Child.md", "# Child\n");
+    workspace.write("Pages.md", "# Pages\n");
+    set_order(&workspace, &["Pages", "Page"]);
+    set_order(&workspace, &["Page/Child"]);
+
+    delete(&workspace, "Page");
+
+    assert_eq!(order(&workspace), ranks(&[("Pages", 0)]));
+}
+
+#[test]
+fn private_pages_rank_on_this_device_and_stay_out_of_the_settings_file() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Secret.md", "# Secret\n");
+    workspace.write("Later.md", "# Later\n");
+    workspace.write("Open.md", "# Open\n");
+    workspace.mark_private(&["Secret"]);
+    set_order(&workspace, &["Secret", "Later", "Open"]);
+    // Marked after it was ranked: the mark moves its rank out
+    run(crate::commands::vault::vault_set_private(
+        vec!["Later".to_string()],
+        true,
+        workspace.state(),
+    ))
+    .expect("mark Later private");
+
+    workspace.save_artifact("private_pages_rank_on_this_device_and_stay_out_of_the_settings_file");
+    let committed = workspace.read(".aether/settings.json");
+    assert!(!committed.contains("Secret"), "{committed}");
+    assert!(!committed.contains("Later"), "{committed}");
+    assert!(committed.contains("Open"), "{committed}");
+    assert_eq!(
+        order(&workspace),
+        ranks(&[("Later", 1), ("Open", 2), ("Secret", 0)])
+    );
+}
+
 #[test]
 fn deleting_a_page_unpins_it_and_its_sub_pages() {
     let workspace = TestWorkspace::new();

@@ -3,6 +3,7 @@ import type {
   CustomColors,
   EditorFontSettings,
   EditorWidth,
+  PageOrder,
   Settings,
   SettingsPatch,
   TextDirection,
@@ -29,6 +30,7 @@ export interface AppSettings {
   defaultPageName: string;
   ollamaModel: string;
   pinnedPageIds: string[];
+  pageOrder: PageOrder;
   /** Null means the backend's default list (`get_default_ignored_patterns`). */
   ignoredPatterns: string[] | null;
   /** Null means the backend decides (`git_is_enabled`): on in a git repo. */
@@ -118,6 +120,7 @@ const isEditorWidth = oneOf<EditorWidth>(
 // Shared, so an unset field keeps its identity across reads
 const NO_COLORS: CustomColors = {};
 const NO_PINS: string[] = [];
+const NO_ORDER: PageOrder = {};
 
 /** `settings` as the app shows them: unset or invalid fields get their default. */
 export function resolveSettings(settings: Partial<Settings>): AppSettings {
@@ -154,6 +157,7 @@ export function resolveSettings(settings: Partial<Settings>): AppSettings {
     defaultPageName: settings.defaultPageName || UNTITLED,
     ollamaModel: settings.ollamaModel || DEFAULT_OLLAMA_MODEL,
     pinnedPageIds: settings.pinnedPageIds ?? NO_PINS,
+    pageOrder: settings.pageOrder ?? NO_ORDER,
     ignoredPatterns: settings.ignoredPatterns ?? null,
     gitEnabled: settings.gitEnabled ?? null,
   };

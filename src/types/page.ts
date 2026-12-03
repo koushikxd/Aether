@@ -64,6 +64,7 @@ export interface Settings {
   editorFont: EditorFontSettings | null;
   gitEnabled: boolean | null;
   pinnedPageIds: string[] | null;
+  pageOrder: PageOrder | null;
   textDirection: TextDirection | null;
   editorWidth: EditorWidth | null;
   customEditorWidthPx: number | null;
@@ -78,3 +79,6 @@ export interface Settings {
 
 /** The fields `patch_settings` changes; null clears one. */
 export type SettingsPatch = Partial<Settings>;
+
+/** Each page's place among its sibling pages in the sidebar, lowest first. */
+export type PageOrder = Record<string, number>;

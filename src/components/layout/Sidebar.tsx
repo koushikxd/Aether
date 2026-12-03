@@ -4,14 +4,17 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
+  pointerWithin,
   useSensor,
   useSensors,
   type DragStartEvent,
   type DragEndEvent,
+  type Modifier,
 } from "@dnd-kit/core";
 import { usePagesActions } from "../../context/PagesContext";
 import { useVault } from "../../context/VaultContext";
 import { PageTree } from "../pages/PageTree";
+import { placeTarget } from "../pages/placeTarget";
 import { useMovePages } from "../pages/MovePageDialog";
 import { Footer } from "./Footer";
 import { SelectionBar } from "./SelectionBar";
@@ -28,6 +31,20 @@ interface SidebarProps {
 // Outside the component: dnd-kit memoizes on this object, and a new one each
 // render would re-render every page row in the tree
 const POINTER = { activationConstraint: { distance: 5 } };
+
+// The dragged label hangs just below the pointer, so the drop line it points
+// at stays in view
+const BELOW_POINTER: Modifier = ({
+  transform,
+  activatorEvent,
+  activeNodeRect,
+}) =>
+  activatorEvent instanceof MouseEvent && activeNodeRect
+    ? {
+        ...transform,
+        y: transform.y + activatorEvent.clientY - activeNodeRect.top + 8,
+      }
+    : transform;
 
 export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
   const { createPage } = usePagesActions();
@@ -86,6 +103,15 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
       // A page in the selection drags the whole selection. A page moves its
       // sub-pages along, so only the outermost move.
       const dragged = selected.has(pageId) ? outermostIds(selected) : [pageId];
+      const place = placeTarget(event);
+      if (place) {
+        const list = pageList.current;
+        if (!list || !(await list.place(dragged, place.id, place.side))) {
+          return;
+        }
+        if (selected.has(pageId)) exitSelection();
+        return;
+      }
       if (!(await movePages(dragged, parentId))) return;
       // The target shows what was dropped on it
       if (parentId) pageList.current?.expand(parentId);
@@ -97,6 +123,8 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
   return (
     <DndContext
       sensors={sensors}
+      // The row under the pointer, so the drop line follows the pointer
+      collisionDetection={pointerWithin}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setDragLabel(null)}
@@ -151,7 +179,7 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
         <Footer onOpenSettings={onOpenSettings} />
       </div>
 
-      <DragOverlay>
+      <DragOverlay modifiers={[BELOW_POINTER]}>
         {dragLabel && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-bg border border-border rounded-md shadow-lg text-sm text-text">
             <PageIcon className="w-3.5 h-3.5 stroke-[1.6] opacity-50 shrink-0" />

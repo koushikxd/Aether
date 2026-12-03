@@ -18,12 +18,13 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 ## Sidebar
 
 - The sidebar has no title row. Its top row shares the title bar with the window controls and holds Search (opens Search pages) and "+" (new top-level page).
-- The sidebar is a page tree. Sub-pages sit under their page, which expands and collapses. Pages are ordered by last modified, newest first, at every level.
+- The sidebar is a page tree. Sub-pages sit under their page, which expands and collapses. At every level, pages the user has not placed come first, newest first by last modified, then the pages the user placed, in the order they were put. A new page shows at the top of its level.
 - Pages start collapsed. Only the user expands or collapses a page: the chevron, the row's "+" or New sub-page, and dropping a page onto it (or moving one there with Move to...). Opening a page from a tab, link, or search neither expands nor scrolls the tree; the arrow keys in the tree scroll it to the selected row. A renamed or moved page keeps its expanded state.
 - A "Pinned" section above the tree lists pinned pages, sub-pages included, in the order they were pinned. Pinned pages also stay in their place in the tree.
 - The "+" on a row (shown on hover) creates a sub-page of that page. `Cmd+N`, the "+" at the top of the sidebar, the New page row on the home view, and New page in the command menu create a top-level page.
 - The row menu opens on right-click or from the "..." shown on hover. It has new sub-page, pin, duplicate, copy file path (the page's absolute path, as in the info panel), select multiple, make private or public, move to, move to parent page, and delete.
 - Drag a page onto another page to make it a sub-page. Drop it on the empty space below the tree to move it to the top level.
+- Drag a page to the top or bottom edge of a tree row to put it above or below that row: a line shows where it goes. Dropping it next to a row under another parent moves it there too. The order is saved in `.aether/settings.json`, so git sync carries it to other devices; the order of private pages stays on this device, like their pins. A page cannot go among its own sub-pages.
 - "Move to..." opens a searchable list of pages plus "Top level". It is in the row menu, the selection bar, and the command menu. The list leaves out the moved pages and their sub-pages.
 - `Up` and `Down` outside the sidebar move through the rows the tree shows, in order.
 - Moving or renaming a page rewrites the relative links and image paths that point at it.
@@ -33,7 +34,7 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 - "Select multiple" in a page row's context menu turns on selection mode with that row selected. `Shift+click` on a row selects every row from the open page to that row (in the order the rows show) and also turns it on.
 - In selection mode a click selects or deselects a row instead of opening it. A bar above the footer shows the count, Move to..., Delete, and Done.
 - Done or `Esc` ends selection mode. So does deselecting the last row, moving, deleting, or dragging the selection.
-- Dragging a selected row onto a page, or onto the top-level area, moves the whole selection.
+- Dragging a selected row onto a page, onto the top-level area, or next to a row, moves the whole selection.
 - Delete asks once, and the dialog counts every page that goes, sub-pages of the selected pages included.
 
 ## Sub-pages
@@ -122,7 +123,7 @@ The Android app holds one workspace, a clone of a git repository, and keeps it i
 ### Home
 
 - The header shows "Aether" with the sync state under it, then Sync now and Settings.
-- Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages, newest first, or "No pages yet. Select + to create one."). Each row shows a page icon and the title. A page with sub-pages has a chevron before its icon, which shows them indented under it, newest first, without opening the page. Pages start collapsed, and the phone remembers which ones you opened.
+- Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages in sidebar order, or "No pages yet. Select + to create one."). Each row shows a page icon and the title. A page with sub-pages has a chevron before its icon, which shows them indented under it, in sidebar order, without opening the page. To reorder, hold a row in Pages until it lifts, then drag it: a line shows where it goes, above or below the row under the finger. Dropping it next to a sub-page of another page moves it there. A quick swipe still scrolls and a tap still opens. Pinned rows do not drag, and a drop never makes a sub-page: Move does that. Pages start collapsed, and the phone remembers which ones you opened.
 - A bar at the bottom holds Search pages and a round "+", and rides above the keyboard. Search pages searches titles and text as you type, with the matching line under each result, or `No pages match "<query>".` The "+" creates a top-level page and opens it.
 
 ### Pages

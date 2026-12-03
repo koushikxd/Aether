@@ -39,6 +39,18 @@ pub(crate) fn set_page_pinned(
     Ok(settings)
 }
 
+/// Ranks `ids`, the sibling pages of one level of the sidebar, in that order.
+#[tauri::command]
+pub(crate) fn set_page_order(ids: Vec<String>, state: State<AppState>) -> Result<Settings, String> {
+    let root = state.require_workspace()?;
+    for id in &ids {
+        paths::abs_path_from_id(&root, id)?;
+    }
+    let settings = settings::set_page_order(&root, &ids)?;
+    state.saw_settings(&settings);
+    Ok(settings)
+}
+
 /// The name a new page gets from name template `template` now.
 #[tauri::command]
 pub(crate) fn preview_page_name(template: String) -> String {

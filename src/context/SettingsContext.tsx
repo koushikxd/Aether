@@ -11,6 +11,7 @@ import {
 import {
   getSettings,
   patchSettings,
+  setPageOrder as setPageOrderService,
   setPagePinned,
 } from "../services/settings";
 import { resolveSettings, type AppSettings } from "../lib/settings";
@@ -32,6 +33,8 @@ interface SettingsContextValue {
   update: (patch: SettingsPatch) => Promise<void>;
   /** Pins a page (last in the pinned list) or unpins it. */
   setPinned: (id: string, pinned: boolean) => Promise<void>;
+  /** Shows `ids`, the pages of one sidebar level, in that order at once, and saves it. */
+  setPageOrder: (ids: string[]) => Promise<void>;
   /**
    * Reads the settings again: after another workspace opens, and after page
    * changes whose pins the backend moved along.
@@ -137,6 +140,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     [write],
   );
 
+  const setPageOrder = useCallback(
+    (ids: string[]) => {
+      const pageOrder = { ...storedRef.current?.pageOrder };
+      ids.forEach((id, rank) => (pageOrder[id] = rank));
+      return write({ pageOrder }, () => setPageOrderService(ids));
+    },
+    [write],
+  );
+
   useEffect(() => {
     reload()
       .catch((error: unknown) =>
@@ -155,8 +167,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const settings = useMemo(() => resolveSettings(stored ?? {}), [stored]);
   const value = useMemo(
-    () => ({ settings, current, update, setPinned, reload, settled }),
-    [settings, current, update, setPinned, reload, settled],
+    () => ({
+      settings,
+      current,
+      update,
+      setPinned,
+      setPageOrder,
+      reload,
+      settled,
+    }),
+    [settings, current, update, setPinned, setPageOrder, reload, settled],
   );
 
   if (!stored) return null;

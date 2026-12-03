@@ -572,7 +572,7 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
         ))
     })?;
     if let Err(e) = crate::settings::follow_moves(root, &moves) {
-        eprintln!("Failed to update pinned pages after a move: {e}");
+        eprintln!("Failed to update pinned pages and the sidebar order after a move: {e}");
     }
     Ok(Renamed { moves, moved })
 }
@@ -596,15 +596,15 @@ pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, 
             "The page was deleted, but its private-page marks could not be removed: {e}"
         ))
     })?;
-    if let Err(e) = crate::settings::unpin_deleted(root, id) {
-        eprintln!("Failed to unpin deleted pages: {e}");
+    if let Err(e) = crate::settings::forget_deleted(root, id) {
+        eprintln!("Failed to unpin deleted pages and drop their sidebar order: {e}");
     }
     Ok(deleted)
 }
 
 /// Marks or unmarks pages private. A bare page gets its file first, so
-/// the exclude block lists it, and the pins split anew between the
-/// settings file and this device's private pins.
+/// the exclude block lists it, and the pins and sidebar ranks split anew
+/// between the settings file and this device's files.
 pub fn set_private(
     root: &Path,
     ignored: &[String],
@@ -618,7 +618,7 @@ pub fn set_private(
         }
     }
     crate::vault::set_private(root, ignored, store, ids, private).map_err(PageError::Failed)?;
-    crate::settings::resplit_pins(root).map_err(PageError::Failed)
+    crate::settings::resplit_private(root).map_err(PageError::Failed)
 }
 
 pub fn sub_page_counts(

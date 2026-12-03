@@ -1,23 +1,31 @@
-import type { PageMetadata } from "../types/page";
+import type { PageMetadata, PageOrder } from "../types/page";
 import { leafOf, parentOf } from "./pageIds";
 
-/** A page and its sub-pages, newest first. */
+/** A page and its sub-pages, in sidebar order. */
 export interface PageNode {
   page: PageMetadata;
   children: PageNode[];
 }
 
-function sortNewestFirst(nodes: PageNode[]) {
-  nodes.sort((a, b) => b.page.modified - a.page.modified);
-  for (const node of nodes) sortNewestFirst(node.children);
+/** Where a dropped page goes next to a row. */
+export type PlaceSide = "before" | "after";
+
+function sortLevels(nodes: PageNode[], order: PageOrder) {
+  const rank = (node: PageNode) => order[node.page.id] ?? -1;
+  nodes.sort((a, b) => rank(a) - rank(b) || b.page.modified - a.page.modified);
+  for (const node of nodes) sortLevels(node.children, order);
 }
 
 /**
- * Nests every page under its parent page (`Page/Child` under `Page`), newest
- * first at every level. A page whose parent is not in `pages` goes under
- * a stand-in page for that parent, so it stays reachable.
+ * Nests every page under its parent page (`Page/Child` under `Page`). At
+ * every level, pages without a rank in `order` come first, newest first,
+ * then the ranked ones by rank. A page whose parent is not in `pages` goes
+ * under a stand-in page for that parent, so it stays reachable.
  */
-export function buildPageTree(pages: PageMetadata[]): PageNode[] {
+export function buildPageTree(
+  pages: PageMetadata[],
+  order: PageOrder = {},
+): PageNode[] {
   const pageNodes = pages.map((page): PageNode => ({ page, children: [] }));
   const nodes = new Map(pageNodes.map((node) => [node.page.id, node]));
   const roots: PageNode[] = [];
@@ -46,8 +54,38 @@ export function buildPageTree(pages: PageMetadata[]): PageNode[] {
   }
 
   for (const node of pageNodes) place(node);
-  sortNewestFirst(roots);
+  sortLevels(roots, order);
   return roots;
+}
+
+/**
+ * The ids of `target`'s level, in order, with the pages `ids` placed on
+ * `side` of it. The placed pages keep the ids they have now: the caller
+ * follows them to where its moves take them.
+ */
+export function placedOrder(
+  tree: PageNode[],
+  ids: readonly string[],
+  target: string,
+  side: PlaceSide,
+): string[] {
+  const parent = parentOf(target);
+  let level = tree;
+  for (const node of allNodes(tree)) {
+    if (node.page.id === parent) level = node.children;
+  }
+  const rest = level
+    .map((node) => node.page.id)
+    .filter((id) => !ids.includes(id));
+  rest.splice(rest.indexOf(target) + (side === "after" ? 1 : 0), 0, ...ids);
+  return rest;
+}
+
+function* allNodes(nodes: PageNode[]): Generator<PageNode> {
+  for (const node of nodes) {
+    yield node;
+    yield* allNodes(node.children);
+  }
 }
 
 /** Ids of the rows a tree shows, top to bottom, skipping the sub-pages of pages not expanded. */

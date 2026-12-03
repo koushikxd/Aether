@@ -69,7 +69,7 @@ Commands for a device with no folder to pick:
 
 ### Commit (`git_commit` calls `git::sync::commit`)
 
-1. Refused while a merge is in progress: "A sync is stopped on conflicts. Finish or cancel it, then commit." (the CLI gets the same refusal, worded with `aether sync --continue` and `--abort`). Then `settings::resplit_pins` moves pins of pages that are private now out of `.aether/settings.json`, whatever changed the marks since the last commit.
+1. Refused while a merge is in progress: "A sync is stopped on conflicts. Finish or cancel it, then commit." (the CLI gets the same refusal, worded with `aether sync --continue` and `--abort`). Then `settings::resplit_private` moves pins and sidebar ranks of pages that are private now out of `.aether/settings.json`, whatever changed the marks since the last commit.
 2. `vault::before_commit` refuses if a public page links to a private page, encrypts changed private files into blobs, deletes blobs of files no longer private, writes root blobs for new marks, rewrites the exclude block, and returns the private file set.
 3. `git::commit_all` runs `git add -A`, then `vault::untrack` removes the private files from the index and `vault::refuse_staged` refuses if any file of the private set is still there (staged by hand on a device without the key), then `git commit -m`.
 
