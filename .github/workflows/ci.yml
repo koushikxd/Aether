@@ -144,11 +144,19 @@ jobs:
 
       # Per-test results and timings from every run; traces and screenshots when a test fails.
       - name: Upload test results
-        if: ${{ !cancelled() }}
+        if: success()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-shard-${{ matrix.shard }}
-          path: ${{ failure() && 'test-results/' || 'test-results/e2e-results.json' }}
+          path: test-results/e2e-results.json
+          retention-days: 14
+
+      - name: Upload test results and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-shard-${{ matrix.shard }}
+          path: test-results/
           retention-days: 14
 
   # Windows-only code compiles only here; the release build is the next place it would fail.
