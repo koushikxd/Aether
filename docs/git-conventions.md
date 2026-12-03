@@ -29,4 +29,6 @@ A breaking change adds `!` before the colon (`feat(cli)!: ...`) and releases a n
 
 ## Versions
 
-Release-please owns the version in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `CHANGELOG.md`. Leave them to the `chore(release): vX.Y.Z` PR. See [releasing.md](releasing.md).
+Desktop and Android have separate versions. A commit lands in each app's release by the files it changes, not by its scope: a PR that touches only `src/components/mobile/` or `src-tauri/gen/android/` releases Android alone, one that touches only `site/`, `skills/`, or the CLI releases desktop alone, and anything else releases both. See [releasing.md](releasing.md#which-release-a-commit-lands-in).
+
+Release-please owns the versions in `package.json`, `src-tauri/Cargo.toml`, `src-tauri/Cargo.lock`, and `src-tauri/tauri.android.conf.json`, and the two changelogs. Leave them to the `chore(release): vX.Y.Z` and `chore(release): android vX.Y.Z` PRs.

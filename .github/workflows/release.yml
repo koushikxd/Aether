@@ -1,7 +1,8 @@
 name: Release
 
-# Every push to main updates the release PR. Merging that PR creates a draft
-# release, builds every platform into it, and publishes it once all builds pass.
+# Desktop and Android release apart, each with its own version. Every push to
+# main updates each one's release PR. Merging a release PR creates a draft
+# release, builds that app into it, and publishes it once its builds pass.
 on:
   push:
     branches: [main]
@@ -18,16 +19,24 @@ jobs:
   release-please:
     runs-on: ubuntu-latest
     outputs:
-      created: ${{ steps.release.outputs.release_created }}
-      tag: ${{ steps.release.outputs.tag_name }}
-      notes: ${{ steps.release.outputs.body }}
+      desktop_created: ${{ steps.desktop.outputs.release_created }}
+      desktop_tag: ${{ steps.desktop.outputs.tag_name }}
+      desktop_notes: ${{ steps.desktop.outputs.body }}
+      android_created: ${{ steps.android.outputs.release_created }}
+      android_tag: ${{ steps.android.outputs.tag_name }}
     steps:
       - uses: googleapis/release-please-action@v5
-        id: release
+        id: desktop
 
-  build-and-release:
+      - uses: googleapis/release-please-action@v5
+        id: android
+        with:
+          config-file: release-please-config-android.json
+          manifest-file: .release-please-manifest-android.json
+
+  desktop:
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    if: needs.release-please.outputs.desktop_created == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -90,16 +99,27 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ needs.release-please.outputs.tag }}
-          releaseBody: ${{ needs.release-please.outputs.notes }}
+          tagName: ${{ needs.release-please.outputs.desktop_tag }}
+          releaseBody: ${{ needs.release-please.outputs.desktop_notes }}
           releaseDraft: true
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
 
+  publish-desktop:
+    needs: [release-please, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      # Latest stays on desktop: its updater reads releases/latest/download/latest.json.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.desktop_tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Aether $TAG" --draft=false --latest
+
   # Hand-written because tauri-action's Android support is experimental.
   android:
     needs: release-please
-    if: needs.release-please.outputs.created == 'true'
+    if: needs.release-please.outputs.android_created == 'true'
     runs-on: ubuntu-latest
 
     steps:
@@ -170,18 +190,18 @@ jobs:
       - name: Upload APK to the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.release-please.outputs.tag }}
+          TAG: ${{ needs.release-please.outputs.android_tag }}
         run: |
-          apk="Aether_${TAG#v}_android_arm64.apk"
+          apk="Aether_${TAG#android-v}_android_arm64.apk"
           cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
           gh release upload "$TAG" "$apk" --repo "$GITHUB_REPOSITORY" --clobber
 
-  publish:
-    needs: [release-please, build-and-release, android]
+  publish-android:
+    needs: [release-please, android]
     runs-on: ubuntu-latest
     steps:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ needs.release-please.outputs.tag }}
-        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Aether $TAG" --draft=false --latest
+          TAG: ${{ needs.release-please.outputs.android_tag }}
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Aether for Android v${TAG#android-v}" --draft=false --latest=false

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "54b108af316834c6a8471ddc5fc3ea128dce91e1",
+  "pull-request-title-pattern": "chore(release): android v${version}",
+  "draft": true,
+  "force-tag-creation": true,
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "component": "android",
+      "include-component-in-tag": true,
+      "changelog-path": "CHANGELOG-android.md",
+      "exclude-paths": ["site", "skills", "src-tauri/src/bin"],
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "src-tauri/tauri.android.conf.json",
+          "jsonpath": "$.version"
+        }
+      ]
+    }
+  }
+}
