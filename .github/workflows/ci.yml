@@ -46,7 +46,7 @@ jobs:
             run: bun check -b
 
           - name: Build frontend
-            run: bunx vite build
+            run: bun x vite build
 
   rust:
     runs-on: ubuntu-22.04
