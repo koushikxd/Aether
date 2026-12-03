@@ -1370,12 +1370,19 @@ fn status_reports_ahead_behind_and_a_merge_in_progress() {
     let folder = workspace.path().to_str().expect("utf-8 path");
 
     let ahead = cli.run(&["--workspace", folder, "--json", "status"]);
+    // Not through `git()`, which asserts success, but with its identity: a
+    // runner with none of its own refuses to merge before it starts
     let merge = Command::new("git")
+        .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
         .args(["merge", "-q", "other"])
         .current_dir(workspace.path())
         .output()
         .expect("run git merge");
-    assert!(!merge.status.success(), "the merge should conflict");
+    assert!(
+        String::from_utf8_lossy(&merge.stdout).contains("CONFLICT"),
+        "the merge should conflict: {}",
+        String::from_utf8_lossy(&merge.stderr)
+    );
     let merging = cli.run(&["--workspace", folder, "--json", "status"]);
     let text = cli.run(&["--workspace", folder, "status"]);
 
