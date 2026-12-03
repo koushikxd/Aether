@@ -1,0 +1,10 @@
+# Test failure log
+
+Every test failure fixed from 2026-12-04 to 2026-12-18 gets one row, whoever fixes it. On 2026-12-18 the files whose failures were all change detectors are deleted, and their patterns are banned in `AGENTS.md`. Tests for authorization, privacy (private pages), migrations, and concurrency stay whatever their rows say.
+
+- **Caught regression:** the test failed because behavior a user relies on broke, and the fix was in the app.
+- **Change detector:** the behavior was fine or changed on purpose, and the fix was in the test (a selector, copy, a pinned value, a snapshot).
+- **Flaky:** the test failed without a code change. Find the cause and fix it; never retry, widen a timeout, or skip.
+
+| Date | Test (`file:line`) | Kind | Why, in one sentence |
+| ---- | ------------------ | ---- | -------------------- |
