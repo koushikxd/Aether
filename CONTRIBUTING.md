@@ -16,8 +16,11 @@ You need Node.js (the current LTS), Bun at the version in `package.json` (`packa
 git clone https://github.com/koushikxd/Aether.git
 cd Aether
 bun install
+hk install   # git hooks: pre-commit formats and lints staged files, pre-push runs the CI checks
 bun tauri dev
 ```
+
+Install [hk](https://hk.jdx.dev) first (`brew install hk` or `mise use hk`). `hk run pre-push` runs the CI checks without pushing.
 
 Read [AGENTS.md](AGENTS.md) for how the code is laid out and the rules it follows, then the doc for the area you are changing: [docs/project-spec.md](docs/project-spec.md) for what the app does, [docs/architecture.md](docs/architecture.md) for how the code fits together, and [docs/android.md](docs/android.md) for the Android app.
 
