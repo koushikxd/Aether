@@ -194,6 +194,66 @@
         display: none;
       }
 
+      .install {
+        margin-top: 32px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+        max-width: 100%;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .actions + .install {
+        margin-top: 24px;
+      }
+
+      .install + .actions {
+        margin-top: 16px;
+      }
+
+      .cmd {
+        display: flex;
+        align-items: center;
+        max-width: 100%;
+        height: 36px;
+        border-radius: 9px;
+        background: rgba(0, 0, 0, 0.4);
+        box-shadow: inset 0 0 0 1px var(--border);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+      }
+
+      .cmd code {
+        padding: 0 8px 0 14px;
+        font:
+          13px/36px ui-monospace,
+          SFMono-Regular,
+          Menlo,
+          monospace;
+        color: var(--text);
+        white-space: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        user-select: all;
+      }
+
+      .cmd button {
+        flex: none;
+        min-width: 64px;
+        height: 28px;
+        margin-right: 4px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--text);
+        font: 500 13px/1 inherit;
+        cursor: pointer;
+        transition: background-color 150ms ease-out;
+      }
+
       .others {
         margin-top: 24px;
         display: flex;
@@ -220,9 +280,13 @@
         .others a:hover {
           color: var(--text);
         }
+        .cmd button:hover {
+          background: rgba(255, 255, 255, 0.14);
+        }
       }
 
-      a:focus-visible {
+      a:focus-visible,
+      button:focus-visible {
         outline: 2px solid var(--text);
         outline-offset: 3px;
         border-radius: 4px;
@@ -263,20 +327,19 @@
           </span>
         </a>
       </div>
+      <!-- Browser downloads of the un-notarized app get quarantined and macOS refuses to open them; curl's do not. -->
+      <div id="install" class="install">
+        On a Mac, paste this in Terminal to install
+        <div class="cmd">
+          <code id="install-cmd"
+            >curl -fsSL https://aether-notes-site.vercel.app/install.sh |
+            bash</code
+          >
+          <button id="copy" type="button">Copy</button>
+        </div>
+      </div>
       <!-- Suffixes match the file names tauri-action gives release assets. -->
       <nav class="others" aria-label="All downloads">
-        <a
-          data-os="mac"
-          data-suffix="aarch64.dmg"
-          href="https://github.com/koushikxd/Aether/releases/latest"
-          >Mac (Apple Silicon)</a
-        >
-        <a
-          data-os="mac"
-          data-suffix="x64.dmg"
-          href="https://github.com/koushikxd/Aether/releases/latest"
-          >Mac (Intel)</a
-        >
         <a
           data-os="windows"
           data-suffix="x64-setup.exe"
@@ -310,9 +373,7 @@
       </nav>
     </main>
     <script>
-      // Browsers report Intel and Apple Silicon Macs alike, so the button's tooltip names the architecture.
       const names = {
-        mac: "macOS (Apple Silicon)",
         windows: "Windows",
         linux: "Linux",
         android: "Android",
@@ -348,6 +409,25 @@
         primary.href = mine.href;
         mine.hidden = true;
       }
+      // Macs get the install command in place of the Download button. Windows can't run it.
+      const install = document.getElementById("install");
+      if (os === "mac") {
+        primary.remove();
+        document.querySelector(".actions").before(install);
+      } else if (os === "windows") {
+        install.remove();
+      }
+
+      const copy = document.getElementById("copy");
+      copy.addEventListener("click", () => {
+        navigator.clipboard
+          .writeText(document.getElementById("install-cmd").innerText)
+          .then(() => {
+            copy.textContent = "Copied";
+            setTimeout(() => (copy.textContent = "Copy"), 1500);
+          })
+          .catch(() => {});
+      });
 
       const repo = "https://api.github.com/repos/koushikxd/Aether";
 

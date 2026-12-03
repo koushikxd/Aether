@@ -12,7 +12,14 @@ Your pages are plain `.md` files in a folder you pick. There is no account and n
 
 Get the latest build from [aether-notes-site.vercel.app](https://aether-notes-site.vercel.app/), which picks your platform, or from [Releases](https://github.com/koushikxd/Aether/releases/latest).
 
-- macOS: the `.dmg` for Apple Silicon (`aarch64`) or Intel (`x64`). Aether is not notarized yet, so the first time you open it, go to System Settings, Privacy & Security, and click Open Anyway.
+- macOS: paste this in Terminal. It installs the right build for Apple Silicon or Intel into Applications and opens it.
+
+  ```bash
+  curl -fsSL https://aether-notes-site.vercel.app/install.sh | bash
+  ```
+
+  Aether is not notarized yet, so macOS refuses to open a `.dmg` downloaded in a browser. If you already did that, go to System Settings, Privacy & Security, and click Open Anyway.
+
 - Windows: the `-setup.exe` installer. It downloads WebView2 if your system lacks it.
 - Linux: the `.AppImage`, `.deb`, or `.rpm`.
 - Android: the `_android_arm64.apk` from the newest `android-v` release on [Releases](https://github.com/koushikxd/Aether/releases). The app clones your workspace from a git repository over HTTPS with an access token, and syncs it. See [the Android section of the spec](docs/project-spec.md#android).

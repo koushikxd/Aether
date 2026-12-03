@@ -14,10 +14,10 @@ Desktop and Android release apart, each with its own version, changelog, and Git
 
 release-please picks by the files a commit changes, not by its scope. Each config sees every commit except one whose files all sit under that config's `exclude-paths`:
 
-- Desktop skips `src/components/mobile/`, `src-tauri/gen/android/`, `src-tauri/icons/android/`, and `tests/e2e/mobile/`.
+- Desktop skips `site/`, `src/components/mobile/`, `src-tauri/gen/android/`, `src-tauri/icons/android/`, and `tests/e2e/mobile/`.
 - Android skips `site/`, `skills/`, and the CLI in `src-tauri/src/bin/`.
 
-So a fix in the Rust core or the editor releases both apps, a fix only in `src/components/mobile/` releases Android alone, and a CLI change releases desktop alone. To ship a change on one side only, keep its PR's files on that side. `exclude-paths` takes folders, not single files, so a commit that changes only `tauri.android.conf.json` or `docs/android.md` still counts for desktop; the type decides whether it bumps anything.
+So a fix in the Rust core or the editor releases both apps, a landing page change in `site/` releases neither, a fix only in `src/components/mobile/` releases Android alone, and a CLI change releases desktop alone. To ship a change on one side only, keep its PR's files on that side. `exclude-paths` takes folders, not single files, so a commit that changes only `tauri.android.conf.json` or `docs/android.md` still counts for desktop; the type decides whether it bumps anything.
 
 ## Cutting a release
 
@@ -32,7 +32,7 @@ The desktop updater reads `releases/latest/download/latest.json`, so desktop's r
 
 Do not bump any version by hand. Desktop's `tauri.conf.json` reads its version from `package.json`, and the CLI's `aether --version` reports `Cargo.toml`'s. Android's version in `tauri.android.conf.json` overrides it on Android. To force a version, add a `Release-As: 2.0.0` footer to a commit; it applies to every side the commit lands in.
 
-The landing page (`site/index.html`) links each desktop download to the Latest release's asset whose name ends in `aarch64.dmg`, `x64.dmg`, `x64-setup.exe`, `.AppImage`, `.deb`, or `.rpm`, and the Android button to the newest Android release's `android_arm64.apk`. If the bundle names change, update the `data-suffix` attributes there. Until a release is published, its buttons open the Releases page.
+The landing page (`site/index.html`) links each Windows and Linux download to the Latest release's asset whose name ends in `x64-setup.exe`, `.AppImage`, `.deb`, or `.rpm`, and the Android button to the newest Android release's `android_arm64.apk`. If the bundle names change, update the `data-suffix` attributes there. Until a release is published, its buttons open the Releases page. Mac visitors get no download button: they get the command for `site/install.sh`, which builds the asset name `Aether_<version>_<aarch64|x64>.dmg` from the Latest release's tag.
 
 ## Android signing
 
@@ -58,4 +58,4 @@ To build a signed APK locally, create `src-tauri/gen/android/keystore.properties
 
 ## macOS signing
 
-The app is ad-hoc signed (`"signingIdentity": "-"` in `tauri.conf.json`) and not notarized, so on first launch macOS asks the user to allow it in System Settings, Privacy & Security, Open Anyway. To notarize, get an Apple Developer ID certificate, add the `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, and `APPLE_TEAM_ID` secrets, pass them to the `tauri-action` step, and remove `signingIdentity`. Pass them only once they are set: an empty `APPLE_CERTIFICATE` makes the bundler try to import it and fail.
+The app is ad-hoc signed (`"signingIdentity": "-"` in `tauri.conf.json`) and not notarized, so macOS refuses to open a copy downloaded in a browser until the user clicks Open Anyway in System Settings, Privacy & Security. The landing page sends Mac users to `site/install.sh` instead: it downloads the `.dmg` with `curl`, which sets no quarantine flag, so Gatekeeper never checks the app. Once notarized, the `.dmg` links can come back. To notarize, get an Apple Developer ID certificate, add the `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, and `APPLE_TEAM_ID` secrets, pass them to the `tauri-action` step, and remove `signingIdentity`. Pass them only once they are set: an empty `APPLE_CERTIFICATE` makes the bundler try to import it and fail.
