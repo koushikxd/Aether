@@ -228,8 +228,9 @@ function TokenRow() {
       <Row
         title="Access token"
         detail={
+          // A blank line until the key store answers, so the rows below stay put
           saved === null
-            ? undefined
+            ? "\u00a0"
             : saved
               ? "A token is saved on this phone."
               : "No token is saved. Sync needs one."
