@@ -69,3 +69,25 @@ test("AI Providers names the command menu shortcut", async ({ app }) => {
     /command menu \((⌘K|Ctrl\+K) while editing a page\)/,
   );
 });
+
+test("the CLI Tool section stays put while AI providers are detected", async ({
+  app,
+}) => {
+  await app.seed({ "Plan.md": "# Plan\n" });
+  await app.openSettings();
+  // Each check runs `which`, which can be slow
+  await app.hold("ai_check_claude_cli");
+  await app.page.getByRole("button", { name: /^Integrations/ }).click();
+  const heading = app.page.getByRole("heading", { name: "CLI Tool" });
+  await expect(heading).toBeVisible();
+  const before = await heading.boundingBox();
+
+  await app.release("ai_check_claude_cli");
+  await expect(
+    section(app.page, "AI Providers").getByRole("link", {
+      name: "Install Claude Code",
+    }),
+  ).toBeVisible();
+  expect(await heading.boundingBox()).toEqual(before);
+  await app.screenshot("integrations-providers-detected");
+});

@@ -12,6 +12,7 @@ import {
 } from "../ui";
 import { RefreshCwIcon } from "../icons";
 import { cn } from "../../lib/utils";
+import { isAndroid } from "../../lib/platform";
 import { AppBarButton } from "./AppBarButton";
 import type { MobileSync } from "./useMobileSync";
 
@@ -46,7 +47,13 @@ export function SyncStatus({
       </button>
     );
   }
-  if (!sync.ready) return null;
+  if (!sync.ready) {
+    // Android's workspace is always a clone with a remote, so its status
+    // line arrives once git answers: hold its place so the title stays put
+    return isAndroid && !alertsOnly ? (
+      <span className="text-[13px]">{"\u00a0"}</span>
+    ) : null;
+  }
   if (sync.error) {
     return (
       <>

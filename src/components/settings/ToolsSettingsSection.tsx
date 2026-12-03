@@ -222,49 +222,43 @@ export function ToolsSettingsSection() {
           {shortcutHint("commandMenu")} while editing a page).
         </p>
 
-        {aiProvidersLoading ? (
-          <div className="flex items-center gap-2 p-3">
-            <SpinnerIcon className="w-4 h-4 animate-spin text-text-muted" />
-            <span className="text-sm text-text-muted">
-              Detecting installed providers...
-            </span>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {AI_PROVIDER_ORDER.map((provider) => {
-              const installed = aiProviders.includes(provider);
-              const info = AI_PROVIDERS[provider];
-              return (
-                <div
-                  key={provider}
-                  className="flex items-center justify-between p-3 rounded-[10px] border border-border"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <info.Icon className="w-4.5 h-4.5 text-text-muted" />
-                    <span className="text-sm font-medium">{info.name}</span>
-                  </div>
-                  {installed ? (
-                    <span className="flex items-center gap-1.25 text-sm text-text-muted">
-                      Installed
-                      <span className="h-4.5 w-4.5 bg-bg-emphasis rounded-full flex items-center justify-center">
-                        <CheckIcon className="w-3 h-3 stroke-[2.2]" />
-                      </span>
-                    </span>
-                  ) : (
-                    <a
-                      href={info.installUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-text font-medium hover:text-text-muted transition-colors cursor-pointer"
-                    >
-                      Install {info.name}
-                    </a>
-                  )}
+        {/* The rows show while detecting, so the sections below stay put */}
+        <div className="space-y-2">
+          {AI_PROVIDER_ORDER.map((provider) => {
+            const installed = aiProviders.includes(provider);
+            const info = AI_PROVIDERS[provider];
+            return (
+              <div
+                key={provider}
+                className="flex items-center justify-between p-3 rounded-[10px] border border-border"
+              >
+                <div className="flex items-center gap-2.5">
+                  <info.Icon className="w-4.5 h-4.5 text-text-muted" />
+                  <span className="text-sm font-medium">{info.name}</span>
                 </div>
-              );
-            })}
-          </div>
-        )}
+                {aiProvidersLoading ? (
+                  <SpinnerIcon className="w-4 h-4 animate-spin text-text-muted" />
+                ) : installed ? (
+                  <span className="flex items-center gap-1.25 text-sm text-text-muted">
+                    Installed
+                    <span className="h-4.5 w-4.5 bg-bg-emphasis rounded-full flex items-center justify-center">
+                      <CheckIcon className="w-3 h-3 stroke-[2.2]" />
+                    </span>
+                  </span>
+                ) : (
+                  <a
+                    href={info.installUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-text font-medium hover:text-text-muted transition-colors cursor-pointer"
+                  >
+                    Install {info.name}
+                  </a>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </section>
 
       <div className="border-t border-border border-dashed" />

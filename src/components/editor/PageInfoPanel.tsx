@@ -39,9 +39,13 @@ export function PageInfoPanel({
 }: PageInfoPanelProps) {
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState({ words: 0, characters: 0 });
-  const [created, setCreated] = useState<{ id: string; at: number } | null>(
-    null,
-  );
+  // `at` is null when the platform records no creation time
+  const [created, setCreated] = useState<{
+    id: string;
+    at: number | null;
+  } | null>(null);
+  // Undefined until the backend answers, so the row holds its place meanwhile
+  const createdAt = created?.id === pageId ? created.at : undefined;
   const { workspace } = usePagesData();
   const [path, setPath] = useState<string | null>(null);
   // Shown relative to the workspace; copied whole
@@ -56,11 +60,8 @@ export function PageInfoPanel({
     if (!next) return;
     setCounts(countText(getText()));
     pagesService.getPageInfo(pageId).then(
-      (info) =>
-        setCreated(
-          info.created == null ? null : { id: pageId, at: info.created },
-        ),
-      () => setCreated(null),
+      (info) => setCreated({ id: pageId, at: info.created }),
+      () => setCreated({ id: pageId, at: null }),
     );
     pagesService.pagePath(pageId).then(setPath, () => setPath(null));
   };
@@ -83,8 +84,11 @@ export function PageInfoPanel({
         >
           <dl className="px-3 py-1.5 flex flex-col gap-1.5">
             <Field label="Last modified" value={formatDateTime(modified)} />
-            {created?.id === pageId && (
-              <Field label="Created" value={formatDateTime(created.at)} />
+            {createdAt !== null && (
+              <Field
+                label="Created"
+                value={createdAt === undefined ? "" : formatDateTime(createdAt)}
+              />
             )}
             <Field label="Words" value={counts.words.toLocaleString()} />
             <Field

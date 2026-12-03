@@ -41,6 +41,25 @@ test("info panel shows modified, created, counts, and the relative path", async 
   await expect(panel).toBeHidden();
 });
 
+test("the panel's rows stay put when the created date arrives", async ({
+  app,
+}) => {
+  await app.seed({ "Projects/Plan.md": PLAN });
+  await app.open("Projects/Plan");
+  await expect(app.editor).toContainText("Hello from the fake backend.");
+  await app.hold("get_page_info");
+
+  const panel = await openInfo(app);
+  const path = panel.getByRole("menuitem", { name: "Projects/Plan.md" });
+  await expect(path).toBeVisible();
+  const before = await path.boundingBox();
+
+  await app.release("get_page_info");
+  await expect(field(panel, "Created")).toContainText("Mar 15, 2026");
+  expect(await path.boundingBox()).toEqual(before);
+  await app.screenshot("page-info-created-arrived");
+});
+
 test("word and character counts follow edits", async ({ app }) => {
   await app.seed({ "Projects/Plan.md": PLAN });
   await app.open("Projects/Plan");
