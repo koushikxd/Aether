@@ -59,11 +59,12 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - Highlight and text color are stored as inline HTML (`<mark>`, `<span style="color: ...">`) so other markdown apps keep them.
 - Code blocks have syntax highlighting. Mermaid blocks render as diagrams. KaTeX renders math.
 - SVG code blocks show a preview with an Edit toggle.
-- Wikilinks: type `[[` to link to another page with autocomplete.
+- Wikilinks: type `[[` to link to another page with autocomplete. Pages that share a title show their parent pages under it.
 - A line holding only a link to a page shows as a page block: a page icon and the title. A click anywhere on it opens the page. The markdown stays a plain link.
 - Images can be pasted, dropped in, and resized. Other files show as file cards.
 - When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it saves nothing and asks "This page changed elsewhere": Load the new version drops your edits, Keep my edits saves them over the change. Keys typed while it opens pick nothing.
 - Find in page (`Cmd+F`) and focus mode (`Cmd+Shift+Enter`), which fades the sidebar and toolbar.
+- Find steps through and highlights the first 500 matches; past that its count reads `1/500+`. Replace all replaces every match.
 - The editor header's page actions (Pin, Find in page, Markdown source, Info, and Copy and export) start folded behind a chevron at its right end; the save status stays visible. The chevron unfolds them, and the device remembers the choice. `Cmd+Shift+C` unfolds them while its menu is open.
 - The Info button next to Export in the editor header shows the page's last modified date, created date (hidden when the system does not record it, common on Linux), word and character count, and path relative to the workspace. Click the path to copy the absolute path (for a page without its own file, its folder's path). Not shown in the preview window.
 
@@ -144,7 +145,7 @@ The three-dots button opens a sheet titled with the page's name, in three groups
   - Turn into: converts the current block.
   - Add image: pick an image file, which is added as a pasted image is.
   - Undo and Redo.
-  - "@" (Link to page): search page titles and insert a relative link to the page, the link desktop writes.
+  - "@" (Link to page): search page titles and insert a relative link to the page, the link desktop writes. Pages that share a title show their parent pages beside it.
   - Indent and Outdent, for list and task items.
   - Delete block.
   - Close keyboard, pinned at the right end.

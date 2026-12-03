@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import type { PageMetadata } from "../../types/page";
+import { placeIfAmbiguous } from "../../lib/pageIds";
 import { SuggestionList, type SuggestionListRef } from "./SuggestionList";
 
 export type WikilinkSuggestionListRef = SuggestionListRef;
@@ -20,18 +21,24 @@ export const WikilinkSuggestionList = forwardRef<
     itemKey={(item) => item.id}
     width="w-72"
     emptyText="No matching pages."
-    renderItem={(item) => (
-      <div className="flex flex-col min-w-0">
-        <span className="text-sm leading-snug font-medium truncate">
-          {item.title}
-        </span>
-        {item.preview && (
-          <span className="text-xs text-text-muted truncate mt-0.5">
-            {item.preview}
+    renderItem={(item) => {
+      const detail = placeIfAmbiguous(item, items) ?? item.preview;
+      return (
+        <div className="flex flex-col min-w-0">
+          <span
+            className="text-sm leading-snug font-medium truncate"
+            title={item.title}
+          >
+            {item.title}
           </span>
-        )}
-      </div>
-    )}
+          {detail && (
+            <span className="text-xs text-text-muted truncate mt-0.5">
+              {detail}
+            </span>
+          )}
+        </div>
+      );
+    }}
   />
 ));
 WikilinkSuggestionList.displayName = "WikilinkSuggestionList";

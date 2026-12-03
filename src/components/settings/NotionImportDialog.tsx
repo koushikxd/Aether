@@ -2,7 +2,7 @@ import { useState } from "react";
 import { usePages } from "../../context/PagesContext";
 import { importNotion, type NotionImportSummary } from "../../services/export";
 import { errorMessage } from "../../lib/errors";
-import { plural } from "../../lib/utils";
+import { fileName, plural } from "../../lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  TruncateMiddle,
 } from "../ui";
 import { PrivatePagePicker } from "../vault/PrivatePagePicker";
 
@@ -140,18 +141,22 @@ export function NotionImportDialog({
           )
         ) : (
           <div className="space-y-3">
-            <ul className="space-y-0.5 text-sm text-text">
-              {paths.map((path) => (
-                <li key={path} className="truncate" title={path}>
-                  {path.split(/[\\/]/).pop()}
-                </li>
-              ))}
+            <ul className="max-h-60 overflow-y-auto space-y-0.5 text-sm text-text">
+              {paths.map((path) => {
+                const name = fileName(path);
+                return (
+                  <li key={path} title={path}>
+                    {/* The parts of one export differ only at the end */}
+                    <TruncateMiddle text={name} tail={name.slice(-12)} />
+                  </li>
+                );
+              })}
             </ul>
             {status.step === "importing" && (
               <output className="block text-sm text-text-muted">
                 {status.total === 0
                   ? "Reading the export..."
-                  : `Imported ${status.current} of ${plural(status.total, "page")}`}
+                  : `Imported ${status.current.toLocaleString()} of ${plural(status.total, "page")}`}
               </output>
             )}
             {status.step === "ready" && status.error && (

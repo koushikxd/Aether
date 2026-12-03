@@ -35,6 +35,26 @@ function showFailure(error: unknown, fallback: string) {
   toast.error(errorMessage(error, fallback));
 }
 
+/**
+ * `next`, with `prev`'s object for every page that did not change. The list is
+ * refreshed after every save, and in a large workspace re-rendering every
+ * sidebar row then stalls typing.
+ */
+function keepUnchanged(
+  prev: PageMetadata[],
+  next: PageMetadata[],
+): PageMetadata[] {
+  const byId = new Map(prev.map((page) => [page.id, page]));
+  return next.map((page) => {
+    const old = byId.get(page.id);
+    return old?.title === page.title &&
+      old.preview === page.preview &&
+      old.modified === page.modified
+      ? old
+      : page;
+  });
+}
+
 // Data and actions are separate contexts, so components that only call
 // actions skip the re-renders of data changes.
 interface PagesDataContextValue {
@@ -165,7 +185,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         pagesService.listPages(),
         reloadSettings(),
       ]);
-      setListed(pagesList);
+      setListed((prev) => keepUnchanged(prev, pagesList));
     } catch (err) {
       showFailure(
         err,

@@ -1003,7 +1003,13 @@ export function Editor({
                   if (editor && !mobile) void showTableMenu(editor, e);
                 }}
               >
-                <EditorContent editor={editor} className="h-full text-text" />
+                {/* A URL or code in a table cell may break anywhere, so it
+                    cannot push the other columns out of view; words still
+                    keep whole and a table of many columns scrolls */}
+                <EditorContent
+                  editor={editor}
+                  className="h-full text-text [&_:is(td,th)_:is(a,code)]:[overflow-wrap:anywhere]"
+                />
                 {editor &&
                   (mobile ? (
                     // In place of the block handle, a touch on which moved

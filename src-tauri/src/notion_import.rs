@@ -104,13 +104,28 @@ fn describe(el: ElementRef) -> String {
     out
 }
 
-/// Text escaped the way the editor's markdown serializer does it.
+/// Text escaped the way the editor's markdown serializer does it: only what
+/// would otherwise read as markup. A character at either end may touch markup
+/// next to it, so it is escaped.
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    for c in text.chars() {
+    let mut before = None;
+    for (i, c) in text.char_indices() {
+        let rest = &text[i + c.len_utf8()..];
+        let after = rest.chars().next();
+        let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
         match c {
+            '_' if word(before) && word(after) => out.push(c),
+            '\\' if after.is_some_and(|a| !a.is_ascii_punctuation()) => out.push(c),
+            '&' if !starts_entity(rest) => out.push(c),
             '&' => out.push_str("&amp;"),
+            '<' if after
+                .is_some_and(|a| !a.is_ascii_alphabetic() && !matches!(a, '/' | '!' | '?')) =>
+            {
+                out.push(c)
+            }
             '<' => out.push_str("&lt;"),
+            '>' if before.is_some_and(|b| b != '\n') => out.push(c),
             '>' => out.push_str("&gt;"),
             '\\' | '`' | '*' | '_' | '[' | ']' | '~' => {
                 out.push('\\');
@@ -118,8 +133,50 @@ fn escape(text: &str) -> String {
             }
             _ => out.push(c),
         }
+        before = Some(c);
     }
     out
+}
+
+/// Whether `rest`, the text after an `&`, starts with the rest of an entity.
+fn starts_entity(rest: &str) -> bool {
+    let Some((name, _)) = rest.split_once(';') else {
+        return false;
+    };
+    let all = |s: &str, f: fn(&char) -> bool| !s.is_empty() && s.chars().all(|c| f(&c));
+    match name.strip_prefix('#') {
+        Some(num) => match num.strip_prefix(['x', 'X']) {
+            Some(hex) => all(hex, char::is_ascii_hexdigit),
+            None => all(num, char::is_ascii_digit),
+        },
+        None => all(name, |c| c.is_ascii_alphanumeric() || *c == '_'),
+    }
+}
+
+/// Whether a link reading `text` to `href` is a bare URL, as the editor
+/// writes it.
+fn is_autolink(text: &str, href: &str) -> bool {
+    if text.is_empty() || text.contains(char::is_whitespace) {
+        return false;
+    }
+    let lower = text.to_ascii_lowercase();
+    if ["http://", "https://", "www."]
+        .iter()
+        .any(|p| lower.len() > p.len() && lower.starts_with(p))
+    {
+        return href == text || href == format!("http://{text}");
+    }
+    let Some((user, domain)) = text.split_once('@') else {
+        return false;
+    };
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    href.strip_prefix("mailto:") == Some(text)
+        && !user.is_empty()
+        && user.chars().all(|c| word(c) || c == '.' || c == '+')
+        && domain.contains('.')
+        && domain
+            .split('.')
+            .all(|part| !part.is_empty() && part.chars().all(word))
 }
 
 /// A Notion id: 32 hex digits, without dashes.
@@ -432,7 +489,7 @@ fn prefix_lines(markdown: &str, first: &str, rest: &str) -> String {
 }
 
 /// A markdown table as the editor writes it: columns padded to their widest
-/// cell (in UTF-16 units, as JavaScript counts), between line breaks.
+/// cell (in UTF-16 units, as JavaScript counts).
 fn markdown_table(rows: &[Vec<String>]) -> String {
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
     let width = |s: &str| s.encode_utf16().count();
@@ -461,7 +518,7 @@ fn markdown_table(rows: &[Vec<String>]) -> String {
                 .collect(),
         )
     };
-    let mut out = String::from("\n");
+    let mut out = String::new();
     if let Some(header) = rows.first() {
         out.push_str(&row(header));
         let dashes: Vec<String> = widths.iter().map(|w| "-".repeat(*w)).collect();
@@ -470,6 +527,7 @@ fn markdown_table(rows: &[Vec<String>]) -> String {
     for r in rows.iter().skip(1) {
         out.push_str(&row(r));
     }
+    out.pop();
     out
 }
 
@@ -865,9 +923,9 @@ impl Importer<'_> {
                 Block::paragraph(link)
             }]
         } else if let Some(url) = embed_url(el) {
-            // Notion exports a link preview or embed as its bare URL; write it
-            // the way the editor saves a pasted URL.
-            vec![Block::paragraph(format!("[{}]({url})", escape(url)))]
+            // Notion exports a link preview or embed as its bare URL, which
+            // the editor reads as a link and saves as it is.
+            vec![Block::paragraph(url.to_string())]
         } else {
             return self.unsupported(page, el);
         };
@@ -959,6 +1017,7 @@ impl Importer<'_> {
                 format!("[{label}]({})", relink::link(&page.file, &page_file(&id)))
             }
             Ok(Target::Asset(asset)) => format!("[{label}]({})", relink::link(&page.file, &asset)),
+            Ok(Target::Url) if is_autolink(&words.join(" "), href) => words.join(" "),
             Ok(Target::Url) => format!("[{label}]({href})"),
             Err(reason) => {
                 self.skip(page, reason);
@@ -1221,4 +1280,50 @@ pub fn import(
         files: importer.files,
         skipped: importer.skipped,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The same text the round-trip E2E test saves unchanged from the editor
+    #[test]
+    fn escape_leaves_text_that_reads_back_the_same() {
+        for text in [
+            "Call snake_case_name here",
+            "Fish & chips",
+            "Q&A notes",
+            "When a < b, swap them",
+            "Saved to C:\\Users\\ana\\notes",
+            "utm_source=x&utm_medium=email",
+        ] {
+            assert_eq!(escape(text), text);
+        }
+    }
+
+    #[test]
+    fn escape_escapes_what_would_read_as_markup() {
+        assert_eq!(
+            escape("*not bold* and _not italic_"),
+            "\\*not bold\\* and \\_not italic\\_"
+        );
+        assert_eq!(escape("AT&amp;T"), "AT&amp;amp;T");
+        assert_eq!(escape("a <div> b"), "a &lt;div> b");
+        assert_eq!(escape("> not a quote"), "&gt; not a quote");
+        assert_eq!(escape("ends_"), "ends\\_");
+        assert_eq!(escape("[x](y) ~z~ `c`"), "\\[x\\](y) \\~z\\~ \\`c\\`");
+    }
+
+    #[test]
+    fn only_a_link_reading_as_its_own_url_is_bare() {
+        assert!(is_autolink(
+            "https://example.com/a",
+            "https://example.com/a"
+        ));
+        assert!(is_autolink("www.example.com", "http://www.example.com"));
+        assert!(is_autolink("ana@example.com", "mailto:ana@example.com"));
+        assert!(!is_autolink("Example", "https://example.com"));
+        assert!(!is_autolink("example.com", "http://example.com"));
+        assert!(!is_autolink("https://", "https://"));
+    }
 }

@@ -1537,7 +1537,7 @@ fn notion_import_keeps_unknown_blocks_and_missing_files_as_text_and_lists_them()
 }
 
 #[test]
-fn notion_import_writes_a_link_embed_as_a_pasted_link() {
+fn notion_import_writes_a_link_embed_as_its_bare_url() {
     let workspace = TestWorkspace::new();
     let out = tempfile::TempDir::new().expect("zip dir");
     let zip = out.path().join("export.zip");
@@ -1556,7 +1556,7 @@ https://docs.google.com/spreadsheets/d/11Abk_a_ELP/edit?usp=sharing
 
     assert_eq!(
         workspace.read("Page.md"),
-        "# Page\n\n[https://github.com/anomalyco/opencode/pull/8738](https://github.com/anomalyco/opencode/pull/8738)\n\n[https://docs.google.com/spreadsheets/d/11Abk\\_a\\_ELP/edit?usp=sharing](https://docs.google.com/spreadsheets/d/11Abk_a_ELP/edit?usp=sharing)"
+        "# Page\n\nhttps://github.com/anomalyco/opencode/pull/8738\n\nhttps://docs.google.com/spreadsheets/d/11Abk_a_ELP/edit?usp=sharing"
     );
     assert_eq!(summary.skipped, []);
 }

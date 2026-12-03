@@ -29,7 +29,7 @@ Imports a Notion HTML export into the workspace. Notion pages become Aether page
 | Image                           | Copied to `assets/`, `![](...)`, or `<img width>` when Notion set a width                   |
 | File                            | Copied to `assets/`, linked as a file card                                                  |
 | Bookmark                        | `[title](url)`                                                                              |
-| Embed, link preview             | `[url](url)`, the link a pasted URL makes                                                   |
+| Embed, link preview             | the bare URL, which the editor shows as a link, as it does a pasted URL                     |
 | Link to a page                  | Relative link to the imported page, found by path or by `data-notion-page-id`               |
 | Text color, background          | `<span style="color: ...">` with the editor's palette, `<mark>`                             |
 | Underline                       | `<u>`                                                                                       |

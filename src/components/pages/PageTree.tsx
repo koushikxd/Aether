@@ -95,7 +95,7 @@ const FileItem = memo(function FileItem({
     isDragging,
   } = useDraggable({
     id: `${section}:${page.id}`,
-    data: { type: "page", id: page.id },
+    data: { type: "page", id: page.id, title: page.title },
   });
 
   // Dropping onto a page makes the dropped page its sub-page
@@ -161,7 +161,12 @@ const FileItem = memo(function FileItem({
               <PageIcon className="w-4.5 h-4.5 stroke-[1.6] opacity-50 shrink-0" />
             )
           )}
-          <span className="flex-1 min-w-0 text-sm text-text truncate">
+          {/* dir="auto" keeps the start of a right-to-left title in view when it truncates */}
+          <span
+            dir="auto"
+            title={page.title}
+            className="flex-1 min-w-0 text-left text-sm text-text truncate"
+          >
             {page.title}
           </span>
           {/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse shortcut for the row menu's New sub-page; hidden from the row's accessible name */}
@@ -358,7 +363,11 @@ function PageRows({
   });
 }
 
-/** Dropping a page on the empty space below the tree moves it to the top level. */
+/**
+ * Dropping a page on the empty space below the tree moves it to the top level.
+ * It is at least as tall as the floating Settings button the footer shows
+ * without git, so the last row scrolls clear of it.
+ */
 function TopLevelDropZone() {
   const { setNodeRef, isOver } = useDroppable({
     id: "drop-top-level",
@@ -367,7 +376,7 @@ function TopLevelDropZone() {
   return (
     <div
       ref={setNodeRef}
-      className={`flex-1 min-h-8 rounded-md ${isOver ? "bg-accent/10 ring-1 ring-accent" : ""}`}
+      className={`flex-1 min-h-12 rounded-md ${isOver ? "bg-accent/10 ring-1 ring-accent" : ""}`}
     />
   );
 }

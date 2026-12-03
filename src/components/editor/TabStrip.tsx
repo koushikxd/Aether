@@ -69,7 +69,9 @@ const SortableTab = memo(function SortableTab({
           role="tab"
           aria-selected={active}
           onClick={() => onActivate(id)}
-          className="flex-1 min-w-0 h-full pl-2.5 pr-6 text-left text-xs font-medium truncate outline-none"
+          // An Arabic or Hebrew title reads, and truncates, from the right
+          dir="auto"
+          className="flex-1 min-w-0 h-full pl-2.5 pr-6 text-start text-xs font-medium truncate outline-none"
         >
           {title}
         </button>

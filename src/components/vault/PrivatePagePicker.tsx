@@ -113,7 +113,9 @@ const PickerRow = memo(function PickerRow({
             disabled={covered}
             onChange={(e) => onCheck(node.id, e.target.checked)}
           />
-          <span className="truncate">{node.title}</span>
+          <span className="truncate" title={node.title}>
+            {node.title}
+          </span>
         </label>
       </div>
       {hasChildren && open && (

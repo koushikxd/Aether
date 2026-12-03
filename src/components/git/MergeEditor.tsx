@@ -420,6 +420,7 @@ export function MergeEditor({
                       type="button"
                       onClick={() => setSelected(f.path)}
                       aria-current={f.path === file.path}
+                      title={f.path}
                       className={cn(
                         "flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left",
                         f.path === file.path

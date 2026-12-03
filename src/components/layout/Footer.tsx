@@ -121,7 +121,7 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
 
   if (!hasGitFooterContent) {
     return (
-      <div className="absolute bottom-3 right-3">
+      <div data-floating-settings className="absolute bottom-3 right-3">
         <IconButton
           onClick={onOpenSettings}
           title="Settings"
@@ -158,7 +158,7 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
                     />
                     {syncCount > 0 && (
                       <span className="absolute -top-1.25 -right-1.25 min-w-3.5 h-3.5 flex items-center justify-center rounded-full bg-accent text-text-inverse text-[9px] font-bold leading-none px-0.5">
-                        {syncCount}
+                        {syncCount > 99 ? "99+" : syncCount}
                       </span>
                     )}
                   </span>

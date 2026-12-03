@@ -10,7 +10,7 @@ export const UNTITLED = "Untitled";
 
 /** "1 page", "2 pages". */
 export function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+  return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 /** The last part of a file system path, with either separator. */

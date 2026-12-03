@@ -11,6 +11,7 @@ import type { EditorState } from "@tiptap/pm/state";
 import { usePagesData } from "../../context/PagesContext";
 import type { PageMetadata } from "../../types/page";
 import { cn } from "../../lib/utils";
+import { placeIfAmbiguous } from "../../lib/pageIds";
 import { Input } from "../ui";
 import { useKeyboardInset } from "../mobile/useKeyboardInset";
 import {
@@ -136,17 +137,29 @@ function LinkPagePanel({
           aria-label="Pages to link"
           className="max-h-56 overflow-y-auto overscroll-contain"
         >
-          {matches.map((page) => (
-            <button
-              key={page.id}
-              type="button"
-              role="menuitem"
-              onClick={() => onPick(page)}
-              className={ROW_CLASS}
-            >
-              <span className="truncate">{page.title}</span>
-            </button>
-          ))}
+          {matches.map((page) => {
+            const place = placeIfAmbiguous(page, matches);
+            return (
+              <button
+                key={page.id}
+                type="button"
+                role="menuitem"
+                onClick={() => onPick(page)}
+                className={ROW_CLASS}
+              >
+                {/* Its own direction, so an Arabic title does not turn the
+                    toolbar around through the editor's dir="auto" */}
+                <span dir="auto" className="truncate">
+                  {page.title}
+                </span>
+                {place && (
+                  <span className="ml-auto min-w-0 truncate text-xs text-text-muted">
+                    {place}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

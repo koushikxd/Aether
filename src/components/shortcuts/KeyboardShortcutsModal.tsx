@@ -31,9 +31,7 @@ function ShortcutRow({
   return (
     <div className="flex items-center gap-3 py-1">
       <KeyCaps caps={caps} />
-      <span className="text-sm text-text font-medium truncate">
-        {description}
-      </span>
+      <span className="text-sm text-text font-medium">{description}</span>
     </div>
   );
 }

@@ -100,9 +100,14 @@ function Row({ icon: Icon, label, detail, hint, onClick }: RowProps) {
       className="w-full h-8 flex items-center gap-2.5 px-2 rounded-md text-sm text-text text-left hover:bg-bg-muted focus-visible:outline focus-visible:outline-accent cursor-pointer transition-colors"
     >
       <Icon className="w-4 h-4 stroke-[1.6] text-text-muted shrink-0" />
-      <span className="truncate">{label}</span>
+      {/* dir="auto" keeps the start of a right-to-left title in view when it truncates */}
+      <span dir="auto" title={label} className="truncate">
+        {label}
+      </span>
       {detail && (
-        <span className="truncate text-text-muted/70 min-w-0">{detail}</span>
+        <span title={detail} className="truncate text-text-muted/70 min-w-0">
+          {detail}
+        </span>
       )}
       <span className="ml-auto pl-3 shrink-0 text-xs text-text-muted/70 tabular-nums">
         {hint}
