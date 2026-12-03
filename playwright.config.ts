@@ -8,6 +8,7 @@ export default defineConfig({
   reporter: [
     ["list"],
     ["html", { outputFolder: "test-results/e2e-report", open: "never" }],
+    ["json", { outputFile: "test-results/e2e-results.json" }],
   ],
   use: {
     baseURL,

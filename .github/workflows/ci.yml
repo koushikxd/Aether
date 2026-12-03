@@ -80,6 +80,77 @@ jobs:
         working-directory: src-tauri
         run: cargo clippy -- -D warnings
 
+  rust-test:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev \
+            libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust cache
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri -> target
+
+      - name: Create frontend folder
+        run: mkdir -p dist
+
+      - name: Cargo test
+        working-directory: src-tauri
+        run: cargo test
+
+  e2e:
+    runs-on: ubuntu-22.04
+    strategy:
+      # Every shard reports, so one failure does not hide another.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Install bun
+        run: |
+          version=$(jq -r '.packageManager | sub("^bun@"; "")' package.json)
+          curl -fsSL "https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-$version.tgz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Chromium
+        run: bun x playwright install chromium
+
+      - name: Playwright
+        run: bun x playwright test --shard=${{ matrix.shard }}/8
+
+      # Per-test results and timings from every run; traces and screenshots when a test fails.
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-shard-${{ matrix.shard }}
+          path: ${{ failure() && 'test-results/' || 'test-results/e2e-results.json' }}
+          retention-days: 14
+
   # Windows-only code compiles only here; the release build is the next place it would fail.
   windows:
     runs-on: windows-latest
