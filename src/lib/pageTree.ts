@@ -103,3 +103,16 @@ export function visiblePageIds(
   walk(tree);
   return ids;
 }
+
+/** True when both trees show the same rows: the same ids and titles, in the same order. */
+export function sameRows(a: PageNode[], b: PageNode[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (node, i) =>
+        node.page.id === b[i].page.id &&
+        node.page.title === b[i].page.title &&
+        sameRows(node.children, b[i].children),
+    )
+  );
+}

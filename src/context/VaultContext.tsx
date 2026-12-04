@@ -70,7 +70,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     vault
       .getVaultStatus()
       .then((next) => {
-        if (!cancelled) setStatus(next);
+        // The same status keeps its object, so private page sets stay the same
+        // and a large sidebar's memoized rows skip the refetch after a save
+        if (cancelled) return;
+        setStatus((prev) =>
+          JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
+        );
       })
       // One toast, however many refetches fail
       .catch((error: unknown) =>
