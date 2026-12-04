@@ -1,0 +1,42 @@
+pre-commit:
+  parallel: true
+  jobs:
+    # Lint fixes can change formatting, so the formatter runs after the linter
+    - name: lint and format
+      group:
+        piped: true
+        jobs:
+          - name: lint
+            glob: "*.{js,jsx,ts,tsx,mjs,cjs,mts,cts}"
+            run: bun lint --fix --max-warnings=0 {staged_files}
+            stage_fixed: true
+          - name: fmt
+            run: bun fmt {staged_files}
+            stage_fixed: true
+    # AGENTS.md: format only the Rust files you changed; HEAD is not rustfmt-clean
+    - name: rustfmt
+      glob: "*.rs"
+      run: rustfmt --edition 2021 {staged_files}
+      stage_fixed: true
+
+# The same checks as CI's check, rust, and windows jobs, minus Windows
+pre-push:
+  parallel: true
+  jobs:
+    - name: lint
+      run: bun lint --max-warnings=0
+    - name: fmt
+      run: bun fmt --check
+    - name: typecheck
+      run: bun check -b
+    - name: build
+      run: bun x vite build --logLevel error
+    - name: clippy
+      root: src-tauri/
+      glob:
+        - "src-tauri/**/*.rs"
+        - "src-tauri/**/Cargo.toml"
+        - "src-tauri/Cargo.lock"
+        - "src-tauri/tauri*.json"
+        - "src-tauri/capabilities/**"
+      run: cargo clippy --quiet -- -D warnings
