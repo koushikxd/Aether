@@ -1,7 +1,14 @@
 import { useState, useEffect } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { toast } from "sonner";
-import { showUpdateToast } from "./UpdateToast";
+import {
+  WAITING_FOR_CHOICE,
+  isDownloaded,
+  restartToUpdate,
+  showUpdateToast,
+  useUpdateState,
+} from "./UpdateToast";
+import { usePagesActions } from "../../context/PagesContext";
 import { Button } from "../ui";
 import { RefreshCwIcon, SpinnerIcon, GithubIcon } from "../icons";
 import { openInBrowser } from "../editor/links";
@@ -9,6 +16,9 @@ import { openInBrowser } from "../editor/links";
 export function AboutSettingsSection() {
   const [appVersion, setAppVersion] = useState<string>("");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const update = useUpdateState();
+  const { settleEdits } = usePagesActions();
+  const downloaded = update !== null && isDownloaded(update.phase);
 
   useEffect(() => {
     getVersion()
@@ -38,25 +48,45 @@ export function AboutSettingsSection() {
         <p className="text-sm text-text-muted mb-4">
           You are currently using Aether v{appVersion || "..."}.
         </p>
-        <Button
-          onClick={handleCheckForUpdates}
-          disabled={checkingUpdate}
-          variant="outline"
-          size="md"
-          className="gap-1.25"
-        >
-          {checkingUpdate ? (
-            <>
-              <SpinnerIcon className="w-4.5 h-4.5 stroke-[1.5] animate-spin" />
-              Checking...
-            </>
-          ) : (
-            <>
+        {downloaded ? (
+          <>
+            <p className="text-sm mb-4">
+              {update.phase === "waitingForChoice"
+                ? WAITING_FOR_CHOICE
+                : `Aether ${update.update.version} is downloaded. Restart to finish updating.`}
+            </p>
+            <Button
+              onClick={() => restartToUpdate(update.update, settleEdits)}
+              disabled={update.phase !== "ready"}
+              variant="outline"
+              size="md"
+              className="gap-1.25"
+            >
               <RefreshCwIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-              Check for updates
-            </>
-          )}
-        </Button>
+              {update.phase === "ready" ? "Restart now" : "Restarting..."}
+            </Button>
+          </>
+        ) : (
+          <Button
+            onClick={handleCheckForUpdates}
+            disabled={checkingUpdate}
+            variant="outline"
+            size="md"
+            className="gap-1.25"
+          >
+            {checkingUpdate ? (
+              <>
+                <SpinnerIcon className="w-4.5 h-4.5 stroke-[1.5] animate-spin" />
+                Checking...
+              </>
+            ) : (
+              <>
+                <RefreshCwIcon className="w-4.5 h-4.5 stroke-[1.5]" />
+                Check for updates
+              </>
+            )}
+          </Button>
+        )}
       </section>
 
       <div className="border-t border-border border-dashed" />

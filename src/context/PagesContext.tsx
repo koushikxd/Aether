@@ -72,7 +72,7 @@ interface PagesDataContextValue {
 
 // Actions that change pages show their own failure as a toast and resolve
 // to false then, so callers only act on success.
-type EditsSettler = (onHeld: () => void) => Promise<void>;
+export type EditsSettler = (onHeld: () => void) => Promise<void>;
 
 interface PagesActionsContextValue {
   selectPage: (id: string) => Promise<void>;
