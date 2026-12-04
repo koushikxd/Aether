@@ -114,6 +114,7 @@ const SHORTCUTS = {
     keys: digits(1, 5),
     caps: [mod, "1-5"],
   },
+  searchSettings: { description: "Search Settings", keys: [{ key: "/" }] },
 
   newPage: { description: "New page", keys: [{ mod: true, key: "n" }] },
   newSubPage: {
@@ -305,6 +306,7 @@ export const shortcutCategories: ShortcutCategory[] = [
     "toggleSidebar",
     "settings",
     "settingsTab",
+    "searchSettings",
     "shortcuts",
     "closeTab",
     "zoomIn",

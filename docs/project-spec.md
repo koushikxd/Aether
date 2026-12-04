@@ -104,7 +104,11 @@ Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or 
 
 ## Settings
 
+Settings (`Cmd+,`) opens as a dialog over the page. `Esc`, a click outside it, its close button, or `Cmd+,` again closes it; `Esc` in a field first leaves the field. Opening the command menu closes Settings.
+
 Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcuts (`Cmd+4`), About (`Cmd+5`).
+
+The search field above the tabs (`/` focuses it) finds a section by its name, its tab, or the settings in it, such as "git" for Version Control or "line height" for Typography. `Enter` or a click opens the section's tab scrolled to it; `Esc` clears the search.
 
 - Workspace: workspace location, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
@@ -199,6 +203,7 @@ The `aether` CLI and the agent request mailbox, the agent skill, Notion import, 
 | `Cmd+W`                                     | Close tab (with no tab open, close the window)                  |
 | `Cmd+=` / `Cmd+-` / `Cmd+0`                 | Zoom in / out / reset                                           |
 | `Cmd+1` to `Cmd+5` in Settings              | Go to a Settings tab                                            |
+| `/` in Settings                             | Search Settings                                                 |
 | `Cmd+N`                                     | New top-level page                                              |
 | `Cmd+Shift+N`                               | New sub-page                                                    |
 | `Cmd+D`                                     | Duplicate page (duplicates the block when the editor has focus) |
