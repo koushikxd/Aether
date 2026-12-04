@@ -72,6 +72,8 @@ interface PagesDataContextValue {
 
 // Actions that change pages show their own failure as a toast and resolve
 // to false then, so callers only act on success.
+type EditsSettler = (onHeld: () => void) => Promise<void>;
+
 interface PagesActionsContextValue {
   selectPage: (id: string) => Promise<void>;
   /** Shows no page, which is the phone's home. */
@@ -95,6 +97,13 @@ interface PagesActionsContextValue {
   ) => Promise<void>;
   /** Registers the editor's flush, which page changes await first. */
   setPendingSaveFlush: (flush: (() => Promise<void>) | null) => void;
+  /** Registers how the editor saves every edit before Aether restarts. */
+  setEditsSettler: (settle: EditsSettler | null) => void;
+  /**
+   * Resolves once every edit is saved. Edits waiting for the user to pick a
+   * version wait for that choice first, and `onHeld` runs then.
+   */
+  settleEdits: EditsSettler;
   deletePage: (id: string) => Promise<boolean>;
   duplicatePage: (id: string) => Promise<boolean>;
   /** Lists the pages and pins again. */
@@ -169,6 +178,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   // Tracks the ID of a newly created page so Editor can focus its title.
   const pendingNewPageIdRef = useRef<string | null>(null);
   const flushPendingSaveRef = useRef<(() => Promise<void>) | null>(null);
+  const settleEditsRef = useRef<EditsSettler | null>(null);
 
   const markOwnWrite = useCallback((id: string) => {
     ownWritesRef.current.set(id, Date.now() + OWN_WRITE_MS);
@@ -497,6 +507,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const setEditsSettler = useCallback((settle: EditsSettler | null) => {
+    settleEditsRef.current = settle;
+  }, []);
+
+  const settleEdits = useCallback<EditsSettler>(async (onHeld) => {
+    await settleEditsRef.current?.(onHeld);
+  }, []);
+
   const movePageAction = useCallback(
     (id: string, parentId: string) =>
       mutate("Could not move the page. Try again.", async (current) => {
@@ -638,6 +656,8 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       consumePendingNewPage,
       savePage,
       setPendingSaveFlush,
+      setEditsSettler,
+      settleEdits,
       deletePage,
       duplicatePage,
       refreshPages,
@@ -657,6 +677,8 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       consumePendingNewPage,
       savePage,
       setPendingSaveFlush,
+      setEditsSettler,
+      settleEdits,
       deletePage,
       duplicatePage,
       refreshPages,

@@ -121,10 +121,13 @@ pub fn run() {
     #[cfg(target_os = "macos")]
     enable_webview_spellcheck_defaults();
 
+    let context = tauri::generate_context!();
     #[cfg(target_os = "android")]
     let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::android_store::AndroidKeyStore);
     #[cfg(not(target_os = "android"))]
-    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::OsKeyStore);
+    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::key_file::FileKeyStore::new(
+        dirs::data_local_dir().map(|dir| dir.join(&context.config().identifier).join("vault-keys")),
+    ));
     // Before any plugin, so every handler, the single-instance one too, finds it.
     let builder = tauri::Builder::default().manage(AppState::with_store(key_store));
     #[cfg(desktop)]
@@ -133,7 +136,20 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             handle_cli_args(app, &args, &cwd);
         }))
-        .plugin(tauri_plugin_updater::Builder::new().build());
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        // Visibility stays with setup below, which hides the main window when
+        // only a preview opens; native fullscreen is not restored.
+        .plugin(
+            tauri_plugin_window_state::Builder::new()
+                .with_state_flags(
+                    tauri_plugin_window_state::StateFlags::SIZE
+                        | tauri_plugin_window_state::StateFlags::POSITION
+                        | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+                )
+                .with_filter(|label| label == "main")
+                .build(),
+        );
     let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -284,7 +300,7 @@ pub fn run() {
             commands::install::install_skill,
             commands::system::set_title_bar_theme,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
 
     // Use .run() callback to handle macOS "Open With" file events

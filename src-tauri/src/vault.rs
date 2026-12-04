@@ -17,13 +17,13 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use walkdir::WalkDir;
 
 #[cfg(target_os = "android")]
 pub mod android_store;
+#[cfg(not(target_os = "android"))]
+pub mod key_file;
 
-const SERVICE: &str = "app.aether.vault";
 const KEY_PREFIX: &str = "aether-key-";
 const KEY_CHECK: &[u8] = b"aether-key-check";
 const KEY_CHECK_AAD: &str = "keyCheck";
@@ -76,38 +76,6 @@ pub trait KeyStore: Send + Sync {
     fn delete(&self, id: &str) -> Result<(), String>;
 }
 
-pub struct OsKeyStore;
-
-fn keychain_error(e: keyring::Error) -> String {
-    format!(
-        "Could not use the system keychain: {e}. Unlock the keychain or allow Aether to use it, then try again."
-    )
-}
-
-impl KeyStore for OsKeyStore {
-    fn get(&self, vault_id: &str) -> Result<Option<String>, String> {
-        let entry = keyring::Entry::new(SERVICE, vault_id).map_err(keychain_error)?;
-        match entry.get_password() {
-            Ok(key) => Ok(Some(key)),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(e) => Err(keychain_error(e)),
-        }
-    }
-
-    fn set(&self, vault_id: &str, key: &str) -> Result<(), String> {
-        keyring::Entry::new(SERVICE, vault_id)
-            .and_then(|entry| entry.set_password(key))
-            .map_err(keychain_error)
-    }
-
-    fn delete(&self, id: &str) -> Result<(), String> {
-        match keyring::Entry::new(SERVICE, id).and_then(|entry| entry.delete_credential()) {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(keychain_error(e)),
-        }
-    }
-}
-
 #[cfg(test)]
 #[derive(Default)]
 pub struct MemoryKeyStore(std::sync::Mutex<std::collections::HashMap<String, String>>);
@@ -137,11 +105,9 @@ impl KeyStore for MemoryKeyStore {
     }
 }
 
-pub fn default_store() -> Arc<dyn KeyStore> {
-    #[cfg(test)]
-    return Arc::new(MemoryKeyStore::default());
-    #[cfg(not(test))]
-    Arc::new(OsKeyStore)
+#[cfg(test)]
+pub fn default_store() -> std::sync::Arc<dyn KeyStore> {
+    std::sync::Arc::new(MemoryKeyStore::default())
 }
 
 #[derive(Debug, Default, Serialize)]

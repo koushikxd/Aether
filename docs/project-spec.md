@@ -113,6 +113,11 @@ The search field above the tabs (`/` focuses it) finds a section by its name, it
 - Workspace: workspace location, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
 - Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including right to left). Reset appearance shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
+- About: Check for updates. A new version, found here or at launch, shows a toast. Update now installs it and restarts Aether, after saving pending edits. If a page is asking which version to keep, the restart waits for that choice.
+
+## Window
+
+The main window reopens at the size and position it closed at, maximized if it was (double-click the title bar). Native fullscreen is not restored. Preview windows open at the default size.
 
 ## Android
 

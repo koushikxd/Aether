@@ -4,5 +4,5 @@
   "description": "Plugins that exist only on desktop",
   "platforms": ["macOS", "windows", "linux"],
   "windows": ["main"],
-  "permissions": ["updater:default"]
+  "permissions": ["updater:default", "process:allow-restart"]
 }

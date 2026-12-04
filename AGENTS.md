@@ -17,7 +17,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 - Rust (`src-tauri/src/`) owns the file system, search (Tantivy), git, and encryption. React + TipTap (`src/`) only renders. They talk through Tauri commands (`invoke()`) and events (`listen()`).
 - A page's id is its path relative to the workspace, without `.md`. A page's sub-pages live in `Page/` next to `Page.md`. The first heading names the file, so a title edit is a rename, and renames rewrite links across the workspace.
 - Other programs edit pages too (another editor, the CLI, an agent). The file watcher emits `file-change`, and the editor reloads the open page, or holds unsaved edits and asks the user which version to keep.
-- The vault key lives only in the OS keychain and only the app reads it. So the CLI edits files directly, but hands commit and sync to the running app through a file mailbox.
+- The vault key lives in a file in the app's data folder, outside the workspace, and only the app reads it. So the CLI edits files directly, but hands commit and sync to the running app through a file mailbox.
 
 ## Where code lives
 
