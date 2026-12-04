@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.1](https://github.com/koushikxd/Aether/compare/android-v1.3.0...android-v1.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* restart after updating, reopen the window at its last size, and stop asking for the keychain password ([#45](https://github.com/koushikxd/Aether/issues/45)) ([b21b94f](https://github.com/koushikxd/Aether/commit/b21b94ff7af3d5ccf964566786974e6250ff77ff))
+* **settings:** open the command menu over Settings, and save a field typed in when Settings closes ([#48](https://github.com/koushikxd/Aether/issues/48)) ([1fdb0dc](https://github.com/koushikxd/Aether/commit/1fdb0dc7ae07b4f7082879170cbbac621396ad05))
+
 ## [1.3.0](https://github.com/koushikxd/Aether/compare/android-v1.2.0...android-v1.3.0) (2026-12-04)
 
 
