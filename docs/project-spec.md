@@ -113,7 +113,7 @@ The search field above the tabs (`/` focuses it) finds a section by its name, it
 - Workspace: workspace location, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
 - Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including right to left). Reset appearance shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
-- About: Check for updates. A new version, found here or at launch, shows a toast. Download fetches it in the background, then the toast offers Restart now. Closing the toast keeps the download, and About shows Restart now instead of Check for updates. Restart now saves pending edits, installs the update, and restarts Aether. If a page is asking which version to keep, the install waits for that choice. A download not installed before Aether quits is fetched again next time.
+- About: Check for updates. A new version, found here or at launch, shows a toast. Update now installs it and restarts Aether, after saving pending edits. If a page is asking which version to keep, the restart waits for that choice.
 
 ## Window
 
