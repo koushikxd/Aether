@@ -49,7 +49,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/context/SettingsContext.tsx`
 
-- In src/context/SettingsContext.tsx, `show` keeps each unchanged field's previous value and the previous object when nothing changed, so a component reading one setting skips the re-renders caused by another setting's change.
+- In src/context/SettingsContext.tsx, `show` keeps each unchanged field's previous value and the previous object when nothing changed, so memoized children and hooks that depend on one setting skip the work caused by another setting's change. Every `useSettings` consumer still re-renders, because the context value is one object.
 
 ## `src/context/ThemeContext.tsx`
 
