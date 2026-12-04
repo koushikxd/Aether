@@ -198,12 +198,8 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
 "#;
 
     pub fn cli_target() -> Result<PathBuf, String> {
-        dirs::data_local_dir()
-            .map(|dir| {
-                dir.join(crate::agent_git::APP_IDENTIFIER)
-                    .join("bin")
-                    .join("aether.exe")
-            })
+        crate::app_dirs::local_data()
+            .map(|dir| dir.join("bin").join("aether.exe"))
             .ok_or_else(|| "Could not find the local app data folder.".to_string())
     }
 

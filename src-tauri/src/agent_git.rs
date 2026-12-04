@@ -9,8 +9,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-pub const APP_IDENTIFIER: &str = "com.aether.app";
-
 const REQUEST_FLAG: &str = "--agent-request";
 
 const REPLY_WAIT: Duration = Duration::from_secs(600);
@@ -70,12 +68,8 @@ pub struct Reply {
     pub private_conflicts: usize,
 }
 
-pub fn app_data_dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|dir| dir.join(APP_IDENTIFIER))
-}
-
 pub(crate) fn mailbox() -> Result<PathBuf, String> {
-    app_data_dir()
+    crate::app_dirs::data()
         .map(|dir| dir.join("agent"))
         .ok_or_else(|| "could not find the app data folder".to_string())
 }

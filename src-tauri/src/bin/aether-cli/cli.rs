@@ -1,4 +1,5 @@
 use aether_lib::agent_git::{self, Action, Outcome, Reply, Request};
+use aether_lib::app_dirs;
 use aether_lib::install;
 use aether_lib::pages::{self, PageError};
 use aether_lib::paths::{self, parent_of};
@@ -284,7 +285,7 @@ fn workspace_root(flag: Option<PathBuf>) -> Result<PathBuf, Failure> {
 }
 
 fn app_workspace() -> Option<PathBuf> {
-    let saved = workspace::load_config(&agent_git::app_data_dir()?).workspace?;
+    let saved = workspace::load_config(&app_dirs::data()?).workspace?;
     let root = workspace::normalize_path(&saved).ok()?;
     root.is_dir().then_some(root)
 }

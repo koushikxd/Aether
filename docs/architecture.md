@@ -48,6 +48,8 @@ src-tauri/src/
   search.rs         the Tantivy index and `SearchResult`
   bin/aether-cli/   the `aether` CLI (`cli.rs`; `main.rs` builds it on desktop only)
   install.rs        puts the CLI on PATH and installs the agent skill
+  app_dirs.rs       the app's data folders outside the workspace on desktop (config, mailbox,
+                    vault keys, the Windows CLI copy), for the app and the CLI
   process.rs        `process::command`, the one way to start a child process (git, AI CLIs,
                     PowerShell), so none flashes a console window on Windows
   git.rs            git CLI wrappers (one runner; status, commit, pull, push, push_if_ahead,

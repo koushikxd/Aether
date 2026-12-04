@@ -6,6 +6,8 @@ use window::Opened;
 
 #[cfg(desktop)]
 pub mod agent_git;
+#[cfg(desktop)]
+pub mod app_dirs;
 mod commands;
 mod export;
 pub mod git;
@@ -117,7 +119,7 @@ pub fn run() {
     let key_store: Arc<dyn key_store::KeyStore> = Arc::new(key_store::android::AndroidKeyStore);
     #[cfg(not(target_os = "android"))]
     let key_store: Arc<dyn key_store::KeyStore> = Arc::new(key_store::file::FileKeyStore::new(
-        dirs::data_local_dir().map(|dir| dir.join(&context.config().identifier).join("vault-keys")),
+        app_dirs::local_data().map(|dir| dir.join("vault-keys")),
     ));
     let builder = tauri::Builder::default().manage(AppState::with_store(key_store));
     #[cfg(desktop)]

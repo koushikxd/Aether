@@ -2453,9 +2453,9 @@ fn agent_status_names_no_page_reached_through_a_symlink() {
 }
 
 #[test]
-fn the_mailbox_folder_is_named_by_the_bundle_identifier() {
+fn the_app_folders_are_named_by_the_bundle_identifier() {
     let config: serde_json::Value =
         serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
 
-    assert_eq!(config["identifier"], agent_git::APP_IDENTIFIER);
+    assert_eq!(config["identifier"], crate::app_dirs::IDENTIFIER);
 }
