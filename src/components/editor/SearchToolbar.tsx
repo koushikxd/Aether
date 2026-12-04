@@ -19,7 +19,6 @@ export interface SearchToolbarProps {
   onClose: () => void;
   currentMatch: number;
   totalMatches: number;
-  /** More matches than the find bar steps through. */
   moreMatches: boolean;
   inputRef: RefObject<HTMLInputElement | null>;
   replaceQuery: string;
@@ -66,7 +65,6 @@ export function SearchToolbar({
       e.stopPropagation();
       onClose();
     } else if (e.key === "Tab") {
-      // Allow tab navigation within toolbar
       e.stopPropagation();
     }
   };

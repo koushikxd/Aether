@@ -43,7 +43,6 @@ test("home lists pins and top-level pages; pages open full screen with their sub
   await expect(subPages(app)).toBeHidden();
   await app.screenshot("sub-page");
 
-  // The on-screen Back goes up one level too
   await page.getByRole("button", { name: "Back" }).tap();
   await expect(title(app)).toHaveText("Aether");
 });
@@ -59,7 +58,6 @@ test("at home a page's chevron shows its sub-pages under it, and they stay shown
   const toggle = (name: string) =>
     pages.getByRole("button", { name: `Sub-pages of ${name}`, exact: true });
 
-  // Only a page with sub-pages has one
   await expect(toggle("Inbox")).toHaveCount(0);
   await expect(toggle("Projects")).toHaveAttribute("aria-expanded", "false");
   await expect(row("Aether")).toHaveCount(0);
@@ -69,11 +67,9 @@ test("at home a page's chevron shows its sub-pages under it, and they stay shown
   await expect(row("Aether")).toBeVisible();
   await toggle("Aether").tap();
   await expect(row("Mobile")).toBeVisible();
-  // Still home: the chevron opens nothing
   await expect(
     page.getByRole("heading", { level: 1, name: "Aether", exact: true }),
   ).toBeVisible();
-  // Each level sits further in
   const left = async (name: string) => (await toggle(name).boundingBox())!.x;
   expect(await left("Aether")).toBeGreaterThan(await left("Projects"));
   await app.screenshotThemes("home-tree");
@@ -111,7 +107,6 @@ test("system Back goes up one level, and leaves the app from home", async ({
 }) => {
   await app.seed(FILES);
   const { page } = app;
-  // At home, Back is Android's: it closes the app
   expect(await app.pressBack()).toBe(false);
 
   await page
@@ -147,7 +142,6 @@ test("desktop-only UI is not on the phone", async ({ app }) => {
     .getByRole("button", { name: /^Inbox/ })
     .tap();
   await expect(title(app)).toHaveText("Inbox");
-  // Touching a block on the phone moved it: the drag handle stays off
   await app.editor.getByText("To sort").tap();
   await expect(page.getByRole("button", { name: "Block actions" })).toHaveCount(
     0,
@@ -164,8 +158,6 @@ test("desktop-only UI is not on the phone", async ({ app }) => {
 test("drilling in slides the screen in from the right, Back from the left, and reduced motion keeps it still", async ({
   app,
 }) => {
-  // Records where the shell's slides start, as they finish too fast to
-  // catch in flight
   await app.page.addInitScript(() => {
     const slides: string[] = [];
     // oxlint-disable-next-line typescript/unbound-method -- the proxy passes the element through as `this`

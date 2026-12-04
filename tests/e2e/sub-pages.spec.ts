@@ -83,11 +83,9 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
   await expect
     .poll(() => app.savedMarkdown("a/My Page"))
     .toBe("# My Page\n\nIntro\n\n[Untitled](My%20Page/Untitled.md)");
-  // The tree expands only when the user expands it
   await expect(app.row("My Page")).toHaveAttribute("aria-expanded", "false");
   await expect(app.row("Untitled")).toBeHidden();
 
-  // The sub-page opens in a new tab; the link in the page leads to that tab
   const tabs = app.page.getByRole("tablist", { name: "Open pages" });
   await expect(tabs.getByRole("tab")).toHaveText(["My Page", "Untitled"]);
   await expect(
@@ -115,7 +113,6 @@ test("a line holding only a link to a page shows as a page block that opens it",
   await expect(blocks).toHaveText("Child");
   await app.screenshot("page-link-block");
 
-  // A click anywhere on the block, not just on the title, opens the page
   const box = await blocks.boundingBox();
   if (!box) throw new Error("page block is not visible");
   await app.page.mouse.click(box.x + box.width - 10, box.y + box.height / 2);
@@ -176,7 +173,6 @@ test("opening a sub-page right after renaming its page follows the rename", asyn
   await app.page.keyboard.press("End");
   await app.page.keyboard.press("Shift+Home");
   await app.page.keyboard.type("Renamed");
-  // Before the autosave fires, so switching pages saves the rename
   await app.row("Child").click();
   await expect(app.row("Renamed")).toBeVisible();
 

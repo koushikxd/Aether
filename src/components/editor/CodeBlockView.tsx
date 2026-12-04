@@ -57,7 +57,6 @@ export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
               {lang.label}
             </option>
           ))}
-          {/* A language without syntax colors, such as terraform, by name */}
           {!SUPPORTED_LANGUAGES.some((lang) => lang.value === language) && (
             <option value={language}>{language}</option>
           )}
@@ -81,7 +80,6 @@ export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
             <MermaidRenderer code={codeContent} />
           )}
         </div>
-        {/* Hidden but present for TipTap content tracking */}
         <div
           aria-hidden="true"
           style={{

@@ -1,11 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { expect, test, type AetherApp } from "./app";
 
-// Worst-case data for the editor's chrome: long titles, unbroken URLs and
-// hashes, a long attachment name, non-Latin and RTL titles, 1,000+ matches.
-// Each test failed before its fix. 641 px is the narrowest desktop layout;
-// at 640 and below the app shows its phone layout.
-
 const NARROWEST = { width: 641, height: 720 };
 const DEFAULT = { width: 1080, height: 720 };
 
@@ -55,7 +50,6 @@ const DEEP =
 function workspace(): Record<string, string> {
   const files: Record<string, string> = {
     [`${TITLE}.md`]: BODY,
-    // 248.6 KB, a size of two words
     [`assets/${FILE}`]: "x".repeat(254_567),
     [`${DEEP}.md`]:
       "# Database failover for the eu-west-1 primary cluster\n\nPromote the replica in eu-central-1 once replication lag stays under 30 seconds.\n",
@@ -78,7 +72,6 @@ async function openWorst(app: AetherApp, size = NARROWEST) {
   await expect(app.editor).toContainText("End");
 }
 
-/** Whether the `which` character of `el`'s text is drawn inside `el`'s box, not clipped. */
 function charShown(el: Locator, which: "first" | "last") {
   return el.evaluate((node, end) => {
     const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
@@ -117,7 +110,6 @@ test("the link suggestion list opens upward at the bottom of the window", async 
   await app.typeAtEnd("End", " [[failover");
   const list = app.page.locator("[data-tippy-root]");
   await expect(list).toContainText("Database failover rehearsal 8");
-  // Truncated titles can be read in full on hover
   await expect(
     list.getByTitle(
       "Database failover rehearsal 8 for the eu-west-1 primary cluster",
@@ -133,7 +125,6 @@ test("the link suggestion list opens upward at the bottom of the window", async 
   await app.screenshot("wikilink-suggestions-at-bottom");
 });
 
-/** `word` 1,284 times. */
 const repeated = (word: string) =>
   Array.from({ length: 1284 }, () => word).join(" ");
 
@@ -180,13 +171,11 @@ test("a long attachment name keeps its extension and size in view", async ({
   const size = await card.getByText("248.6 KB").boundingBox();
   const name = await card.locator(".file-card-name").boundingBox();
   if (!size || !name) throw new Error("The card is not laid out");
-  // On one line: no taller than the name beside it
   expect(size.height).toBeLessThanOrEqual(name.height);
   await app.screenshotThemes("file-card-long-name");
 });
 
 test("page info shows each date on one line", async ({ app }) => {
-  // The widest English date: a two-digit day and hour
   await app.page.clock.install({ time: new Date(2026, 8, 30, 12, 59) });
   await app.page.setViewportSize(DEFAULT);
   await app.seed({ "Plan.md": "# Plan\n\nBody\n" });
@@ -246,7 +235,6 @@ test("an AI reply keeps the underscores in URLs and names", async ({ app }) => {
   const toast = app.page.getByText("AI edit complete").locator("+ div");
   await expect(toast).toHaveText(reply.replace("_only_", "only"));
   await expect(toast.locator("em")).toHaveText(["only"]);
-  // The toast slides in
   await expect
     .poll(() => app.page.evaluate(() => document.getAnimations().length))
     .toBe(0);
@@ -268,7 +256,6 @@ test("link suggestions tell same-title pages apart by their parent", async ({
   await expect(list).toContainText("Weekly review");
   await expect(list).toContainText("Meeting notesProject Alpha");
   await expect(list).toContainText("Meeting notesProject Beta / Q3");
-  // A title no other page has keeps its first line
   await expect(list).toContainText("Agenda");
   await app.screenshot("wikilink-same-titles");
 });

@@ -5,7 +5,6 @@ const baseURL = "http://localhost:1420";
 export default defineConfig({
   testDir: "tests/e2e",
   outputDir: "test-results/e2e",
-  // Shards split by test, not file, so one long file cannot hold up a shard
   fullyParallel: true,
   reporter: [
     ["list"],
@@ -23,7 +22,6 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"] },
       testIgnore: "mobile/**",
     },
-    // The Android phone layout: a touch screen and an Android user agent
     {
       name: "mobile",
       use: { ...devices["Pixel 7"] },

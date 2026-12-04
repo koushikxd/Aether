@@ -81,7 +81,6 @@ async function executeOllamaEdit(
   return invoke("ai_execute_ollama", { filePath, prompt, model });
 }
 
-/** Whether the provider's CLI is installed. */
 export function checkAiCli(provider: AiProvider): Promise<boolean> {
   return providerCheckers[provider]();
 }
@@ -100,7 +99,6 @@ const providerEditors: Record<
   ollama: executeOllamaEdit,
 };
 
-/** Runs an edit of the file with `provider`; `model` is read by Ollama only. */
 export function executeAiEdit(
   provider: AiProvider,
   filePath: string,

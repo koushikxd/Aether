@@ -1,6 +1,5 @@
 import { expect, test } from "./app";
 
-// `Work/` has no `Work.md`, as a git clone or Finder can leave it.
 test("a folder without its page file shows as a page that gets its file on the first edit", async ({
   app,
 }) => {
@@ -16,7 +15,6 @@ test("a folder without its page file shows as a page that gets its file on the f
   await app.open("Work");
   await expect(app.editor.locator("h1")).toHaveText("Work");
   await app.screenshot("bare-page-open");
-  // Past the autosave delay: opening the page writes nothing
   await app.page.clock.runFor(1000);
   expect(await app.file("Work.md")).toBeUndefined();
 

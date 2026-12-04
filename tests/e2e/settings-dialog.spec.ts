@@ -6,7 +6,6 @@ import { SETTINGS_TABS } from "../../src/components/settings/tabs";
 const dialog = (app: AetherApp) =>
   app.page.getByRole("dialog", { name: "Settings" });
 
-/** Whether the section's heading sits at the top of the scrolled content. */
 async function expectAtTop(app: AetherApp, heading: Locator) {
   const content = dialog(app).locator("[data-settings-content]");
   await expect
@@ -26,7 +25,6 @@ test("Settings opens over the page and closes with Esc, a click outside, or Cmd+
 
   await app.openSettings();
   await expect(settings).toBeVisible();
-  // The page stays behind it; the modal hides it from the accessibility tree
   await expect(app.sidebar.getByText("Home", { exact: true })).toBeVisible();
   await app.screenshot("settings-dialog");
   await app.page.keyboard.press("Escape");
@@ -67,7 +65,6 @@ test("/ searches Settings and opens the section picked", async ({ app }) => {
   );
   await expect(search).toHaveValue("");
 
-  // A word from inside a section finds it on another tab
   await search.fill("line height");
   await settings.getByRole("button", { name: "Typography Appearance" }).click();
   await expectAtTop(
@@ -78,7 +75,6 @@ test("/ searches Settings and opens the section picked", async ({ app }) => {
   await search.fill("zzzz");
   await expect(settings.getByText("No settings match")).toBeVisible();
 
-  // Esc in the field clears it; the next Esc closes Settings
   await app.page.keyboard.press("Escape");
   await expect(search).toHaveValue("");
   await expect(settings).toBeVisible();
@@ -131,7 +127,6 @@ test("a toast shown over Settings still takes clicks", async ({ app }) => {
     .click();
   await dialog(app).getByRole("button", { name: "Check for updates" }).click();
 
-  // The modal turns pointer events off outside it, toasts included
   const toast = app.page.locator("[data-sonner-toast]");
   await expect(toast).toContainText("Could not check for updates");
   await toast.click();
@@ -141,7 +136,6 @@ test("the command menu opens over Settings, and Esc returns to Settings", async 
   app,
 }) => {
   await app.seed({ "Home.md": "# Home\n", "Ideas.md": "# Ideas\n" });
-  // The menu over it hides Settings from the accessibility tree
   const content = app.page.locator("[data-settings-content]");
 
   await app.openSettings();
@@ -151,11 +145,9 @@ test("the command menu opens over Settings, and Esc returns to Settings", async 
   await app.page.keyboard.press("Escape");
   await expect(app.menu).toBeHidden();
   await expect(content).toBeVisible();
-  // Focus came back to Settings, so its own keys work
   await app.page.keyboard.press("/");
   await expect(dialog(app).getByPlaceholder("Search")).toBeFocused();
 
-  // Opening a page leaves Settings for it
   await app.openMenu();
   await app.page.keyboard.type("Ideas");
   await app.page.keyboard.press("Enter");
@@ -192,7 +184,6 @@ test("a held Esc that closes the command menu leaves Settings open", async ({
   await app.openSettings();
   await app.openMenu();
 
-  // Each keydown after the first, until the key comes up, is a repeat
   for (let i = 0; i < 4; i++) await app.page.keyboard.down("Escape");
   await app.page.keyboard.up("Escape");
   await expect(app.menu).toBeHidden();

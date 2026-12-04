@@ -1,5 +1,3 @@
-// Fails unless the shards' JSON reports together ran every test Playwright
-// lists, each exactly once. Usage: bun scripts/e2e-coverage.ts <shards-dir>
 import { Glob } from "bun";
 
 interface Suite {
@@ -22,7 +20,6 @@ function ids(suites: Suite[], file = "", out: string[] = []): string[] {
   return out;
 }
 
-// Playwright writes this shape; only the top level needs checking
 function suitesOf(report: unknown): Suite[] {
   if (
     typeof report !== "object" ||

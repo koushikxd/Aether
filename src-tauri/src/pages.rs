@@ -1,13 +1,3 @@
-//! The page core, free of Tauri types, so the app's commands and the `aether`
-//! CLI share one implementation. Every function takes the workspace `root`
-//! and the user's ignored folder names, and does every follow-up a change
-//! needs: links, private-page marks, and pins follow a rename or move, and a
-//! delete drops the marks and pins of what it removed.
-//!
-//! A follow-up runs after the files changed, so its failure cannot undo the
-//! change. A private-page follow-up that fails is still an error, since
-//! plaintext could reach git; a pin that fails to follow is only logged.
-
 mod layout;
 mod names;
 pub mod text;
@@ -30,13 +20,10 @@ use layout::{create_bare_page_file, page_name_taken, remove_empty_sub_page_dir};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// The title the app shows for a page with markdown `content`. The CLI shows
-/// it too; `extract_title` gives the text the file name follows.
 fn shown_title(content: &str) -> String {
     display_title(&extract_title(content))
 }
 
-/// A page in a list: what the sidebar and search show.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageMetadata {
     pub id: String,
@@ -67,12 +54,9 @@ impl Page {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PageInfo {
-    /// File birth time in Unix seconds, `None` when the platform does not record it.
     pub created: Option<i64>,
 }
 
-/// What deleting a page takes along: the pages and the other files in its
-/// sub-page folder.
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SubPageCounts {
@@ -80,12 +64,9 @@ pub struct SubPageCounts {
     pub other_files: usize,
 }
 
-/// Why a page operation failed. The app shows the sentence; the CLI maps the
-/// kind to its exit codes.
 #[derive(Debug, PartialEq, Eq)]
 pub enum PageError {
     NotFound,
-    /// The name is one the caller passed as forbidden.
     Unavailable,
     Invalid(String),
     Failed(String),
@@ -125,18 +106,12 @@ impl From<PageError> for String {
     }
 }
 
-/// Names a new or renamed page may not take, nor pass over on its way to a
-/// free name: a caller that hides some pages (the CLI hides private ones)
-/// would otherwise give their names away.
 pub type Forbidden<'a> = &'a dyn Fn(&str) -> bool;
 
-/// For callers that see every page.
 pub fn nothing_forbidden(_: &str) -> bool {
     false
 }
 
-/// What a rename or move did: the moves made on disk, and the pages that
-/// moved with their markdown now. Empty when nothing moved.
 #[derive(Default)]
 pub struct Renamed {
     pub moves: Vec<Move>,
@@ -148,8 +123,6 @@ pub struct Saved {
     pub renamed: Renamed,
 }
 
-/// Every page: `.md` files, and bare pages (folders with no matching `.md`), in
-/// the order the walk finds them.
 pub fn list(root: &Path, ignored: &[String]) -> Vec<PageMetadata> {
     let scan = crate::paths::scan(root, ignored);
     let files = scan.files.into_iter().filter_map(|(id, entry)| {
@@ -170,7 +143,6 @@ pub fn list(root: &Path, ignored: &[String]) -> Vec<PageMetadata> {
     files.chain(bare).collect()
 }
 
-/// Page `id`. A bare page reads as its title, without writing a file.
 pub fn read(root: &Path, ignored: &[String], id: &str) -> Result<Page, PageError> {
     let file_path = abs_path_from_id(root, id)?;
     let (content, metadata) = if file_path.exists() {
@@ -196,7 +168,6 @@ pub fn created(root: &Path, ignored: &[String], id: &str) -> Result<Option<i64>,
     Ok(unix_secs(metadata.created()))
 }
 
-/// Where page `id` is on disk: its file, or the folder of a bare page.
 pub fn on_disk(root: &Path, ignored: &[String], id: &str) -> Result<PathBuf, PageError> {
     let file_path = abs_path_from_id(root, id)?;
     if file_path.is_file() {
@@ -205,11 +176,6 @@ pub fn on_disk(root: &Path, ignored: &[String], id: &str) -> Result<PathBuf, Pag
     bare_page_dir(root, id, ignored).ok_or(PageError::NotFound)
 }
 
-/// The first of `candidate(0)`, `candidate(1)`, ... that is free: no page or
-/// folder holds it (other than `own`, the renamed page's file and folder),
-/// and it is not named like a folder that holds no pages, where its sub-pages
-/// would not show. `keep` is a page's current id, which stays free for it.
-/// A forbidden name on the way fails unless the page keeps its id.
 fn free_id(
     root: &Path,
     ignored: &[String],
@@ -235,15 +201,10 @@ fn free_id(
     Ok((id, n))
 }
 
-/// Whether a new page may not take `id`: a page or folder holds it (other
-/// than `own`), or a page there would hide its sub-pages in a folder the
-/// walk skips.
 fn name_taken(root: &Path, ignored: &[String], id: &str, own: &[&Path]) -> bool {
     is_hidden_dir(leaf_of(id), ignored) || page_name_taken(root, id, own)
 }
 
-/// The first free id of `base`, `base-1`, ... for a new page, also passing
-/// over the ids `taken` holds.
 pub fn free_page_id(
     root: &Path,
     ignored: &[String],
@@ -265,7 +226,6 @@ fn create_at(
     content_for: impl Fn(usize) -> String,
     forbidden: Forbidden,
 ) -> Result<Page, PageError> {
-    // A sub-page of a page named like a skipped folder would not show
     if let Some(hidden) = parent
         .iter()
         .flat_map(|p| p.split('/'))
@@ -281,7 +241,6 @@ fn create_at(
     if let Some(dir) = file_path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    // `create_new`, so a page written since the check above is never overwritten.
     {
         use std::io::Write;
         let mut file = std::fs::OpenOptions::new()
@@ -323,9 +282,6 @@ fn create_with_content(
     )
 }
 
-/// Writes a new page named by name template `template` (the "Default page
-/// name" setting; "Untitled" when unset) in sub-page folder `parent`. Its
-/// heading is the name, so that its first save keeps the file name.
 pub fn create_from_template(
     root: &Path,
     ignored: &[String],
@@ -340,7 +296,6 @@ pub fn create_from_template(
     };
     let content_for = |n| {
         let title = template_title(&expanded, n);
-        // The editor shows "Untitled" over an empty page, so that title needs no text.
         if sanitize_filename(&title) == UNTITLED {
             String::new()
         } else {
@@ -357,9 +312,6 @@ pub fn create_from_template(
     )
 }
 
-/// Writes a copy of page `id` next to it, with ` (Copy)` after a heading
-/// title, named after its title. Its sub-pages stay with the original. The
-/// copy of a private page is private.
 pub fn duplicate(
     root: &Path,
     ignored: &[String],
@@ -371,10 +323,8 @@ pub fn duplicate(
     let parent = Some(parent_of(id)).filter(|p| !p.is_empty());
     let private = crate::vault::private_pages(root).map_err(PageError::Failed)?;
     let copy = create_with_content(root, ignored, parent, &content, &nothing_forbidden)?;
-    // A copy inside a private page is private already; a copy of a marked page needs its own mark.
     if private.has_page(id) && !private.has_page(&copy.id) {
         if let Err(e) = set_private(root, ignored, store, std::slice::from_ref(&copy.id), true) {
-            // Unmarked, the copy's plaintext would go into the next commit.
             std::fs::remove_file(abs_path(root, &crate::paths::page_file(&copy.id)))?;
             return Err(e);
         }
@@ -392,8 +342,6 @@ pub fn import_file(root: &Path, ignored: &[String], source: &Path) -> Result<Pag
     create_with_content(root, ignored, None, &content, &nothing_forbidden)
 }
 
-/// Where page `id` goes when saved with `content`: None when its name
-/// already follows the title, else the new id.
 fn rename_target(
     root: &Path,
     ignored: &[String],
@@ -424,8 +372,6 @@ fn rename_target(
     Ok((new_id != id).then_some(new_id))
 }
 
-/// Whether page `id`'s file name follows the title in `content`, so that
-/// saving it renames nothing.
 pub fn follows_title(
     root: &Path,
     ignored: &[String],
@@ -435,9 +381,6 @@ pub fn follows_title(
     rename_target(root, ignored, id, content, &nothing_forbidden).map(|target| target.is_none())
 }
 
-/// Saves `content` to page `id`, or to a new page at the top level when None.
-/// The file name follows the first heading: a changed title renames the
-/// page and its sub-page folder.
 pub fn save(
     root: &Path,
     ignored: &[String],
@@ -456,7 +399,6 @@ pub fn save(
     let target = rename_target(root, ignored, id, content, forbidden)?
         .map(|new_id| abs_path_from_id(root, &new_id).map(|path| (new_id, path)))
         .transpose()?;
-    // A rename saves in place first, so a failed rename loses no edits
     std::fs::write(&old_path, content)?;
     let Some((new_id, new_path)) = target else {
         let page = saved_page(root, ignored, id, content.to_string(), &old_path)?;
@@ -478,7 +420,6 @@ pub fn save(
         ))
     })?;
     let renamed = after_moves(root, ignored, page_moves(id, &new_id, sub_pages.is_some()))?;
-    // A rename can rewrite links in this page too (links to itself)
     let content = std::fs::read_to_string(&new_path)?;
     let page = saved_page(root, ignored, &new_id, content, &new_path)?;
     Ok(Saved { page, renamed })
@@ -507,8 +448,6 @@ fn saved_page(
     })
 }
 
-/// Moves page `id` and its sub-pages into parent page `parent_id`
-/// (`""` for the top level). Returns the new id and what moved.
 pub fn move_page(
     root: &Path,
     ignored: &[String],
@@ -564,7 +503,6 @@ pub fn move_page(
 
 fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Renamed, PageError> {
     let moved = crate::relink::relink_pages(root, &moves, ignored);
-    // After the relink, so private assets are found through the rewritten links.
     crate::vault::follow_moves(root, ignored, &moves).map_err(|e| {
         PageError::Failed(format!(
             "The page moved, but its private-page marks could not follow it: {}. If this page or its sub-pages were private, mark them private again before you commit.",
@@ -577,9 +515,6 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
     Ok(Renamed { moves, moved })
 }
 
-/// Deletes page `id` with its sub-pages (a bare page is its folder), and
-/// drops their private-page marks and pins. Returns the ids of the pages it
-/// removed: `id`, and its sub-pages with files.
 pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, PageError> {
     let file_path = abs_path_from_id(root, id)?;
     let mut deleted = vec![id.to_string()];
@@ -602,9 +537,6 @@ pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, 
     Ok(deleted)
 }
 
-/// Marks or unmarks pages private. A bare page gets its file first, so
-/// the exclude block lists it, and the pins and sidebar ranks split anew
-/// between the settings file and this device's files.
 pub fn set_private(
     root: &Path,
     ignored: &[String],
@@ -631,7 +563,6 @@ pub fn sub_page_counts(
     let Some(dir) = sub_page_dir(root, id, ignored) else {
         return Ok(counts);
     };
-    // Every file, ignored folders too: the delete removes the whole folder.
     for entry in walkdir::WalkDir::new(dir).into_iter().flatten() {
         if !entry.file_type().is_file() {
             continue;
@@ -645,9 +576,6 @@ pub fn sub_page_counts(
     Ok(counts)
 }
 
-/// The pages matching `query`, best first: from the search index when it
-/// finds any, else from a substring search over every page, which also
-/// finds parts of words inside a word.
 pub fn search(
     root: &Path,
     ignored: &[String],
@@ -693,7 +621,6 @@ fn substring_search(
             .ok()
             .and_then(|path| std::fs::read_to_string(path).ok());
         if let Some(content) = content {
-            // The query is one line of input, so a content match lies on one line
             if let Some(line) = content.lines().find(|l| l.to_lowercase().contains(&query)) {
                 preview = line.trim().to_string();
                 score += if score == 0.0 { 10.0 } else { 5.0 };

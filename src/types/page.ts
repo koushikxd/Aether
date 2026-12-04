@@ -14,7 +14,6 @@ export interface Page {
 }
 
 export interface PageInfo {
-  /** File birth time in Unix seconds, null when the platform does not record it. */
   created: number | null;
 }
 
@@ -28,17 +27,13 @@ export type FontFamily = "system-sans" | "serif" | "monospace";
 export type TextDirection = "auto" | "ltr" | "rtl";
 export type EditorWidth = "narrow" | "normal" | "wide" | "full" | "custom";
 
-/** Defaults in `DEFAULT_EDITOR_FONT` (src/lib/settings.ts). */
 export interface EditorFontSettings {
   baseFontFamily?: FontFamily | null;
-  /** In px. */
   baseFontSize?: number | null;
-  /** Of headings and bold text. */
   boldWeight?: number | null;
   lineHeight?: number | null;
 }
 
-/** The theme colors a user can override, each the CSS variable `--color-<key>`. */
 export const THEME_COLOR_KEYS = [
   "bg",
   "bg-secondary",
@@ -55,10 +50,6 @@ export type ThemeColorKey = (typeof THEME_COLOR_KEYS)[number];
 
 export type CustomColors = Partial<Record<ThemeColorKey, string>>;
 
-/**
- * Per-workspace settings (`.aether/settings.json`) as `get_settings` returns
- * them: Rust's `Settings`, where every unset field is null.
- */
 export interface Settings {
   theme: ThemeSettings;
   editorFont: EditorFontSettings | null;
@@ -77,8 +68,6 @@ export interface Settings {
   customColorsDark: CustomColors | null;
 }
 
-/** The fields `patch_settings` changes; null clears one. */
 export type SettingsPatch = Partial<Settings>;
 
-/** Each page's place among its sibling pages in the sidebar, lowest first. */
 export type PageOrder = Record<string, number>;

@@ -32,12 +32,9 @@ const ICONS = [
   "❤️",
 ];
 
-// `> [!type]` with an optional fold sign and title: the callout's first line.
 const HEADER =
   /^ {0,3}> ?\[!([^\]\s]+)\]([+-]?)(?:[ \t]+([^\n]*?))?[ \t]*(?:\n|$)/;
 const QUOTED = /^ {0,3}> ?/;
-// A title starting with one emoji and a space, or only an emoji: the emoji
-// is the icon (`> [!tip] 🔥 Hot take`).
 const ICON_TITLE =
   /^(\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?: (\S.*))?$/u;
 
@@ -88,12 +85,6 @@ const CalloutView = memo(function CalloutView({
   );
 });
 
-/**
- * A block container with an emoji icon, stored as an Obsidian-style callout.
- * Every `[!type]` callout is kept as one, with its type, fold sign and title
- * unchanged. An emoji leading the title is the icon; a picked icon goes
- * before the rest of the title.
- */
 export const Callout = Node.create({
   name: "callout",
   group: "block",
@@ -132,8 +123,6 @@ export const Callout = Node.create({
       const header = HEADER.exec(src);
       if (!header) return undefined;
       const [, kind, fold, title] = header;
-      // The `>` lines that follow, and lazy lines without `>` that continue
-      // the last paragraph, as CommonMark (and a plain quote) reads them
       let body = "";
       let end = header[0].length;
       while (end < src.length) {

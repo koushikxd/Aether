@@ -77,7 +77,6 @@ test("Cmd+click on a web link opens it through the backend's URL allowlist", asy
     .poll(async () => (await app.calls("open_url_safe")).map((c) => c.args.url))
     .toEqual(["https://example.com"]);
 
-  // A plain click does not leave the app
   await app.editor.getByRole("link", { name: "Site" }).click();
   await app.editor
     .getByRole("link", { name: "Script" })

@@ -9,7 +9,6 @@ async function openPage(app: AetherApp, markdown: string) {
   await expect(app.editor.locator("h1")).toHaveText("Note");
 }
 
-/** Reloads the app on the saved files and opens the page again. */
 async function reopen(app: AetherApp) {
   await app.reload();
   await app.open(PAGE);

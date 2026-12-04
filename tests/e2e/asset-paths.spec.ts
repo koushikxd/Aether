@@ -1,5 +1,3 @@
-// Pure checks of src/lib/assetPaths.ts for cases the E2E fake cannot reach
-// (Windows paths and URL forms). Runs in Node, no browser.
 import { expect, test } from "@playwright/test";
 import { mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import type { JSONContent } from "@tiptap/core";
@@ -9,7 +7,6 @@ import {
   withRelativeSrcs,
 } from "../../src/lib/assetPaths";
 
-// @tauri-apps/api keeps its internals on `window`.
 Object.assign(globalThis, { window: globalThis });
 
 const MAC: PageLocation = { workspace: "/Users/k/Notes", pageId: "a/b/Note" };

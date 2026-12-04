@@ -1,6 +1,3 @@
-//! One test per git CLI operation Aether's sync uses, done with git2 against
-//! local bare repos in $TMPDIR.
-
 use git2::{
     build::RepoBuilder, Direction, FetchOptions, IndexAddOption, MergeFileOptions, PushOptions,
     RemoteCallbacks, Repository, RepositoryInitOptions, RepositoryState, ResetType, Signature,
@@ -13,7 +10,7 @@ use tempfile::TempDir;
 const BRANCH: &str = "main";
 
 fn tmp() -> TempDir {
-    tempfile::tempdir().unwrap() // honours $TMPDIR
+    tempfile::tempdir().unwrap()
 }
 
 fn init(path: &Path, bare: bool) -> Repository {
@@ -25,7 +22,8 @@ fn init(path: &Path, bare: bool) -> Repository {
 fn configure(repo: &Repository, name: &str) {
     let mut cfg = repo.config().unwrap();
     cfg.set_str("user.name", name).unwrap();
-    cfg.set_str("user.email", &format!("{name}@example.com")).unwrap();
+    cfg.set_str("user.email", &format!("{name}@example.com"))
+        .unwrap();
 }
 
 fn write(repo: &Repository, rel: &str, text: &str) {
@@ -34,7 +32,6 @@ fn write(repo: &Repository, rel: &str, text: &str) {
     fs::write(path, text).unwrap();
 }
 
-/// `git add -A`: new and modified files, plus deletions.
 fn add_all(repo: &Repository) {
     let mut index = repo.index().unwrap();
     index.add_all(["*"], IndexAddOption::DEFAULT, None).unwrap();
@@ -42,14 +39,14 @@ fn add_all(repo: &Repository) {
     index.write().unwrap();
 }
 
-/// `git commit -m`, with HEAD (if any) as the parent.
 fn commit(repo: &Repository, msg: &str) -> git2::Oid {
     let sig = repo.signature().unwrap();
     let mut index = repo.index().unwrap();
     let tree = repo.find_tree(index.write_tree().unwrap()).unwrap();
     let parent = repo.head().ok().and_then(|h| h.peel_to_commit().ok());
     let parents: Vec<_> = parent.iter().collect();
-    repo.commit(Some("HEAD"), &sig, &sig, msg, &tree, &parents).unwrap()
+    repo.commit(Some("HEAD"), &sig, &sig, msg, &tree, &parents)
+        .unwrap()
 }
 
 fn indexed(repo: &Repository) -> Vec<String> {
@@ -63,8 +60,6 @@ fn indexed(repo: &Repository) -> Vec<String> {
 fn push(repo: &Repository) -> Result<(), String> {
     let mut rejected = None;
     let mut cbs = RemoteCallbacks::new();
-    // A rejected ref (non-fast-forward) is not an Err from push(): it only
-    // shows up here.
     cbs.push_update_reference(|refname, status| {
         if let Some(msg) = status {
             rejected = Some(format!("{refname}: {msg}"));
@@ -89,7 +84,6 @@ fn fetch(repo: &Repository) {
         .unwrap();
 }
 
-/// A bare remote with one commit, and two clones of it ("a" and "b").
 struct World {
     _dir: TempDir,
     a: Repository,
@@ -102,7 +96,11 @@ fn world() -> World {
     init(&bare, true);
     let seed = init(&dir.path().join("seed"), false);
     configure(&seed, "seed");
-    write(&seed, "Note.md", "# Note\n\nline one\nline two\nline three\n");
+    write(
+        &seed,
+        "Note.md",
+        "# Note\n\nline one\nline two\nline three\n",
+    );
     add_all(&seed);
     commit(&seed, "seed");
     seed.remote("origin", bare.to_str().unwrap()).unwrap();
@@ -119,14 +117,21 @@ fn world() -> World {
     World { _dir: dir, a, b }
 }
 
-/// Both clones edit the same line; "a" pushes first, "b" fetches and merges.
 fn conflicted() -> World {
     let w = world();
-    write(&w.a, "Note.md", "# Note\n\nline one\nline TWO from a\nline three\n");
+    write(
+        &w.a,
+        "Note.md",
+        "# Note\n\nline one\nline TWO from a\nline three\n",
+    );
     add_all(&w.a);
     commit(&w.a, "a edits");
     push(&w.a).unwrap();
-    write(&w.b, "Note.md", "# Note\n\nline one\nline two from b\nline three\n");
+    write(
+        &w.b,
+        "Note.md",
+        "# Note\n\nline one\nline two from b\nline three\n",
+    );
     add_all(&w.b);
     commit(&w.b, "b edits");
     fetch(&w.b);
@@ -134,8 +139,6 @@ fn conflicted() -> World {
     w
 }
 
-/// `git merge --no-commit origin/main`, which `pull --no-commit` runs after
-/// its fetch. A fast-forward is done by hand: libgit2 never moves HEAD itself.
 fn merge_upstream(repo: &Repository) {
     let upstream = repo
         .find_reference(&format!("refs/remotes/origin/{BRANCH}"))
@@ -182,7 +185,6 @@ fn clone_from_bare_remote() {
 fn add_all_respects_info_exclude() {
     let dir = tmp();
     let repo = init(dir.path(), false);
-    // The block shape vault::write_exclude writes.
     fs::write(
         dir.path().join(".git/info/exclude"),
         "# aether-private begin\n/Secret.md\n/Secret/\n/assets/key.png\n# aether-private end\n",
@@ -197,13 +199,14 @@ fn add_all_respects_info_exclude() {
     add_all(&repo);
     let mut paths = indexed(&repo);
     paths.sort();
-    assert_eq!(paths, [".aether/settings.json", "Public.md", "assets/ok.png"]);
+    assert_eq!(
+        paths,
+        [".aether/settings.json", "Public.md", "assets/ok.png"]
+    );
 }
 
 #[test]
 fn add_all_stages_tracked_file_even_when_excluded() {
-    // git add -A keeps staging a file that is tracked, even after it matches
-    // an exclude pattern. vault::untrack relies on that and removes it after.
     let dir = tmp();
     let repo = init(dir.path(), false);
     configure(&repo, "me");
@@ -234,8 +237,6 @@ fn add_all_stages_deletions() {
 
 #[test]
 fn ls_files_cached_ignored() {
-    // The pre-commit hook's `git ls-files --cached --ignored`: tracked paths
-    // that the exclude rules match.
     let dir = tmp();
     let repo = init(dir.path(), false);
     write(&repo, "Public.md", "# Public\n");
@@ -282,7 +283,6 @@ fn commit_with_configured_author() {
     assert_eq!(c.author().email().ok(), Some("Ada@example.com"));
     assert_eq!(c.committer().name().ok(), Some("Ada"));
     assert_eq!(c.message().ok(), Some("first"));
-    // An explicit signature works too, for a device without user.* config.
     let sig = Signature::now("Aether", "aether@localhost").unwrap();
     assert_eq!(sig.name().ok(), Some("Aether"));
 }
@@ -308,12 +308,13 @@ fn fetch_merge_no_commit_conflicts() {
     assert!(w.b.path().join("MERGE_HEAD").is_file());
     let index = w.b.index().unwrap();
     assert!(index.has_conflicts());
-    // HEAD did not move: no merge commit was made.
     let head = w.b.head().unwrap().peel_to_commit().unwrap();
     assert_eq!(head.message().ok(), Some("b edits"));
     let on_disk = fs::read_to_string(w.b.workdir().unwrap().join("Note.md")).unwrap();
-    // The CLI labels theirs with the fetched sha; libgit2 with the branch name.
-    assert!(on_disk.contains("<<<<<<< HEAD\nline two from b\n=======\nline TWO from a\n>>>>>>> main\n"), "{on_disk}");
+    assert!(
+        on_disk.contains("<<<<<<< HEAD\nline two from b\n=======\nline TWO from a\n>>>>>>> main\n"),
+        "{on_disk}"
+    );
 }
 
 #[test]
@@ -330,7 +331,6 @@ fn read_conflict_stages_1_to_3() {
     assert!(text(&c.ancestor).contains("line two\n"));
     assert!(text(&c.our).contains("line two from b"));
     assert!(text(&c.their).contains("line TWO from a"));
-    // Same as `git show :1:Note.md` .. `:3:Note.md`.
     for stage in 1..=3 {
         assert!(index.get_path(Path::new("Note.md"), stage).is_some());
     }
@@ -343,7 +343,9 @@ fn cli_merge_file(base: &str, ours: &str, theirs: &str) -> Vec<u8> {
     }
     let out = Command::new("git")
         .args(["-c", "merge.conflictStyle=merge", "merge-file", "-p"])
-        .args(["-L", "ours", "-L", "base", "-L", "theirs", "ours", "base", "theirs"])
+        .args([
+            "-L", "ours", "-L", "base", "-L", "theirs", "ours", "base", "theirs",
+        ])
         .current_dir(dir.path())
         .output()
         .unwrap();
@@ -373,21 +375,15 @@ fn git2_merge_file(base: &str, ours: &str, theirs: &str) -> (Vec<u8>, bool) {
 #[test]
 fn merge_file_matches_git_cli_markers() {
     let cases = [
-        // one conflicting line
         ("a\nb\nc\n", "a\nB1\nc\n", "a\nB2\nc\n"),
-        // clean merge of separate lines
         ("a\nb\nc\nd\ne\n", "A\nb\nc\nd\ne\n", "a\nb\nc\nd\nE\n"),
-        // no trailing newline
         ("a\nb", "a\nours", "a\ntheirs"),
-        // both sides add at the end
         ("a\n", "a\nx\n", "a\ny\n"),
-        // two separate conflicts
         (
             "1\n2\n3\n4\n5\n6\n7\n",
             "1\nX\n3\n4\n5\nX\n7\n",
             "1\nY\n3\n4\n5\nY\n7\n",
         ),
-        // empty base (both added the file)
         ("", "ours\n", "theirs\n"),
     ];
     for (base, ours, theirs) in cases {
@@ -407,19 +403,27 @@ fn finish_merge_commit_has_two_parents() {
     let w = conflicted();
     let ours = w.b.head().unwrap().target().unwrap();
     let theirs = w.b.find_reference("MERGE_HEAD").unwrap().target().unwrap();
-    write(&w.b, "Note.md", "# Note\n\nline one\nresolved\nline three\n");
+    write(
+        &w.b,
+        "Note.md",
+        "# Note\n\nline one\nresolved\nline three\n",
+    );
     let mut index = w.b.index().unwrap();
-    index.add_path(Path::new("Note.md")).unwrap(); // clears stages 1-3
+    index.add_path(Path::new("Note.md")).unwrap();
     index.write().unwrap();
     assert!(!index.has_conflicts());
     let tree = w.b.find_tree(index.write_tree().unwrap()).unwrap();
     let sig = w.b.signature().unwrap();
-    // `commit --no-edit` uses .git/MERGE_MSG; libgit2 wrote one too.
     let msg = w.b.message().unwrap();
     assert!(msg.starts_with("Merge"), "{msg}");
-    let parents = [&w.b.find_commit(ours).unwrap(), &w.b.find_commit(theirs).unwrap()];
-    let oid = w.b.commit(Some("HEAD"), &sig, &sig, &msg, &tree, &parents).unwrap();
-    w.b.cleanup_state().unwrap(); // removes MERGE_HEAD, MERGE_MSG
+    let parents = [
+        &w.b.find_commit(ours).unwrap(),
+        &w.b.find_commit(theirs).unwrap(),
+    ];
+    let oid =
+        w.b.commit(Some("HEAD"), &sig, &sig, &msg, &tree, &parents)
+            .unwrap();
+    w.b.cleanup_state().unwrap();
     let c = w.b.find_commit(oid).unwrap();
     assert_eq!(c.parent_ids().collect::<Vec<_>>(), [ours, theirs]);
     assert_eq!(w.b.state(), RepositoryState::Clean);
@@ -429,22 +433,27 @@ fn finish_merge_commit_has_two_parents() {
 #[test]
 fn abort_merge_restores_pre_merge_state() {
     let w = world();
-    // An ignored private file must survive the abort.
     fs::write(w.b.path().join("info/exclude"), "/Secret.md\n").unwrap();
     write(&w.b, "Secret.md", "# Secret\n");
-    write(&w.a, "Note.md", "# Note\n\nline one\nline TWO from a\nline three\n");
+    write(
+        &w.a,
+        "Note.md",
+        "# Note\n\nline one\nline TWO from a\nline three\n",
+    );
     add_all(&w.a);
     commit(&w.a, "a edits");
     push(&w.a).unwrap();
-    write(&w.b, "Note.md", "# Note\n\nline one\nline two from b\nline three\n");
+    write(
+        &w.b,
+        "Note.md",
+        "# Note\n\nline one\nline two from b\nline three\n",
+    );
     add_all(&w.b);
     let before = commit(&w.b, "b edits");
     fetch(&w.b);
     merge_upstream(&w.b);
     assert_eq!(w.b.state(), RepositoryState::Merge);
 
-    // `git merge --abort` is `reset --merge` to ORIG_HEAD. libgit2 has no
-    // --merge mode; a hard reset to HEAD plus cleanup_state is the closest.
     let head = w.b.head().unwrap().peel_to_commit().unwrap();
     w.b.reset(head.as_object(), ResetType::Hard, None).unwrap();
     w.b.cleanup_state().unwrap();
@@ -472,12 +481,11 @@ fn rev_list_ahead_behind() {
     }
     fetch(&w.b);
     let local = w.b.head().unwrap().target().unwrap();
-    let upstream = w.b
-        .find_reference("refs/remotes/origin/main")
-        .unwrap()
-        .target()
-        .unwrap();
-    // `rev-list --left-right --count @{upstream}...HEAD` prints "behind ahead".
+    let upstream =
+        w.b.find_reference("refs/remotes/origin/main")
+            .unwrap()
+            .target()
+            .unwrap();
     let (ahead, behind) = w.b.graph_ahead_behind(local, upstream).unwrap();
     assert_eq!((ahead, behind), (2, 1));
 }
@@ -492,7 +500,6 @@ fn push_to_bare_and_reject_non_fast_forward() {
     let bare = Repository::open_bare(w.a.find_remote("origin").unwrap().url().unwrap()).unwrap();
     assert_eq!(bare.refname_to_id("refs/heads/main").unwrap(), tip);
 
-    // b is behind; its push must fail, not silently succeed.
     write(&w.b, "B.md", "# B\n");
     add_all(&w.b);
     commit(&w.b, "b1");
@@ -511,7 +518,6 @@ fn proxy() -> git2::ProxyOptions<'static> {
 fn https_ls_remote_and_fetch_public_github() {
     let url = "https://github.com/octocat/Hello-World.git";
     let mut remote = git2::Remote::create_detached(url).unwrap();
-    // libgit2 ignores proxy env vars unless asked; the CLI honours them.
     let conn = remote
         .connect_auth(Direction::Fetch, None, Some(proxy()))
         .unwrap();
@@ -523,12 +529,15 @@ fn https_ls_remote_and_fetch_public_github() {
     let repo = init(dir.path(), true);
     let mut remote = repo.remote("origin", url).unwrap();
     let mut cbs = RemoteCallbacks::new();
-    // A PAT would be offered here; a public repo never asks.
     cbs.credentials(|_, _, _| git2::Cred::userpass_plaintext("x-access-token", "unused"));
     let mut opts = FetchOptions::new();
     opts.remote_callbacks(cbs).proxy_options(proxy());
     remote
-        .fetch(&["+refs/heads/master:refs/remotes/origin/master"], Some(&mut opts), None)
+        .fetch(
+            &["+refs/heads/master:refs/remotes/origin/master"],
+            Some(&mut opts),
+            None,
+        )
         .unwrap();
     let tip = repo.refname_to_id("refs/remotes/origin/master").unwrap();
     assert!(repo.find_commit(tip).is_ok());

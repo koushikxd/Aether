@@ -283,7 +283,6 @@ fn pinned(workspace: &TestWorkspace) -> Vec<String> {
 #[test]
 fn a_settings_change_refuses_to_write_over_a_file_it_cannot_read() {
     let workspace = TestWorkspace::new();
-    // A typo, and a value a newer version knows
     for text in [
         r#"{"theme": {"mode": "dark"},"#,
         r#"{"theme": {"mode": "dark"}, "textDirection": "vertical"}"#,
@@ -301,7 +300,6 @@ fn a_settings_change_refuses_to_write_over_a_file_it_cannot_read() {
         }
         assert_eq!(workspace.read(".aether/settings.json"), text);
     }
-    // Shown with the defaults meanwhile
     assert_eq!(crate::settings::load(workspace.root()).theme.mode, "system");
 }
 
@@ -446,7 +444,6 @@ fn renaming_a_page_skips_titles_that_are_reserved_folders() {
         ["Folder/Assets-1.md", "Folder/Assets-1/Child.md"]
     );
 
-    // `build` is ignored by default, so the sub-pages would vanish there too
     let saved = save(&workspace, Some("Folder/Assets-1"), "# build\n").expect("save_page");
     assert_eq!(saved.id, "Folder/build-1");
 }
@@ -628,7 +625,6 @@ fn deleting_a_bare_page_deletes_its_folder() {
     assert!(!workspace.root().join("Work").exists());
 }
 
-// On a case-insensitive file system `page.md` opens `Page.md`.
 #[test]
 fn deleting_a_bare_page_keeps_a_page_whose_name_differs_only_in_case() {
     let workspace = TestWorkspace::new();
@@ -830,7 +826,6 @@ fn search_index_follows_page_renames_and_deletes() {
     assert!(search(&workspace, "zebra").is_empty());
 }
 
-/// Indexes the workspace, as the app does on start.
 fn index_workspace(workspace: &TestWorkspace) {
     let state = workspace.state();
     crate::search::open(&state.search_index, workspace.root(), &[]).expect("index");
@@ -976,7 +971,6 @@ fn search_preview_is_the_line_holding_the_phrase() {
 #[test]
 fn search_expands_a_partial_word_past_fifty_completions() {
     let workspace = TestWorkspace::new();
-    // 78 words that sort before "notes" and share its "no" prefix
     let words: Vec<String> = ('a'..='c')
         .flat_map(|a| ('a'..='z').map(move |b| format!("no{a}{b}")))
         .collect();
@@ -989,7 +983,6 @@ fn search_expands_a_partial_word_past_fifty_completions() {
     );
     index_workspace(&workspace);
 
-    // The index alone, so the substring fallback cannot hide a miss
     assert_eq!(search(&workspace, "meeting no"), ["Standup"]);
 }
 
@@ -1027,9 +1020,6 @@ const SUB: &str = "# Sub
 Up to [Plan](../Plan.md)
 ";
 
-/// Pages at three depths, a page with a sub-page, an empty folder, images
-/// (one not valid UTF-8), a file card, links between pages, and files that
-/// exports leave out.
 fn sample_workspace() -> TestWorkspace {
     let workspace = TestWorkspace::new();
     workspace.write(
@@ -1175,7 +1165,6 @@ Back [home](Home.md), see [Sub](Plan/Sub.md).
     assert_eq!(entries[4].1, bytes(&workspace, "assets/chart.png"));
 }
 
-/// The editor saves a resized image as `<img>` with its path HTML-escaped.
 const ESCAPED_IMG: &str = "# A\n\n<img src=\"assets/R&amp;D.png\" width=\"300\">\n";
 
 #[test]
@@ -1376,9 +1365,6 @@ const NOTION_TREE: [&str; 12] = [
     "assets/image.png",
 ];
 
-/// The pages match `tests/fixtures/notion/expected/` byte for byte (the E2E
-/// test `notion-import.spec.ts` checks that the editor saves those back
-/// unchanged), and the assets are the fixture's files.
 fn assert_imported_fixture(workspace: &TestWorkspace) {
     assert_eq!(workspace.tree(), NOTION_TREE);
     let expected = notion_fixture_dir().join("expected");
@@ -1702,7 +1688,6 @@ fn notion_import_skips_suffixed_names_that_are_ignored_folders() {
 
 #[test]
 fn notion_import_suffixes_page_names_that_are_reserved_folders() {
-    // `build` is ignored by default
     for title in ["Assets", "build"] {
         let workspace = TestWorkspace::new();
         let out = tempfile::TempDir::new().expect("zip dir");
@@ -1898,7 +1883,6 @@ fn sub_page_counts_cover_everything_deleting_the_page_removes() {
     assert_eq!(delete_counts(&workspace, "Assets"), (0, 0));
 }
 
-/// Undoes `chflags uchg` when dropped, so the temporary folder can be removed.
 #[cfg(target_os = "macos")]
 struct Immutable(std::path::PathBuf);
 
@@ -1943,8 +1927,6 @@ fn rename_page_puts_everything_back_when_a_rename_fails() {
     let workspace = TestWorkspace::new();
     workspace.write("Page.md", "# Page\n");
     workspace.write("Page/Child.md", "# Child\n");
-    // Folders in the way: the page file cannot become `File.md`, and the
-    // sub-page folder cannot replace a non-empty `Folder/`.
     workspace.write("File.md/blocker.txt", "x");
     workspace.write("Folder/blocker.txt", "x");
     let root = workspace.root();
@@ -2127,8 +2109,6 @@ fn get_page_info_reports_the_file_birth_time_when_the_platform_has_one() {
     let before = now();
     workspace.write("Projects/Plan.md", "# Plan\n");
     let after = now();
-    // A later modified time, so a created time taken from it shows. An
-    // earlier one would move the birth time back too on macOS.
     std::fs::File::options()
         .write(true)
         .open(workspace.root().join("Projects/Plan.md"))
@@ -2182,18 +2162,14 @@ fn reload_settings_takes_in_pins_written_on_disk_and_skips_a_partial_file() {
     assert!(crate::settings::reload(&state.settings, workspace.root()));
     assert_eq!(pins(), Some(vec!["New".to_string()]));
 
-    // The app's own save of the same settings changes nothing
     assert!(!crate::settings::reload(&state.settings, workspace.root()));
 
-    // A file caught mid-write keeps the settings in memory
     workspace.write(".aether/settings.json", &written[..written.len() / 2]);
     assert!(!crate::settings::reload(&state.settings, workspace.root()));
     assert_eq!(pins(), Some(vec!["New".to_string()]));
     workspace
         .save_artifact("reload_settings_takes_in_pins_written_on_disk_and_skips_a_partial_file");
 }
-
-// Agent requests: the mailbox side the app runs
 
 #[test]
 fn an_agent_request_id_is_read_from_the_arguments_only_when_valid() {
@@ -2497,7 +2473,6 @@ fn private_pages_rank_on_this_device_and_stay_out_of_the_settings_file() {
     workspace.write("Open.md", "# Open\n");
     workspace.mark_private(&["Secret"]);
     set_order(&workspace, &["Secret", "Later", "Open"]);
-    // Marked after it was ranked: the mark moves its rank out
     run(crate::commands::vault::vault_set_private(
         vec!["Later".to_string()],
         true,
@@ -2556,7 +2531,6 @@ fn duplicating_a_page_copies_it_next_to_it_without_its_sub_pages() {
         workspace.read("a/Plan (Copy).md"),
         "---\ntags: x\n---\n# Plan (Copy)\n\nbody\n"
     );
-    // The copy keeps its name when saved as it is
     let saved = save(
         &workspace,
         Some(&again.id),
@@ -2614,8 +2588,6 @@ fn ai_edits_refuse_private_pages_however_they_are_reached() {
     }
 }
 
-// Cloning the phone's workspace, which libgit2 does on every platform
-
 fn git_cli(dir: &std::path::Path, args: &[&str]) -> String {
     let out = std::process::Command::new("git")
         .args(["-c", "user.name=Desk", "-c", "user.email=desk@example.com"])
@@ -2631,7 +2603,6 @@ fn git_cli(dir: &std::path::Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-/// An empty bare repository on `main`, and its path as the clone URL.
 fn bare_remote() -> (tempfile::TempDir, String) {
     let dir = tempfile::TempDir::new().expect("remote dir");
     git_cli(
@@ -2669,7 +2640,6 @@ fn cloning_an_empty_remote_starts_main_and_its_first_push_tracks_it() {
     let cloned = clone_into(&workspace, &url);
     let head = workspace.read(".git/HEAD");
     let removable = crate::git::sync::check_removable(workspace.root(), &[]);
-    // The phone's sync pushes before the first commit too
     let nothing_yet = block_on(crate::commands::git::git_push_with_upstream(
         workspace.state(),
     ))

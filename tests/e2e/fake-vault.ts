@@ -1,4 +1,3 @@
-// Fake vault_* commands (private pages). Wired into fake-backend.ts.
 import type { FakeFiles } from "./fake-backend";
 import { isInside } from "../../src/lib/pageIds";
 import type { GitStatus, SyncOutcome } from "../../src/services/git";
@@ -13,41 +12,30 @@ export interface FakeContext {
   writeFile: (path: string, content: string) => void;
   createBarePageFile: (id: string) => void;
   readSettings: () => Settings;
-  /** Throws the sentence a settings write refuses with when the file does not parse. */
   settingsForUpdate: () => Settings;
-  /** Every page id the sidebar lists, bare pages included. */
   pageIds: () => string[];
 }
 
-/** A workspace with a vault, set as `window.aetherFakeVault` before boot. */
 export interface FakeVaultSeed {
   key: string;
-  /** This device has the key. */
   unlocked: boolean;
   privateRoots?: string[];
-  /** Private files a locked device cannot read; written when the key is entered. */
   lockedFiles?: FakeFiles;
-  /** The vault arrives with the first pull, as when another device made it. */
   arrivesOnPull?: boolean;
 }
 
 declare global {
   interface Window {
-    /** No seed: the workspace has no vault. */
     aetherFakeVault?: FakeVaultSeed;
   }
 }
 
-// 32 bytes, as Rust's Key::parse requires.
 const FAKE_KEY = "aether-key-Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGw";
 
-/** Mirrors Key::parse: 32 bytes in unpadded URL-safe base64 after the prefix. */
 function isKeyText(text: string): boolean {
-  // 43 characters hold 258 bits; the last one's 2 spare bits must be zero.
   return /^aether-key-[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(text.trim());
 }
 
-/** Mirrors vault.rs `inside`: `path` is strictly under `dir`. */
 function inside(path: string, dir: string): boolean {
   return path.startsWith(`${dir}/`);
 }
@@ -59,8 +47,6 @@ export function vaultHandlers(ctx: FakeContext): Record<string, Handler> {
   let lockedFiles: FakeFiles = unlocked ? {} : { ...seed?.lockedFiles };
   let roots = [...(seed?.privateRoots ?? [])];
 
-  // Mirrors vault::status: a locked device knows no marks, only how many
-  // private files it cannot read.
   const status = (): VaultStatus => {
     const none: VaultStatus = {
       hasVault: key !== null,
@@ -116,7 +102,6 @@ export function vaultHandlers(ctx: FakeContext): Record<string, Handler> {
       unlocked = true;
       return key;
     },
-    // Mirrors vault::enter_key's checks, in its order.
     vault_enter_key: (args) => {
       const text = String(args.key);
       if (key === null) {
@@ -151,9 +136,6 @@ export function vaultHandlers(ctx: FakeContext): Record<string, Handler> {
         ? key
         : Promise.reject("This device does not have the key. Enter it first.");
     },
-    // Mirrors pages::set_private and vault::set_private: marking a page drops
-    // its sub-pages' marks, a page under a private one is already private,
-    // and a sub-page of a private page cannot be unmarked.
     vault_set_private: (args) => {
       if (key === null || !unlocked) {
         return Promise.reject("Generate or enter a key first.");

@@ -1,7 +1,5 @@
 import { expect, test } from "./app";
 
-// A failure shows the backend's sentence, not a fixed "Failed to ..." text.
-
 test("a failed image insert from the slash menu says why", async ({ app }) => {
   await app.seed({ "Note.md": "# Note\n\nBody\n" });
   await app.open("Note");
@@ -32,7 +30,6 @@ test("a failed default name save says why", async ({ app }) => {
 test("a failed private pages status read says why", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
   await app.fail("vault_status", "The private pages file is damaged.");
-  // A new page lists the pages again, which reads the status again
   await app.page.keyboard.press("ControlOrMeta+n");
 
   await expect(

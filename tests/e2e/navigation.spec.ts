@@ -28,7 +28,6 @@ test("a menu opened right after the last one closed keeps the focus", async ({
   await app.page.keyboard.press("ControlOrMeta+Shift+o");
   await expect(app.menu.getByRole("textbox")).toBeFocused();
 
-  // Both keys in one task, so the second menu opens before the next frame.
   await app.page.evaluate(() => {
     const mod = navigator.platform.includes("Mac")
       ? { metaKey: true }
@@ -72,7 +71,6 @@ test("Cmd+Shift+O preselects the previous page, so Enter switches back to it", a
   await expect(app.menu).toBeHidden();
   await expect(app.editor).toContainText("Alpha body.");
 
-  // And back again
   await app.page.keyboard.press("ControlOrMeta+Shift+o");
   await expect(app.menu.getByRole("textbox")).toBeFocused();
   await app.page.keyboard.press("Enter");
@@ -86,7 +84,6 @@ test("recent pages are listed newest first and survive a reload", async ({
   app,
 }) => {
   await app.seed(PAGES);
-  // An open order that differs from the sidebar's (seed) order
   await app.openRow("Alpha");
   await app.openRow("Gamma");
   await app.openRow("Alpha");
@@ -95,7 +92,6 @@ test("recent pages are listed newest first and survive a reload", async ({
   await app.openMenu();
   await app.menu.getByRole("textbox").fill("Recent pages");
   await app.page.keyboard.press("Enter");
-  // Pages never opened are not recent
   await expect(app.menu.getByRole("button")).toHaveText([/Alpha/, /Gamma/]);
   await app.screenshot("recent-pages-after-reload");
 });
@@ -122,7 +118,6 @@ test("Cmd+[ and Cmd+] move back and forward through opened pages", async ({
   await app.seed(PAGES);
   await app.openRow("Alpha");
 
-  // Nothing to go back or forward to yet
   await app.openMenu();
   await expect(menuRow(app, "Go back")).toBeHidden();
   await expect(menuRow(app, "Go forward")).toBeHidden();
@@ -145,7 +140,6 @@ test("Cmd+[ and Cmd+] move back and forward through opened pages", async ({
   await menuRow(app, "Go back").click();
   await expect(app.editor).toContainText("Alpha body.");
 
-  // Opening a page from Alpha drops the forward entries (Beta, Gamma)
   await app.openRow("Gamma");
   await app.page.keyboard.press("ControlOrMeta+BracketLeft");
   await expect(app.editor).toContainText("Alpha body.");
@@ -160,7 +154,6 @@ test("Cmd+Shift+N creates and opens a sub-page of the open page", async ({
     "Page.md": "# Page\n\nPage body.\n",
   });
 
-  // No page open: no command, and the key does nothing
   await app.openMenu();
   await expect(menuRow(app, "New sub-page")).toBeHidden();
   await closeMenu(app);
@@ -170,7 +163,6 @@ test("Cmd+Shift+N creates and opens a sub-page of the open page", async ({
   await app.page.keyboard.press("ControlOrMeta+Shift+n");
   await expect.poll(() => app.file("Page/Untitled.md")).toBe("");
   await expect(app.editor.locator("h1")).toHaveText("");
-  // The tree expands only when the user expands it
   await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
   expect(await app.fileList()).toEqual(["Page.md", "Page/Untitled.md"]);
   await app.screenshot("new-sub-page-shortcut");
@@ -180,8 +172,6 @@ test("Cmd+Shift+N creates and opens a sub-page of the open page", async ({
 });
 
 test("Cmd+Alt+Up opens the parent page", async ({ app }) => {
-  // Seeded files share a modified time, so the sidebar keeps this order:
-  // Sibling sits between Page and Child
   await app.seed({
     "Page.md": "# Page\n\nPage body.\n",
     "Page/Sibling.md": "# Sibling\n\nSibling body.\n",
@@ -193,14 +183,12 @@ test("Cmd+Alt+Up opens the parent page", async ({ app }) => {
   await expect(menuRow(app, "Go to parent page")).toBeHidden();
   await closeMenu(app);
 
-  // From the sidebar, where plain arrows move between rows
   await app.expand("Page");
   await app.openRow("Child");
   await app.page.keyboard.press("ControlOrMeta+Alt+ArrowUp");
   await expect(app.editor).toContainText("Page body.");
   await app.screenshot("parent-page");
 
-  // From the editor, and from the menu command
   await app.openRow("Sibling");
   await app.editor.getByText("Sibling body.", { exact: true }).click();
   await app.page.keyboard.press("ControlOrMeta+Alt+ArrowUp");

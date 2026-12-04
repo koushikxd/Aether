@@ -1,6 +1,5 @@
 import { displayUrl, expect, SETTINGS, test, type AetherApp } from "./app";
 
-/** Drags a sidebar row onto the empty area below the tree. */
 async function dragToTopLevel(app: AetherApp, source: string) {
   const from = await app.row(source).boundingBox();
   const area = await app.sidebar.locator("[data-page-list]").boundingBox();
@@ -61,7 +60,6 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
   await expect(app.page.getByRole("menuitem", { name: "Unpin" })).toBeVisible();
   await app.page.keyboard.press("Escape");
 
-  // The link from Packing still leads to the moved page
   await app.expand("Lists");
   await app.row("Packing").click();
   await app.editor.getByRole("link", { name: "Back to trip" }).click();
@@ -136,7 +134,6 @@ test("a page dropped on itself, its own sub-page, or its own parent stays put", 
   await app.drag("Plans", "Trip");
   await app.drag("Trip", "Travel");
   await dragToTopLevel(app, "Index");
-  // A real move last: once it lands, the drops before it have been handled
   await app.drag("Index", "Plans");
   await expect.poll(() => app.file("Plans/Index.md")).toBe("# Index\n");
 

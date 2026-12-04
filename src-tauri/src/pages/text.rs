@@ -1,13 +1,7 @@
-//! What a page's markdown says about it: its title, its preview line, and the
-//! markdown of a new page.
-
 use std::sync::LazyLock;
 
-/// The title of a page with no text, which the editor shows as a placeholder.
 pub const UNTITLED: &str = "Untitled";
 
-/// Whitespace only, counting the no-break space and byte-order mark that
-/// pasted text carries.
 pub(crate) fn is_effectively_empty(s: &str) -> bool {
     s.chars()
         .all(|c| c.is_whitespace() || c == '\u{00A0}' || c == '\u{FEFF}')
@@ -27,7 +21,6 @@ fn strip_frontmatter(content: &str) -> &str {
     content
 }
 
-/// Where `part`, a slice of `content`, starts in it.
 fn offset_in(content: &str, part: &str) -> usize {
     part.as_ptr() as usize - content.as_ptr() as usize
 }
@@ -38,8 +31,6 @@ fn title_line(content: &str) -> Option<&str> {
         .find(|line| !is_effectively_empty(line))
 }
 
-/// The page's title: its first line, without the `# ` of a heading, at most
-/// 50 characters when it is not a heading. The file name follows it.
 pub fn extract_title(content: &str) -> String {
     let Some(line) = title_line(content) else {
         return UNTITLED.to_string();
@@ -51,8 +42,6 @@ pub fn extract_title(content: &str) -> String {
     }
 }
 
-/// `title` as the app shows it: without markdown syntax, and "Untitled" when
-/// nothing is left. The file name follows the title as written.
 pub fn display_title(title: &str) -> String {
     let shown = strip_markdown(title);
     if shown.is_empty() {
@@ -86,8 +75,6 @@ pub fn copy_markdown(content: &str) -> String {
     format!("{} (Copy){}", &content[..end], &content[end..])
 }
 
-/// The first line after the title with text, without markdown, at most 100
-/// characters.
 pub fn generate_preview(content: &str) -> String {
     let Some(title) = title_line(content) else {
         return String::new();
@@ -108,8 +95,6 @@ static LINK_RE: LazyLock<regex::Regex> =
 static LIST_MARKER_RE: LazyLock<regex::Regex> =
     LazyLock::new(|| regex::Regex::new(r"^(\s*[-+*]|\s*\d+\.)\s+").unwrap());
 
-/// `result` with each `marker`...`marker` pair replaced by what it encloses.
-/// With `non_empty`, an adjacent pair (`**` for `*`) ends the search.
 fn unwrap_pairs(mut result: String, marker: &str, non_empty: bool) -> String {
     let len = marker.len();
     while let Some(start) = result.find(marker) {

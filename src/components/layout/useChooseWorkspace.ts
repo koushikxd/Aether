@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import { errorMessage } from "../../lib/errors";
 import { usePagesActions } from "../../context/PagesContext";
 
-/** Asks for a folder and opens it as the workspace, for the welcome screen and Settings. */
 export function useChooseWorkspace(current?: string | null) {
   const { setWorkspace } = usePagesActions();
   return useCallback(async () => {

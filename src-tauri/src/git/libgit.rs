@@ -1,9 +1,3 @@
-//! The git work through libgit2, for Android, which has no `git` program.
-//! Each function does what the `git` command of its namesake in `git.rs`
-//! does, so `git.rs` can pick either. libgit2 runs no hooks, reads no
-//! `init.defaultBranch`, and moves no branch on a fast-forward by itself, so
-//! all three are done here by hand.
-
 use super::{GitStatus, CONFLICTS, NO_REMOTE, REMOTE_EXISTS, UNCOMMITTED};
 use crate::vault::KeyStore;
 use git2::build::{CheckoutBuilder, RepoBuilder};
@@ -16,11 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::Path;
 
-/// The key store id of the access token for HTTPS remotes.
 pub const TOKEN_ID: &str = "git-token";
 
-/// The branch a new repository starts on. Named here because a phone has no
-/// git config to name it.
 const BRANCH: &str = "main";
 
 const NO_TOKEN: &str = "This remote needs an access token. Add one in Settings, then sync again.";
@@ -46,7 +37,6 @@ fn current_branch(repo: &Repository) -> Option<String> {
     target.strip_prefix("refs/heads/").map(str::to_string)
 }
 
-/// The commit `branch`'s upstream points to, when both exist.
 fn upstream(repo: &Repository, branch: &str) -> Option<Oid> {
     let name = repo
         .branch_upstream_name(&format!("refs/heads/{branch}"))
@@ -72,7 +62,6 @@ pub fn status(root: &Path) -> GitStatus {
             .ok()
             .and_then(|r| r.url().ok().map(str::to_string));
     }
-    // `git status --porcelain`: untracked folders count once, ignored files not at all.
     let mut opts = StatusOptions::new();
     opts.include_untracked(true)
         .include_ignored(false)
@@ -94,7 +83,6 @@ pub fn status(root: &Path) -> GitStatus {
     status
 }
 
-/// `git add -A`, then `after_stage`, then `git commit -m message`.
 pub fn commit_all(
     root: &Path,
     message: &str,
@@ -112,7 +100,6 @@ pub fn commit_all(
     stage()
         .map_err(|e| format!("Could not stage the changes: {e}"))
         .and_then(|()| after_stage())?;
-    // Opened again: `after_stage` may have changed the index on disk.
     let repo = open(root)?;
     let tree_id = repo.index().and_then(|mut i| i.write_tree()).map_err(err)?;
     let parent = repo.head().and_then(|h| h.peel_to_commit()).ok();
@@ -136,8 +123,6 @@ fn signature(repo: &Repository) -> Result<git2::Signature<'static>, String> {
         .map_err(|_| "Set your name and email for commits in Settings first.".to_string())
 }
 
-/// Offers the token from `token` when the remote asks, once: a second ask
-/// means the remote refused it.
 fn callbacks<'a>(token: impl Fn() -> Result<Option<String>, String> + 'a) -> RemoteCallbacks<'a> {
     let mut asked = false;
     let mut callbacks = RemoteCallbacks::new();
@@ -158,8 +143,6 @@ fn stored_token(store: &dyn KeyStore) -> impl Fn() -> Result<Option<String>, Str
     move || store.get(TOKEN_ID)
 }
 
-/// The proxy from the environment, as the `git` program uses it; libgit2
-/// uses none unless asked.
 fn proxy() -> ProxyOptions<'static> {
     let mut proxy = ProxyOptions::new();
     proxy.auto();
@@ -194,8 +177,6 @@ pub fn fetch(root: &Path, store: &dyn KeyStore) -> Result<(), String> {
     fetch_origin(&open(root)?, store)
 }
 
-/// Pushes `branch` to the same name on origin. A refused update is no error
-/// to libgit2: it only shows in `push_update_reference`.
 fn push_branch(repo: &Repository, branch: &str, store: &dyn KeyStore) -> Result<(), String> {
     let mut remote = repo.find_remote("origin").map_err(err)?;
     let mut refused = None;
@@ -226,7 +207,6 @@ pub fn push(root: &Path, store: &dyn KeyStore) -> Result<(), String> {
     push_branch(&repo, &branch, store)
 }
 
-/// `git push -u origin branch`.
 pub fn push_with_upstream(root: &Path, branch: &str, store: &dyn KeyStore) -> Result<(), String> {
     let repo = open(root)?;
     push_branch(&repo, branch, store)?;
@@ -242,8 +222,6 @@ pub fn push_with_upstream(root: &Path, branch: &str, store: &dyn KeyStore) -> Re
         .map_err(err)
 }
 
-/// A merge or checkout that would overwrite uncommitted work is a conflict
-/// to libgit2.
 fn merge_error(e: git2::Error) -> String {
     if e.code() == ErrorCode::Conflict || e.class() == ErrorClass::Checkout {
         UNCOMMITTED.to_string()
@@ -252,8 +230,6 @@ fn merge_error(e: git2::Error) -> String {
     }
 }
 
-/// `git pull`: fetch, then merge the upstream. A fast-forward moves the
-/// branch by hand. With `no_commit`, a real merge stops before its commit.
 pub fn pull(root: &Path, no_commit: bool, store: &dyn KeyStore) -> Result<bool, String> {
     let repo = open(root)?;
     let branch = current_branch(&repo)
@@ -294,7 +270,6 @@ pub fn merge_in_progress(root: &Path) -> bool {
     open(root).is_ok_and(|repo| repo.refname_to_id("MERGE_HEAD").is_ok())
 }
 
-/// `git commit --no-edit` of the merge in progress.
 pub fn finish_merge(root: &Path) -> Result<(), String> {
     let repo = open(root)?;
     let mut index = repo.index().map_err(err)?;
@@ -310,7 +285,6 @@ pub fn finish_merge(root: &Path) -> Result<(), String> {
         .refname_to_id("MERGE_HEAD")
         .and_then(|id| repo.find_commit(id))
         .map_err(err)?;
-    // libgit2 lists the conflicts in MERGE_MSG as `#` lines, which `git commit` drops.
     let message = repo
         .message()
         .and_then(|m| git2::message_prettify(m, Some(b'#')))
@@ -321,11 +295,6 @@ pub fn finish_merge(root: &Path) -> Result<(), String> {
     repo.cleanup_state().map_err(err)
 }
 
-/// libgit2 has no `merge --abort`. A hard reset to HEAD is the nearest: it
-/// also drops uncommitted edits to tracked files, but a sync commits first.
-/// `git merge --abort`: the files the merge staged or left in conflict go
-/// back to HEAD, and the user's edits to other files stay. A hard reset would
-/// drop what they wrote while the conflicts waited.
 pub fn abort_merge(root: &Path) -> Result<(), String> {
     let repo = open(root)?;
     let head = repo.head().and_then(|h| h.peel_to_commit()).map_err(err)?;
@@ -342,7 +311,6 @@ pub fn abort_merge(root: &Path) -> Result<(), String> {
     repo.reset(head.as_object(), ResetType::Mixed, None)
         .map_err(err)?;
     if !paths.is_empty() {
-        // remove_untracked: files the merge added are untracked after the reset.
         let mut checkout = CheckoutBuilder::new();
         checkout
             .force()
@@ -414,8 +382,6 @@ pub fn unmerged_paths(root: &Path) -> Result<Vec<String>, String> {
     Ok(paths.into_iter().collect())
 }
 
-/// In memory, so no text touches the disk. Its output matches
-/// `git merge-file -p` byte for byte (spikes/git2-sync).
 pub fn merge_file(labels: [&str; 3], texts: [&str; 3]) -> Result<String, String> {
     let [ours, base, theirs] = texts;
     fn side<'a>(text: &'a str, label: &str) -> MergeFileInput<'a> {
@@ -437,7 +403,6 @@ pub fn merge_file(labels: [&str; 3], texts: [&str; 3]) -> Result<String, String>
     Ok(String::from_utf8_lossy(merged.content()).into_owned())
 }
 
-/// `git add -A` of exactly `files`. Literal: a `[` in a page name is no glob.
 pub fn add(root: &Path, files: &[String]) -> Result<(), String> {
     let repo = open(root)?;
     let mut index = repo.index().map_err(err)?;
@@ -496,8 +461,6 @@ pub struct Author {
     pub email: String,
 }
 
-/// Clones `url` into `into`, which must be empty or missing, then keeps
-/// `token` for later syncs and `author` for this repository's commits.
 pub fn clone(
     url: &str,
     into: &Path,
@@ -516,8 +479,6 @@ pub fn clone(
         .fetch_options(opts)
         .clone(url, into)
         .map_err(remote_error)?;
-    // An empty remote names no branch, and libgit2 would fall back to
-    // `init.defaultBranch` or `master` and write tracking config for it.
     if repo.is_empty().map_err(err)? {
         let head = repo.find_reference("HEAD").map_err(err)?;
         let fallback = head
@@ -546,7 +507,6 @@ pub fn clone(
     Ok(())
 }
 
-/// The name and email in this repository's own config, not the device's.
 pub fn author(root: &Path) -> Option<Author> {
     let repo = open(root).ok()?;
     let config = repo.config().ok()?.open_level(ConfigLevel::Local).ok()?;
@@ -571,17 +531,13 @@ pub fn set_author(root: &Path, name: &str, email: &str) -> Result<(), String> {
         .map_err(err)
 }
 
-/// Whether HEAD points at a commit: an empty clone has none to lose.
 pub fn has_commits(root: &Path) -> bool {
     open(root).is_ok_and(|repo| repo.head().is_ok())
 }
 
-/// Hands the system's CA certificates to libgit2's OpenSSL, which finds none
-/// on Android by itself, so HTTPS remotes verify. Returns how many it added.
 #[cfg(target_os = "android")]
 pub fn load_android_cas() -> Result<usize, String> {
     use foreign_types::ForeignType;
-    // Android 14+ ships updatable CAs in the conscrypt APEX; older releases use /system.
     let dirs = [
         "/apex/com.android.conscrypt/cacerts",
         "/system/etc/security/cacerts",
@@ -590,7 +546,6 @@ pub fn load_android_cas() -> Result<usize, String> {
         .iter()
         .find(|d| Path::new(d).is_dir())
         .ok_or("No system CA directory found")?;
-    // git_libgit2_init creates the SSL_CTX the certs go into; adding before it segfaults.
     libgit2_sys::init();
     let mut added = 0;
     for entry in std::fs::read_dir(dir).map_err(|e| e.to_string())? {
@@ -599,7 +554,6 @@ pub fn load_android_cas() -> Result<usize, String> {
         let Ok(cert) = openssl::x509::X509::from_pem(&pem) else {
             continue;
         };
-        // libgit2 adds the cert to its X509_STORE, which takes its own reference.
         let rc = unsafe {
             libgit2_sys::git_libgit2_opts(
                 libgit2_sys::GIT_OPT_ADD_SSL_X509_CERT as std::ffi::c_int,

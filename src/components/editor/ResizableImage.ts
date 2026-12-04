@@ -7,11 +7,6 @@ function escapeAttribute(value: string): string {
     .replace(/</g, "&lt;");
 }
 
-/**
- * Images resize from their side handles; a resized image is saved as `<img width>`.
- * An `<img>` inside a line of text stays in it, like `![](...)` does, instead
- * of being dropped as inline HTML the schema has no inline node for.
- */
 export const ResizableImage = Image.extend({
   markdownTokenizer: {
     name: "image",

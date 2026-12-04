@@ -1,7 +1,3 @@
-//! Full-text search over the workspace's pages, with Tantivy. The index lives
-//! in memory, since it holds private pages' text, and is built anew whenever
-//! a workspace opens.
-
 use crate::pages::text::{extract_title, generate_preview};
 use crate::paths;
 use crate::relink::Moved;
@@ -37,7 +33,6 @@ pub struct SearchIndex {
 }
 
 impl SearchIndex {
-    /// An empty index.
     pub fn new() -> Result<Self> {
         let mut schema_builder = Schema::builder();
         let id_field = schema_builder.add_text_field("id", STRING | STORED);
@@ -112,8 +107,6 @@ impl SearchIndex {
         Ok(())
     }
 
-    /// Splits text into index terms. Title and content are both TEXT fields,
-    /// so they share this tokenizer.
     fn tokens(&self, text: &str) -> Result<Vec<String>> {
         let mut tokenizer = self.index.tokenizer_for_field(self.content_field)?;
         let mut stream = tokenizer.token_stream(text);
@@ -130,8 +123,6 @@ impl SearchIndex {
         let Some(partial) = words.last() else {
             return Ok(Vec::new());
         };
-        // The words must appear in order and the last one may be partial.
-        // A single word becomes a pure prefix match.
         let phrase_prefix = |field| {
             let mut query = PhrasePrefixQuery::new(
                 words
@@ -139,8 +130,6 @@ impl SearchIndex {
                     .map(|w| Term::from_field_text(field, w))
                     .collect(),
             );
-            // The default tries only the first 50 completions per segment, which
-            // drops real matches for a short last word. Tantivy preallocates this many.
             query.set_max_expansions(1_000);
             query
         };
@@ -179,8 +168,6 @@ impl SearchIndex {
                 .and_then(|v| v.as_i64())
                 .unwrap_or(0);
 
-            // Snippets score fragments by term count, so a line repeating one
-            // word can beat the match. Use the first line holding the phrase.
             let full_words = &words[..words.len() - 1];
             let line = content
                 .lines()
@@ -193,9 +180,6 @@ impl SearchIndex {
                     })
                 })
                 .unwrap_or(content);
-            // The snippet only highlights whole terms, and the query reports
-            // only its full words, so add this line's completions of the
-            // partial last word.
             let terms: BTreeMap<String, Score> = self
                 .tokens(line)?
                 .into_iter()
@@ -205,7 +189,6 @@ impl SearchIndex {
             let tokenizer = self.index.tokenizer_for_field(self.content_field)?;
             let snippet =
                 SnippetGenerator::new(terms, tokenizer, self.content_field, 150).snippet(line);
-            // Empty when only the title matched and the content lacks it, e.g. "Untitled".
             let preview = if snippet.is_empty() {
                 generate_preview(content)
             } else {
@@ -247,8 +230,6 @@ impl SearchIndex {
     }
 }
 
-/// Indexes the workspace at `root` into `slot`. Until that is done, searches
-/// find no stale results from the workspace open before.
 pub fn open(
     slot: &RwLock<Option<SearchIndex>>,
     root: &Path,

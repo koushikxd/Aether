@@ -42,7 +42,6 @@ test("the command menu moves the open page into another page and back to the top
   await expect(app.editor).toContainText("Day one");
   await app.screenshot("trip-under-projects");
 
-  // Top level comes first, and the open page followed the move
   await openPickerFromMenu(app);
   await app.page.keyboard.press("Enter");
 
@@ -102,7 +101,6 @@ test("the picker leaves out the page and its sub-pages, and Esc closes it", asyn
     (text) => text.replace(/\s+/g, " ").trim(),
   );
   labels.sort();
-  // The open page is top level, so moving it to the top level is a no-op
   expect(labels).toEqual(["Ideas Projects", "Projects", "Tripod"]);
   await app.screenshot("picker-without-trip");
 

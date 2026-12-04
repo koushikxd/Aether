@@ -1,6 +1,3 @@
-//! Settings commands. Each write goes to the workspace's settings file and
-//! returns the settings after it.
-
 use crate::settings::{self, Settings};
 use crate::state::AppState;
 use crate::{pages, paths};
@@ -14,7 +11,6 @@ pub(crate) fn get_settings(state: State<AppState>) -> Settings {
         .unwrap_or_default()
 }
 
-/// Replaces the fields in `patch` and keeps the rest. A null clears a field.
 #[tauri::command]
 pub(crate) fn patch_settings(
     patch: serde_json::Map<String, serde_json::Value>,
@@ -39,7 +35,6 @@ pub(crate) fn set_page_pinned(
     Ok(settings)
 }
 
-/// Ranks `ids`, the sibling pages of one level of the sidebar, in that order.
 #[tauri::command]
 pub(crate) fn set_page_order(ids: Vec<String>, state: State<AppState>) -> Result<Settings, String> {
     let root = state.require_workspace()?;
@@ -51,7 +46,6 @@ pub(crate) fn set_page_order(ids: Vec<String>, state: State<AppState>) -> Result
     Ok(settings)
 }
 
-/// The name a new page gets from name template `template` now.
 #[tauri::command]
 pub(crate) fn preview_page_name(template: String) -> String {
     let expanded = pages::expand_name_template(&template);

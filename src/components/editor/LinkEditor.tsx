@@ -4,7 +4,7 @@ import { Input, IconButton } from "../ui";
 
 export interface LinkEditorProps {
   initialUrl: string;
-  initialText?: string; // If provided, shows a text input field
+  initialText?: string;
   onSubmit: (url: string, text?: string) => void;
   onRemove: () => void;
   onCancel: () => void;
@@ -25,7 +25,6 @@ export const LinkEditor = ({
   const [url, setUrl] = useState(initialUrl);
 
   useEffect(() => {
-    // Small delay to ensure the popup is positioned before focusing
     requestAnimationFrame(() => {
       if (needsText) {
         textInputRef.current?.focus();
@@ -53,8 +52,6 @@ export const LinkEditor = ({
       e.preventDefault();
       onCancel();
     } else if (e.key === "Tab") {
-      // Allow Tab to work for navigation between inputs
-      // Stop propagation so global Tab trap doesn't catch it
       e.stopPropagation();
     }
   };

@@ -1,5 +1,3 @@
-//! Asset commands: images and attachments in the workspace's `assets/` folder.
-
 use crate::state::AppState;
 use crate::{pages, paths};
 use base64::Engine;
@@ -143,7 +141,6 @@ fn asset_file(workspace_root: &Path, path: &str) -> Result<PathBuf, String> {
     }
 }
 
-/// Size in bytes of a file in `<workspace>/assets/`, given its absolute path.
 #[tauri::command]
 pub(crate) async fn get_asset_size(
     path: String,
@@ -154,8 +151,6 @@ pub(crate) async fn get_asset_size(
     Ok(meta.len())
 }
 
-/// Extensions of files that the OS runs, or that point it at something to run,
-/// rather than opening them in an app.
 const EXECUTABLE_EXTENSIONS: &[&str] = &[
     "exe", "com", "bat", "cmd", "msi", "msp", "scr", "pif", "cpl", "hta", "lnk", "url", "reg",
     "vbs", "vbe", "js", "jse", "wsf", "wsh", "ps1", "psm1", "jar", "app", "command", "tool",
@@ -178,8 +173,6 @@ pub(crate) fn openable_asset(workspace_root: &Path, path: &str) -> Result<PathBu
     Ok(path)
 }
 
-/// Opens a file in `<workspace>/assets/`, given its absolute path, in the OS's
-/// default app for it.
 #[tauri::command]
 pub(crate) async fn open_asset(
     app: tauri::AppHandle,
@@ -201,8 +194,6 @@ pub(crate) async fn open_asset(
     }
 }
 
-/// The opener hands Android a bare path, which no other app may read;
-/// MainActivity.openFile grants a content URI instead.
 #[cfg(target_os = "android")]
 fn open_on_android(app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
     use tauri::Manager;
@@ -244,7 +235,6 @@ fn open_on_android(app: &tauri::AppHandle, path: &Path) -> Result<(), String> {
     }
 }
 
-/// An image in the workspace, given its path relative to it, as base64.
 #[tauri::command]
 pub(crate) async fn read_asset_base64(
     path: String,

@@ -9,20 +9,12 @@ import type { PageMetadata } from "../types/page";
 const RECENT_LIMIT = 20;
 
 export interface PageNavigation {
-  /** Opened pages, newest first, that still exist. Saved per workspace. */
   recentPages: PageMetadata[];
-  /** The open page's parent page, when it is a sub-page. */
   parentPageId: string | null;
-  /** The active tab's back; unset when there is nothing to go back to. */
   goBack?: () => void;
-  /** The active tab's forward; unset when there is nothing to go forward to. */
   goForward?: () => void;
 }
 
-/**
- * Recent pages, fed by the selected page, and the active tab's back/forward.
- * Call once, in App, and pass the result down: each call keeps its own list.
- */
 export function usePageNavigation(): PageNavigation {
   const { pages, selectedPageId } = usePagesData();
   const { goBack, goForward } = useTabs();
@@ -41,7 +33,6 @@ export function usePageNavigation(): PageNavigation {
     }
   }
 
-  // Renamed and moved pages keep their place, as tabs do
   useEffect(
     () =>
       onPageEvent((event) => {

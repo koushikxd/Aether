@@ -1,6 +1,5 @@
 import { expect, test } from "./app";
 
-/** The options of a native folder picker, as the dialog plugin gets them. */
 const folderPicker = (options: Record<string, unknown> = {}) => ({
   args: {
     options: expect.objectContaining({ directory: true, ...options }),

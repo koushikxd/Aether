@@ -1,13 +1,9 @@
-//! Export and import commands: zips of pages.
-
 use super::blocking;
 use crate::export;
 use crate::state::AppState;
 use std::path::Path;
 use tauri::State;
 
-/// Zips the whole workspace to `dest`, without private pages unless
-/// `include_private`.
 #[tauri::command]
 pub(crate) async fn export_workspace_zip(
     dest: String,
@@ -20,8 +16,6 @@ pub(crate) async fn export_workspace_zip(
         .await?
 }
 
-/// Zips the page `id`, whose current content is `markdown`, with its
-/// sub-pages and their assets, without private pages unless `include_private`.
 #[tauri::command]
 pub(crate) async fn export_page_zip(
     id: String,
@@ -39,7 +33,6 @@ pub(crate) async fn export_page_zip(
     .await?
 }
 
-/// Unpacks an exported zip into the workspace; returns the number of files written.
 #[tauri::command]
 pub(crate) async fn import_zip(path: String, state: State<'_, AppState>) -> Result<usize, String> {
     let root = state.require_workspace()?;

@@ -24,12 +24,9 @@ type Pick = "ours" | "theirs" | "both";
 type ConflictPart = Extract<ConflictChunk, { kind: "conflict" }>;
 
 interface Draft {
-  /** The pick of each conflict, by chunk index. */
   picks: Partial<Record<number, Pick>>;
   result: string;
-  /** The user typed in the result since the last pick. */
   edited: boolean;
-  /** What Save stored. For pick-only files, the kept side. */
   saved: ConflictResolution | null;
 }
 
@@ -43,7 +40,6 @@ const PICKS: [Pick, string][] = [
   ["both", "Both"],
 ];
 
-// Context longer than this shows only its first and last lines
 const COLLAPSE_OVER = 8;
 const EDGE_LINES = 3;
 
@@ -53,7 +49,6 @@ function pickText(chunk: ConflictPart, pick: Pick | undefined): string {
   if (pick === "ours") return chunk.ours;
   if (pick === "theirs") return chunk.theirs;
   if (pick === undefined) return "";
-  // The last line of a file can lack its newline
   return chunk.ours && !chunk.ours.endsWith("\n")
     ? `${chunk.ours}\n${chunk.theirs}`
     : chunk.ours + chunk.theirs;
@@ -67,7 +62,6 @@ function buildResult(chunks: ConflictChunk[], picks: Draft["picks"]): string {
     .join("");
 }
 
-/** The saved resolution, unless the result changed after saving. */
 function resolutionOf(draft: Draft): ConflictResolution | null {
   const { saved } = draft;
   return saved?.kind === "text" && saved.content !== draft.result
@@ -124,7 +118,6 @@ interface ConflictCardProps {
   chunk: ConflictPart;
   pick: Pick | undefined;
   onPick: (pick: Pick) => void;
-  /** The two sides one above the other, for a phone. */
   stacked?: boolean;
 }
 
@@ -173,14 +166,12 @@ interface ConflictStepperProps {
   onPick: (index: number, pick: Pick) => void;
 }
 
-/** A phone's view of a file's conflicts: one at a time, without the shared text. */
 function ConflictStepper({ chunks, picks, onPick }: ConflictStepperProps) {
   const [step, setStep] = useState(0);
   const conflicts = chunks.flatMap((chunk, index) =>
     chunk.kind === "conflict" ? [{ chunk, index }] : [],
   );
   const current = conflicts[step];
-  // As on desktop, a file without a conflict chunk shows only its result
   if (!current) return null;
   return (
     <section aria-label="Changes" className="space-y-3">
@@ -220,7 +211,6 @@ function ConflictStepper({ chunks, picks, onPick }: ConflictStepperProps) {
   );
 }
 
-/** A conflicting file's name and folder, and whether it is private or resolved. */
 function FileLabel({
   file,
   resolved,
@@ -262,16 +252,9 @@ function sideStatus(deleted: boolean, device: string): string {
 }
 
 interface MergeEditorProps {
-  /** The conflicting files; never empty. */
   files: ConflictFile[];
-  /** Resolves every file and finishes the merge. Returns an error message on failure. */
   onFinish: (resolved: ResolvedFile[]) => Promise<string | null>;
-  /** Aborts the merge. Returns an error message on failure. */
   onCancel: () => Promise<string | null>;
-  /**
-   * The phone layout: full screen, a page and a conflict at a time. It shows
-   * while `open`; `onClose` hides it and keeps the merge and the picks.
-   */
   mobile?: { open: boolean; onClose: () => void };
 }
 
@@ -339,7 +322,6 @@ export function MergeEditor({
   const run = async (action: () => Promise<string | null>) => {
     setBusy(true);
     setError(null);
-    // On success the merge is over and this editor unmounts
     const failure = await action();
     if (failure) {
       setError(failure);

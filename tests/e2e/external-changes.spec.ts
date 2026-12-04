@@ -15,7 +15,6 @@ function conflictDialog(app: AetherApp) {
   });
 }
 
-/** Types at the end of Body and lets the CLI write the page before the autosave fires. */
 async function typeThenWriteExternally(app: AetherApp) {
   await app.typeAtEnd("Body", " mine");
   await app.writeExternally("Page.md", FROM_CLI);
@@ -34,7 +33,6 @@ test("an external change to the open page with no pending edits reloads it in pl
   await expect(app.editor).toContainText("Added by the CLI");
   await expect(conflictDialog(app)).toHaveCount(0);
   expect((await app.editorSelection()).block).toBe("Body");
-  // Past the autosave delay: the reload writes nothing back
   await app.page.clock.runFor(1000);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
   await app.screenshot("external-change-reloaded");
@@ -114,7 +112,6 @@ test("in source mode, Load the new version right after typing drops the draft in
   const source = app.page.locator("textarea");
   await expect(source).toHaveValue(/Body/);
 
-  // Freeze time so the 300 ms source autosave is still pending at the reload
   await app.page.clock.pauseAt(
     await app.page.evaluate(() => Date.now() + 1000),
   );
@@ -150,7 +147,6 @@ test("a reload that answers after another page is opened does not replace that p
   await expect(app.editor.locator("h1")).toHaveText("Other");
 
   await app.release("read_page");
-  // Past the autosave delay, when a stale reload would also save over Other
   await app.page.clock.runFor(1000);
   await expect(app.editor.locator("h1")).toHaveText("Other");
   await expect(app.editor).not.toContainText("Added by the CLI");

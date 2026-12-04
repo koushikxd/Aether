@@ -4,7 +4,6 @@ import { getWorkspace } from "../../services/pages";
 import type { Page } from "../../types/page";
 import { useLatest } from "./useLatest";
 
-/** A markdown file opened on its own, outside the workspace, in a preview window. */
 export interface PreviewModeData {
   content: string | null;
   title: string;
@@ -18,28 +17,22 @@ export interface PreviewModeData {
 
 type PagesValue = NonNullable<ReturnType<typeof useOptionalPages>>;
 
-/** Where the editor's page comes from and goes to: a workspace page or a preview file. */
 export interface PageSource {
   page: Page | null;
   save: PagesValue["savePage"];
   hasExternalChanges: boolean;
   reload: () => Promise<void>;
-  /** Changes when the user asks to reload the page from disk. */
   reloadVersion: number;
-  /** The workspace the page is in, for its relative paths; null for a preview file. */
   workspace: string | null;
-  /** Where inserted files are copied: the open workspace, also for a preview file. */
   assetWorkspace: () => Promise<string | null>;
 }
 
 export function usePageSource(
   preview: PreviewModeData | undefined,
 ): PageSource {
-  // Called in preview mode too, where it is null, to keep the hook order
   const pagesCtx = useOptionalPages();
   const workspaceRef = useLatest(pagesCtx?.workspace ?? null);
 
-  // `preview` is a new object every render, so memoize on its fields
   const content = preview?.content;
   const filePath = preview?.filePath ?? "";
   const title = preview?.title ?? "";

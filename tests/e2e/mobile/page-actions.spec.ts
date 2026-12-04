@@ -16,7 +16,6 @@ async function openInbox(app: AetherApp) {
   await expect(title(app)).toHaveText("Inbox");
 }
 
-/** Opens the page's overflow sheet and returns it. */
 async function openActions(app: AetherApp) {
   await app.page.getByRole("button", { name: "More options" }).tap();
   const sheet = app.page.getByRole("dialog", { name: "Inbox" });
@@ -27,7 +26,6 @@ async function openActions(app: AetherApp) {
 test("the app bar has only Back and the overflow button while sync is fine; its sheet pins, finds, and shows the markdown", async ({
   app,
 }) => {
-  // A clone, so home shows the sync status
   await app.page.addInitScript(
     (seed) => {
       window.aetherFakeConflicts = seed;

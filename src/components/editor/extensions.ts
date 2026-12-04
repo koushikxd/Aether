@@ -39,7 +39,6 @@ import { SearchHighlight } from "./findReplace";
 import { MarkdownLinkInputRule, PageLinkBlocks } from "./links";
 import { escapeMarkdownText, isAutolink } from "./markdown";
 
-// Standard number-field shortcuts for KaTeX, in inline and block math
 const katexMacros: Record<string, string> = {
   "\\R": "\\mathbb{R}",
   "\\N": "\\mathbb{N}",
@@ -52,8 +51,6 @@ function codeBlock(isLoading: () => boolean) {
   return CodeBlockLowlight.extend({
     addNodeView() {
       return ReactNodeViewRenderer(CodeBlockView, {
-        // ProseMirror reuses node views across setContent. Refusing reuse
-        // while a page loads makes Preview/Edit start from the new content.
         update: ({ oldNode, newNode, updateProps }) => {
           if (isLoading()) return false;
           if (oldNode !== newNode) updateProps();
@@ -61,7 +58,6 @@ function codeBlock(isLoading: () => boolean) {
         },
       });
     },
-    // The default fence is always ```, which a ``` line in the code ends
     renderMarkdown(node, h) {
       const language: unknown = node.attrs?.language;
       const code = node.content ? h.renderChildren(node.content) : "";
@@ -99,14 +95,10 @@ function hasTextEncoder(
 const AetherMarkdown = Markdown.extend({
   onBeforeCreate(event) {
     this.parent?.(event);
-    // TipTap escapes every _ * [ ] ~ and &, which rewrites hand-written
-    // snake_case, Q&A and bare URLs on every save. It has no option for
-    // this, so swap in a writer that escapes only what would read as markup.
     const manager: unknown = this.storage.manager;
     if (!hasTextEncoder(manager)) return;
     const encode = manager.encodeTextForMarkdown.bind(manager);
     manager.encodeTextForMarkdown = (text, node, parent) => {
-      // TipTap's writer returns code as it is; ours must too
       if (encode(text, node, parent) === text) return text;
       const bareUrl = node.marks?.some((mark) => {
         const href: unknown = mark.attrs?.href;
@@ -121,7 +113,6 @@ const AetherMarkdown = Markdown.extend({
   },
 });
 
-// A URL written bare reads back as a link, so it saves bare, not as [url](url)
 const AetherLink = Link.extend({
   renderMarkdown(node, h, ctx) {
     const href: unknown = node.attrs?.href;
@@ -137,7 +128,6 @@ const AetherLink = Link.extend({
   },
 });
 
-// TipTap's table writer adds a blank line above and below the table
 const AetherTable = Table.extend({
   renderMarkdown(node, h) {
     return renderTableToMarkdown(node, h).replace(/^\n|\n$/g, "");
@@ -147,16 +137,10 @@ const AetherTable = Table.extend({
 export interface EditorExtensionOptions {
   slash: SlashCommandOptions;
   pages: WikilinkSuggestionOptions["pages"];
-  /** A click on a math node, at `pos`. */
   onEditMath: (pos: number) => void;
-  /** True while the editor swaps in a page's content. */
   isLoading: () => boolean;
 }
 
-/**
- * Every extension of the page editor, made on the first render. They read
- * `options` only then, so its callbacks must find what they need through refs.
- */
 export function useEditorExtensions(options: EditorExtensionOptions) {
   const [extensions] = useState(() => editorExtensions(options));
   return extensions;
@@ -172,8 +156,6 @@ function editorExtensions({
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
       codeBlock: false,
-      // Link is configured below; StarterKit's own copy opens every clicked
-      // link with window.open, including links to pages.
       link: false,
     }),
     codeBlock(isLoading),

@@ -1,6 +1,3 @@
-//! File names: from titles and name templates, and the first free one when a
-//! name is taken.
-
 use super::text::{is_effectively_empty, UNTITLED};
 
 pub fn sanitize_filename(title: &str) -> String {
@@ -53,8 +50,6 @@ fn ordinal_suffix(day: u32) -> &'static str {
     }
 }
 
-/// `template` with its date and time tags filled in for now, in the local
-/// time zone. `{counter}` is left for the caller, which knows the free numbers.
 pub fn expand_name_template(template: &str) -> String {
     use chrono::{Datelike, Local};
 
@@ -66,19 +61,14 @@ pub fn expand_name_template(template: &str) -> String {
         .replace("{year}", &now.format("%Y").to_string())
         .replace("{month}", &now.format("%m").to_string())
         .replace("{day}", &now.format("%d").to_string())
-        // Chrono's names are English whatever the locale.
         .replace("{monthName}", &now.format("%B").to_string())
         .replace("{monthShort}", &now.format("%b").to_string())
         .replace("{weekday}", &now.format("%A").to_string())
         .replace("{weekdayShort}", &now.format("%a").to_string())
         .replace("{dayOrdinal}", &format!("{day}{}", ordinal_suffix(day)))
-        // Dashes, since a colon cannot be in a file name.
         .replace("{time}", &now.format("%H-%M-%S").to_string())
 }
 
-/// The title of the `n`th candidate for a new page from `expanded`, a name
-/// template with its other tags filled in: `{counter}` counts from 1. A
-/// template without it keeps its title, and its file name gets `-N` instead.
 pub fn template_title(expanded: &str, n: usize) -> String {
     expanded.replace("{counter}", &(n + 1).to_string())
 }

@@ -12,13 +12,6 @@ function load<T>(key: string | null, parse: (saved: unknown) => T): T {
   }
 }
 
-/**
- * State this device keeps per workspace, in localStorage under
- * `aether:<name>:<workspace>`, loaded again when another workspace opens.
- * `parse` turns what was saved (null when nothing was) into the state, and
- * `toSaved` the state into what to save. Pass module-level functions: they
- * must not change between renders.
- */
 export function usePersisted<T>(
   name: string,
   parse: (saved: unknown) => T,
@@ -41,7 +34,6 @@ export function usePersisted<T>(
   return [state, setState];
 }
 
-/** For `parse`: the strings in a saved array. */
 export function savedStrings(saved: unknown): string[] {
   return Array.isArray(saved)
     ? saved.filter((id): id is string => typeof id === "string")

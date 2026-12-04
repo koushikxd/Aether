@@ -72,9 +72,7 @@ function mergeEditor(app: AetherApp) {
   return app.page.getByRole("alertdialog", { name: "Resolve conflicts" });
 }
 
-/** The count on the Sync button: commits to pull and push ("" when none). */
 function syncBadge(app: AetherApp) {
-  // The open merge editor hides the footer from the accessibility tree
   return app.page.getByRole("button", {
     name: "Sync",
     exact: true,
@@ -101,7 +99,6 @@ test("a sync whose pull conflicts opens the merge editor with every conflicting 
   await expect(first).toContainText("Ship on Monday.");
   await expect(first).toContainText("Other device");
   await expect(first).toContainText("Ship on Friday.");
-  // The 14-line context between the conflicts is collapsed to its ends
   const changes = editor.getByRole("region", { name: "Changes" });
   await expect(changes).toContainText("Step 2");
   await expect(changes).toContainText("Step 11");
@@ -109,10 +106,8 @@ test("a sync whose pull conflicts opens the merge editor with every conflicting 
   await changes.getByRole("button", { name: "Show 8 more lines" }).click();
   await expect(changes).toContainText("Step 6");
 
-  // The conflict is not also reported as a sync error
   await expect(app.page.getByText(/Merge conflict/)).toHaveCount(0);
   await expect(app.page.getByText("Git error", { exact: true })).toHaveCount(0);
-  // Nor as a success: the sync is not done yet
   await expect(
     app.page
       .locator("[data-sonner-toast]")
@@ -144,7 +139,6 @@ test("picks fill the result, an edit is kept, and Finish sync resolves, commits 
   await expect(result).toHaveValue(planTheirs);
   await save.click();
 
-  // Saving moves on to the next page
   const items = editor
     .getByRole("list", { name: "Conflicting pages" })
     .getByRole("button");
@@ -154,7 +148,6 @@ test("picks fill the result, an edit is kept, and Finish sync resolves, commits 
   await expect(result).toHaveValue("# Bank\n\nBalance: 120\n");
   await result.fill("# Bank\n\nBalance: 125\n");
 
-  // Changing a pick after an edit asks first
   await conflict(1).getByRole("button", { name: "This device" }).click();
   const confirm = app.page.getByRole("alertdialog", {
     name: "Replace your edits?",
@@ -227,7 +220,6 @@ test("Cancel sync aborts the merge and closes the editor", async ({ app }) => {
   await confirm.getByRole("button", { name: "Cancel sync" }).click();
 
   await expect(mergeEditor(app)).toBeHidden();
-  // The merge was undone: the incoming commit waits to be pulled again
   await expect(syncBadge(app)).toHaveText("1");
 });
 
@@ -250,7 +242,6 @@ test("an agent sync that stops on conflicts refreshes git and opens the merge ed
   await expect(syncBadge(app)).toHaveText("1");
   await expect(mergeEditor(app)).toHaveCount(0);
 
-  // The backend ran the agent's sync and tells the frontend
   await app.page.evaluate(async () => {
     const fake = window.aetherFake;
     const seed = window.aetherFakeConflicts;
@@ -267,7 +258,6 @@ test("an agent sync that stops on conflicts refreshes git and opens the merge ed
   await expect(items).toHaveCount(1);
   await expect(items.nth(0)).toContainText("Bank");
   await expect(items.nth(0)).toContainText("Private");
-  // The git status was read again: mid-merge there is nothing left to pull
   await expect(syncBadge(app)).toHaveText("");
   await app.screenshot("merge-editor-after-agent-sync");
 });

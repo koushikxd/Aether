@@ -13,7 +13,6 @@ test("new page and search sit in the title bar above the tree", async ({
   await app.seed(PAGES);
   const newPage = app.sidebar.getByRole("button", { name: /^New page/ });
   const search = app.sidebar.getByRole("button", { name: /^Search/ });
-  // Both sit in the title bar row, above the first page
   const firstRow = await app.row("Welcome").boundingBox();
   for (const button of [newPage, search]) {
     const box = await button.boundingBox();
@@ -37,7 +36,6 @@ test("home lists recent pages and opens one on click", async ({ app }) => {
   await expect(recent.getByRole("listitem")).toHaveCount(4);
   await app.screenshot("home-light");
   await app.page.emulateMedia({ colorScheme: "dark" });
-  // Colors transition on a theme change
   await expect
     .poll(() => app.page.evaluate(() => document.getAnimations().length))
     .toBe(0);

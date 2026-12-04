@@ -1,12 +1,9 @@
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Slice } from "@tiptap/pm/model";
 
-// Common markdown forms: headings, lists, quotes, fences, links, images,
-// emphasis, rules, tables, and block math
 const MARKDOWN =
   /^#{1,6}\s|^\s*[-*+]\s|^\s*\d+\.\s|^\s*>\s|```|^\s*\[.*\]\(.*\)|^\s*!\[|\*\*.*\*\*|__.*__|~~.*~~|^\s*[-*_]{3,}\s*$|^\|.+\||\$\$[\s\S]+?\$\$/m;
 
-/** Copied text is the selection's markdown, not its plain text. */
 export function clipboardMarkdown(editor: Editor | null, slice: Slice): string {
   const fallback = slice.content.textBetween(0, slice.content.size, "\n\n");
   const manager = editor?.storage.markdown?.manager;
@@ -19,10 +16,6 @@ export function clipboardMarkdown(editor: Editor | null, slice: Slice): string {
   }
 }
 
-/**
- * A pasted image goes to `pasteImage`; pasted text that looks like markdown
- * is parsed into blocks. Returns false to let the editor paste it as is.
- */
 export function handlePaste(
   editor: Editor | null,
   event: ClipboardEvent,

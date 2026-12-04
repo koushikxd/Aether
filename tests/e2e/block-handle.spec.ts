@@ -23,7 +23,6 @@ function grip(app: AetherApp) {
   return app.page.getByRole("button", { name: "Block actions" });
 }
 
-/** Opens the grip menu of the block holding `text` and picks `item`. */
 async function blockMenu(app: AetherApp, text: string, ...items: string[]) {
   await block(app, text).hover();
   await grip(app).click();
@@ -35,13 +34,10 @@ async function blockMenu(app: AetherApp, text: string, ...items: string[]) {
   }
 }
 
-/** Matches a menu item named `name`, followed by its shortcut if it has one. */
 function label(name: string) {
   return new RegExp(`^${name}( |$)`);
 }
 
-// TipTap's trailing node and table renderer add blank lines; these tests
-// check block order, not spacing.
 async function expectSaved(app: AetherApp, body: string) {
   await expect
     .poll(async () =>
@@ -50,7 +46,6 @@ async function expectSaved(app: AetherApp, body: string) {
     .toBe(`# Note\n\n${body}`);
 }
 
-/** Drags the grip of `source` onto the top edge of `target` with the mouse. */
 async function dragAbove(
   app: AetherApp,
   source: string,
@@ -177,7 +172,6 @@ test("dragging the grip moves blocks and list items", async ({ app }) => {
   await expectSaved(app, "three\n\none\n\ntwo\n\n- banana\n- apple");
 });
 
-/** Blocks of a page body that ends with "end". */
 function blocks(...parts: string[]) {
   return [...parts, "end"].join("\n\n");
 }
@@ -222,7 +216,6 @@ test("the grip menu closes when the page changes under it", async ({ app }) => {
   await grip(app).click();
   await expect(app.page.getByRole("menu")).toBeVisible();
 
-  // Another program edits the page: the block positions move
   await app.writeExternally("Note.md", "# Note\n\nzero\n\none\n\ntwo\n");
 
   await expect(block(app, "zero")).toBeVisible();

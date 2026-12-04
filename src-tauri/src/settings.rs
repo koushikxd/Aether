@@ -1,11 +1,3 @@
-//! The workspace's settings, in `.aether/settings.json`, which git commits
-//! with the pages. Pins of private pages stay out of that file, in
-//! `.git/aether-pins.json`, and their sidebar ranks in
-//! `.git/aether-page-order.json`. `load` merges both back.
-//!
-//! The file is the truth. The app keeps a copy only so the file watcher can
-//! tell when another program, or a page operation, changed it.
-
 use crate::paths::{self, Move, APP_DIR, GIT_DIR};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
@@ -15,7 +7,7 @@ use std::sync::{Mutex, RwLock};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ThemeSettings {
-    pub mode: String, // "light" | "dark" | "system"
+    pub mode: String,
 }
 
 impl Default for ThemeSettings {
@@ -29,10 +21,10 @@ impl Default for ThemeSettings {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct EditorFontSettings {
-    pub base_font_family: Option<String>, // "system-sans" | "serif" | "monospace"
-    pub base_font_size: Option<f32>,      // in px, default 16
-    pub bold_weight: Option<i32>,         // 600, 700, 800 for headings and bold
-    pub line_height: Option<f32>,         // default 1.6
+    pub base_font_family: Option<String>,
+    pub base_font_size: Option<f32>,
+    pub bold_weight: Option<i32>,
+    pub line_height: Option<f32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -43,8 +35,6 @@ pub enum TextDirection {
     Rtl,
 }
 
-/// A missing field takes its default, so a file written by hand or by an
-/// older version keeps the fields it has. A mistyped one fails the parse.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct Settings {
@@ -55,8 +45,6 @@ pub struct Settings {
     pub git_enabled: Option<bool>,
     #[serde(rename = "pinnedPageIds")]
     pub pinned_page_ids: Option<Vec<String>>,
-    /// Each page's place among its sibling pages in the sidebar, lowest
-    /// first. Pages without one show above the ranked ones, newest first.
     #[serde(rename = "pageOrder")]
     pub page_order: Option<BTreeMap<String, u32>>,
     #[serde(rename = "textDirection")]
@@ -69,7 +57,6 @@ pub struct Settings {
     pub interface_zoom: Option<f32>,
     #[serde(rename = "customEditorWidthPx")]
     pub custom_editor_width_px: Option<u32>,
-    /// Custom sidebar width in px; `None` means the default width is used.
     #[serde(rename = "sidebarWidthPx")]
     pub sidebar_width_px: Option<u32>,
     #[serde(rename = "ollamaModel")]
@@ -80,8 +67,6 @@ pub struct Settings {
     pub custom_colors_light: Option<HashMap<String, String>>,
     #[serde(rename = "customColorsDark")]
     pub custom_colors_dark: Option<HashMap<String, String>>,
-    /// Keys this version does not know, such as a newer version's, kept as
-    /// they are so a save does not drop them.
     #[serde(flatten)]
     pub other: serde_json::Map<String, serde_json::Value>,
 }
@@ -93,35 +78,26 @@ impl Settings {
             .unwrap_or_else(paths::default_ignored_dirs)
     }
 
-    /// Whether git is on for the workspace at `root`: as set, or when unset,
-    /// when the workspace is a git repository.
     pub fn git_is_enabled(&self, root: &Path) -> bool {
         self.git_enabled
             .unwrap_or_else(|| crate::git::is_git_repo(root))
     }
 }
 
-/// Serializes read-modify-write of settings files, so the app's commands and
-/// page operations on other threads never drop each other's changes.
 static WRITE: Mutex<()> = Mutex::new(());
 
 pub fn path(root: &Path) -> PathBuf {
     root.join(APP_DIR).join("settings.json")
 }
 
-/// Pinned private pages, kept on this device. A file of their own, so
-/// saving pins never races with saving private-page marks.
 fn private_pins_path(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-pins.json")
 }
 
-/// The sidebar ranks of private pages, kept on this device.
 fn private_order_path(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-page-order.json")
 }
 
-/// One of this device's files in `.git/`, holding `what`. Fails when the
-/// file exists but does not parse, so that a write never drops what it holds.
 fn read_device_file<T: serde::de::DeserializeOwned + Default>(
     path: &Path,
     what: &str,
@@ -155,8 +131,6 @@ fn private_order(root: &Path) -> Result<BTreeMap<String, u32>, String> {
     )
 }
 
-/// Writes the pins of private pages in `pinned` to this device's file, and
-/// returns the rest, for the committed settings file.
 fn keep_private_pins(root: &Path, pinned: &[String]) -> Result<Vec<String>, String> {
     let private_pages = crate::vault::private_pages(root)?;
     let kept = private_pins(root)?;
@@ -171,8 +145,6 @@ fn keep_private_pins(root: &Path, pinned: &[String]) -> Result<Vec<String>, Stri
     Ok(public)
 }
 
-/// Writes the ranks of private pages in `order` to this device's file, and
-/// returns the rest, for the committed settings file.
 fn keep_private_order(
     root: &Path,
     order: &BTreeMap<String, u32>,
@@ -190,8 +162,6 @@ fn keep_private_order(
     Ok(public)
 }
 
-/// The settings file, or None when there is none. Fails when it exists but
-/// does not parse, as with a typo or a value from a newer version.
 fn read_file(root: &Path) -> Result<Option<Settings>, String> {
     let text = match std::fs::read_to_string(path(root)) {
         Ok(text) => text,
@@ -231,8 +201,6 @@ fn merge_private_order(settings: &mut Settings, private: BTreeMap<String, u32>) 
     }
 }
 
-/// The settings with the private pins and ranks merged in, for a write. Fails
-/// rather than return defaults that would replace a file this version cannot read.
 fn load_for_update(root: &Path) -> Result<Settings, String> {
     let mut settings = read_file(root)?.unwrap_or_default();
     merge_private_pins(&mut settings, private_pins(root)?);
@@ -240,7 +208,6 @@ fn load_for_update(root: &Path) -> Result<Settings, String> {
     Ok(settings)
 }
 
-/// The settings to show and use: the defaults while the file does not parse.
 pub fn load(root: &Path) -> Settings {
     let mut settings = read_file(root).ok().flatten().unwrap_or_default();
     merge_private_pins(&mut settings, private_pins(root).unwrap_or_default());
@@ -256,7 +223,6 @@ pub fn ignored_dirs(root: &Path) -> Vec<String> {
         .ignored_dirs()
 }
 
-/// Writes through a temporary file, so a reader never sees half a file.
 pub fn save(root: &Path, settings: &Settings) -> Result<(), String> {
     let mut settings = settings.clone();
     if let Some(pins) = &settings.pinned_page_ids {
@@ -295,8 +261,6 @@ fn same(a: &Settings, b: &Settings) -> bool {
     serde_json::to_value(a).ok() == serde_json::to_value(b).ok()
 }
 
-/// Replaces the top-level fields in `patch` (JSON names, as the frontend
-/// sends them) and keeps the rest. A null clears a field.
 pub fn patch(
     root: &Path,
     patch: serde_json::Map<String, serde_json::Value>,
@@ -327,7 +291,6 @@ pub fn set_pinned(root: &Path, id: &str, pinned: bool) -> Result<Settings, Strin
     })
 }
 
-/// Ranks `ids`, the sibling pages of one level, in that order.
 pub fn set_page_order(root: &Path, ids: &[String]) -> Result<Settings, String> {
     update(root, |settings| {
         let order = settings.page_order.get_or_insert_with(BTreeMap::new);
@@ -347,8 +310,6 @@ pub fn follow_moves(root: &Path, moves: &[Move]) -> Result<(), String> {
         if let Some(order) = settings.page_order.take() {
             let followed = order.into_iter().filter_map(|(id, rank)| {
                 let moved = paths::moved_id(&id, moves);
-                // A page that changed parent has no place among its new
-                // siblings yet. Its sub-pages moved with their siblings.
                 let parent = paths::parent_of(&id);
                 let same_parent = if parent.is_empty() {
                     paths::parent_of(&moved).is_empty()
@@ -363,7 +324,6 @@ pub fn follow_moves(root: &Path, moves: &[Move]) -> Result<(), String> {
     .map(drop)
 }
 
-/// Drops the pins and ranks of page `id` and its sub-pages.
 pub fn forget_deleted(root: &Path, id: &str) -> Result<(), String> {
     let under = format!("{id}/");
     let gone = |page: &str| page == id || page.starts_with(&under);
@@ -378,13 +338,10 @@ pub fn forget_deleted(root: &Path, id: &str) -> Result<(), String> {
     .map(drop)
 }
 
-/// Saves the settings again, so the pins and ranks split anew between the
-/// settings file and this device's files after private-page marks changed.
 pub fn resplit_private(root: &Path) -> Result<(), String> {
     let _write = WRITE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
-    // Only private pages move out of the committed file.
     if crate::vault::private_pages(root)?.is_empty()
         && !private_pins_path(root).exists()
         && !private_order_path(root).exists()
@@ -398,9 +355,6 @@ pub fn resplit_private(root: &Path) -> Result<(), String> {
     save(root, &settings)
 }
 
-/// Takes in the settings file after it changed on disk, and returns whether
-/// that differs from `seen`, the copy in memory. A file that does not parse,
-/// as one written by hand with a typo, is skipped.
 pub fn reload(seen: &RwLock<Settings>, root: &Path) -> bool {
     if !matches!(read_file(root), Ok(Some(_))) {
         return false;

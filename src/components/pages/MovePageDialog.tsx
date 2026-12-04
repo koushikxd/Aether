@@ -20,7 +20,6 @@ import {
 import { ArrowUpToLineIcon, PageIcon } from "../icons";
 
 interface Target {
-  /** The parent page id handed to `move_page`, "" for the top level. */
   id: string;
   label: string;
   parentPath?: string;
@@ -28,11 +27,6 @@ interface Target {
 
 const TOP_LEVEL: Target = { id: "", label: "Top level" };
 
-/**
- * Moves the pages `ids` (none inside another) into `target`, "" for the top
- * level, and expands the target so they stay in sight. Resolves to whether
- * any moved; each failed move has shown its own toast.
- */
 export function useMovePages() {
   const { movePage } = usePagesActions();
   return useCallback(
@@ -50,12 +44,10 @@ export function useMovePages() {
 
 const openHandle = createHandle<(ids: string[]) => void>();
 
-/** Opens the picker that moves the pages `ids`, with their sub-pages, into the page the user picks. */
 export function openMovePicker(ids: string[]) {
   if (ids.length > 0) openHandle.current?.(outermostIds(ids));
 }
 
-/** The "Move to..." picker, for the row menu, the selection bar, and the command menu. */
 export function MovePageDialog() {
   const { pages } = usePagesData();
   const movePages = useMovePages();
@@ -142,12 +134,10 @@ export function MovePageDialog() {
       <AlertDialogContent
         data-move-picker
         aria-describedby={undefined}
-        // AlertDialog focuses its Cancel button by default, and this has none
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           inputRef.current?.focus();
         }}
-        // A column whose list shrinks, so the picker fits a 400 px tall window
         className="max-w-lg flex flex-col gap-3 p-4"
       >
         <AlertDialogTitle className="text-base font-medium text-text">

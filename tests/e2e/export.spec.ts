@@ -1,7 +1,6 @@
 import { expect, test, VAULT_KEY, type AetherApp } from "./app";
 
 const PAGE = "Work/Projects/Plan";
-// An 8x8 red PNG, stored the way the fake keeps files: one char per byte.
 const PNG = atob(
   "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGN4YGeHFTEMLQkAJ0ZXAYV2vaYAAAAASUVORK5CYII=",
 );
@@ -53,7 +52,6 @@ async function openPlan(app: AetherApp, dot = { name: "dot.png", data: PNG }) {
   await expect(app.editor).toContainText("Inside the toggle");
 }
 
-/** The HTML the export wrote with `write_file`. */
 async function writtenHtml(app: AetherApp): Promise<string> {
   await expect.poll(() => app.calls("write_file")).toHaveLength(1);
   const [{ args }] = await app.calls("write_file");
@@ -205,14 +203,12 @@ test("Copy HTML embeds images as data URLs", async ({ app }) => {
 });
 
 test("print shows relative images and the new blocks", async ({ app }) => {
-  // Windows-style display URLs are http, so the test can serve the images.
   await app.page.addInitScript(() => {
     window.aetherFakeWindowsUrls = true;
     window.print = () => {
       document.body.dataset.printed = "yes";
     };
   });
-  // Text bodies only, so both images are SVG here.
   await app.page.route("http://asset.localhost/**", async (route) => {
     const { pathname } = new URL(route.request().url());
     const path = decodeURIComponent(pathname.slice(1));

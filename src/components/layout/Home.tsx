@@ -13,11 +13,9 @@ interface HomeProps {
   onOpenSearch?: () => void;
 }
 
-/** Shown in the editor area when no page is open. */
 export function Home({ onOpenSearch }: HomeProps) {
   const { pages, createPage, selectPage } = usePages();
   const { openInNewTab } = useTabs();
-  // The pages list puts pinned pages first
   const byModified = [...pages];
   byModified.sort((a, b) => b.modified - a.modified);
   const recent = byModified.slice(0, RECENT_COUNT);
@@ -85,9 +83,7 @@ export function Home({ onOpenSearch }: HomeProps) {
 interface RowProps {
   icon: ComponentType<{ className?: string }>;
   label: string;
-  /** Muted text after the label, such as the parent page's path. */
   detail?: string;
-  /** Right-aligned muted text: a shortcut or a time. */
   hint: string;
   onClick: (event: MouseEvent) => void;
 }
@@ -100,7 +96,6 @@ function Row({ icon: Icon, label, detail, hint, onClick }: RowProps) {
       className="w-full h-8 flex items-center gap-2.5 px-2 rounded-md text-sm text-text text-left hover:bg-bg-muted focus-visible:outline focus-visible:outline-accent cursor-pointer transition-colors"
     >
       <Icon className="w-4 h-4 stroke-[1.6] text-text-muted shrink-0" />
-      {/* dir="auto" keeps the start of a right-to-left title in view when it truncates */}
       <span dir="auto" title={label} className="truncate">
         {label}
       </span>

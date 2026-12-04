@@ -25,6 +25,9 @@ pre-push:
   jobs:
     - name: lint
       run: bun lint --max-warnings=0
+    - name: rust comment ratchet
+      glob: "*.rs"
+      run: bun lint/rust-comments.ts
     - name: fmt
       run: bun fmt --check
     - name: typecheck

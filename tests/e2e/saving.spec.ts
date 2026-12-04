@@ -2,7 +2,6 @@ import { expect, test, type AetherApp } from "./app";
 
 const PAGE = "# Page\n\n[Child](Page/Child.md)\n\nBody\n";
 
-/** Opens Page, renames it to "Page Two", and puts the cursor after "Body" while the save is held. */
 async function renameWhileSaveHeld(app: AetherApp) {
   await app.seed({
     "Page.md": PAGE,
@@ -43,7 +42,6 @@ test("a save that comes due during the one in flight goes to the renamed page", 
   await app.page.clock.install();
   await renameWhileSaveHeld(app);
   await app.page.keyboard.type(" more");
-  // Past the autosave delay: the next save is due while the first is held
   await app.page.clock.runFor(1000);
 
   await app.release("save_page");
@@ -69,7 +67,6 @@ test("dragging the open page right after typing saves the typing to the moved pa
     .poll(() => app.file("Box/Trip.md"))
     .toBe("# Trip\n\nDay one done");
   await expect(app.editor).toContainText("Day one done");
-  // Past the autosave delay, when a stale save would recreate the old file
   await app.page.clock.runFor(1000);
   expect(await app.fileList()).toEqual(["Box.md", "Box/Trip.md"]);
 });

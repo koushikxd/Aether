@@ -14,13 +14,11 @@ function tab(app: AetherApp, name: string) {
   return strip(app).getByRole("tab", { name, exact: true });
 }
 
-/** A page long enough to scroll. */
 const LONG = `# Long\n\nLong body.\n\n${Array.from(
   { length: 150 },
   (_, i) => `Line ${i}`,
 ).join("\n\n")}\n`;
 
-/** Tab titles in strip order, and which one is active. */
 async function expectTabs(app: AetherApp, names: string[], active: string) {
   await expect(strip(app).getByRole("tab")).toHaveText(names);
   await expect(tab(app, active)).toHaveAttribute("aria-selected", "true");
@@ -32,7 +30,6 @@ async function newTabFromSidebar(app: AetherApp, name: string) {
   await expect(app.editor).toContainText(`${name} body.`);
 }
 
-/** Cmd+T, then pick a page from the Search Pages list by typing its title. */
 async function newTabFromPalette(app: AetherApp, name: string) {
   await app.page.keyboard.press("ControlOrMeta+t");
   const input = app.menu.getByRole("textbox");
@@ -66,8 +63,6 @@ test.describe("tab state", () => {
     await app.screenshot("cmd-t-recent-pages");
     await app.page.keyboard.press("Escape");
     await expect(app.menu).toBeHidden();
-    // Closing hands focus back to the editor a frame later; a Cmd+T before
-    // that would see the editor take focus from the reopened menu.
     await expect(app.editor).toBeFocused();
     await expectTabs(app, ["Beta"], "Beta");
 
@@ -93,7 +88,6 @@ test.describe("tab state", () => {
     await app.openRow("Beta");
     await newTabFromPalette(app, "Gamma");
 
-    // The new tab has nowhere to go back to
     await app.page.keyboard.press("ControlOrMeta+BracketLeft");
     await expectTabs(app, ["Beta", "Gamma"], "Gamma");
 
@@ -153,13 +147,11 @@ test.describe("tab state", () => {
     });
     await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
-    // The list refresh the watcher starts must not drop the inactive tab
     await app.page.evaluate(() => {
       if (window.aetherFake) window.aetherFake.moveLag = 200;
     });
     await app.drag("Alpha", "Box");
     await expect.poll(() => app.file("Box/Alpha.md")).toBeDefined();
-    // A key, not a click: dnd-kit swallows clicks for 50ms after a drag
     await app.page.keyboard.press("ControlOrMeta+1");
     await expectTabs(app, ["Alpha", "Beta"], "Alpha");
   });
@@ -191,7 +183,6 @@ test.describe("tab state", () => {
     await tab(app, "Alpha").click();
     await expect(app.editor).toContainText("Alpha body.");
 
-    // Long's page is still loading when Beta takes over
     await app.hold("read_page");
     await tab(app, "Long").click();
     await tab(app, "Beta").click();
@@ -340,7 +331,6 @@ test.describe("tab shortcuts", () => {
     await expectTabs(app, ["Alpha", "Beta", "Gamma"], "Beta");
     await app.page.keyboard.press("ControlOrMeta+9");
     await expectTabs(app, ["Alpha", "Beta", "Gamma"], "Gamma");
-    // No fifth tab: nothing happens
     await app.page.keyboard.press("ControlOrMeta+5");
     await expectTabs(app, ["Alpha", "Beta", "Gamma"], "Gamma");
   });
@@ -443,7 +433,6 @@ test.describe("opening in a new tab", () => {
       .locator("[data-wikilink]")
       .click({ modifiers: ["ControlOrMeta"] });
     await expectTabs(app, ["Index", "Gamma", "Beta"], "Gamma");
-    // A plain click on a link to a page with a tab focuses that tab
     await tab(app, "Index").click();
     await app.editor.getByRole("link", { name: "To Beta" }).click();
     await expectTabs(app, ["Index", "Gamma", "Beta"], "Beta");

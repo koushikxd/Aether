@@ -34,9 +34,6 @@ export const AetherBlockMath = BlockMath.extend({
         key: new PluginKey("blockMathSelection"),
         view() {
           return {
-            // Clear native DOM selection when a blockMath node is selected.
-            // ProseMirror's NodeSelection sets a DOM selection that spans all
-            // content before the atom node, causing a visible highlight bleed.
             update(view) {
               const { selection } = view.state;
               if (
@@ -49,7 +46,6 @@ export const AetherBlockMath = BlockMath.extend({
           };
         },
         props: {
-          // Open editor on Enter or Space when a blockMath node is selected
           handleKeyDown(view, event) {
             if (event.key !== "Enter" && event.key !== " ") return false;
             const { selection } = view.state;
@@ -70,9 +66,6 @@ export const AetherBlockMath = BlockMath.extend({
   },
 });
 
-// Pandoc's `$...$` rules: no whitespace just inside either `$`, no `$$`, and
-// no digit right after the closing `$`, so "$5 and $10" stays text. `\$`
-// inside the formula does not close it.
 const INLINE_MATH = /^\$(?!\s)((?:\\.|[^\\$\n])*?(?:\\\S|[^\s\\$]))\$(?![\d$])/;
 
 export const AetherInlineMath = InlineMath.extend({
@@ -87,12 +80,9 @@ export const AetherInlineMath = InlineMath.extend({
         : undefined;
     },
   },
-  // The stock rule turns `$$x$$` into inline math
   addInputRules: () => [],
 });
 
-// Keeps the backslash of `\$` when the page is saved. As plain text the `$`
-// would save bare and could reopen as math.
 export const EscapedDollar = Mark.create({
   name: "escapedDollar",
   inclusive: false,

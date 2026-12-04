@@ -1,6 +1,3 @@
-//! The CLI and agent skill installs. Desktop only: Android has no shell or
-//! agents to install them for.
-
 use crate::install;
 use serde::{Deserialize, Serialize};
 

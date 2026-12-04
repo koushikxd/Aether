@@ -1,7 +1,3 @@
-//! Watches the open workspace for changes other programs make (another
-//! editor, the CLI, an agent, a sync): keeps the search index current and
-//! tells the frontend through `file-change` and `settings-changed`.
-
 use crate::state::{AppState, FileWatcher};
 use crate::{pages, vault};
 use crate::{paths, settings};
@@ -19,9 +15,6 @@ struct FileChangeEvent {
     changed_ids: Vec<String>,
 }
 
-/// Events for one path closer together than this are one change, reported
-/// after the last: a save that writes twice, or a sync moving a private page
-/// out of the workspace and back, reads as the file it ends with.
 const DEBOUNCE: Duration = Duration::from_millis(500);
 
 pub fn watch<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> Result<(), String> {
@@ -70,7 +63,6 @@ fn handler<R: Runtime>(
                 notify::EventKind::Create(_)
                     | notify::EventKind::Modify(_)
                     | notify::EventKind::Remove(_)
-                    // Some backends report renames and unclassified changes as Any
                     | notify::EventKind::Any
             ) {
                 continue;
@@ -87,8 +79,6 @@ fn handler<R: Runtime>(
     }
 }
 
-/// Reports each pending path once it has had no event for `DEBOUNCE`, and
-/// returns when none is left.
 fn flush<R: Runtime>(app: &AppHandle<R>, root: &Path, pending: &Mutex<HashMap<PathBuf, Instant>>) {
     loop {
         std::thread::sleep(DEBOUNCE / 4);
@@ -101,7 +91,6 @@ fn flush<R: Runtime>(app: &AppHandle<R>, root: &Path, pending: &Mutex<HashMap<Pa
         for path in &quiet {
             map.remove(path);
         }
-        // Decided under the lock, so the next event sees the map empty and starts a flusher
         let done = map.is_empty();
         drop(map);
         for path in &quiet {
@@ -117,11 +106,9 @@ fn report<R: Runtime>(app: &AppHandle<R>, root: &Path, path: &Path) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
-    // A change reported after its workspace closed would go into the next one's index
     if state.workspace.read().expect("workspace lock").as_deref() != Some(root) {
         return;
     }
-    // The pull puts it back, and the watcher reports it then
     if !path.exists() && vault::is_stashed(root, path) {
         return;
     }
@@ -131,7 +118,6 @@ fn report<R: Runtime>(app: &AppHandle<R>, root: &Path, path: &Path) {
     };
     match pages::read(root, &ignored, &page_id) {
         Ok(page) if path.is_file() => state.index_page(&page),
-        // Gone, also between the event and the read
         _ if !path.exists() => state.unindex_pages(std::slice::from_ref(&page_id)),
         _ => {}
     }
@@ -154,10 +140,8 @@ mod tests {
 
     type Received = Arc<Mutex<Vec<Instant>>>;
 
-    /// Watches the workspace, holding Page.md, and records when each `file-change` arrives.
     fn watched(workspace: &TestWorkspace) -> (PathBuf, Received) {
         workspace.write("Page.md", "# Page\n");
-        // Event paths are canonical, and the temp dir can sit behind a symlink
         let root = workspace.root().canonicalize().unwrap();
         *workspace.state().workspace.write().unwrap() = Some(root.clone());
         let received = Received::default();
@@ -190,7 +174,6 @@ mod tests {
         );
     }
 
-    // A pull holds private pages in the stash for as long as the network takes
     #[test]
     fn a_page_moved_into_the_sync_stash_is_not_reported() {
         let workspace = TestWorkspace::new();

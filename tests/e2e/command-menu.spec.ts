@@ -17,7 +17,6 @@ function shortcutOf(app: AetherApp, label: string) {
   return row(app, label).locator("kbd");
 }
 
-/** Root filter, then Enter on the first row: opens the sub-view whose row is `label`. */
 async function openSubView(app: AetherApp, label: string) {
   await input(app).fill(label);
   await app.page.keyboard.press("Enter");
@@ -35,7 +34,6 @@ test("Cmd+K opens the menu from the main view and from Settings, Esc closes it",
   app,
 }) => {
   await app.seed(PAGES);
-  // Root lists recently opened pages
   await app.open("Alpha");
   await expect(app.editor).toContainText("First line.");
 
@@ -91,7 +89,6 @@ test("Cmd+1 runs the first visible row of a sub-view, before and after filtering
   await app.page.emulateMedia({ colorScheme: "dark" });
   await app.seed(PAGES);
 
-  // In Settings, where Cmd+1 also switches tabs: the menu must take the key
   await app.page.keyboard.press("ControlOrMeta+Comma");
   await app.page.keyboard.press("ControlOrMeta+4");
   await expect(
@@ -104,7 +101,6 @@ test("Cmd+1 runs the first visible row of a sub-view, before and after filtering
   await app.page.keyboard.press("ControlOrMeta+1");
   await expect(app.menu).toBeHidden();
   await expect.poll(() => themeMode(app)).toBe("light");
-  // Settings stays open under the menu, on the tab Cmd+4 picked
   await expect(app.page.locator("[data-settings-content]")).toBeVisible();
   await expect(
     app.page.getByRole("heading", { name: "Workspace", exact: true }),
@@ -164,7 +160,6 @@ test("Search Pages finds a body word, highlights it, and Cmd+1 opens the page", 
   app,
 }) => {
   await app.seed(PAGES);
-  // Before typing, Search Pages lists recently opened pages
   await app.open("Alpha");
   await expect(app.editor).toContainText("First line.");
   await app.open("Beta");
@@ -226,7 +221,6 @@ test("opening a page from the menu in Settings leaves Settings", async ({
   await expect(app.editor).toContainText("Second body.");
   await app.screenshot("page-from-settings");
 
-  // The page that is already open
   await runFromSettings("Beta");
   await expect(app.editor).toContainText("Second body.");
 
@@ -250,7 +244,6 @@ test("a page pinned or unpinned in the sidebar moves in the menu's matches at on
     await expect(app.menu).toBeHidden();
   }
   const pinMenu = (label: string) => app.rowMenu("Plan B", label);
-  // Plan A newest, so only a pin puts Plan B first
   await app.writeExternally("Plan A.md", "# Plan A\n\nEdited.\n");
 
   await matchOrder([/Plan A/, /Plan B/]);

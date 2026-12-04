@@ -1,5 +1,3 @@
-//! The conflicts of an unfinished merge, public and private, for the merge editor.
-
 use crate::git::{self, conflict_markers};
 use crate::vault::{self, Key};
 use serde::{Deserialize, Serialize};
@@ -34,13 +32,8 @@ pub enum ConflictResolution {
 
 enum Source {
     Public,
-    /// A file blob that git could not merge.
     Blob(String),
-    /// Two blobs that the merge left with the same plaintext path.
-    Duplicate {
-        ours: String,
-        theirs: String,
-    },
+    Duplicate { ours: String, theirs: String },
 }
 
 struct Conflict {
@@ -76,8 +69,6 @@ fn blob_conflict(root: &Path, key: &Key, path: &str, id: String) -> Result<Confl
     })
 }
 
-/// Blobs that decrypt to the same path, such as one new private page made on
-/// each device. Ours is the one in HEAD.
 fn duplicates(root: &Path, key: &Key, unmerged: &[String]) -> Result<Vec<Conflict>, String> {
     let mut by_path: BTreeMap<String, Vec<(String, Vec<u8>)>> = BTreeMap::new();
     for (id, blob) in vault::file_blobs(root)? {
@@ -135,7 +126,6 @@ fn find(root: &Path, key: Option<&Key>) -> Result<Vec<Conflict>, String> {
     Ok(found)
 }
 
-/// Whether the merge in progress has a conflict left to resolve.
 pub fn has_conflicts(root: &Path, key: Option<&Key>) -> Result<bool, String> {
     Ok(!find(root, key)?.is_empty())
 }
@@ -144,11 +134,9 @@ pub fn has_duplicates(root: &Path, key: &Key) -> Result<bool, String> {
     Ok(!duplicates(root, key, &git::unmerged_paths(root)?)?.is_empty())
 }
 
-/// The labels `merge_chunks` gives `git merge-file` for the two sides.
 const OURS: &str = "ours";
 const THEIRS: &str = "theirs";
 
-/// Splits `git merge-file` output into shared text and conflicts.
 fn parse_chunks(merged: &str) -> Vec<ConflictChunk> {
     enum Side {
         Same,
@@ -237,7 +225,6 @@ pub fn conflicts(root: &Path, store: &dyn vault::KeyStore) -> Result<Vec<Conflic
         .collect()
 }
 
-/// Stages `path` as it is on disk, a removed file as deleted.
 pub fn stage_resolved(root: &Path, path: &str) -> Result<(), String> {
     git::add(root, &[path.to_string()])
 }
@@ -258,7 +245,6 @@ pub fn resolve(
         ConflictResolution::Ours => conflict.ours,
         ConflictResolution::Theirs => conflict.theirs,
     };
-    // Private sources are only found with the key.
     let key = || key.as_ref().expect("private conflicts need the key");
     match (conflict.source, content) {
         (Source::Public, Some(content)) => {

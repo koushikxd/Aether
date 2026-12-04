@@ -28,7 +28,6 @@ function KeyBox({ keyText }: { keyText: string }) {
 }
 
 interface GenerateKeyDialogProps {
-  /** Null until the key is generated. */
   keyText: string | null;
   generating: boolean;
   onGenerate: () => void;
@@ -50,7 +49,6 @@ export function GenerateKeyDialog({
     <AlertDialog
       open
       onOpenChange={(open) => {
-        // Once the key exists, only Done closes the dialog.
         if (!open && keyText === null && !generating) onCancel();
       }}
     >
@@ -107,7 +105,6 @@ export function GenerateKeyDialog({
 }
 
 interface EnterKeyDialogProps {
-  /** Resolves to the error to show, or null once the key is accepted. */
   onUnlock: (key: string) => Promise<string | null>;
   onCancel: () => void;
 }
@@ -248,7 +245,6 @@ export function MakePublicDialog({
   );
 }
 
-/** The key and make-public dialogs the vault asks for. */
 export function VaultDialogs() {
   const vault = useVault();
   const dialog = vault?.dialog;

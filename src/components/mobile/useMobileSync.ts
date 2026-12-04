@@ -11,33 +11,21 @@ import { errorMessage } from "../../lib/errors";
 import { isAndroid } from "../../lib/platform";
 import { useLatest } from "../editor/useLatest";
 
-// Long enough to span a pause between sentences, so a burst of typing
-// makes one commit and not one per word.
 const EDIT_SYNC_DELAY_MS = 5000;
 const COMMIT_MESSAGE = "Sync from Aether";
 
 type Outcome = "synced" | "conflicts" | { error: string };
 
 export interface MobileSync {
-  /** Git is on and the workspace has a remote to sync with. */
   ready: boolean;
   syncing: boolean;
-  /** Why the last sync failed, a sentence. */
   error: string | null;
   syncedAt: Date | null;
-  /** Edits or commits the remote does not have yet. */
   waiting: boolean;
-  /** Syncs now, or once more after the sync that is running. */
   syncNow: () => void;
-  /** The merge editor's finish, which ends the sync that stopped on conflicts. */
   finishMerge: (resolved: ResolvedFile[]) => Promise<string | null>;
 }
 
-/**
- * Sync on the phone: commit, then pull, then push. On Android it runs when
- * the app opens or comes back, a few seconds after edits stop, and when the
- * app goes to the background with changes waiting.
- */
 export function useMobileSync(): MobileSync {
   const { workspace } = usePagesData();
   const git = useGit();
@@ -57,15 +45,12 @@ export function useMobileSync(): MobileSync {
 
   const syncOnce = useLatest(async (): Promise<Outcome> => {
     try {
-      // A merge left unfinished, maybe when the app last closed: a pull now
-      // would run over it
       if ((await getConflicts()).length > 0) return "conflicts";
       const before = await getGitStatus();
       if (before.changedCount > 0) {
         const failure = await git.commit(COMMIT_MESSAGE);
         if (failure) return { error: failure };
       }
-      // A clone of an empty remote has no upstream until its first push
       if (!before.hasUpstream) {
         const failure = await git.pushWithUpstream();
         return failure ? { error: failure } : "synced";
@@ -78,8 +63,6 @@ export function useMobileSync(): MobileSync {
     }
   });
 
-  // One sync at a time. Triggers while one runs ask for a single run after
-  // it, which sends what changed during the first.
   const runningRef = useRef(false);
   const againRef = useRef(false);
   const syncNow = useCallback(() => {
@@ -95,7 +78,6 @@ export function useMobileSync(): MobileSync {
         const outcome = await syncOnce.current();
         setError(typeof outcome === "object" ? outcome.error : null);
         if (outcome === "synced") setSyncedAt(new Date());
-        // Nothing syncs until the merge is finished or canceled
         if (outcome === "conflicts") break;
       } while (againRef.current);
       runningRef.current = false;
@@ -117,10 +99,6 @@ export function useMobileSync(): MobileSync {
     clearTimeout(editTimerRef.current);
     editTimerRef.current = window.setTimeout(() => {
       editTimerRef.current = undefined;
-      // GitContext read the status 1 s after the change. What a pull wrote
-      // is committed already and leaves nothing waiting. After a failure,
-      // coming back or Sync now retries: a failed sync moves private pages
-      // out and back, which would retry it here every few seconds.
       if (waitingRef.current && !errorRef.current) syncNow();
     }, EDIT_SYNC_DELAY_MS);
   });
@@ -132,7 +110,6 @@ export function useMobileSync(): MobileSync {
         syncNow();
         return;
       }
-      // Android can freeze the app soon after, so waiting changes go at once
       if (editTimerRef.current !== undefined || waitingRef.current) {
         clearTimeout(editTimerRef.current);
         editTimerRef.current = undefined;

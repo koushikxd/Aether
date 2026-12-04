@@ -2,9 +2,6 @@ import type { Locator } from "@playwright/test";
 import { expect, SETTINGS, test, VAULT_KEY, type AetherApp } from "../app";
 import type { FakeConflicts } from "../fake-merge";
 
-// Worst-case data for the phone layout: what a real workspace and a real
-// git host produce, at a small phone's width.
-
 const SMALL_PHONE = { width: 320, height: 700 };
 
 const LONG =
@@ -16,7 +13,6 @@ const ARABIC =
   "ملاحظات الاجتماع الأسبوعي لفريق الهندسة حول خطة الإطلاق في الربع الثالث";
 const PAGE_URL =
   "https://example.com/workspaces/acme/projects/q3-launch/docs/9f8e7d6c5b4a?tab=comments&filter=unresolved";
-// No hyphen, so the browser finds nowhere to wrap it
 const EMAIL = "bartholomew.fitzgerald@northwindindustriesholdings.example.com";
 const AUTHOR = "Christopher Alexander Montgomery-Wiśniewska III";
 const REMOTE =
@@ -37,7 +33,6 @@ const FILES = {
   [SETTINGS]: JSON.stringify({ pinnedPageIds: [DEEP, LONG] }),
 };
 
-/** Boots on a clone, so sync runs and home shows its state. */
 async function seedClone(app: AetherApp, files: Record<string, string>) {
   await app.page.addInitScript(
     (seed) => {
@@ -48,14 +43,12 @@ async function seedClone(app: AetherApp, files: Record<string, string>) {
   await app.seed(files);
 }
 
-/** Waits for sheets and slides to finish, so screenshots show where things rest. */
 async function settle(app: AetherApp) {
   await expect
     .poll(() => app.page.evaluate(() => document.getAnimations().length))
     .toBe(0);
 }
 
-/** Fails when `inner` reaches past the right edge of `outer`. */
 async function expectInside(inner: Locator, outer: Locator) {
   const a = await inner.boundingBox();
   const b = await outer.boundingBox();
@@ -63,7 +56,6 @@ async function expectInside(inner: Locator, outer: Locator) {
   expect(a.x + a.width).toBeLessThanOrEqual(b.x + b.width + 0.5);
 }
 
-/** Fails when the element's content is wider than its box. */
 async function expectNoOverflow(element: Locator) {
   const { scroll, client } = await element.evaluate((el) => ({
     scroll: el.scrollWidth,
@@ -72,7 +64,6 @@ async function expectNoOverflow(element: Locator) {
   expect(scroll).toBeLessThanOrEqual(client);
 }
 
-/** Fails when the first letter of the element's text is cut off. */
 async function expectStartShown(element: Locator) {
   const shown = await element.evaluate((el) => {
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -88,7 +79,6 @@ async function expectStartShown(element: Locator) {
   expect(shown).toBe(true);
 }
 
-/** Fails when the editor toolbar reads right to left: Undo before Close keyboard. */
 async function expectToolbarLeftToRight(app: AetherApp) {
   const toolbar = app.page.getByRole("toolbar", { name: "Editor toolbar" });
   const undo = await toolbar
@@ -202,9 +192,6 @@ test("a long right-to-left title cuts off its end, and does not turn the toolbar
   await expectStartShown(chip);
   await app.screenshot("rtl-title-sub-page-chip");
 
-  // The editor's direction is auto, so the first text in it sets the
-  // direction of the chips and the toolbar around it. Arabic titles there
-  // must not turn the English page's toolbar around.
   await app.editor.getByText("Intern", { exact: true }).tap();
   const toolbar = page.getByRole("toolbar", { name: "Editor toolbar" });
   await expectToolbarLeftToRight(app);

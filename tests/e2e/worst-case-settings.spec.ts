@@ -3,10 +3,6 @@ import type { ConflictFile, GitStatus } from "../../src/services/git";
 import { expect, test, VAULT_KEY, type AetherApp } from "./app";
 import type { FakeConflicts } from "./fake-merge";
 
-// Worst-case data for Settings, the vault dialogs, the Notion import, the
-// merge editor, and the shortcuts list. 641 px is the narrowest desktop
-// layout: at 640 and below the app shows its phone layout.
-
 const WORKSPACE =
   "/Users/aleksandra.wisniewska-kowalczyk/Library/Mobile Documents/com~apple~CloudDocs/Northwind Industries Holdings/Engineering Knowledge Base";
 const BRANCH =
@@ -28,7 +24,6 @@ async function box(locator: Locator) {
   return found;
 }
 
-/** `inner`'s right edge is inside `outer`'s. */
 async function expectInside(inner: Locator, outer: Locator) {
   const a = await box(inner);
   const b = await box(outer);
@@ -38,7 +33,6 @@ async function expectInside(inner: Locator, outer: Locator) {
   ).toBeLessThan(b.x + b.width + 0.5);
 }
 
-/** `locator` is fully inside the window, so it can be seen and clicked. */
 async function expectOnScreen(app: AetherApp, locator: Locator) {
   const a = await box(locator);
   const size = app.page.viewportSize();
@@ -234,7 +228,6 @@ test("a long skipped reason and 500 long page titles stay inside the Notion dial
     dialog.getByRole("checkbox", { name: `${LONG_TITLE} 100` }),
     dialog,
   );
-  // Titles that differ only at the end truncate alike
   await expect(dialog.getByTitle(`${LONG_TITLE} 100`)).toBeVisible();
   await app.screenshot("private-picker-long-titles");
 });

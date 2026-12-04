@@ -3,17 +3,12 @@ import { isAndroid } from "../../lib/platform";
 import { onSystemBack } from "../../services/system";
 import { useLatest } from "../editor/useLatest";
 
-/**
- * While `handler` is set, Android's system Back calls it. Unset, Back is
- * Android's own and closes the app. Does nothing on other platforms.
- */
 export function useSystemBack(handler: (() => void) | null) {
   const handlerRef = useLatest(handler);
   const active = isAndroid && handler !== null;
 
   useEffect(() => {
     if (!active) return undefined;
-    // Registering is async: a cleanup that runs first unregisters once it lands
     let unregister: (() => Promise<void>) | null = null;
     let stopped = false;
     const logFailure = (error: unknown) =>

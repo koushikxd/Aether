@@ -75,7 +75,6 @@ test("the CLI Tool section stays put while AI providers are detected", async ({
 }) => {
   await app.seed({ "Plan.md": "# Plan\n" });
   await app.openSettings();
-  // Each check runs `which`, which can be slow
   await app.hold("ai_check_claude_cli");
   await app.page.getByRole("button", { name: /^Integrations/ }).click();
   const heading = app.page.getByRole("heading", { name: "CLI Tool" });

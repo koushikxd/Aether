@@ -55,11 +55,9 @@ const savedExpanded = (expanded: Set<string>) => [...expanded];
 
 interface FileItemProps {
   page: PageMetadata;
-  /** Pinned rows repeat tree rows, so drag and drop ids need their own scope. */
   section: "pinned" | "tree";
   depth: number;
   isSelected: boolean;
-  /** Set only in selection mode: whether the row is selected. */
   isMultiSelected?: boolean;
   isPinned: boolean;
   isPrivate: boolean;
@@ -70,10 +68,8 @@ interface FileItemProps {
   onDuplicate: (id: string) => Promise<boolean>;
   onMoveToParent: (id: string, parentId: string) => Promise<boolean>;
   onNewSubPage: (id: string) => void;
-  /** Set only for a page with sub-pages: whether they are shown. */
   subPagesExpanded?: boolean;
   onToggleSubPages: (id: string) => void;
-  /** Set while a dragged page would be placed on this side of the row. */
   dropLine?: PlaceSide;
 }
 
@@ -114,8 +110,6 @@ const FileItem = memo(function FileItem({
     data: { type: "page", id: page.id, title: page.title },
   });
 
-  // Dropping onto a page makes the dropped page its sub-page. Near the
-  // edges of a tree row it goes next to the page instead (`placeId`).
   const { setNodeRef: setDropRef, isOver } = useDroppable({
     id: `drop-${section}:${page.id}`,
     data: {
@@ -157,7 +151,6 @@ const FileItem = memo(function FileItem({
           tabIndex={-1}
         >
           {dropLine && (
-            // In the 2px gap between rows, from where this row's icon starts
             <span
               data-drop-line={dropLine}
               aria-hidden="true"
@@ -192,7 +185,6 @@ const FileItem = memo(function FileItem({
               <PageIcon className="w-4.5 h-4.5 stroke-[1.6] opacity-50 shrink-0" />
             )
           )}
-          {/* dir="auto" keeps the start of a right-to-left title in view when it truncates */}
           <span
             dir="auto"
             title={page.title}
@@ -221,8 +213,6 @@ const FileItem = memo(function FileItem({
             className="hidden group-hover/row:flex group-data-[state=open]/row:flex shrink-0 rounded-sm hover:bg-bg-emphasis"
             onClick={(e) => {
               e.stopPropagation();
-              // Radix opens its context menu only from a contextmenu event, so
-              // the ... sends one from its own bottom-left corner
               const box = e.currentTarget.getBoundingClientRect();
               itemRef.current?.dispatchEvent(
                 new MouseEvent("contextmenu", {
@@ -320,7 +310,6 @@ const FileItem = memo(function FileItem({
   );
 });
 
-/** What every row of the tree, and of Pinned, needs. */
 interface TreeProps {
   onToggleExpand: (id: string) => void;
   selectedPageId: string | null;
@@ -334,7 +323,6 @@ interface TreeProps {
   onUnpinPage: (id: string) => Promise<boolean>;
   onDuplicatePage: (id: string) => Promise<boolean>;
   onMovePageToParent: (id: string, parentId: string) => Promise<boolean>;
-  /** The tree row a dragged page would be placed next to, if any. */
   dropLine: { id: string; side: PlaceSide } | null;
 }
 
@@ -376,7 +364,6 @@ function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
   );
 }
 
-/** Whether every page `nodes` shows, down through expanded ones, is expanded in both sets or in neither. */
 function sameExpansion(
   nodes: PageNode[],
   a: Set<string>,
@@ -392,11 +379,9 @@ function sameExpansion(
 type PageRowsProps = TreeProps & {
   nodes: PageNode[];
   depth: number;
-  /** Pages whose sub-pages show. */
   expanded: Set<string>;
 };
 
-/** Page rows at `depth`, each followed by its sub-pages while expanded. */
 function PageLevel({ nodes, depth, expanded, ...tree }: PageRowsProps) {
   return nodes.map(({ page, children }) => {
     const open = children.length > 0 ? expanded.has(page.id) : undefined;
@@ -422,11 +407,8 @@ function PageLevel({ nodes, depth, expanded, ...tree }: PageRowsProps) {
   });
 }
 
-// Sub-levels render through the memo too, not PageLevel directly
 const PageRows = memo(
   PageLevel,
-  // Expanding or collapsing a page re-renders only the levels that show it,
-  // not all of a large tree's rows
   ({ expanded: before, ...prev }, { expanded: after, ...next }) => {
     const prevProps = new Map(Object.entries(prev));
     return (
@@ -437,11 +419,6 @@ const PageRows = memo(
   },
 );
 
-/**
- * Dropping a page on the empty space below the tree moves it to the top level.
- * It is at least as tall as the floating Settings button the footer shows
- * without git, so the last row scrolls clear of it.
- */
 function TopLevelDropZone() {
   const { setNodeRef, isOver } = useDroppable({
     id: "drop-top-level",
@@ -479,8 +456,6 @@ export function PageTree({
   const { privateIds } = useVault();
   const { pageOrder } = useSettings().settings;
 
-  // Pages whose sub-pages show. Only the user expands a page, so opening a
-  // page from elsewhere leaves the tree as it was.
   const [expanded, setExpanded] = usePersisted(
     "expandedPages",
     parseExpanded,
@@ -488,7 +463,6 @@ export function PageTree({
   );
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // A renamed or moved page stays expanded
   useEffect(
     () =>
       onPageEvent((event) => {
@@ -502,9 +476,6 @@ export function PageTree({
     () => buildPageTree(pages, pageOrder),
     [pages, pageOrder],
   );
-  // Every save lists the pages again with a new preview and modified time,
-  // which no row shows. Keeping the tree then lets the memoized rows skip
-  // re-rendering, which took over 200 ms in a 1,320-page workspace.
   const [tree, setTree] = useState(built);
   if (built !== tree && !sameRows(tree, built)) setTree(built);
 
@@ -548,7 +519,6 @@ export function PageTree({
     [setExpanded],
   );
 
-  // A sub-page made from a row shows under it
   const handleNewSubPage = useCallback(
     (id: string) => {
       expand(id);
@@ -562,7 +532,6 @@ export function PageTree({
     [setMultiSelectedPageIds],
   );
 
-  // Visible rows in order, for keyboard navigation and Shift+click ranges
   const visibleIds = useMemo(
     () => visiblePageIds(tree, expanded),
     [tree, expanded],
@@ -584,7 +553,6 @@ export function PageTree({
           : (at + delta + visibleIds.length) % visibleIds.length;
       const id = visibleIds[next];
       void selectPage(id);
-      // The tree scrolls only to keep up with its own keys
       containerRef.current
         ?.querySelector(`[data-tree-row="${CSS.escape(id)}"]`)
         ?.scrollIntoView({ block: "nearest" });

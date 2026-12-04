@@ -1,6 +1,5 @@
 import { createLowlight } from "lowlight";
 
-// Import only common languages to keep bundle small
 import javascript from "highlight.js/lib/languages/javascript";
 import typescript from "highlight.js/lib/languages/typescript";
 import python from "highlight.js/lib/languages/python";

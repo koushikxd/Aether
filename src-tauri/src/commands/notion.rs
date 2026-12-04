@@ -1,5 +1,3 @@
-//! Notion import. Desktop only: an export arrives as zips the user picks on disk.
-
 use super::blocking;
 use crate::notion_import;
 use crate::state::AppState;
@@ -13,9 +11,6 @@ struct NotionImportProgress {
     total: usize,
 }
 
-/// Imports Notion HTML export zips (the parts of one export) into the
-/// workspace, top-level pages at its root. Emits `notion-import-progress` after
-/// each page it writes.
 #[tauri::command]
 pub(crate) async fn import_notion(
     app: AppHandle,

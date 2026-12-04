@@ -1,19 +1,10 @@
-// Switching between the formatted editor and the markdown source keeps the
-// reader in place: the top-level block at the top of the view and the one
-// with the cursor are found on one side and shown on the other.
 import type { Editor } from "@tiptap/core";
 
-/** Indexes of top-level blocks: the one at the top of the view, and the one with the cursor. */
 export interface Anchors {
   top: number;
   cursor: number;
 }
 
-/**
- * Character offsets where each top-level block starts in markdown. Blocks
- * are separated by blank lines, with awareness of code fences and ATX
- * headings.
- */
 function blockOffsets(md: string): number[] {
   const offsets: number[] = [];
   let pos = 0;
@@ -40,7 +31,6 @@ function blockOffsets(md: string): number[] {
   return offsets;
 }
 
-/** ProseMirror position at the start of the Nth top-level block. */
 function blockStart(editor: Editor, index: number): number {
   const { doc } = editor.state;
   const last = Math.max(0, Math.min(index, doc.childCount - 1));
@@ -63,23 +53,18 @@ export function editorAnchors(
   let top = 0;
   if (container) {
     const rect = container.getBoundingClientRect();
-    // posAtCoords can fail at the edges
     try {
       const pos = editor.view.posAtCoords({
         left: rect.left + rect.width / 2,
         top: rect.top + 10,
       });
       if (pos) top = blockAt(pos.pos);
-    } catch {
-      // Keep the first block
-    }
+    } catch {}
   }
   let cursor = 0;
   try {
     cursor = blockAt(selection.from);
-  } catch {
-    // Keep the first block
-  }
+  } catch {}
   return { top, cursor };
 }
 
@@ -102,7 +87,6 @@ export function sourceAnchors(
   return anchors;
 }
 
-/** Focuses the textarea at the cursor's block and scrolls the top block up. */
 export function showInSource(
   textarea: HTMLTextAreaElement,
   md: string,
@@ -119,7 +103,6 @@ export function showInSource(
   }
 }
 
-/** Focuses the editor at the cursor's block and scrolls the top block up. */
 export function showInEditor(
   editor: Editor,
   container: HTMLElement | null,
@@ -127,12 +110,9 @@ export function showInEditor(
 ) {
   editor.commands.focus(blockStart(editor, anchors.cursor));
   if (!container) return;
-  // coordsAtPos can fail while the view is not fully rendered
   try {
     container.scrollTop = 0;
     const coords = editor.view.coordsAtPos(blockStart(editor, anchors.top));
     container.scrollTop = coords.top - container.getBoundingClientRect().top;
-  } catch {
-    // Leave it at the top
-  }
+  } catch {}
 }

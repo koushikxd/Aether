@@ -24,7 +24,6 @@ export {
 interface ToolbarButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   isActive?: boolean;
   children: ReactNode;
-  /** Shown in the tooltip after the title, and kept out of the button's name. */
   shortcut?: string;
 }
 
@@ -71,7 +70,6 @@ export interface IconButtonProps extends React.ButtonHTMLAttributes<HTMLButtonEl
   size?: "xs" | "sm" | "md" | "lg" | "xl";
   variant?: "primary" | "default" | "secondary" | "ghost" | "outline";
   title?: string;
-  /** Shown in the tooltip after the title, and kept out of the button's name. */
   shortcut?: string;
 }
 
@@ -141,7 +139,6 @@ interface CommandItemProps {
   label: string;
   subtitle?: ReactNode;
   shortcut?: string;
-  /** Shows a chevron: the row opens a sub-view. */
   subView?: boolean;
   icon?: ReactNode;
   iconText?: string;
@@ -190,7 +187,6 @@ export function CommandItem({
           </div>
         )}
         <div className="flex flex-col min-w-0">
-          {/* dir="auto" keeps the start of a right-to-left title in view when it truncates */}
           <span
             dir="auto"
             title={label}

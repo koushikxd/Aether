@@ -8,9 +8,6 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
-/// Whether libgit2 does the git work in `root` instead of the `git` program.
-/// Android has no `git` to run. `cfg!` rather than `#[cfg]`, so desktop
-/// builds compile and lint the libgit2 code the tests run.
 fn libgit(_root: &Path) -> bool {
     #[cfg(test)]
     if crate::test_support::uses_libgit(_root) {
@@ -19,20 +16,18 @@ fn libgit(_root: &Path) -> bool {
     cfg!(target_os = "android")
 }
 
-/// git in `path`, without a console window on Windows.
 fn command(path: &Path) -> Command {
     let mut cmd = Command::new("git");
     cmd.current_dir(path);
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
     }
     cmd
 }
 
-/// git for talking to a remote, in `path`. A stalled transfer or SSH
-/// connection fails after 10 seconds instead of hanging the sync.
 fn network(path: &Path) -> Command {
     let mut cmd = command(path);
     cmd.args([
@@ -45,7 +40,6 @@ fn network(path: &Path) -> Command {
     cmd
 }
 
-/// Runs `cmd` with `input` on stdin. Every git process goes through here.
 fn exec(cmd: &mut Command, input: &[u8]) -> Result<Output, String> {
     use std::io::Write;
     let failed =
@@ -66,7 +60,6 @@ pub fn output(path: &Path, args: &[&str], input: &[u8]) -> Result<Output, String
     exec(command(path).args(args), input)
 }
 
-/// git's stdout, or its stderr as the error when it fails.
 pub fn run_with_input(path: &Path, args: &[&str], input: &[u8]) -> Result<Vec<u8>, String> {
     let output = output(path, args, input)?;
     if output.status.success() {
@@ -80,7 +73,6 @@ pub fn run(path: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
     run_with_input(path, args, b"")
 }
 
-/// `run`'s stdout as trimmed text.
 fn run_text(path: &Path, args: &[&str]) -> Result<String, String> {
     run(path, args).map(|out| text(&out).trim().to_string())
 }
@@ -91,10 +83,10 @@ pub struct GitStatus {
     pub is_repo: bool,
     pub has_remote: bool,
     pub has_upstream: bool,
-    pub remote_url: Option<String>, // URL of the 'origin' remote
+    pub remote_url: Option<String>,
     pub changed_count: usize,
-    pub ahead_count: i32,  // -1 if no upstream tracking
-    pub behind_count: i32, // -1 if no upstream tracking
+    pub ahead_count: i32,
+    pub behind_count: i32,
     pub current_branch: Option<String>,
 }
 
@@ -134,8 +126,6 @@ pub const UNCOMMITTED: &str = "Commit your changes before syncing";
 
 pub const CONFLICTS: &str = "Sync found conflicts. Resolve them to finish.";
 
-/// `cmd`'s outcome: `read` turns a finished git into a result, and a git
-/// that could not start is an error.
 fn outcome(cmd: &mut Command, read: impl FnOnce(Output) -> Result<String, String>) -> GitResult {
     exec(cmd, b"").and_then(read).into()
 }
@@ -188,7 +178,6 @@ pub fn get_status(path: &Path) -> GitStatus {
             path,
             &["rev-list", "--left-right", "--count", "@{upstream}...HEAD"],
         );
-        // Fails when the branch has no upstream.
         if let Ok(counts) = counts {
             status.has_upstream = true;
             if let Some((behind, ahead)) = counts.split_once('\t') {
@@ -200,8 +189,6 @@ pub fn get_status(path: &Path) -> GitStatus {
     status
 }
 
-/// The paths `git status` reports as changed, untracked files one by one.
-/// Takes no optional lock, so it never gets in the way of the app's git work.
 pub fn changed_paths(path: &Path) -> Result<Vec<String>, String> {
     let args = [
         "--no-optional-locks",
@@ -218,7 +205,6 @@ pub fn changed_paths(path: &Path) -> Result<Vec<String>, String> {
         let (Some(code), Some(changed)) = (entry.get(..2), entry.get(3..)) else {
             continue;
         };
-        // A rename or copy is followed by the old path.
         if code.contains(['R', 'C']) {
             entries.next();
         }
@@ -257,7 +243,6 @@ pub fn commit_all(
         if output.status.success() {
             Ok("Changes committed".to_string())
         } else if text(&output.stdout).contains("nothing to commit") {
-            // Not really an error. Git prints it on stdout.
             Ok("Nothing to commit".to_string())
         } else {
             Err(text(&output.stderr))
@@ -277,8 +262,6 @@ fn push(path: &Path, store: &dyn KeyStore) -> Result<(), String> {
     }
 }
 
-/// Pushes when the branch has commits its upstream lacks: the end of a sync.
-/// None when there was nothing to push.
 pub fn push_if_ahead(path: &Path, store: &dyn KeyStore) -> Option<Result<(), String>> {
     let status = get_status(path);
     (status.has_upstream && status.ahead_count > 0).then(|| push(path, store))
@@ -299,8 +282,6 @@ pub fn fetch(path: &Path, store: &dyn KeyStore) -> GitResult {
     })
 }
 
-/// Pulls from the remote, and returns whether anything came in. With
-/// `no_commit`, a merge that is not a fast-forward stops before its commit.
 pub fn pull(path: &Path, no_commit: bool, store: &dyn KeyStore) -> Result<bool, String> {
     if libgit(path) {
         return libgit::pull(path, no_commit, store);
@@ -323,7 +304,6 @@ pub fn merge_in_progress(path: &Path) -> bool {
     run(path, &["rev-parse", "-q", "--verify", "MERGE_HEAD"]).is_ok()
 }
 
-/// Commits a merge that `pull` left unfinished.
 pub fn finish_merge(path: &Path) -> Result<(), String> {
     if libgit(path) {
         return libgit::finish_merge(path);
@@ -393,7 +373,6 @@ pub fn remove_remote(path: &Path) -> GitResult {
         libgit::remove_remote(path)
     } else {
         match run(path, &["remote", "remove", "origin"]) {
-            // An already-missing 'origin' converges on "not connected".
             Err(stderr) if !stderr.contains("No such remote") => Err(stderr),
             _ => Ok(()),
         }
@@ -401,16 +380,13 @@ pub fn remove_remote(path: &Path) -> GitResult {
     removed.map(|()| "Remote removed".to_string()).into()
 }
 
-/// Pushes the current branch and makes `origin` its upstream.
 pub fn push_with_upstream(path: &Path, store: &dyn KeyStore) -> GitResult {
-    // A clone of an empty remote, before its first commit
     if !has_commits(path) {
         return GitResult::ok("Nothing to push yet");
     }
     let Some(branch) = get_status(path).current_branch else {
         return GitResult::err("You are not on a branch. Check out a branch, then push again.");
     };
-    // So a branch name never reads as a refspec.
     let plain = branch
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '-' | '_' | '.'));
@@ -436,7 +412,6 @@ pub fn push_with_upstream(path: &Path, store: &dyn KeyStore) -> GitResult {
     )
 }
 
-/// Stage `n` (1 base, 2 ours, 3 theirs) of `file` in the index.
 pub fn stage(root: &Path, n: u8, file: &str) -> Option<Vec<u8>> {
     if libgit(root) {
         return libgit::stage(root, n, file);
@@ -451,7 +426,6 @@ pub fn in_head(root: &Path, file: &str) -> bool {
     run(root, &["cat-file", "-e", &format!("HEAD:{file}")]).is_ok()
 }
 
-/// The paths a merge left with conflicts.
 pub fn unmerged_paths(root: &Path) -> Result<Vec<String>, String> {
     if libgit(root) {
         return libgit::unmerged_paths(root);
@@ -468,9 +442,6 @@ fn nul_separated(out: &[u8]) -> Vec<String> {
         .collect()
 }
 
-/// `git merge-file -p` of `texts`, ours, base, and theirs, with `labels` in
-/// the same order. The CLI's temp files go inside `.git`, so private text
-/// stays in the workspace.
 pub fn merge_file(root: &Path, labels: [&str; 3], texts: [&str; 3]) -> Result<String, String> {
     if libgit(root) {
         return libgit::merge_file(labels, texts);
@@ -490,7 +461,6 @@ pub fn merge_file(root: &Path, labels: [&str; 3], texts: [&str; 3]) -> Result<St
         args.extend(["-L", label]);
     }
     args.extend(paths.iter().map(String::as_str));
-    // merge-file exits with the number of conflicts, so only stdout tells.
     let out = output(root, &args, b"")?;
     if !out.status.code().is_some_and(|c| (0..128).contains(&c)) {
         return Err(text(&out.stderr).trim().to_string());
@@ -498,8 +468,6 @@ pub fn merge_file(root: &Path, labels: [&str; 3], texts: [&str; 3]) -> Result<St
     Ok(text(&out.stdout))
 }
 
-/// `git add -A` of exactly `files`: a folder stages all of it, and a file
-/// that is gone stages its deletion.
 pub fn add(root: &Path, files: &[String]) -> Result<(), String> {
     if libgit(root) {
         return libgit::add(root, files);
@@ -514,7 +482,6 @@ pub fn add(root: &Path, files: &[String]) -> Result<(), String> {
     run_with_input(root, &args, files.join("\0").as_bytes()).map(drop)
 }
 
-/// `git rm --force`: out of the index and off the disk.
 pub fn remove(root: &Path, file: &str) -> Result<(), String> {
     if libgit(root) {
         return libgit::remove(root, file);
@@ -530,7 +497,6 @@ pub fn remove(root: &Path, file: &str) -> Result<(), String> {
     run(root, &args).map(drop)
 }
 
-/// The paths in the index.
 pub fn tracked_files(root: &Path) -> Result<BTreeSet<String>, String> {
     if libgit(root) {
         return libgit::tracked_files(root);
@@ -539,7 +505,6 @@ pub fn tracked_files(root: &Path) -> Result<BTreeSet<String>, String> {
     Ok(nul_separated(&out).into_iter().collect())
 }
 
-/// `git rm --cached`: out of the index, kept on disk.
 pub fn untrack(root: &Path, files: &[String]) -> Result<(), String> {
     if libgit(root) {
         return libgit::untrack(root, files);
@@ -562,7 +527,6 @@ pub fn has_commits(root: &Path) -> bool {
     run(root, &["rev-parse", "--verify", "--quiet", "HEAD"]).is_ok()
 }
 
-/// Whether `core.hooksPath` makes git ignore `.git/hooks`.
 pub fn hooks_path_set(root: &Path) -> bool {
     if libgit(root) {
         return libgit::hooks_path_set(root);

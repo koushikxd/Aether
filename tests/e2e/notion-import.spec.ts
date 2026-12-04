@@ -1,7 +1,5 @@
 import { expect, test, type AetherApp } from "./app";
 
-// The Rust importer's output for tests/fixtures/notion/aether-import-fixture.zip;
-// `cargo test notion_import` checks it byte for byte.
 const COVER = "Cover image not imported, Aether pages have no covers";
 const EXPECTED = "/tests/fixtures/notion/expected/";
 const IMPORTED = [
@@ -132,7 +130,6 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
   await expect(dialog).toBeHidden();
   await app.closeSettings();
   await expect(app.sidebar.getByText("Roadmap", { exact: true })).toBeVisible();
-  // Imported pages start collapsed
   await expect(app.row("Roadmap")).toHaveAttribute("aria-expanded", "false");
   await expect(app.row("Q1")).toBeHidden();
 });

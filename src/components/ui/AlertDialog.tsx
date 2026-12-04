@@ -27,12 +27,7 @@ AlertDialogOverlay.displayName = AlertDialogPrimitive.Overlay.displayName;
 const AlertDialogContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & {
-    /** An alert dialog ignores clicks outside it unless this is set. */
     onOverlayClick?: () => void;
-    /**
-     * A bottom sheet, which lays itself out and ignores `className`.
-     * Defaults to the phone layout.
-     */
     sheet?: boolean;
   }
 >(({ className, onOverlayClick, sheet, ...props }, ref) => {
@@ -46,8 +41,6 @@ const AlertDialogContent = React.forwardRef<
       />
     );
   }
-  // One column no wider than the dialog, so a long name or error wraps or
-  // truncates instead of widening it; a window too short for it scrolls it
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay onClick={onOverlayClick} />

@@ -1,6 +1,5 @@
 import { expect, test } from "./app";
 
-// A font file that fails to load falls back to the next family without any error
 test("the bundled text and code fonts load", async ({ app }) => {
   await app.seed({
     "Welcome.md": "# Welcome\n\nReadable text with `some code`.\n",

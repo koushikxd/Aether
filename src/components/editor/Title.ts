@@ -4,7 +4,6 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { UNTITLED } from "../../lib/utils";
 
-// The title is the first block, after the frontmatter if there is one.
 function titleIndex(doc: PMNode): number {
   return doc.firstChild?.type.name === "frontmatter" ? 1 : 0;
 }
@@ -21,11 +20,6 @@ function titleAt(doc: PMNode): { node: PMNode | null; pos: number } {
   };
 }
 
-/**
- * Keeps an H1 title at the top of every page, as Notion does. An empty title
- * shows "Untitled" and is left out of the markdown, so a page without a
- * heading opens and saves unchanged.
- */
 export const Title = Extension.create({
   name: "title",
 
@@ -62,7 +56,6 @@ export const Title = Extension.create({
   },
 });
 
-/** The document without its title when the title is empty. */
 export function withoutEmptyTitle(doc: JSONContent): JSONContent {
   const content = doc.content ?? [];
   const index = content[0]?.type === "frontmatter" ? 1 : 0;
@@ -77,7 +70,6 @@ export function withoutEmptyTitle(doc: JSONContent): JSONContent {
   return { ...doc, content: content.filter((_, i) => i !== index) };
 }
 
-/** Focuses the title with its text selected; false when there is none. */
 export function focusAndSelectTitle(editor: Editor): boolean {
   const { node, pos } = titleAt(editor.state.doc);
   if (!node || !isTitle(node)) return false;

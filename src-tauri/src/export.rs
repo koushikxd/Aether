@@ -1,5 +1,3 @@
-//! Zip export of pages with the assets they use, and import of such zips.
-
 use crate::paths::{self, Move};
 use crate::relink;
 use crate::vault::{self, PrivateSet};
@@ -43,8 +41,6 @@ fn used_assets(root: &Path, markdown: &str, page_path: &str) -> Vec<String> {
         .collect()
 }
 
-/// The pages an export leaves out: none when the user opted into private
-/// pages, else the private set.
 fn left_out(
     root: &Path,
     ignored_dirs: &[String],
@@ -69,12 +65,6 @@ fn write_zip(dest: &Path, fill: impl FnOnce(&mut Zip) -> Result<(), String>) -> 
     result.map_err(failed)
 }
 
-/// Adds the pages under `folder` (`""` for the whole workspace) and its
-/// subfolders, at the paths `moves` gives them. With `assets`, each page's
-/// relative paths are rewritten for its zipped path and the files in
-/// `assets/` it links to go into `assets`; without, pages go byte for byte.
-/// App and ignored folders, files other than pages, and the files in
-/// `private` are left out.
 fn add_pages_under(
     zip: &mut Zip,
     root: &Path,
@@ -90,7 +80,6 @@ fn add_pages_under(
     });
     for entry in entries {
         let entry = entry.map_err(message)?;
-        // Names that are not UTF-8 are no pages and could not be linked to.
         let Some(path) = paths::rel_path(root, entry.path()).filter(|_| entry.depth() > 0) else {
             continue;
         };
@@ -107,7 +96,6 @@ fn add_pages_under(
         }
         let mut bytes = std::fs::read(entry.path()).map_err(message)?;
         if let Some(assets) = assets.as_deref_mut() {
-            // Pages that are not UTF-8 are not ones Aether edits; they go as they are.
             if let Ok(markdown) = std::str::from_utf8(&bytes) {
                 assets.extend(used_assets(root, markdown, &path));
                 bytes = relink::rewrite_links(root, markdown, &path, &zipped, moves).into_bytes();
@@ -118,10 +106,6 @@ fn add_pages_under(
     Ok(())
 }
 
-/// Zips the page `id` as `<name>.md` at the zip root and its sub-pages in
-/// `<name>/`, with the files in `assets/` they link to beside them. Their
-/// relative paths are rewritten for the new location. Ignored folders are
-/// left out, and so are private pages unless `include_private`.
 pub fn export_page(
     root: &Path,
     id: &str,
@@ -159,9 +143,6 @@ pub fn export_page(
     })
 }
 
-/// Zips the whole workspace byte for byte: its pages and folders, and all
-/// of `assets/`. App and ignored folders and files other than pages are left
-/// out, and so are private pages unless `include_private`.
 pub fn export_workspace(
     root: &Path,
     ignored_dirs: &[String],
@@ -200,19 +181,12 @@ fn same_content(path: &Path, entry: &mut impl Read, size: u64) -> Result<bool, S
     Ok(std::fs::read(path).map_err(import_error)? == zipped)
 }
 
-/// The path of the zip entry `name`, or None when it is absolute or climbs
-/// out with `..`. enclosed_name drops a leading `/` and resolves `..`; any
-/// entry it had to change is refused rather than written somewhere unexpected.
 pub fn safe_entry_path(entry: &ZipFile<'_, impl Read>, name: &str) -> Option<PathBuf> {
     entry.enclosed_name().filter(|p| {
         p.to_string_lossy().replace('\\', "/") == name.replace('\\', "/").trim_end_matches('/')
     })
 }
 
-/// Unpacks the zip at `zip_path` into `root` and returns how many files it
-/// wrote. Entries in app folders (`.git`, `.aether`, ...) are skipped, and so
-/// are files identical to ones already there. Nothing is written when an
-/// entry's path would leave `root` or a different file already has its path.
 pub fn import(root: &Path, zip_path: &Path) -> Result<usize, String> {
     let file = File::open(zip_path)
         .map_err(|_| "Could not open the zip. Check that it still exists, then import again.")?;

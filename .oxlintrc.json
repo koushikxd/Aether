@@ -8,6 +8,7 @@
     "import",
     "jsx-a11y"
   ],
+  "jsPlugins": ["./lint/no-comments.ts"],
   "categories": {
     "correctness": "error",
     "suspicious": "warn",
@@ -23,6 +24,7 @@
     "typeAware": true
   },
   "rules": {
+    "aether/no-comments": "error",
     "react/react-in-jsx-scope": "off",
     "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }],
     // False positives in bun lint: it calls a dependency read after an

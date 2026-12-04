@@ -1,13 +1,9 @@
-//! Which workspace the app has open, and opening one: at startup, from the
-//! folder picker, and from a folder passed on the command line.
-
 use crate::state::AppState;
 use crate::{paths, search, settings, vault, watcher};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, Runtime};
 
-/// The app's own config, in its data folder: the workspace to open at launch.
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AppConfig {
     pub workspace: Option<String>,
@@ -19,7 +15,6 @@ fn app_data<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-/// The config in app data folder `app_data`, which the `aether` CLI reads too.
 pub fn load_config(app_data: &Path) -> AppConfig {
     std::fs::read_to_string(app_data.join("config.json"))
         .ok()
@@ -35,7 +30,6 @@ fn save_config<R: Runtime>(app: &AppHandle<R>, config: &AppConfig) -> Result<(),
         })
 }
 
-/// A workspace path from a plain path or a `file://` URL, which older builds saved.
 pub fn normalize_path(path: &str) -> Result<PathBuf, String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
@@ -58,7 +52,6 @@ pub fn choose<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> 
     std::fs::create_dir_all(root.join(paths::ASSETS_DIR)).map_err(unusable)?;
     let aether_dir = root.join(paths::APP_DIR);
     std::fs::create_dir_all(&aether_dir).map_err(unusable)?;
-    // Fail now rather than on the first save
     let write_test = aether_dir.join(".write-test");
     std::fs::write(&write_test, b"ok").map_err(unusable)?;
     let _ = std::fs::remove_file(&write_test);
@@ -73,13 +66,10 @@ pub fn choose<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> 
     Ok(())
 }
 
-/// Where `git_clone_workspace` puts the workspace: a phone has no folder
-/// the user picks.
 pub fn cloned_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     Ok(app_data(app)?.join("workspace"))
 }
 
-/// Forgets the open workspace, so the next launch opens none.
 pub fn close<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> Result<(), String> {
     save_config(app, &AppConfig::default())?;
     *state.file_watcher.lock().expect("file watcher lock") = None;
@@ -100,7 +90,6 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
         return;
     };
     if !root.is_dir() {
-        // An unmounted drive, say: keep it for the next launch.
         eprintln!("Workspace not found (may be temporarily unavailable): {root:?}");
     } else if root.to_string_lossy() != saved {
         let config = AppConfig {
@@ -115,7 +104,6 @@ fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
     *state.workspace.write().expect("workspace write lock") = Some(root.to_path_buf());
     state.saw_settings(&settings::load(root));
     let ignored = state.ignored_dirs();
-    // Nothing waits on these to report to, and the workspace works without them.
     if let Err(e) = vault::decrypt(root, &ignored, state.key_store.as_ref()) {
         eprintln!("Failed to decrypt private pages: {e}");
     }

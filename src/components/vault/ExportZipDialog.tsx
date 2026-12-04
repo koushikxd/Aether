@@ -13,13 +13,11 @@ import {
 interface ExportZipDialogProps {
   title: string;
   description: string;
-  /** Shown instead of the checkbox; the export then includes private pages. */
   privateWarning?: string;
   onExport: (includePrivate: boolean) => void;
   onClose: () => void;
 }
 
-/** Asks whether a zip export should include private pages, off by default. */
 export function ExportZipDialog({
   title,
   description,

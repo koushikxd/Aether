@@ -1,12 +1,9 @@
-//! Page commands: list, read, create, save, move, duplicate, delete, search.
-
 use super::blocking;
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
 use tauri::State;
 
-/// Every page, in no order: the frontend sorts them.
 #[tauri::command]
 pub(crate) async fn list_pages(state: State<'_, AppState>) -> Result<Vec<PageMetadata>, String> {
     let root = state.require_workspace()?;
@@ -32,7 +29,6 @@ pub(crate) async fn get_page_info(
     Ok(PageInfo { created })
 }
 
-/// The absolute path of page `id`: its file, or the folder of a bare page.
 #[tauri::command]
 pub(crate) async fn page_path(id: String, state: State<'_, AppState>) -> Result<String, String> {
     let root = state.require_workspace()?;
@@ -63,8 +59,6 @@ pub(crate) async fn create_page(
     Ok(page)
 }
 
-/// Saves `content` to page `id` (a new top-level page when None). A changed
-/// title renames the page.
 #[tauri::command]
 pub(crate) async fn save_page(
     id: Option<String>,
@@ -92,8 +86,6 @@ pub(crate) async fn save_page(
     Ok(saved.page)
 }
 
-/// Moves page `id` with its sub-pages into `parent_id` (`""` for the top
-/// level). Returns its new id.
 #[tauri::command]
 pub(crate) async fn move_page(
     id: String,
@@ -117,8 +109,6 @@ pub(crate) async fn move_page(
     Ok(new_id)
 }
 
-/// A copy of page `id` next to it, with " (Copy)" after its title. Its
-/// sub-pages stay with the original.
 #[tauri::command]
 pub(crate) async fn duplicate_page(
     id: String,
@@ -132,7 +122,6 @@ pub(crate) async fn duplicate_page(
     Ok(page.metadata())
 }
 
-/// Deletes page `id` with its sub-pages, and their pins.
 #[tauri::command]
 pub(crate) async fn delete_page(id: String, state: State<'_, AppState>) -> Result<(), String> {
     let root = state.require_workspace()?;

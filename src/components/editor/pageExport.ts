@@ -12,9 +12,6 @@ import { CopyIcon, DownloadIcon } from "../icons";
 import { editorMarkdown } from "./markdown";
 import { pageClipboardHtml } from "./pageHtml";
 
-// The editor's Copy and export menu and the command menu's sub-view list
-// these, and both run them through the editor, unsaved edits included.
-
 export type CopyFormat = "markdown" | "plain" | "html";
 
 export const PAGE_EXPORT_IDS = [
@@ -32,9 +29,7 @@ export type PageExportId = (typeof PAGE_EXPORT_IDS)[number];
 interface PageExport {
   label: string;
   Icon: typeof CopyIcon;
-  /** Starts a group, after a separator in the editor's menu. */
   separated?: boolean;
-  /** Only for a page in the workspace, not a file in a preview window. */
   workspaceOnly?: boolean;
 }
 
@@ -66,7 +61,6 @@ async function pageText(
   return format === "plain" ? plainTextFromMarkdown(markdown) : markdown;
 }
 
-/** Copies the page to the clipboard. Resolves to false after toasting a failure. */
 export async function copyPage(
   editor: Editor,
   location: PageLocation | null,
@@ -83,7 +77,6 @@ export async function copyPage(
   }
 }
 
-/** Asks where to save `<name>.md` and writes the page there. False if cancelled or failed. */
 export async function exportMarkdown(
   editor: Editor,
   location: PageLocation | null,
@@ -104,7 +97,6 @@ export async function exportMarkdown(
   }
 }
 
-/** Asks where to save `<name>.zip`, then writes it there with a progress toast. */
 async function exportZip(name: string, write: (dest: string) => Promise<void>) {
   const dest = await pickSavePath(name, exportService.ZIP_FILTER);
   if (!dest) return;
@@ -116,7 +108,6 @@ async function exportZip(name: string, write: (dest: string) => Promise<void>) {
   });
 }
 
-/** The page with its sub-pages and assets; private pages only if `includePrivate`. */
 export function exportPageZip(
   id: string,
   markdown: string,
@@ -127,14 +118,12 @@ export function exportPageZip(
   );
 }
 
-/** Every page with its assets; private pages only if `includePrivate`. */
 export function exportWorkspaceZip(workspace: string, includePrivate: boolean) {
   return exportZip(fileName(workspace), (dest) =>
     exportService.exportWorkspaceZip(includePrivate, dest),
   );
 }
 
-/** Unpacks a zip the user picks into the workspace. True when files were written. */
 export async function importZipFile(): Promise<boolean> {
   const path = await exportService.pickZip();
   if (!path) return false;

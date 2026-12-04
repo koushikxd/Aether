@@ -1,21 +1,17 @@
-// Fake CLI and agent skill install commands (Settings, Integrations). Wired into fake-backend.ts.
 import type { AiProvider } from "../../src/services/ai";
 import type { CliStatus, SkillStatus } from "../../src/services/cli";
 
 type Handler = (args: Record<string, unknown>) => unknown;
 
-/** What is installed at boot, set as `window.aetherFakeIntegrations`. */
 export interface FakeIntegrationsSeed {
   cli?: boolean;
   skill?: SkillStatus;
   aiClis?: AiProvider[];
-  /** What `ai_execute_claude` reports; the page is left unchanged. */
   aiOutput?: string;
 }
 
 declare global {
   interface Window {
-    /** No seed: neither the CLI, the skill, nor any AI CLI is installed. */
     aetherFakeIntegrations?: FakeIntegrationsSeed;
   }
 }

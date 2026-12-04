@@ -47,7 +47,6 @@ import {
   type SubView,
 } from "./actions";
 
-/** App's own state that actions read and change. */
 export interface AppUi {
   navigation: PageNavigation;
   paletteOpen: boolean;
@@ -69,15 +68,9 @@ const icon = (Icon: typeof AddPageIcon) => (
   <Icon className="w-4.5 h-4.5 stroke-[1.5]" />
 );
 
-// Find takes its key in the page, in the find bar, and outside text fields,
-// but not in the sidebar
 const findTakesKey = (at: KeyTarget) =>
   !at.inSidebar && (!at.inInput || at.inEditor || at.inFindBar);
 
-/**
- * The editor's commands, for the main window and preview windows alike.
- * Their command menu rows show only while a page is open.
- */
 export function editorActions(hasPage: boolean): AppActions {
   const exports = Object.fromEntries(
     PAGE_EXPORT_IDS.map((id): [string, AppAction] => {
@@ -130,11 +123,6 @@ export function editorActions(hasPage: boolean): AppActions {
   };
 }
 
-/**
- * Every command of the main window. App's key handler runs their shortcuts,
- * the command menu lists those with a label, in this order, and the
- * shortcut lists show their keys.
- */
 export function useAppActions(ui: AppUi): AppActions {
   const {
     pages,
@@ -157,7 +145,6 @@ export function useAppActions(ui: AppUi): AppActions {
   const { goBack, goForward, parentPageId } = ui.navigation;
   const pageId = selectedPageId;
   const hasPage = !!currentPage;
-  // AI tools send the page to a model, and private text stays on the device
   const aiEditable = hasPage && !isPrivate(currentPage.id);
   const aiProviders = useAvailableAiProviders(ui.paletteOpen && aiEditable);
 
@@ -165,7 +152,6 @@ export function useAppActions(ui: AppUi): AppActions {
     const next = setInterfaceZoom(change);
     toast(`Zoom ${Math.round(next * 100)}%`, { id: "zoom", duration: 1500 });
   };
-  // The command menu keeps Cmd+1-9 for its rows
   const notInMenu = () => !ui.paletteOpen;
   const isPinned = !!pageId && pinnedIds.has(pageId);
 
@@ -276,7 +262,6 @@ export function useAppActions(ui: AppUi): AppActions {
       run: () => ui.openPaletteIn("ai"),
     },
     ...aiActions,
-    // In the editor, Cmd+D duplicates the block
     duplicatePage: {
       ...named("duplicatePage"),
       icon: icon(CopyIcon),
@@ -296,7 +281,6 @@ export function useAppActions(ui: AppUi): AppActions {
         if (pageId) openMovePicker([pageId]);
       },
     },
-    // From the page list, or from the editor of an empty page
     deletePage: {
       ...named("deletePage"),
       icon: icon(TrashIcon),
@@ -414,7 +398,6 @@ export function useAppActions(ui: AppUi): AppActions {
       scope: "always",
       run: ui.openPalette,
     },
-    // With no tab open, or in Settings, Cmd+W closes the window
     closeTab: {
       shortcut: "closeTab",
       scope: "always",
@@ -464,7 +447,6 @@ export function useAppActions(ui: AppUi): AppActions {
     },
     toggleSidebar: { shortcut: "toggleSidebar", run: ui.toggleSidebar },
     reloadPage: { shortcut: "reloadPage", run: () => void reloadCurrentPage() },
-    // Up and Down in the tree, and outside text, walk the tree's rows
     stepPages: {
       shortcut: "stepPages",
       takesKey: (at) =>
@@ -490,8 +472,6 @@ export function useAppActions(ui: AppUi): AppActions {
       takesKey: (at) => at.inPageList,
       run: () => pageList.current?.blur(),
     },
-    // Tab moves focus nowhere in the main view. TipTap indents with it
-    // before the event gets here.
     tab: { shortcut: "tab", run: () => undefined },
   };
 }

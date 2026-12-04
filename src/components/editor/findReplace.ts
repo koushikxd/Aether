@@ -11,7 +11,6 @@ interface Match {
 
 const searchHighlightKey = new PluginKey<DecorationSet>("searchHighlight");
 
-/** Highlights find matches; useFindReplace sets them through transaction meta. */
 export const SearchHighlight = Extension.create({
   name: "searchHighlight",
 
@@ -36,10 +35,8 @@ export const SearchHighlight = Extension.create({
   },
 });
 
-/** Matches highlighted and stepped through; more show as "500+". */
 const SHOWN = 500;
 
-/** Case-insensitive matches of `query` in the page's text, at most `limit`. */
 function findMatches(editor: Editor, query: string, limit: number): Match[] {
   if (!query.trim()) return [];
   const lowerQuery = query.toLowerCase();
@@ -60,7 +57,6 @@ function findMatches(editor: Editor, query: string, limit: number): Match[] {
   return matches;
 }
 
-/** Highlights `matches`, the `current` one apart, and scrolls to it. */
 function highlight(editor: Editor, matches: Match[], current: number) {
   try {
     const { state } = editor;
@@ -86,11 +82,6 @@ function highlight(editor: Editor, matches: Match[], current: number) {
   }
 }
 
-/**
- * Find and replace in the open page. `open` shows the find bar (the
- * findInPage and replaceInPage shortcuts call it); `toolbar` is null while
- * closed. Another page closes it.
- */
 export function useFindReplace(editor: Editor | null, pageId: string | null) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -128,7 +119,6 @@ export function useFindReplace(editor: Editor | null, pageId: string | null) {
     return () => clearTimeout(timer);
   }, [query, editor]);
 
-  // A mounted toolbar takes focus here; a new one focuses its input itself
   const open = useCallback((replace: boolean) => {
     setIsOpen(true);
     if (replace) setIsReplaceOpen(true);
@@ -137,7 +127,6 @@ export function useFindReplace(editor: Editor | null, pageId: string | null) {
 
   const replaceCurrent = () => {
     if (!editor || !query.trim()) return;
-    // From the document as it is now: the debounced matches can be stale
     const now = findMatches(editor, query, SHOWN + 1);
     const match = now[Math.min(current, now.length - 1)];
     if (!match) return;
@@ -156,7 +145,6 @@ export function useFindReplace(editor: Editor | null, pageId: string | null) {
     const now = findMatches(editor, query, Infinity);
     if (now.length === 0) return;
     const { tr } = editor.state;
-    // Last first, so earlier positions stay valid
     for (let i = now.length - 1; i >= 0; i--) {
       tr.insertText(replaceQuery, now[i].from, now[i].to);
     }

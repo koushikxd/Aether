@@ -1,7 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { expect, test } from "./app";
 
-// The illustrations are CSS masks: a wrong path draws nothing and logs no error.
 async function expectSvgMask(illustration: Locator) {
   await expect(illustration).toBeVisible();
   const mask = await illustration.evaluate(
@@ -22,7 +21,6 @@ test("welcome screen shows a stack of books", async ({ app }) => {
     await expect(app.page.locator("html")).toHaveClass(
       scheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
     );
-    // The welcome screen fades in, then colors transition to the theme
     await app.page.evaluate(() =>
       Promise.all(document.getAnimations().map((a) => a.finished)),
     );

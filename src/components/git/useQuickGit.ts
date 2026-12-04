@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import { toast } from "sonner";
 import { useGit } from "../../context/GitContext";
 
-/** Quick commit and sync with their toasts, for the footer and the command menu. */
 export function useQuickGit() {
   const {
     commit,

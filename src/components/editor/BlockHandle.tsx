@@ -38,7 +38,6 @@ import {
 import { menuSeparatorClass } from "../ui/menu";
 
 interface Hovered extends DomBlock {
-  /** Handle position in the container: middle of the first line, block's left edge. */
   top: number;
   left: number;
 }
@@ -56,7 +55,6 @@ interface Drag {
   drop: DropLine | null;
 }
 
-// Pointer travel before a press on the grip counts as a drag, not a click
 const DRAG_THRESHOLD = 4;
 
 function hoveredAt(
@@ -68,7 +66,6 @@ function hoveredAt(
   if (!block) return null;
   const box = container.getBoundingClientRect();
   const rect = block.dom.getBoundingClientRect();
-  // List items sit right of their bullets: line the handle up with the list
   const edge = isListItem(editor.state.doc, block)
     ? (block.dom.parentElement ?? block.dom)
     : block.dom;
@@ -91,7 +88,6 @@ function dropLineAt(
   y: number,
 ): DropLine | null {
   const { doc } = editor.state;
-  // Top-level blocks move between top-level blocks; list items also into other lists
   const over = blockAtY(editor.view, y, !isListItem(doc, source));
   if (!over) return null;
   const rect = over.dom.getBoundingClientRect();
@@ -109,7 +105,6 @@ function dropLineAt(
 
 interface BlockHandleProps {
   editor: TiptapEditor;
-  /** Positioned element around the editor; the handle tracks the pointer in it. */
   containerRef: RefObject<HTMLDivElement | null>;
 }
 
@@ -121,7 +116,6 @@ export const BlockHandle = memo(function BlockHandle({
   const [menuOpen, setMenuOpen] = useState(false);
   const [dropLine, setDropLine] = useState<DropLine | null>(null);
   const dragRef = useRef<Drag | null>(null);
-  // While the menu is open or a drag runs, the handle stays on its block
   const lockedRef = useRef(false);
 
   useEffect(() => {
@@ -146,8 +140,6 @@ export const BlockHandle = memo(function BlockHandle({
     const hide = () => {
       if (!lockedRef.current) setHovered(null);
     };
-    // A doc change moves the blocks, so an open menu or a drag would act on a
-    // stale position
     const reset = () => {
       dragRef.current = null;
       lockedRef.current = false;
@@ -171,8 +163,6 @@ export const BlockHandle = memo(function BlockHandle({
     if (!open) setHovered(null);
   };
 
-  // Radix opens the menu on press; the grip opens it on release instead,
-  // and only when the pointer did not drag.
   const onGripDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 || !hovered) return;
     e.preventDefault();

@@ -92,7 +92,6 @@ test("legacy asset URLs inside the workspace are rewritten as relative paths on 
   );
   const images = app.editor.locator("img");
   await expect(images.first()).toHaveAttribute("src", legacy);
-  // Let every image finish (or fail) loading so the click below lands on text.
   for (const img of await images.all()) {
     await expect(img).toHaveJSProperty("complete", true);
   }

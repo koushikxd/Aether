@@ -87,13 +87,9 @@ import {
 } from "../icons";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 
-/** The phone layout's parts of the page view, which has no tabs, export, or block handle. */
 interface MobileSlots {
-  /** In place of the tab strip. */
   headerStart: ReactNode;
-  /** In place of the save state and the page's buttons. */
   renderHeaderEnd: (view: { sourceMode: boolean }) => ReactNode;
-  /** Above the page's text, scrolling with it. */
   aboveContent: ReactNode;
 }
 
@@ -104,11 +100,9 @@ interface EditorProps {
   onAddToWorkspace?: () => void;
   addToWorkspaceDisabled?: boolean;
   mobile?: MobileSlots;
-  /** Opens a page in a new tab, from the + after the tabs. */
   onNewTab?: () => void;
 }
 
-// Device-wide, so the header looks the same in every workspace and window
 const PAGE_ACTIONS_KEY = "aether:pageActionsOpen";
 
 export function Editor({
@@ -121,7 +115,6 @@ export function Editor({
   onNewTab,
 }: EditorProps) {
   const source = usePageSource(previewMode);
-  // Workspace features, which a preview file has none of
   const pagesCtx = useOptionalPages();
   const currentPage = source.page;
   const savePage = source.save;
@@ -146,18 +139,15 @@ export function Editor({
     isPrivate: boolean;
   } | null>(null);
 
-  // Delay header transitions only when the sidebar needs to animate closed
   const needsSidebarDelay = focusMode && sidebarVisible;
   const isSidebarActive = sidebarVisible && !focusMode;
   const [sourceMode, setSourceMode] = useState(false);
   const [sourceContent, setSourceContent] = useState("");
   const sourceTimeoutRef = useRef<number | null>(null);
-  // Set by toggleSourceMode for the layout effect that shows the other side
   const sourceSwitchRef = useRef<{ anchors: Anchors; md: string } | null>(null);
   const saveTimeoutRef = useRef<number | null>(null);
   const isLoadingRef = useRef(false);
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
-  // Renames made by this editor's saves, oldest first
   const renamesRef = useRef<
     { from: string; to: string; changes: Map<string, string> }[]
   >([]);
@@ -166,11 +156,8 @@ export function Editor({
   const editorRef = useRef<TiptapEditor | null>(null);
   const loadedPageIdRef = useRef<string | null>(null);
   const needsSaveRef = useRef(false);
-  // The file changed on disk while the editor had edits not yet saved: saves
-  // wait until the user picks a version, or opens another page
   const heldRef = useRef(false);
   const [held, setHeld] = useState(false);
-  // Restarts waiting for the user to pick a version
   const heldWaitersRef = useRef<(() => void)[]>([]);
   const hold = useCallback((on: boolean) => {
     heldRef.current = on;
@@ -179,9 +166,7 @@ export function Editor({
   }, []);
   const tabs = useOptionalTabs();
   const vault = useOptionalVault();
-  // The editor's extensions and listeners are set up once and read these
   const currentPageIdRef = useLatest(currentPage?.id ?? null);
-  // Image paths are only converted for pages inside the workspace
   const workspaceRef = useLatest(source.workspace);
   const pagesCtxRef = useLatest(pagesCtx);
   const tabsRef = useLatest(tabs);
@@ -206,12 +191,9 @@ export function Editor({
     [loadedPageLocation],
   );
 
-  // Shows `markdown` in the editor, as plain text if it does not parse
   const showMarkdown = useCallback(
     (editorInstance: TiptapEditor, markdown: string) => {
       const manager = editorInstance.storage.markdown?.manager;
-      // Showing a page is not an edit: Undo must not bring back what the
-      // editor showed before, an empty page or another page, and save it
       const show = (content: Content) =>
         editorInstance
           .chain()
@@ -227,8 +209,6 @@ export function Editor({
     [parseMarkdown],
   );
 
-  // Points links and file paths at new targets in place, so the selection
-  // and the nodes around them stay as they are.
   const relinkEditor = useCallback((changes: Map<string, string>) => {
     const editorInstance = editorRef.current;
     if (!editorInstance || changes.size === 0) return;
@@ -255,9 +235,6 @@ export function Editor({
     isLoadingRef.current = false;
   }, []);
 
-  // A save that renamed the page (its title changed) keeps the editing
-  // session on the new id. The backend may also have rewritten links, such
-  // as those to the page's own sub-pages: apply them without reloading.
   const followRename = useCallback(
     (savedId: string, sent: string, page: Page) => {
       if (page.id === savedId) return;
@@ -284,9 +261,6 @@ export function Editor({
     [relinkEditor, workspaceRef],
   );
 
-  // Saves run one at a time. A save queued while an earlier one renamed the
-  // page goes to the new id, with the links that rename rewrote; `content`
-  // gets both. Resolves when the save is done.
   const queueSave = useCallback(
     (
       pageId: string,
@@ -311,16 +285,12 @@ export function Editor({
           setIsSaving(false);
         }
       });
-      // A failed save must not stop the ones queued after it
       saveChainRef.current = save.catch(() => undefined);
       return save;
     },
     [savePage, followRename],
   );
 
-  // Queues a save of pending edits (to the page loaded in the editor, not
-  // currentPageIdRef, which may have changed). Resolves when every save
-  // queued so far is done.
   const flushPendingSave = useCallback(() => {
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
@@ -357,14 +327,12 @@ export function Editor({
     }, 500);
   }, [flushPendingSave]);
 
-  // Moves flush first, so no save is left to write to a path that moved
   useEffect(() => {
     if (!setPendingSaveFlush) return undefined;
     setPendingSaveFlush(flushPendingSave);
     return () => setPendingSaveFlush(null);
   }, [setPendingSaveFlush, flushPendingSave]);
 
-  // A restart drops held edits, so it waits for the user to pick a version
   useEffect(() => {
     if (!setEditsSettler) return undefined;
     setEditsSettler(async (onHeld) => {
@@ -380,7 +348,6 @@ export function Editor({
   const popups = useEditorPopups(editorRef);
   const assets = useAssets(editorRef, source.assetWorkspace);
 
-  // A relative link to page `id` at the cursor, which renames rewrite
   const insertPageLink = useCallback((id: string, text: string) => {
     const fromId = loadedPageIdRef.current;
     if (!fromId) return;
@@ -396,14 +363,11 @@ export function Editor({
       .run();
   }, []);
 
-  // A new page inside this one, linked at the cursor. The link goes in
-  // before the new page opens in a new tab, so it lands in this page.
   const createSubPage = useCallback(async () => {
     const parentId = loadedPageIdRef.current;
     const ctx = pagesCtxRef.current;
     if (!parentId || !ctx) return;
     await ctx.createSubPage(parentId, (id) => {
-      // A title edit saved first may have renamed this page
       if (parentOf(id) !== loadedPageIdRef.current) return;
       insertPageLink(id, leafOf(id));
     });
@@ -424,8 +388,6 @@ export function Editor({
     isLoading: () => isLoadingRef.current,
   });
 
-  // Memoized: useEditor compares editorProps by identity, and a new object
-  // makes it update the editor view on every render
   const { pasteImage } = assets;
   const editorProps = useMemo<ViewProps>(
     () => ({
@@ -458,11 +420,9 @@ export function Editor({
       if (isLoadingRef.current) return;
       scheduleSave();
     },
-    // Prevent flash of unstyled content during initial render
     immediatelyRender: false,
   });
 
-  // Track reloadVersion to detect manual refreshes
   const lastReloadVersionRef = useRef(0);
 
   const linkTargets = useCallback((): LinkTargets | null => {
@@ -489,7 +449,6 @@ export function Editor({
       return;
     }
 
-    // A rename by our own save already moved loadedPageIdRef (followRename)
     const isSamePage = currentPage.id === loadedPageIdRef.current;
 
     if (!isSamePage && needsSaveRef.current) {
@@ -505,12 +464,9 @@ export function Editor({
     }
 
     if (isSamePage) {
-      // Load the new version, or Cmd+R: show the file as it is now. Otherwise this is our
-      // own save coming back, already in the editor.
       if (reloadVersion !== lastReloadVersionRef.current) {
         lastReloadVersionRef.current = reloadVersion;
         hold(false);
-        // A pending source-mode save holds the draft the reload just dropped
         if (sourceTimeoutRef.current) {
           clearTimeout(sourceTimeoutRef.current);
           sourceTimeoutRef.current = null;
@@ -537,18 +493,12 @@ export function Editor({
 
     isLoadingRef.current = true;
 
-    // Blur editor before setting content to prevent ghost cursor
     editor.commands.blur();
     showMarkdown(editor, currentPage.content);
 
-    // Scroll to top, or where the tab was left, after content is set (must be
-    // after setContent to work reliably)
     const scrollTop = tabsRef.current?.takeScrollRestore(loadingPageId) ?? 0;
     scrollContainerRef.current?.scrollTo(0, scrollTop);
 
-    // The new content's DOM lays out by the next frame: scroll again then,
-    // and only then count edits as the user's, so setContent's own follow-up
-    // transactions do not save
     requestAnimationFrame(() => {
       if (loadedPageIdRef.current !== loadingPageId) {
         return;
@@ -565,15 +515,12 @@ export function Editor({
         return;
       }
 
-      // For brand new empty pages, focus and select all so user can start typing
-      // Skip if the page list has focus (e.g. keyboard navigation with arrow keys)
       if ((isNewPage || wasEmpty) && currentPage.content.trim() === "") {
         if (!pageList.current?.hasFocus()) {
           editor.commands.focus("start");
           editor.commands.selectAll();
         }
       }
-      // For existing pages, don't auto-focus - let user click where they want
     });
   }, [
     currentPage,
@@ -586,12 +533,10 @@ export function Editor({
     hold,
   ]);
 
-  // Scroll to top on mount (e.g., when returning from settings)
   useEffect(() => {
     scrollContainerRef.current?.scrollTo(0, 0);
   }, []);
 
-  // Unmounting saves pending edits in the background
   const flushOnUnmountRef = useLatest(flushPendingSave);
   useEffect(
     () => () => {
@@ -600,7 +545,6 @@ export function Editor({
     [flushOnUnmountRef],
   );
 
-  // A private page, or one with private pages in it, asks what to include.
   const exportZip = useCallback(() => {
     const id = loadedPageIdRef.current;
     if (!editor || !currentPage || !id) return false;
@@ -619,7 +563,6 @@ export function Editor({
     async (id: PageExportId): Promise<boolean> => {
       if (!editor || !currentPage) return false;
       const location = loadedPageLocation();
-      // A preview's id is its file's path
       const name = previewMode
         ? fileName(currentPage.id).replace(/\.[^.]+$/, "")
         : leafOf(currentPage.id);
@@ -631,7 +574,6 @@ export function Editor({
         case "copyHtml":
           return copyPage(editor, location, "html");
         case "print":
-          // The print dialog shows its own feedback
           window.print();
           return true;
         case "exportMarkdown":
@@ -646,8 +588,6 @@ export function Editor({
     [editor, currentPage, loadedPageLocation, exportZip, previewMode],
   );
 
-  // Switching keeps the block at the top of the view and the one with the
-  // cursor; the layout effect below shows them once the other side mounts
   const toggleSourceMode = useCallback(() => {
     if (!editor) return;
     const container = scrollContainerRef.current;
@@ -672,7 +612,6 @@ export function Editor({
     }
   }, [editor, sourceMode, sourceContent, getMarkdown, showMarkdown]);
 
-  // Runs after React commits, so the new textarea or EditorContent is mounted
   useLayoutEffect(() => {
     const switched = sourceSwitchRef.current;
     sourceSwitchRef.current = null;
@@ -684,8 +623,6 @@ export function Editor({
       return undefined;
     }
     if (!editor) return undefined;
-    // EditorContent reattaches the ProseMirror view in its own useEffect,
-    // which has not run yet during this layout effect
     const frame = requestAnimationFrame(() => {
       if (!editor.view?.dom?.isConnected) return;
       showInEditor(editor, scrollContainerRef.current, switched.anchors);
@@ -699,7 +636,6 @@ export function Editor({
   const handle = useMemo((): EditorHandle | null => {
     if (!editor || !currentPage) return null;
     return {
-      // Not commands.focus(): it waits a frame, and a menu opened in that frame would lose focus.
       focus: () => {
         if (editor.view?.dom?.isConnected) editor.view.focus();
       },
@@ -732,8 +668,6 @@ export function Editor({
     [queueSave],
   );
 
-  // A file changed on disk: reload it unless the editor has unsaved edits,
-  // which then wait for the user to pick a version
   useEffect(() => {
     if (!hasExternalChanges) return;
     if (needsSaveRef.current || sourceTimeoutRef.current !== null) {
@@ -755,7 +689,6 @@ export function Editor({
   }, [sourceMode, sourceContent, queueSave, flushPendingSave, hold]);
 
   if (!currentPage) {
-    // Still loading
     return (
       <div className="flex-1 flex flex-col bg-bg">
         {!isWindows && (
@@ -776,9 +709,7 @@ export function Editor({
       <div
         className={cn(
           "h-11 shrink-0 flex items-center justify-between px-3",
-          // Clears the window dots and the sidebar toggle App pins beside them
           !isSidebarActive && !mobile && (isWindows ? "pl-11" : "pl-28"),
-          // An Android app bar
           mobile && "h-14 px-1",
         )}
         data-tauri-drag-region
@@ -814,10 +745,8 @@ export function Editor({
               </div>
             </Tooltip>
           )}
-          {/* The phone layout puts its own buttons here instead */}
           {!mobile && (
             <>
-              {/* The copy and export shortcut unfolds the row while its menu is open */}
               <div
                 className="page-actions"
                 data-folded={actionsOpen || copyMenuOpen ? undefined : ""}
@@ -904,11 +833,9 @@ export function Editor({
                         sideOffset={5}
                         align="end"
                         onCloseAutoFocus={(e) => {
-                          // Prevent focus returning to trigger button
                           e.preventDefault();
                         }}
                         onKeyDown={(e) => {
-                          // Stop arrow keys from bubbling to page list navigation
                           if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                             e.stopPropagation();
                           }
@@ -1015,22 +942,15 @@ export function Editor({
                 ref={editorAreaRef}
                 className="h-full relative"
                 onContextMenu={(e) => {
-                  // A phone's long-press fires this after selecting a word,
-                  // and the menu would collapse that selection
                   if (editor && !mobile) void showTableMenu(editor, e);
                 }}
               >
-                {/* A URL or code in a table cell may break anywhere, so it
-                    cannot push the other columns out of view; words still
-                    keep whole and a table of many columns scrolls */}
                 <EditorContent
                   editor={editor}
                   className="h-full text-text [&_:is(td,th)_:is(a,code)]:[overflow-wrap:anywhere]"
                 />
                 {editor &&
                   (mobile ? (
-                    // In place of the block handle, a touch on which moved
-                    // blocks on a phone, and of the selection toolbar
                     <MobileToolbar
                       editor={editor}
                       slash={slash}

@@ -46,7 +46,6 @@ import { shortcutHint } from "./lib/shortcuts";
 import { usePageNavigation } from "./context/usePageNavigation";
 import { TabsProvider } from "./context/TabsContext";
 
-// The backend opens a single file in its own window as `?mode=preview&file=`.
 function getWindowMode(): {
   isPreview: boolean;
   previewFile: string | null;
@@ -75,9 +74,7 @@ function AppContent() {
   const [view, setView] = useState<ViewState>("main");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteView, setPaletteView] = useState<SubView>();
-  // Cmd+T: the page picked in the palette opens in a new tab
   const [paletteNewTab, setPaletteNewTab] = useState(false);
-  // Bumped to remount an open palette in the requested sub-view
   const [paletteKey, setPaletteKey] = useState(0);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openPaletteIn = useCallback(
@@ -189,7 +186,6 @@ function AppContent() {
 
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const openAiModal = useCallback((provider: AiProvider) => {
-    // It edits the open page, which Settings would cover
     setView("main");
     setAiProvider(provider);
     setAiModalOpen(true);
@@ -214,7 +210,6 @@ function AppContent() {
     pageEmpty: () => currentPage?.content.trim() === "",
   });
 
-  // The webview's own menu shows only in text, where it has Copy and Paste
   useEffect(() => {
     const handleContextMenu = (e: MouseEvent) => {
       const target = e.target;
@@ -265,7 +260,6 @@ function AppContent() {
           {sidebarVisible && !focusMode && <SidebarResizeHandle />}
         </div>
         {!focusMode && (
-          // Pinned so it stays beside the window dots whether the sidebar is open or not
           <IconButton
             onClick={toggleSidebar}
             title={`${sidebarVisible ? "Hide" : "Show"} sidebar`}
@@ -288,7 +282,6 @@ function AppContent() {
       <SettingsDialog open={view === "settings"} onClose={closeSettings} />
 
       {aiModalOpen && (
-        // No fade: it takes over from the menu's own backdrop
         <div
           className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
           aria-hidden="true"
@@ -387,7 +380,6 @@ function App() {
       <ThemeProvider>
         <TooltipProvider>
           <PagesProvider>
-            {/* Inside PagesProvider: the update toast saves edits before it restarts */}
             <Toaster />
             <GitProvider>
               <VaultProvider>

@@ -5,7 +5,6 @@ import type { ForwardRefExoticComponent, RefAttributes } from "react";
 import tippy, { type Instance, type Props } from "tippy.js";
 import type { SuggestionListRef } from "./SuggestionList";
 
-/** A popup at `rect`, above everything, that stays until destroyed. */
 export function popupAt(
   rect: () => DOMRect,
   content: Element,
@@ -24,7 +23,6 @@ export function popupAt(
   });
 }
 
-/** The box around the text from `from` to `to`, or the cursor's line box when they meet. */
 export function selectionRect(
   editor: Editor,
   from: number,
@@ -51,7 +49,6 @@ interface ListProps<Item> {
   command: (item: Item) => void;
 }
 
-/** Shows a suggestion plugin's items in `List`, in a popup under the typed text. */
 export function suggestionPopup<Item>(
   List: ForwardRefExoticComponent<
     ListProps<Item> & RefAttributes<SuggestionListRef>
@@ -80,9 +77,6 @@ export function suggestionPopup<Item>(
         });
       },
       onUpdate: (props) => {
-        // Each keystroke first reports no items while it fetches them. Placed
-        // at that empty list's height, the list never flips above the text
-        // near the window's bottom, so keep the last list until items come.
         if (props.loading) return;
         component?.updateProps({ items: props.items, command: props.command });
         popup?.setProps({ getReferenceClientRect: rect(props) });

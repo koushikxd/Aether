@@ -1,7 +1,3 @@
-//! The vault key store on Android, where keyring 4 has none: keyring-core
-//! entries in the app's SharedPreferences, encrypted with a key in the
-//! Android Keystore.
-
 use super::KeyStore;
 use android_native_keyring_store::Store;
 use keyring_core::api::CredentialStoreApi;

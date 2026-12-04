@@ -5,7 +5,6 @@ import { errorMessage } from "../../lib/errors";
 import { Button, Input } from "../ui";
 import { useKeyboardInset } from "./useKeyboardInset";
 
-/** What the token needs, for the clone screen and Settings. */
 export function TokenHint() {
   return (
     <p className="text-sm text-text-muted">
@@ -15,7 +14,6 @@ export function TokenHint() {
   );
 }
 
-/** First launch on Android: the workspace is a clone of the user's repository. */
 export function CloneScreen() {
   const { setWorkspace } = usePagesActions();
   const [url, setUrl] = useState("");
@@ -140,7 +138,6 @@ export function CloneScreen() {
           )}
         </div>
       </div>
-      {/* Pinned to the bottom, and above the keyboard while it is up */}
       <div
         className="shrink-0 px-5 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
         style={keyboard ? { paddingBottom: keyboard + 12 } : undefined}
@@ -165,7 +162,6 @@ interface FieldProps {
   children: (id: string) => ReactNode;
 }
 
-/** A labelled input; Settings uses it too. */
 export function Field({ label, hint, children }: FieldProps) {
   const id = useId();
   return (

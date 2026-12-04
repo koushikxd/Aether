@@ -80,7 +80,6 @@ export const Footer = memo(function Footer({ onOpenSettings }: FooterProps) {
           </Tooltip>
         ) : null}
 
-        {/* Hidden on error, so a stale count doesn't show beside the error */}
         {hasChanges && !lastError && (
           <Tooltip content="You have uncommitted changes">
             <span className="text-xs text-text-muted/70">Files changed</span>

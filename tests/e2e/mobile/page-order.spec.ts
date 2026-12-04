@@ -17,12 +17,6 @@ const row = (app: AetherApp, name: string) =>
 const rowTitles = (app: AetherApp) =>
   pages(app).getByRole("button").allInnerTexts();
 
-/**
- * Puts a finger on `source`, holds it there for `holdMs`, then slides it onto
- * the bottom half of `target` and keeps it there. Returns a function that
- * lifts the finger. Real touch events, through the DevTools protocol:
- * Playwright's touchscreen only taps.
- */
 async function touchDrag(
   app: AetherApp,
   source: Locator,
@@ -40,7 +34,6 @@ async function touchDrag(
   const startY = from.y + from.height / 2;
   const endY = to.y + to.height * 0.75;
   await touch("touchStart", x, startY);
-  // The press itself is what is being tested
   if (holdMs > 0) await app.page.waitForTimeout(holdMs);
   for (let step = 1; step <= 10; step++) {
     await touch("touchMove", x, startY + ((endY - startY) * step) / 10);
@@ -82,7 +75,6 @@ test("holding a page and dragging it onto the lower half of another puts it belo
     "Note 3": 2,
   });
   await expect(pages(app).locator("[data-drop-line]")).toHaveCount(0);
-  // Letting go is not a tap: home stays
   await expect(pages(app)).toBeInViewport();
   await app.screenshot("phone-note-2-on-top");
 });
