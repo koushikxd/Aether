@@ -186,10 +186,6 @@ pub use windows::*;
 #[cfg(windows)]
 mod windows {
     use super::*;
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
-
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     const PATH_SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
@@ -247,11 +243,10 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
                 )
             }
         };
-        let out = Command::new("powershell")
+        let out = crate::process::command("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", PATH_SCRIPT])
             .env("AETHER_BIN", dir)
             .env("AETHER_ADD", if add { "1" } else { "0" })
-            .creation_flags(CREATE_NO_WINDOW)
             .output()
             .map_err(|e| failed(&e))?;
         if out.status.success() {

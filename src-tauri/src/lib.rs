@@ -16,6 +16,7 @@ mod merge;
 mod notion_import;
 pub mod pages;
 pub mod paths;
+mod process;
 pub mod relink;
 mod search;
 pub mod settings;

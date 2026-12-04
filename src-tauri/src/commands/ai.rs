@@ -54,22 +54,6 @@ fn get_expanded_path() -> String {
     expanded.join(":")
 }
 
-fn no_window_cmd(program: &str) -> std::process::Command {
-    let cmd = std::process::Command::new(program);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        let mut cmd = cmd;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-        cmd
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        cmd
-    }
-}
-
 fn check_cli_exists(command_name: &str, path: &str) -> Result<bool, String> {
     let which_cmd = if cfg!(target_os = "windows") {
         "where"
@@ -77,7 +61,7 @@ fn check_cli_exists(command_name: &str, path: &str) -> Result<bool, String> {
         "which"
     };
 
-    let check_output = no_window_cmd(which_cmd)
+    let check_output = crate::process::command(which_cmd)
         .arg(command_name)
         .env("PATH", path)
         .output()
@@ -164,7 +148,7 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
         Err(e) => return Ok(failed(e)),
     }
 
-    let mut cmd = tokio::process::Command::from(no_window_cmd(command));
+    let mut cmd = tokio::process::Command::from(crate::process::command(command));
     cmd.env("PATH", &path).envs(extra_env).args(&args);
     if let Some(dir) = &current_dir {
         cmd.current_dir(dir);
@@ -387,7 +371,7 @@ pub(crate) async fn ai_execute_ollama(
         let mn = model_name.clone();
         let available = tauri::async_runtime::spawn_blocking(move || {
             let path = get_expanded_path();
-            let mut cmd = no_window_cmd("ollama");
+            let mut cmd = crate::process::command("ollama");
             cmd.env("PATH", &path);
             cmd.args(["show", &mn]);
             cmd.stdout(std::process::Stdio::null())
