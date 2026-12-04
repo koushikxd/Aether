@@ -1068,6 +1068,11 @@ const handlers: Record<string, Handler> = {
       : Promise.reject(`Could not read ${path}`);
   },
   "plugin:updater|check": () => null,
+  // The downloaded bytes' resource id, which install takes back
+  "plugin:updater|download": () => 2,
+  "plugin:updater|install": () => null,
+  // The relaunch after an update; the call log is the record.
+  "plugin:process|restart": () => null,
   // The phone's update check compares GitHub's latest release with this
   "plugin:app|version": () => "1.0.1",
   // Cmd+W on the last tab; the call log is the record.

@@ -128,6 +128,7 @@ export function Editor({
   const { hasExternalChanges, reloadVersion } = source;
   const reloadCurrentPage = source.reload;
   const setPendingSaveFlush = pagesCtx?.setPendingSaveFlush;
+  const setEditsSettler = pagesCtx?.setEditsSettler;
   const consumePendingNewPage = pagesCtx?.consumePendingNewPage;
   const pinPage = pagesCtx?.pinPage;
   const unpinPage = pagesCtx?.unpinPage;
@@ -169,9 +170,12 @@ export function Editor({
   // wait until the user picks a version, or opens another page
   const heldRef = useRef(false);
   const [held, setHeld] = useState(false);
+  // Restarts waiting for the user to pick a version
+  const heldWaitersRef = useRef<(() => void)[]>([]);
   const hold = useCallback((on: boolean) => {
     heldRef.current = on;
     setHeld(on);
+    if (!on) for (const done of heldWaitersRef.current.splice(0)) done();
   }, []);
   const tabs = useOptionalTabs();
   const vault = useOptionalVault();
@@ -359,6 +363,19 @@ export function Editor({
     setPendingSaveFlush(flushPendingSave);
     return () => setPendingSaveFlush(null);
   }, [setPendingSaveFlush, flushPendingSave]);
+
+  // A restart drops held edits, so it waits for the user to pick a version
+  useEffect(() => {
+    if (!setEditsSettler) return undefined;
+    setEditsSettler(async (onHeld) => {
+      if (heldRef.current) {
+        onHeld();
+        await new Promise<void>((done) => heldWaitersRef.current.push(done));
+      }
+      await flushPendingSave();
+    });
+    return () => setEditsSettler(null);
+  }, [setEditsSettler, flushPendingSave]);
 
   const popups = useEditorPopups(editorRef);
   const assets = useAssets(editorRef, source.assetWorkspace);

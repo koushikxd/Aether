@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { toast } from "sonner";
+import { relaunch } from "@tauri-apps/plugin-process";
 import {
   check as checkForUpdate,
   type Update,
 } from "@tauri-apps/plugin-updater";
+import { usePagesActions } from "../../context/PagesContext";
 
 /** Checks for an update and offers it in a toast: at startup, and from About. */
 export async function showUpdateToast(): Promise<
@@ -12,7 +14,7 @@ export async function showUpdateToast(): Promise<
   try {
     const update = await checkForUpdate();
     if (update) {
-      toast(<UpdateToast update={update} toastId="update-toast" />, {
+      toast(<UpdateToast update={update} />, {
         id: "update-toast",
         duration: Infinity,
         closeButton: true,
@@ -34,24 +36,19 @@ export async function showUpdateToast(): Promise<
   }
 }
 
-function UpdateToast({
-  update,
-  toastId,
-}: {
-  update: Update;
-  toastId: string | number;
-}) {
+function UpdateToast({ update }: { update: Update }) {
+  const { settleEdits } = usePagesActions();
   const [installing, setInstalling] = useState(false);
+  const [waitingForChoice, setWaitingForChoice] = useState(false);
 
   const handleUpdate = async () => {
     setInstalling(true);
     try {
-      await update.downloadAndInstall();
-      toast.dismiss(toastId);
-      toast.success("Update installed. Restart Aether to use it.", {
-        duration: Infinity,
-        closeButton: true,
-      });
+      await update.download();
+      // Before install: on Windows, install quits Aether itself
+      await settleEdits(() => setWaitingForChoice(true));
+      await update.install();
+      await relaunch();
     } catch (err) {
       console.error("Update failed:", err);
       toast.error("Could not install the update. Try again later.");
@@ -69,13 +66,19 @@ function UpdateToast({
           {update.body}
         </div>
       )}
-      <button
-        onClick={handleUpdate}
-        disabled={installing}
-        className="self-start mt-1 text-xs font-medium px-3 py-1.5 rounded-md bg-text text-bg hover:opacity-90 disabled:opacity-50 transition-opacity"
-      >
-        {installing ? "Installing..." : "Update now"}
-      </button>
+      {waitingForChoice ? (
+        <div className="text-xs">
+          Choose which version to keep, then Aether restarts.
+        </div>
+      ) : (
+        <button
+          onClick={handleUpdate}
+          disabled={installing}
+          className="self-start mt-1 text-xs font-medium px-3 py-1.5 rounded-md bg-text text-bg hover:opacity-90 disabled:opacity-50 transition-opacity"
+        >
+          {installing ? "Installing..." : "Update now"}
+        </button>
+      )}
     </div>
   );
 }

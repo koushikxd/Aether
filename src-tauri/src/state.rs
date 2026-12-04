@@ -29,6 +29,7 @@ pub struct AppState {
     pub(crate) git_lock: Arc<Mutex<()>>,
 }
 
+#[cfg(test)]
 impl Default for AppState {
     fn default() -> Self {
         Self::with_store(vault::default_store())

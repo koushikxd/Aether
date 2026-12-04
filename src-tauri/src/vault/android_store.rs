@@ -2,10 +2,18 @@
 //! entries in the app's SharedPreferences, encrypted with a key in the
 //! Android Keystore.
 
-use super::{keychain_error, KeyStore, SERVICE};
+use super::KeyStore;
 use android_native_keyring_store::Store;
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::{Entry, Error};
+
+const SERVICE: &str = "app.aether.vault";
+
+fn keychain_error(e: Error) -> String {
+    format!(
+        "Could not use the system keychain: {e}. Unlock the keychain or allow Aether to use it, then try again."
+    )
+}
 
 pub struct AndroidKeyStore;
 

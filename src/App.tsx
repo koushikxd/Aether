@@ -384,9 +384,10 @@ function App() {
   return (
     <SettingsProvider>
       <ThemeProvider>
-        <Toaster />
         <TooltipProvider>
           <PagesProvider>
+            {/* Inside PagesProvider: the update toast saves edits before it restarts */}
+            <Toaster />
             <GitProvider>
               <VaultProvider>
                 {mobile ? (

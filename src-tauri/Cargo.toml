@@ -41,7 +41,6 @@ tempfile = "3"
 chacha20poly1305 = "0.11"
 rand = "0.9"
 sha2 = "0.11"
-keyring = "4"
 dunce = "1"
 # Sync on Android, where there is no `git` to run. Default features are empty since 0.21.
 git2 = { version = "0.21", default-features = false, features = [
@@ -50,10 +49,13 @@ git2 = { version = "0.21", default-features = false, features = [
   "vendored-openssl",
 ] }
 
-# Desktop only: the updater and single-instance plugins don't build on
-# Android; the rest serve the CLI, its installer, and Notion import.
+# Desktop only: the updater, process, window-state, and single-instance
+# plugins serve desktop windows and updates; the rest serve the CLI, its
+# installer, and Notion import.
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+tauri-plugin-window-state = "2"
 tauri-plugin-single-instance = "2"
 clap = { version = "4.6.10", features = ["derive"] }
 dirs = "7"
@@ -61,7 +63,7 @@ scraper = "0.29"
 ego-tree = "0.11"
 
 [target.'cfg(target_os = "android")'.dependencies]
-# keyring 4 has no Android store, so keys go through keyring-core with the Android one.
+# The Android key store: keyring-core with its Android Keystore backend.
 keyring-core = "1"
 android-native-keyring-store = "1"
 # Calls into MainActivity; the version wry uses.
