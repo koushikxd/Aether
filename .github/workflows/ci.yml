@@ -217,6 +217,19 @@ jobs:
         with:
           filter: blob:none
 
+      # release.yml's bun install, so a failure in it on Windows shows here
+      # instead of holding back a release
+      - name: Install bun
+        shell: bash
+        run: |
+          version=$(jq -r '.packageManager | sub("^bun@"; "")' package.json)
+          cd "$RUNNER_TEMP"
+          curl -fsSL "https://registry.npmjs.org/@oven/bun-windows-x64/-/bun-windows-x64-$version.tgz" | tar -xz
+          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
+
+      - name: Show bun version
+        run: bun --version
+
       # The runner image's stable Rust, with clippy; updating it took 20 s.
       - name: Show Rust version
         run: rustc --version && cargo clippy --version

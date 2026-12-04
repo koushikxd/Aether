@@ -84,7 +84,9 @@ jobs:
             macOS-X64) platform=darwin-x64 ;;
             Windows-X64) platform=windows-x64 ;;
           esac
-          curl -fsSL "https://registry.npmjs.org/@oven/bun-$platform/-/bun-$platform-$version.tgz" | tar -xz -C "$RUNNER_TEMP"
+          # From inside the folder: on Windows, Git Bash's tar cannot open D:\a\_temp given to -C
+          cd "$RUNNER_TEMP"
+          curl -fsSL "https://registry.npmjs.org/@oven/bun-$platform/-/bun-$platform-$version.tgz" | tar -xz
           echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
 
       - name: Install Rust stable
