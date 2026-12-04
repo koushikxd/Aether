@@ -1,5 +1,6 @@
 import type { AiProvider } from "../../src/services/ai";
 import type { CliStatus, SkillStatus } from "../../src/services/cli";
+import type { FakeContext } from "./fake-vault";
 
 type Handler = (args: Record<string, unknown>) => unknown;
 
@@ -18,10 +19,12 @@ declare global {
 
 const CLI_PATH = "/opt/homebrew/bin/aether";
 
-export function integrationsHandlers(): Record<string, Handler> {
+export function integrationsHandlers(
+  context: FakeContext,
+): Record<string, Handler> {
   let cli = window.aetherFakeIntegrations?.cli ?? false;
   let skill = window.aetherFakeIntegrations?.skill ?? "not_installed";
-  const aiClis = new Set(window.aetherFakeIntegrations?.aiClis);
+  const aiClis = new Set<unknown>(window.aetherFakeIntegrations?.aiClis);
 
   return {
     get_cli_status: (): CliStatus => ({
@@ -41,14 +44,11 @@ export function integrationsHandlers(): Record<string, Handler> {
       skill = "installed";
       return null;
     },
-    ai_check_claude_cli: () => aiClis.has("claude"),
-    ai_check_codex_cli: () => aiClis.has("codex"),
-    ai_check_opencode_cli: () => aiClis.has("opencode"),
-    ai_check_ollama_cli: () => aiClis.has("ollama"),
-    ai_execute_claude: () => ({
-      success: true,
-      output: window.aetherFakeIntegrations?.aiOutput ?? "",
-      error: null,
-    }),
+    ai_check: (args) => aiClis.has(args.provider),
+    ai_execute: (args) => {
+      const file = `${String(args.pageId)}.md`;
+      context.writeFile(file, `${context.files[file]}\nAdded by AI\n`);
+      return window.aetherFakeIntegrations?.aiOutput ?? "";
+    },
   };
 }

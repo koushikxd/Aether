@@ -144,7 +144,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `tests/e2e/integrations.spec.ts`
 
-- In tests/e2e/integrations.spec.ts, the Integrations layout test holds ai_check_claude_cli because each real CLI check runs `which` (or `where` on Windows), which can be slow, and the test asserts the layout does not shift when the slow result arrives.
+- In tests/e2e/integrations.spec.ts, the Integrations layout test holds ai_check because each real CLI check runs `which` (or `where` on Windows), which can be slow, and the test asserts the layout does not shift when the slow result arrives.
 
 ## `tests/e2e/large-workspace.spec.ts`
 

@@ -145,7 +145,8 @@ export function useAppActions(ui: AppUi): AppActions {
   const pageId = selectedPageId;
   const hasPage = !!currentPage;
   const aiEditable = hasPage && !isPrivate(currentPage.id);
-  const aiProviders = useAvailableAiProviders(ui.paletteOpen && aiEditable);
+  const aiProviders =
+    useAvailableAiProviders(ui.paletteOpen && aiEditable) ?? [];
 
   const zoom = (change: (zoom: number) => number) => {
     const next = setInterfaceZoom(change);

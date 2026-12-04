@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { toast } from "sonner";
 import { PagesProvider, usePages } from "./context/PagesContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import { SettingsProvider } from "./context/SettingsContext";
@@ -23,9 +22,7 @@ import { PanelLeftIcon } from "./components/icons";
 import { Initializing } from "./components/layout/Initializing";
 import { MobileApp } from "./components/mobile/MobileApp";
 import { useMobileShell } from "./components/mobile/useMobileShell";
-import { AI_PROVIDERS } from "./components/ai/providers";
-import { AiEditModal } from "./components/ai/AiEditModal";
-import { AiResponseToast } from "./components/ai/AiResponseToast";
+import { AiEdit, openAiEdit } from "./components/ai/AiEdit";
 import { KeyboardShortcutsModal } from "./components/shortcuts/KeyboardShortcutsModal";
 import { MovePageDialog } from "./components/pages/MovePageDialog";
 import { DeletePagesDialog } from "./components/pages/DeletePagesDialog";
@@ -38,9 +35,7 @@ import { pageList } from "./components/pages/pageList";
 import { PreviewApp } from "./components/preview/PreviewApp";
 import { showUpdateToast } from "./components/settings/UpdateToast";
 import { showApkUpdateToast } from "./components/mobile/apkUpdate";
-import * as aiService from "./services/ai";
 import type { AiProvider } from "./services/ai";
-import { errorMessage } from "./lib/errors";
 import { isAndroid, isMac, isWindows } from "./lib/platform";
 import { shortcutHint } from "./lib/shortcuts";
 import { usePageNavigation } from "./context/usePageNavigation";
@@ -62,13 +57,7 @@ function getWindowMode(): {
 type ViewState = "main" | "settings";
 
 function AppContent() {
-  const {
-    workspace,
-    isLoading,
-    selectedPageId,
-    reloadCurrentPage,
-    currentPage,
-  } = usePages();
+  const { workspace, isLoading, selectedPageId, currentPage } = usePages();
   const { conflicts, finishMerge, abortMerge } = useGit();
   const navigation = usePageNavigation();
   const [view, setView] = useState<ViewState>("main");
@@ -95,11 +84,8 @@ function AppContent() {
     [openPaletteIn],
   );
   const [sidebarVisible, setSidebarVisible] = useState(true);
-  const [aiModalOpen, setAiModalOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [aiEditing, setAiEditing] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
-  const [aiProvider, setAiProvider] = useState<AiProvider>("claude");
   const sidebarRef = useRef<HTMLDivElement>(null);
 
   const toggleSidebar = useCallback(() => {
@@ -126,70 +112,12 @@ function AppContent() {
     setView("main");
   }, []);
 
-  const handleBackToPalette = useCallback(() => {
-    setAiModalOpen(false);
-    setPaletteOpen(true);
-  }, []);
-
-  const handleAiEdit = useCallback(
-    async (prompt: string, ollamaModel: string) => {
-      if (!currentPage) {
-        toast.error("Open a page, then choose Edit with AI.");
-        return;
-      }
-
-      setAiEditing(true);
-
-      try {
-        const result = await aiService.executeAiEdit(
-          aiProvider,
-          currentPage.path,
-          prompt,
-          ollamaModel,
-        );
-
-        await reloadCurrentPage();
-
-        if (result.success) {
-          setAiModalOpen(false);
-
-          toast(
-            <AiResponseToast output={result.output} provider={aiProvider} />,
-            {
-              duration: Infinity,
-              closeButton: true,
-              className: "!min-w-[450px] !max-w-[600px]",
-            },
-          );
-        } else {
-          toast.error(
-            <div className="space-y-1">
-              <div className="font-medium">AI edit failed</div>
-              <div className="text-xs">
-                {result.error ||
-                  `${AI_PROVIDERS[aiProvider].agent} stopped without an error message. Run it in a terminal to check it works, then try again.`}
-              </div>
-            </div>,
-            { duration: Infinity, closeButton: true },
-          );
-        }
-      } catch (error) {
-        toast.error(
-          errorMessage(error, "Could not run the AI edit. Try again."),
-        );
-      } finally {
-        setAiEditing(false);
-      }
-    },
-    [aiProvider, currentPage, reloadCurrentPage],
-  );
-
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const openAiModal = useCallback((provider: AiProvider) => {
     setView("main");
-    setAiProvider(provider);
-    setAiModalOpen(true);
+    openAiEdit(provider);
   }, []);
+  const backToPalette = useCallback(() => setPaletteOpen(true), []);
   const actions = useAppActions({
     navigation,
     paletteOpen,
@@ -281,14 +209,6 @@ function AppContent() {
       </div>
       <SettingsDialog open={view === "settings"} onClose={closeSettings} />
 
-      {aiModalOpen && (
-        <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
-          aria-hidden="true"
-          onClick={() => setAiModalOpen(false)}
-        />
-      )}
-
       <MovePageDialog />
       <DeletePagesDialog />
       <KeyboardShortcutsModal
@@ -307,13 +227,7 @@ function AppContent() {
         onOpenPage={closeSettings}
         onFocusAway={() => editorHandle.current?.focus()}
       />
-      <AiEditModal
-        open={aiModalOpen}
-        provider={aiProvider}
-        onBack={handleBackToPalette}
-        onExecute={handleAiEdit}
-        isExecuting={aiEditing}
-      />
+      <AiEdit onBack={backToPalette} />
       {conflicts.length > 0 && (
         <MergeEditor
           files={conflicts}
@@ -322,25 +236,7 @@ function AppContent() {
         />
       )}
       <VaultDialogs />
-
-      {aiEditing && (
-        <div className="fixed inset-0 bg-bg/50 backdrop-blur-sm z-50 flex items-center justify-center">
-          <AiBusy provider={aiProvider} />
-        </div>
-      )}
     </>
-  );
-}
-
-function AiBusy({ provider }: { provider: AiProvider }) {
-  const { Icon, agent, busyClass } = AI_PROVIDERS[provider];
-  return (
-    <div className="flex items-center gap-2">
-      <Icon className={`w-4.5 h-4.5 fill-text-muted ${busyClass}`} />
-      <div className="text-sm font-medium text-text">
-        {agent} is editing your page...
-      </div>
-    </div>
   );
 }
 

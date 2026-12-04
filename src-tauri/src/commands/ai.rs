@@ -1,15 +1,36 @@
 use crate::state::AppState;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::path::PathBuf;
 use std::time::Duration;
 use tauri::State;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AiExecutionResult {
-    pub success: bool,
-    pub output: String,
-    pub error: Option<String>,
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Provider {
+    Claude,
+    Codex,
+    OpenCode,
+    Ollama,
+}
+
+impl Provider {
+    fn name(self) -> &'static str {
+        match self {
+            Provider::Claude => "Claude",
+            Provider::Codex => "Codex",
+            Provider::OpenCode => "OpenCode",
+            Provider::Ollama => "Ollama",
+        }
+    }
+
+    fn command(self) -> &'static str {
+        match self {
+            Provider::Claude => "claude",
+            Provider::Codex => "codex",
+            Provider::OpenCode => "opencode",
+            Provider::Ollama => "ollama",
+        }
+    }
 }
 
 fn get_expanded_path() -> String {
@@ -70,25 +91,14 @@ fn check_cli_exists(command_name: &str, path: &str) -> Result<bool, String> {
     Ok(check_output.status.success())
 }
 
-async fn cli_installed(command: &'static str, name: &str) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || check_cli_exists(command, &get_expanded_path()))
-        .await
-        .map_err(|e| format!("Could not check whether {name} is installed: {e}."))?
-}
-
 #[tauri::command]
-pub(crate) async fn ai_check_claude_cli() -> Result<bool, String> {
-    cli_installed("claude", "Claude").await
-}
-
-#[tauri::command]
-pub(crate) async fn ai_check_codex_cli() -> Result<bool, String> {
-    cli_installed("codex", "Codex").await
-}
-
-#[tauri::command]
-pub(crate) async fn ai_check_opencode_cli() -> Result<bool, String> {
-    cli_installed("opencode", "OpenCode").await
+pub(crate) async fn ai_check(provider: Provider) -> Result<bool, String> {
+    let name = provider.name();
+    tauri::async_runtime::spawn_blocking(move || {
+        check_cli_exists(provider.command(), &get_expanded_path())
+    })
+    .await
+    .map_err(|e| format!("Could not check whether {name} is installed: {e}."))?
 }
 
 #[derive(Debug)]
@@ -97,26 +107,24 @@ struct CliRun {
     command: &'static str,
     args: Vec<String>,
     stdin_input: String,
-    not_found_msg: &'static str,
     current_dir: Option<PathBuf>,
     extra_env: Vec<(&'static str, &'static str)>,
 }
 
 impl CliRun {
-    fn new(cli_name: &'static str, command: &'static str, not_found_msg: &'static str) -> Self {
+    fn new(provider: Provider) -> Self {
         Self {
-            cli_name,
-            command,
+            cli_name: provider.name(),
+            command: provider.command(),
             args: Vec::new(),
             stdin_input: String::new(),
-            not_found_msg,
             current_dir: None,
             extra_env: Vec::new(),
         }
     }
 }
 
-async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
+async fn execute_ai_cli(run: CliRun) -> Result<String, String> {
     use std::process::Stdio;
     use tokio::io::AsyncWriteExt;
 
@@ -125,15 +133,9 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
         command,
         args,
         stdin_input,
-        not_found_msg,
         current_dir,
         extra_env,
     } = run;
-    let failed = |error: String| AiExecutionResult {
-        success: false,
-        output: String::new(),
-        error: Some(error),
-    };
 
     let (path, exists) = tauri::async_runtime::spawn_blocking(move || {
         let path = get_expanded_path();
@@ -142,10 +144,10 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
     })
     .await
     .map_err(|e| format!("Could not check whether {cli_name} is installed: {e}."))?;
-    match exists {
-        Ok(true) => {}
-        Ok(false) => return Ok(failed(not_found_msg.to_string())),
-        Err(e) => return Ok(failed(e)),
+    if !exists? {
+        return Err(format!(
+            "{cli_name} is not installed. Install it, then restart Aether."
+        ));
     }
 
     let mut cmd = tokio::process::Command::from(crate::process::command(command));
@@ -157,34 +159,29 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
-    let mut child = match cmd.spawn() {
-        Ok(child) => child,
-        Err(e) => {
-            return Ok(failed(format!(
-                "Could not run {cli_name}: {e}. Check that it runs in a terminal, then try again."
-            )))
-        }
-    };
+    let mut child = cmd.spawn().map_err(|e| {
+        format!("Could not run {cli_name}: {e}. Check that it runs in a terminal, then try again.")
+    })?;
     let Some(mut stdin) = child.stdin.take() else {
-        return Ok(failed(format!(
+        return Err(format!(
             "Could not send the prompt to {cli_name}. Try again."
-        )));
+        ));
     };
     let write =
         tauri::async_runtime::spawn(async move { stdin.write_all(stdin_input.as_bytes()).await });
     let Ok(output) = tokio::time::timeout(Duration::from_secs(300), child.wait_with_output()).await
     else {
-        return Ok(failed(format!(
+        return Err(format!(
             "{cli_name} took longer than 5 minutes, so Aether stopped it. Try a smaller edit."
-        )));
+        ));
     };
     let output = output.map_err(|e| {
         format!("Could not run {cli_name}: {e}. Check that it runs in a terminal, then try again.")
     })?;
     if let Ok(Err(e)) = write.await {
-        return Ok(failed(format!(
+        return Err(format!(
             "Could not send the prompt to {cli_name}: {e}. Try again."
-        )));
+        ));
     }
 
     let ansi_re = regex::Regex::new(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\].*?\x07").unwrap();
@@ -193,31 +190,20 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
             .replace_all(&String::from_utf8_lossy(bytes), "")
             .into_owned()
     };
-    let stdout = clean(&output.stdout);
-    Ok(if output.status.success() {
-        AiExecutionResult {
-            success: true,
-            output: stdout,
-            error: None,
-        }
+    if output.status.success() {
+        return Ok(clean(&output.stdout));
+    }
+    let stderr = clean(&output.stderr).trim().to_string();
+    Err(if stderr.is_empty() {
+        format!("{cli_name} stopped without an error message. Run it in a terminal to check it works, then try again.")
     } else {
-        AiExecutionResult {
-            success: false,
-            output: stdout,
-            error: Some(clean(&output.stderr).trim().to_string()),
-        }
+        stderr
     })
 }
 
-pub(crate) fn workspace_markdown_file(
-    state: &AppState,
-    file_path: &str,
-) -> Result<(PathBuf, PathBuf), String> {
+pub(crate) fn page_file(state: &AppState, id: &str) -> Result<(PathBuf, PathBuf), String> {
     let root = state.require_workspace()?;
-    let path = PathBuf::from(file_path);
-    if !crate::paths::is_markdown_extension(&path) {
-        return Err("AI editing is only supported for markdown files".to_string());
-    }
+    let path = crate::paths::abs_path_from_id(&root, id).map_err(|e| e.0)?;
     let canonical = path.canonicalize().map_err(|_| {
         "Could not find this page's file. Save the page, then try again.".to_string()
     })?;
@@ -234,107 +220,72 @@ pub(crate) fn workspace_markdown_file(
     Ok((canonical, workspace_root))
 }
 
-fn claude_run(state: &AppState, file_path: &str, prompt: String) -> Result<CliRun, String> {
-    let (canonical, _) = workspace_markdown_file(state, file_path)?;
-    Ok(CliRun {
-        args: vec![
-            canonical.to_string_lossy().to_string(),
-            "--dangerously-skip-permissions".to_string(),
-            "--print".to_string(),
-        ],
-        stdin_input: prompt,
-        ..CliRun::new(
-            "Claude",
-            "claude",
-            "Claude CLI not found. Install it from https://claude.ai/code, then try again.",
-        )
-    })
+fn cli_run(provider: Provider, file: &str, workspace: PathBuf, prompt: String) -> CliRun {
+    let run = CliRun::new(provider);
+    match provider {
+        Provider::Claude => CliRun {
+            args: vec![
+                file.to_string(),
+                "--dangerously-skip-permissions".to_string(),
+                "--print".to_string(),
+            ],
+            stdin_input: prompt,
+            ..run
+        },
+        Provider::Codex => CliRun {
+            args: vec![
+                "exec".to_string(),
+                "--skip-git-repo-check".to_string(),
+                "--dangerously-bypass-approvals-and-sandbox".to_string(),
+                "-".to_string(),
+            ],
+            stdin_input: format!(
+                "Edit only this markdown file: {file}\n\
+                 Apply the user's instructions below directly to that file.\n\
+                 Do not create, delete, rename, or modify any other files.\n\
+                 User instructions:\n\
+                 {prompt}"
+            ),
+            ..run
+        },
+        Provider::OpenCode => CliRun {
+            args: vec![
+                "run".to_string(),
+                "--file".to_string(),
+                file.to_string(),
+                "--".to_string(),
+                format!(
+                    "Edit the attached markdown file in place.\n\
+                     Do not create, delete, rename, or modify any other files.\n\
+                     User instructions:\n\
+                     {prompt}"
+                ),
+            ],
+            current_dir: Some(workspace),
+            extra_env: vec![(
+                "OPENCODE_PERMISSION",
+                r#"{"*":"allow","bash":"deny","task":"deny","webfetch":"deny","websearch":"deny","codesearch":"deny","skill":"deny","external_directory":"deny","doom_loop":"deny"}"#,
+            )],
+            ..run
+        },
+        Provider::Ollama => run,
+    }
 }
 
 #[tauri::command]
-pub(crate) async fn ai_execute_claude(
-    file_path: String,
+pub(crate) async fn ai_execute(
+    provider: Provider,
+    page_id: String,
     prompt: String,
+    model: String,
     state: State<'_, AppState>,
-) -> Result<AiExecutionResult, String> {
-    execute_ai_cli(claude_run(&state, &file_path, prompt)?).await
-}
-
-fn codex_run(state: &AppState, file_path: &str, prompt: String) -> Result<CliRun, String> {
-    let (canonical, _) = workspace_markdown_file(state, file_path)?;
-    let file = canonical.to_string_lossy();
-    Ok(CliRun {
-        args: vec![
-            "exec".to_string(),
-            "--skip-git-repo-check".to_string(),
-            "--dangerously-bypass-approvals-and-sandbox".to_string(),
-            "-".to_string(),
-        ],
-        stdin_input: format!(
-            "Edit only this markdown file: {file}\n\
-             Apply the user's instructions below directly to that file.\n\
-             Do not create, delete, rename, or modify any other files.\n\
-             User instructions:\n\
-             {prompt}"
-        ),
-        ..CliRun::new(
-            "Codex",
-            "codex",
-            "Codex CLI not found. Install it from https://github.com/openai/codex, then try again.",
-        )
-    })
-}
-
-#[tauri::command]
-pub(crate) async fn ai_execute_codex(
-    file_path: String,
-    prompt: String,
-    state: State<'_, AppState>,
-) -> Result<AiExecutionResult, String> {
-    execute_ai_cli(codex_run(&state, &file_path, prompt)?).await
-}
-
-fn opencode_run(state: &AppState, file_path: &str, prompt: String) -> Result<CliRun, String> {
-    let (canonical, workspace_root) = workspace_markdown_file(state, file_path)?;
-    let run_prompt = format!(
-        "Edit the attached markdown file in place.\n\
-         Do not create, delete, rename, or modify any other files.\n\
-         User instructions:\n\
-         {prompt}"
-    );
-    Ok(CliRun {
-        args: vec![
-            "run".to_string(),
-            "--file".to_string(),
-            canonical.to_string_lossy().to_string(),
-            "--".to_string(),
-            run_prompt,
-        ],
-        current_dir: Some(workspace_root),
-        extra_env: vec![(
-            "OPENCODE_PERMISSION",
-            r#"{"*":"allow","bash":"deny","task":"deny","webfetch":"deny","websearch":"deny","codesearch":"deny","skill":"deny","external_directory":"deny","doom_loop":"deny"}"#,
-        )],
-        ..CliRun::new(
-            "OpenCode",
-            "opencode",
-            "OpenCode CLI not found. Install it from https://opencode.ai, then try again.",
-        )
-    })
-}
-
-#[tauri::command]
-pub(crate) async fn ai_execute_opencode(
-    file_path: String,
-    prompt: String,
-    state: State<'_, AppState>,
-) -> Result<AiExecutionResult, String> {
-    execute_ai_cli(opencode_run(&state, &file_path, prompt)?).await
-}
-
-#[tauri::command]
-pub(crate) async fn ai_check_ollama_cli() -> Result<bool, String> {
-    cli_installed("ollama", "Ollama").await
+) -> Result<String, String> {
+    let (file, workspace) = page_file(&state, &page_id)?;
+    if let Provider::Ollama = provider {
+        return execute_ollama(&file, &prompt, model.trim()).await;
+    }
+    let path = file.to_string_lossy();
+    execute_ai_cli(cli_run(provider, &path, workspace, prompt)).await
 }
 
 fn model_not_installed(model: &str) -> String {
@@ -343,16 +294,12 @@ fn model_not_installed(model: &str) -> String {
     )
 }
 
-#[tauri::command]
-pub(crate) async fn ai_execute_ollama(
-    file_path: String,
-    prompt: String,
-    model: String,
-    state: State<'_, AppState>,
-) -> Result<AiExecutionResult, String> {
-    let (canonical, _) = workspace_markdown_file(&state, &file_path)?;
-
-    let file_content = tokio::fs::read_to_string(&canonical)
+async fn execute_ollama(
+    file: &std::path::Path,
+    prompt: &str,
+    model: &str,
+) -> Result<String, String> {
+    let file_content = tokio::fs::read_to_string(file)
         .await
         .map_err(|e| format!("Could not read the page: {e}. Try again."))?;
 
@@ -365,95 +312,53 @@ pub(crate) async fn ai_execute_ollama(
          User instructions:\n{prompt}"
     );
 
-    let model_name = model.trim().to_string();
-
-    if !model_name.contains("cloud") {
-        let mn = model_name.clone();
+    if !model.contains("cloud") {
+        let shown = model.to_string();
         let available = tauri::async_runtime::spawn_blocking(move || {
-            let path = get_expanded_path();
-            let mut cmd = crate::process::command("ollama");
-            cmd.env("PATH", &path);
-            cmd.args(["show", &mn]);
-            cmd.stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null());
-            match cmd.status() {
-                Ok(status) => status.success(),
-                Err(_) => false,
-            }
+            crate::process::command("ollama")
+                .env("PATH", get_expanded_path())
+                .args(["show", &shown])
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|status| status.success())
         })
         .await
         .unwrap_or(false);
-
         if !available {
-            return Ok(AiExecutionResult {
-                success: false,
-                output: String::new(),
-                error: Some(model_not_installed(&model_name)),
-            });
+            return Err(model_not_installed(model));
         }
     }
 
-    let result = execute_ai_cli(CliRun {
-        args: vec!["run".to_string(), model_name.clone()],
+    let edited = execute_ai_cli(CliRun {
+        args: vec!["run".to_string(), model.to_string()],
         stdin_input,
-        ..CliRun::new(
-            "Ollama",
-            "ollama",
-            "Ollama CLI not found. Install it from https://ollama.com, then try again.",
-        )
+        ..CliRun::new(Provider::Ollama)
     })
-    .await?;
-
-    if !result.success {
-        if let Some(ref err) = result.error {
-            let err_lower = err.to_lowercase();
-            if err_lower.contains("file does not exist")
-                || err_lower.contains("pull model manifest")
-                || err_lower.contains("model not found")
-                || err_lower.contains("model does not exist")
-            {
-                return Ok(AiExecutionResult {
-                    success: false,
-                    output: String::new(),
-                    error: Some(model_not_installed(&model_name)),
-                });
-            }
-            if err.contains("401") || err.contains("Unauthorized") {
-                return Ok(AiExecutionResult {
-                    success: false,
-                    output: String::new(),
-                    error: Some(
-                        "Ollama needs you to sign in. Run ollama login in a terminal, then try again."
-                            .to_string(),
-                    ),
-                });
-            }
+    .await
+    .map_err(|error| {
+        let lower = error.to_lowercase();
+        if lower.contains("file does not exist")
+            || lower.contains("pull model manifest")
+            || lower.contains("model not found")
+            || lower.contains("model does not exist")
+        {
+            model_not_installed(model)
+        } else if error.contains("401") || error.contains("Unauthorized") {
+            "Ollama needs you to sign in. Run ollama login in a terminal, then try again."
+                .to_string()
+        } else {
+            error
         }
+    })?;
+    let edited = edited.trim();
+    if edited.is_empty() {
+        return Err("Ollama returned nothing, so the page was not changed. Try again.".to_string());
     }
-
-    if result.success {
-        let edited_content = result.output.trim().to_string();
-        if edited_content.is_empty() {
-            return Ok(AiExecutionResult {
-                success: false,
-                output: String::new(),
-                error: Some(
-                    "Ollama returned nothing, so the page was not changed. Try again.".to_string(),
-                ),
-            });
-        }
-        tokio::fs::write(&canonical, edited_content.as_bytes())
-            .await
-            .map_err(|e| format!("Could not save Ollama's edit: {e}. Check that you can write to the workspace folder, then try again."))?;
-
-        Ok(AiExecutionResult {
-            success: true,
-            output: "Page edited with Ollama.".to_string(),
-            error: None,
-        })
-    } else {
-        Ok(result)
-    }
+    tokio::fs::write(file, edited.as_bytes())
+        .await
+        .map_err(|e| format!("Could not save Ollama's edit: {e}. Check that you can write to the workspace folder, then try again."))?;
+    Ok("Page edited with Ollama.".to_string())
 }
 
 #[cfg(test)]
@@ -462,17 +367,18 @@ mod tests {
     use crate::test_support::TestWorkspace;
 
     #[cfg(unix)]
-    fn run_sh(script: &str) -> AiExecutionResult {
+    fn run_sh(script: &str) -> Result<String, String> {
         let run = CliRun {
+            cli_name: "Shell",
+            command: "sh",
             args: vec!["-c".to_string(), script.to_string()],
-            ..CliRun::new("Shell", "sh", "sh not found")
+            ..CliRun::new(Provider::Claude)
         };
         let limit = std::time::Duration::from_secs(20);
         tauri::async_runtime::block_on(async {
             tokio::time::timeout(limit, execute_ai_cli(run)).await
         })
         .expect("the CLI run finished")
-        .expect("the CLI ran")
     }
 
     #[cfg(unix)]
@@ -480,43 +386,39 @@ mod tests {
     fn a_cli_that_fills_stderr_before_stdout_still_finishes() {
         let result = run_sh("head -c 200000 /dev/zero >&2; printf done");
 
-        assert!(result.success, "{:?}", result.error);
-        assert_eq!(result.output, "done");
+        assert_eq!(result, Ok("done".to_string()));
     }
 
     #[cfg(unix)]
     #[test]
     fn output_that_is_not_utf8_is_kept() {
-        let result = run_sh(r"printf '\377ok'; printf '\377bad' >&2; exit 1");
+        let ok = run_sh(r"printf '\377ok'");
+        let failed = run_sh(r"printf '\377bad' >&2; exit 1");
 
-        assert!(!result.success);
-        assert_eq!(result.output, "\u{FFFD}ok");
-        assert_eq!(result.error.as_deref(), Some("\u{FFFD}bad"));
+        assert_eq!(ok, Ok("\u{FFFD}ok".to_string()));
+        assert_eq!(failed, Err("\u{FFFD}bad".to_string()));
     }
 
     #[test]
-    fn every_ai_cli_edits_only_markdown_files_in_the_workspace() {
+    fn an_ai_edit_reaches_only_page_files_inside_the_workspace() {
         let workspace = TestWorkspace::new();
         workspace.write("Page.md", "# Page\n");
         let outside = tempfile::TempDir::new().expect("temp dir");
-        let elsewhere = outside.path().join("Elsewhere.md");
-        std::fs::write(&elsewhere, "# Elsewhere\n").expect("write");
+        std::fs::write(outside.path().join("Elsewhere.md"), "# Elsewhere\n").expect("write");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(
+            outside.path().join("Elsewhere.md"),
+            workspace.root().join("Out.md"),
+        )
+        .expect("symlink");
         let state = workspace.state();
-        let inside = workspace.root().join("Page.md");
-        let not_markdown = workspace.root().join("notes.txt");
-        std::fs::write(&not_markdown, "text").expect("write");
-        type Run = fn(&AppState, &str, String) -> Result<CliRun, String>;
-        for run in [claude_run as Run, codex_run, opencode_run] {
-            let path = |p: &std::path::Path| p.to_string_lossy().into_owned();
-            assert!(run(&state, &path(&inside), "x".into()).is_ok());
-            assert_eq!(
-                run(&state, &path(&elsewhere), "x".into()).unwrap_err(),
-                "File must be within workspace"
-            );
-            assert_eq!(
-                run(&state, &path(&not_markdown), "x".into()).unwrap_err(),
-                "AI editing is only supported for markdown files"
-            );
-        }
+
+        assert!(page_file(&state, "Page").is_ok());
+        assert!(page_file(&state, "../Elsewhere").is_err());
+        #[cfg(unix)]
+        assert_eq!(
+            page_file(&state, "Out").unwrap_err(),
+            "File must be within workspace"
+        );
     }
 }

@@ -255,21 +255,9 @@ pub fn run() {
             commands::vault::vault_show_key,
             commands::vault::vault_set_private,
             #[cfg(desktop)]
-            commands::ai::ai_check_claude_cli,
+            commands::ai::ai_check,
             #[cfg(desktop)]
-            commands::ai::ai_check_codex_cli,
-            #[cfg(desktop)]
-            commands::ai::ai_check_opencode_cli,
-            #[cfg(desktop)]
-            commands::ai::ai_check_ollama_cli,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_claude,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_codex,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_opencode,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_ollama,
+            commands::ai::ai_execute,
             commands::system::copy_to_clipboard,
             commands::system::open_in_file_manager,
             commands::system::open_url_safe,

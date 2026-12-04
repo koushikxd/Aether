@@ -2597,20 +2597,17 @@ fn ai_edits_refuse_private_pages_however_they_are_reached() {
     )
     .unwrap();
     let state = workspace.state();
-    let check = |rel: &str| {
-        let file = workspace.root().join(rel).to_string_lossy().to_string();
-        crate::commands::ai::workspace_markdown_file(&state, &file)
-    };
+    let check = |id: &str| crate::commands::ai::page_file(&state, id);
 
-    assert!(check("Public.md").is_ok());
-    for rel in [
-        "Finance.md",
-        "Finance/Plan.md",
-        "Bare/Secret.md",
-        "Link.md",
-        "finance/PLAN.md",
+    assert!(check("Public").is_ok());
+    for id in [
+        "Finance",
+        "Finance/Plan",
+        "Bare/Secret",
+        "Link",
+        "finance/PLAN",
     ] {
-        assert!(check(rel).is_err(), "{rel} reached the AI");
+        assert!(check(id).is_err(), "{id} reached the AI");
     }
 }
 

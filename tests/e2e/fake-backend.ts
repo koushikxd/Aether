@@ -949,7 +949,7 @@ const handlers: Record<string, Handler> = {
   },
   ...vaultHandlers(context),
   ...mergeHandlers(context),
-  ...integrationsHandlers(),
+  ...integrationsHandlers(context),
 };
 
 const WORKSPACE_FREE = new Set([
@@ -964,10 +964,7 @@ const WORKSPACE_FREE = new Set([
   "copy_to_clipboard",
   "open_url_safe",
   "write_file",
-  "ai_check_claude_cli",
-  "ai_check_codex_cli",
-  "ai_check_opencode_cli",
-  "ai_check_ollama_cli",
+  "ai_check",
 ]);
 
 mockWindows("main");

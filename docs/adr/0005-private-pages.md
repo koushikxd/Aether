@@ -28,7 +28,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/commands/ai.rs`
 
-- commands/ai.rs workspace_markdown_file refuses AI edits of private pages, because the AI tools send the page to a model and private text must never leave the device.
+- commands/ai.rs page_file refuses AI edits of private pages, because the AI tools send the page to a model and private text must never leave the device.
 
 ## `src-tauri/src/commands/files.rs`
 
