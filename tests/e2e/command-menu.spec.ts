@@ -104,10 +104,13 @@ test("Cmd+1 runs the first visible row of a sub-view, before and after filtering
   await app.page.keyboard.press("ControlOrMeta+1");
   await expect(app.menu).toBeHidden();
   await expect.poll(() => themeMode(app)).toBe("light");
-  await expect.poll(() => app.isDark()).toBe(false);
+  // Settings stays open under the menu, on the tab Cmd+4 picked
+  await expect(app.page.locator("[data-settings-content]")).toBeVisible();
   await expect(
     app.page.getByRole("heading", { name: "Workspace", exact: true }),
   ).toBeHidden();
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect.poll(() => app.isDark()).toBe(false);
 
   await app.openMenu();
   await openSubView(app, "Theme");

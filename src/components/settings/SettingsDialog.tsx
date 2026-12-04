@@ -28,9 +28,20 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-const isField = (target: EventTarget | null) =>
+const isField = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLElement &&
   (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+
+/**
+ * Closing Settings removes a focused field without a blur, so a field that
+ * saves on blur would drop what was typed. Blurring it first saves it.
+ */
+export function blurSettingsField() {
+  const focused = document.activeElement;
+  if (isField(focused) && focused.closest("[data-settings-content]")) {
+    focused.blur();
+  }
+}
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
@@ -62,6 +73,11 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           }
         }}
         onEscapeKeyDown={(e) => {
+          // A held Esc that closed a dialog over Settings keeps repeating
+          if (e.repeat) {
+            e.preventDefault();
+            return;
+          }
           // Esc in a field leaves the field; the next Esc closes Settings
           if (isField(e.target)) {
             e.preventDefault();
