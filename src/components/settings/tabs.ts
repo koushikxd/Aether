@@ -29,3 +29,6 @@ export const SETTINGS_TABS: {
 
 /** Shows the Settings tab at an index into SETTINGS_TABS, for the settingsTab shortcut. */
 export const settingsTabs = createHandle<(index: number) => void>();
+
+/** Focuses the Settings search, for the searchSettings shortcut. */
+export const settingsSearch = createHandle<() => void>();

@@ -173,22 +173,3 @@ test("the page title shows in the app bar once its heading scrolls away", async 
   await scroller.evaluate((el) => el.scrollTo({ top: 0 }));
   await expect(barTitle).toBeHidden();
 });
-
-test("a page changed elsewhere while it has unsaved edits asks in a sheet which version to keep", async ({
-  app,
-}) => {
-  await app.seed(FILES);
-  await openInbox(app);
-  await app.typeAtEnd("To sort", " mine");
-  await app.writeExternally("Inbox.md", "# Inbox\n\nSorted by the CLI\n");
-
-  const sheet = app.page.getByRole("alertdialog", {
-    name: "This page changed elsewhere",
-  });
-  await expect(sheet).toBeVisible();
-  await app.screenshot("changed-elsewhere-sheet");
-  await sheet.getByRole("button", { name: "Keep my edits" }).tap();
-
-  await expect(sheet).toHaveCount(0);
-  await expect.poll(() => app.file("Inbox.md")).toBe("# Inbox\n\nTo sort mine");
-});

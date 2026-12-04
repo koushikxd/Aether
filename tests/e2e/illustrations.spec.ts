@@ -14,15 +14,18 @@ async function expectSvgMask(illustration: Locator) {
   expect(response.headers()["content-type"]).toContain("image/svg+xml");
 }
 
-for (const scheme of ["light", "dark"] as const) {
-  test(`welcome screen shows a stack of books (${scheme})`, async ({ app }) => {
+test("welcome screen shows a stack of books", async ({ app }) => {
+  await app.bootWithoutWorkspace();
+  await expectSvgMask(app.page.getByRole("img", { name: "Stack of books" }));
+  for (const scheme of ["light", "dark"] as const) {
     await app.page.emulateMedia({ colorScheme: scheme });
-    await app.bootWithoutWorkspace();
-    await expectSvgMask(app.page.getByRole("img", { name: "Stack of books" }));
-    // The welcome screen fades in
+    await expect(app.page.locator("html")).toHaveClass(
+      scheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
+    );
+    // The welcome screen fades in, then colors transition to the theme
     await app.page.evaluate(() =>
       Promise.all(document.getAnimations().map((a) => a.finished)),
     );
     await app.screenshot(`welcome-${scheme}`);
-  });
-}
+  }
+});
