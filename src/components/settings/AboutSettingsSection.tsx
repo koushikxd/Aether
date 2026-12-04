@@ -64,10 +64,10 @@ export function AboutSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-1">About Aether</h2>
         <p className="text-sm text-text-muted mb-4">
-          Aether is an offline-first app for markdown pages. Your pages are
-          plain markdown files in a folder you pick, with no account, no cloud,
-          and no subscription. It is open source, built for the keyboard, and
-          works with AI agents through its CLI.
+          Aether is an agent-first, local markdown alternative to Notion. Your
+          pages are plain .md files in a folder you pick, with no account and no
+          cloud. AI agents read and edit the same pages through the aether CLI,
+          and git sync moves them between your devices.
         </p>
         <div className="flex items-center gap-1">
           <Button

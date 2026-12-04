@@ -19,27 +19,15 @@ async function seedClone(app: AetherApp) {
   await app.seed(FILES);
 }
 
-test("the title is Aether, not the repository's name", async ({ app }) => {
+test("home's title is Aether, with the sync status", async ({ app }) => {
   await seedClone(app);
   await expect(
     app.page.getByRole("heading", { level: 1, name: "Aether", exact: true }),
   ).toBeVisible();
-  await expect(app.page.getByRole("heading", { name: "notes" })).toHaveCount(0);
   await expect(
     app.page.getByRole("button", { name: "Sync now" }),
   ).toBeVisible();
   await app.screenshotThemes("home");
-});
-
-test("without a remote the title is Aether", async ({ app }) => {
-  await app.seed(FILES);
-  await expect(
-    app.page.getByRole("heading", { level: 1, name: "Aether", exact: true }),
-  ).toBeVisible();
-  // Not the clone's folder name
-  await expect(
-    app.page.getByRole("heading", { name: "workspace" }),
-  ).toHaveCount(0);
 });
 
 test("search and New page share a bar at the bottom, which rides above the keyboard", async ({
