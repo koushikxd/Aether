@@ -13,6 +13,7 @@ import { usePages } from "../../context/PagesContext";
 import { useSettings } from "../../context/SettingsContext";
 import {
   buildPageTree,
+  sameRows,
   visiblePageIds,
   type PageNode,
   type PlaceSide,
@@ -377,7 +378,7 @@ function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
 }
 
 /** Page rows at `depth`, each followed by its sub-pages while expanded. */
-function PageRows({
+const PageRows = memo(function PageRows({
   nodes,
   depth,
   ...tree
@@ -398,7 +399,7 @@ function PageRows({
       </Fragment>
     );
   });
-}
+});
 
 /**
  * Dropping a page on the empty space below the tree moves it to the top level.
@@ -461,10 +462,15 @@ export function PageTree({
     [setExpanded],
   );
 
-  const tree = useMemo(
+  const built = useMemo(
     () => buildPageTree(pages, pageOrder),
     [pages, pageOrder],
   );
+  // Every save lists the pages again with a new preview and modified time,
+  // which no row shows. Keeping the tree then lets the memoized rows skip
+  // re-rendering, which took over 200 ms in a 1,320-page workspace.
+  const [tree, setTree] = useState(built);
+  if (built !== tree && !sameRows(tree, built)) setTree(built);
 
   const [dropLine, setDropLine] = useState<TreeProps["dropLine"]>(null);
   useDndMonitor({
