@@ -18,7 +18,7 @@ fn libgit(_root: &Path) -> bool {
 
 fn command(path: &Path) -> Command {
     let mut cmd = crate::process::command("git");
-    cmd.current_dir(path);
+    cmd.current_dir(path).env("LC_ALL", "C");
     cmd
 }
 

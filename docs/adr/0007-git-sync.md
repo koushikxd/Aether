@@ -45,6 +45,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/git.rs`
 
+- git.rs command runs every git with `LC_ALL=C`, because the wrappers read git's English output ("nothing to commit", "Already up to date", "CONFLICT"); on a system set to another language, git translated it and a clean commit or pull read as a failure.
 - git.rs libgit() picks libgit2 instead of the git program on Android, which has no git to run; it uses cfg! rather than #[cfg] so desktop builds still compile and lint the libgit2 code the tests exercise.
 - git.rs network() sets http.lowSpeedLimit/lowSpeedTime and an SSH ConnectTimeout of 10 seconds, so a stalled transfer or connection fails instead of hanging the sync.
 - git.rs get_status infers has_upstream from whether `rev-list @{upstream}...HEAD` succeeds, since it fails when the branch has no upstream.
