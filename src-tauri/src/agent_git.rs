@@ -1,8 +1,9 @@
 use crate::git::sync::{self, SyncOutcome};
 use crate::git::{self, conflict_markers, GitResult};
+use crate::key_store::KeyStore;
 use crate::merge::{self, ConflictFile};
 use crate::paths;
-use crate::vault::{self, KeyStore};
+use crate::vault;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

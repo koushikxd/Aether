@@ -9,6 +9,7 @@ pub use names::{
 use text::display_title;
 pub use text::{extract_title, generate_preview, new_page_markdown, UNTITLED};
 
+use crate::key_store::KeyStore;
 use crate::paths::{
     abs_path, abs_path_from_id, bare_page_dir, child_id, has_exact_name, id_from_abs_path,
     is_hidden_dir, leaf_of, modified_secs, page_files_under, page_moves, parent_of, sub_page_dir,
@@ -315,7 +316,7 @@ pub fn create_from_template(
 pub fn duplicate(
     root: &Path,
     ignored: &[String],
-    store: &dyn crate::vault::KeyStore,
+    store: &dyn KeyStore,
     id: &str,
 ) -> Result<Page, PageError> {
     let original = read(root, ignored, id)?;
@@ -540,7 +541,7 @@ pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, 
 pub fn set_private(
     root: &Path,
     ignored: &[String],
-    store: &dyn crate::vault::KeyStore,
+    store: &dyn KeyStore,
     ids: &[String],
     private: bool,
 ) -> Result<(), PageError> {

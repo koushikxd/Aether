@@ -2,7 +2,7 @@ pub mod conflict_markers;
 pub mod libgit;
 pub mod sync;
 
-use crate::vault::KeyStore;
+use crate::key_store::KeyStore;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::Path;

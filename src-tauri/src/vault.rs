@@ -1,4 +1,5 @@
 use crate::git::{self, conflict_markers, GitResult};
+use crate::key_store::KeyStore;
 use crate::paths::{
     self, abs_path, id_or_path, in_assets, page_file, page_id, Move, APP_DIR, ASSETS_DIR, GIT_DIR,
 };
@@ -13,11 +14,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
-
-#[cfg(target_os = "android")]
-pub mod android_store;
-#[cfg(not(target_os = "android"))]
-pub mod key_file;
 
 const KEY_PREFIX: &str = "aether-key-";
 const KEY_CHECK: &[u8] = b"aether-key-check";
@@ -57,46 +53,6 @@ const DAMAGED: &str = "A private page could not be decrypted: its encrypted copy
 
 const FILES: &str = "files";
 const ROOTS: &str = "roots";
-
-pub trait KeyStore: Send + Sync {
-    fn get(&self, vault_id: &str) -> Result<Option<String>, String>;
-    fn set(&self, vault_id: &str, key: &str) -> Result<(), String>;
-    fn delete(&self, id: &str) -> Result<(), String>;
-}
-
-#[cfg(test)]
-#[derive(Default)]
-pub struct MemoryKeyStore(std::sync::Mutex<std::collections::HashMap<String, String>>);
-
-#[cfg(test)]
-impl KeyStore for MemoryKeyStore {
-    fn get(&self, vault_id: &str) -> Result<Option<String>, String> {
-        Ok(self
-            .0
-            .lock()
-            .expect("key store lock")
-            .get(vault_id)
-            .cloned())
-    }
-
-    fn set(&self, vault_id: &str, key: &str) -> Result<(), String> {
-        self.0
-            .lock()
-            .expect("key store lock")
-            .insert(vault_id.to_string(), key.to_string());
-        Ok(())
-    }
-
-    fn delete(&self, id: &str) -> Result<(), String> {
-        self.0.lock().expect("key store lock").remove(id);
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-pub fn default_store() -> std::sync::Arc<dyn KeyStore> {
-    std::sync::Arc::new(MemoryKeyStore::default())
-}
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]

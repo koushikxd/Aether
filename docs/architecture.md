@@ -59,7 +59,9 @@ src-tauri/src/
   git/conflict_markers.rs  finds git conflict markers outside fenced code
   vault.rs          private pages: encryption, the private set, exclude block, hooks, and the
                     vault steps `git::sync` calls
-  vault/android_store.rs  the key store on Android
+  key_store.rs      the `KeyStore` trait that holds vault keys and the git token, used by both
+                    git and vault, so git does not import vault; `file.rs` on desktop,
+                    `android.rs` on Android, an in-memory store under `cfg(test)`
   merge.rs          conflicts of an unfinished merge, public and private, for the merge editor
   agent_git.rs      CLI git requests: both halves of the mailbox (`ask`, `serve`), `answer`, and `status`
   relink.rs         rewrites relative links and image paths after moves
@@ -101,7 +103,7 @@ No module cycles. `paths` and `pages::text` import nothing from the crate; `reli
 ## Backend
 
 - The commands live in `commands/<area>.rs`, and `lib.rs` registers each one in `tauri::generate_handler![...]` near the end of `run()`. Blocking work (git, walking the workspace, zips, encryption) runs off the async runtime through `commands::blocking`, or `commands::git::with_git` / `with_vault`, which also hold `git_lock`.
-- `AppState` (`state.rs`) holds the open workspace (`workspace`), the settings as last seen on disk, the file watcher, the Tantivy `SearchIndex`, a watcher debounce map, `git_lock`, and the `key_store` (`vault::key_file::FileKeyStore` on desktop, `vault::android_store::AndroidKeyStore` on Android, or an in-memory store under `cfg(test)`). `require_workspace()` gives the open workspace, or the error "Open a workspace first.", which every command that needs one returns when none is open. Commands update the search index through `AppState::index_page`, `unindex_pages`, `reindex_moved` and `reindex_all`, which log a failure: the files are the truth and the change already happened. Only `rebuild_search_index`, which the user asks for, reports its failure. Tauri's builder manages `AppState` before any plugin, so every handler finds it.
+- `AppState` (`state.rs`) holds the open workspace (`workspace`), the settings as last seen on disk, the file watcher, the Tantivy `SearchIndex`, a watcher debounce map, `git_lock`, and the `key_store` (`key_store::file::FileKeyStore` on desktop, `key_store::android::AndroidKeyStore` on Android, or an in-memory store under `cfg(test)`). `require_workspace()` gives the open workspace, or the error "Open a workspace first.", which every command that needs one returns when none is open. Commands update the search index through `AppState::index_page`, `unindex_pages`, `reindex_moved` and `reindex_all`, which log a failure: the files are the truth and the change already happened. Only `rebuild_search_index`, which the user asks for, reports its failure. Tauri's builder manages `AppState` before any plugin, so every handler finds it.
 - `pages.rs` holds the page rules, and the app's commands and the CLI both call it. `PageError` types its failures (`NotFound` reads "Page not found. It may have been moved or deleted.").
 - Titles: `pages::text::display_title` is the title the app shows, without markdown syntax (`**Bold** plan` reads `Bold plan`), `&nbsp;` or zero-width spaces, and "Untitled" when nothing is left. `pages::list`, `read`, save and `search` return it, so the frontend has no copy of the rule. A bare page's title is its folder name as is. The file name follows the heading as written (`extract_title`). The fake backend's `displayTitle` mirrors it; `src-tauri/src/pages/display_titles.json` holds the cases both the cargo test and `display-titles.spec.ts` run.
 - `page_path(id)` returns a page's absolute path: its file, or a bare page's folder (`pages::on_disk`). The sidebar's Copy file path and the info panel both copy it (`components/pages/copyPagePath.ts`).

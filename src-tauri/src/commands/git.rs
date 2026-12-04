@@ -3,7 +3,7 @@ use crate::agent_git;
 use crate::git::libgit;
 use crate::git::sync::{self, SyncOutcome};
 use crate::state::AppState;
-use crate::{git, merge, vault, workspace};
+use crate::{git, key_store::KeyStore, merge, workspace};
 use std::path::Path;
 use std::sync::Mutex;
 #[cfg(desktop)]
@@ -29,7 +29,7 @@ pub(crate) async fn with_git<T: Send + 'static>(
 
 pub(crate) async fn with_vault<T: Send + 'static>(
     state: &AppState,
-    f: impl FnOnce(&Path, &[String], &dyn vault::KeyStore) -> T + Send + 'static,
+    f: impl FnOnce(&Path, &[String], &dyn KeyStore) -> T + Send + 'static,
 ) -> Result<T, String> {
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();

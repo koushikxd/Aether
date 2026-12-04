@@ -1,8 +1,8 @@
 use super::{GitResult, GitStatus};
+use crate::key_store::KeyStore;
 use crate::{git, merge, settings, vault};
 use serde::Serialize;
 use std::path::Path;
-use vault::KeyStore;
 
 pub const MERGING: &str = "A sync is stopped on conflicts. Finish or cancel it, then commit.";
 

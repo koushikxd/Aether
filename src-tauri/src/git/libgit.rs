@@ -1,5 +1,5 @@
 use super::{GitStatus, CONFLICTS, NO_REMOTE, REMOTE_EXISTS, UNCOMMITTED};
-use crate::vault::KeyStore;
+use crate::key_store::KeyStore;
 use git2::build::{CheckoutBuilder, RepoBuilder};
 use git2::{
     ConfigLevel, Cred, ErrorClass, ErrorCode, FetchOptions, IndexAddOption, MergeFileInput,

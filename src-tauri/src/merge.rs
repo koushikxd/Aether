@@ -1,4 +1,5 @@
 use crate::git::{self, conflict_markers};
+use crate::key_store::KeyStore;
 use crate::vault::{self, Key};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -217,7 +218,7 @@ fn to_file(root: &Path, c: Conflict) -> Result<ConflictFile, String> {
     })
 }
 
-pub fn conflicts(root: &Path, store: &dyn vault::KeyStore) -> Result<Vec<ConflictFile>, String> {
+pub fn conflicts(root: &Path, store: &dyn KeyStore) -> Result<Vec<ConflictFile>, String> {
     let key = vault::key_for(root, store)?;
     find(root, key.as_ref())?
         .into_iter()
@@ -231,7 +232,7 @@ pub fn stage_resolved(root: &Path, path: &str) -> Result<(), String> {
 
 pub fn resolve(
     root: &Path,
-    store: &dyn vault::KeyStore,
+    store: &dyn KeyStore,
     path: &str,
     resolution: ConflictResolution,
 ) -> Result<(), String> {

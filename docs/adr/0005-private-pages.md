@@ -109,12 +109,12 @@ Each entry was a comment in the code. It names the file and the function, compon
 - vault::sync_plaintext re-marks any page that has a file blob but lost its mark, because a merge can drop a page's mark while keeping its file blob, and the page must stay private.
 - vault::prune_marks keeps a mark whose page file is gone as long as its folder exists, because a bare page is its folder and its sub-pages must stay private without the page file.
 
-## `src-tauri/src/vault/key_file.rs`
+## `src-tauri/src/key_store/file.rs`
 
-- On desktop the vault key lives in src-tauri/src/vault/key_file.rs's FileKeyStore: one file per vault id in the app's data folder, readable only by the user, instead of the OS keychain. Private pages are already plaintext on that disk, so the keychain guarded little more, and macOS asked for the login password on every read after each app update.
+- On desktop the vault key lives in src-tauri/src/key_store/file.rs's FileKeyStore: one file per vault id in the app's data folder, readable only by the user, instead of the OS keychain. Private pages are already plaintext on that disk, so the keychain guarded little more, and macOS asked for the login password on every read after each app update.
 - FileKeyStore::path accepts only ids made of ASCII letters, digits and dashes (hex vault ids or `git-token`), because the vault id is read from the committed `.aether/vault.json` and anyone with push access could otherwise point it at a path outside the key folder.
 - FileKeyStore::set writes the key to a temporary file with mode 0600, syncs it, then renames it over the key file, so a crash never leaves half a key and lock the user out of their private pages.
-- The key_file test an_id_that_is_not_a_plain_name_is_refused_and_writes_nothing exists because `.aether/vault.json` is committed, so its vault id may come from anyone with push access and must never name a path outside the key folder.
+- The key_store::file test an_id_that_is_not_a_plain_name_is_refused_and_writes_nothing exists because `.aether/vault.json` is committed, so its vault id may come from anyone with push access and must never name a path outside the key folder.
 
 ## `src-tauri/src/vault_tests.rs`
 

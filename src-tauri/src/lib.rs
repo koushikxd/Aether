@@ -11,6 +11,7 @@ mod export;
 pub mod git;
 #[cfg(desktop)]
 pub mod install;
+mod key_store;
 mod merge;
 #[cfg(desktop)]
 mod notion_import;
@@ -113,9 +114,9 @@ pub fn run() {
 
     let context = tauri::generate_context!();
     #[cfg(target_os = "android")]
-    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::android_store::AndroidKeyStore);
+    let key_store: Arc<dyn key_store::KeyStore> = Arc::new(key_store::android::AndroidKeyStore);
     #[cfg(not(target_os = "android"))]
-    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::key_file::FileKeyStore::new(
+    let key_store: Arc<dyn key_store::KeyStore> = Arc::new(key_store::file::FileKeyStore::new(
         dirs::data_local_dir().map(|dir| dir.join(&context.config().identifier).join("vault-keys")),
     ));
     let builder = tauri::Builder::default().manage(AppState::with_store(key_store));
