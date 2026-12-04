@@ -1,5 +1,3 @@
-//! Private page commands: the vault key, and marking pages private.
-
 use super::git::with_vault;
 use crate::state::AppState;
 use crate::{pages, vault};

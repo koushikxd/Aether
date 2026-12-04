@@ -3,13 +3,8 @@ import { useTheme } from "../../context/ThemeContext";
 import { clamp, SIDEBAR_WIDTH_PX } from "../../lib/settings";
 import { cn } from "../../lib/utils";
 
-/** Pointer movement below this many px counts as a click, not a drag. */
 const DRAG_THRESHOLD_PX = 3;
 
-/**
- * Drag handle rendered on the right edge of the sidebar.
- * Supports pointer drag to resize, keyboard arrow keys (Shift = large step), and double-click to reset width.
- */
 export function SidebarResizeHandle() {
   const { sidebarWidthPx, setSidebarWidthPx, previewSidebarWidth } = useTheme();
 
@@ -22,8 +17,6 @@ export function SidebarResizeHandle() {
     moved: boolean;
   } | null>(null);
 
-  // If unmounted mid-drag (e.g. focus mode toggled via shortcut), restore the
-  // transition class and the persisted width so the live drag value doesn't stick
   useEffect(
     () => () => {
       if (dragState.current) {
@@ -80,8 +73,6 @@ export function SidebarResizeHandle() {
       e.currentTarget.releasePointerCapture(e.pointerId);
       document.documentElement.classList.remove("sidebar-no-transition");
 
-      // A stationary click must not persist: the two clicks of a double-click
-      // reset would otherwise issue settings writes that race the reset itself
       if (moved) {
         setSidebarWidthPx(currentWidth);
       }

@@ -9,8 +9,6 @@ use std::process::Command;
 use tauri::async_runtime::block_on;
 use tempfile::TempDir;
 
-/// This file runs twice: as `vault_tests` with the `git` program, and as
-/// `vault_tests_libgit` with libgit2, as on Android.
 fn libgit() -> bool {
     module_path!().ends_with("_libgit")
 }
@@ -23,7 +21,6 @@ fn workspace() -> TestWorkspace {
     }
 }
 
-/// The two runs save apart, the libgit2 one as `<name>-libgit.txt`.
 fn save_text_artifact(name: &str, text: &str) -> std::path::PathBuf {
     let suffix = if libgit() { "-libgit" } else { "" };
     crate::test_support::save_text_artifact(&format!("{name}{suffix}"), text)
@@ -48,7 +45,6 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-/// Identity for the commits the app makes, and no signing from the user's config.
 fn identify(dir: &Path) {
     git(dir, &["config", "user.name", "Test"]);
     git(dir, &["config", "user.email", "test@example.com"]);
@@ -103,7 +99,6 @@ fn commit(workspace: &TestWorkspace) -> GitResult {
     result
 }
 
-/// The pull step of a sync, without its push.
 fn pull(workspace: &TestWorkspace) -> GitResult {
     let state = workspace.state();
     let pulled = block_on(crate::commands::git::with_vault(
@@ -146,8 +141,6 @@ fn resolve(workspace: &TestWorkspace, path: &str, resolution: ConflictResolution
     .expect("git_resolve_conflict");
 }
 
-/// Paths and text of every file outside `.git`, plus the git log and status,
-/// of each clone, saved under `target/test-artifacts/<name>.txt`.
 fn artifact(name: &str, clones: &[(&str, &TestWorkspace)]) {
     let mut dump = String::new();
     for (label, workspace) in clones {
@@ -189,15 +182,12 @@ fn vault_files(workspace: &TestWorkspace) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
-/// Whether git ignores `rel`, which need not exist.
 fn ignored(workspace: &TestWorkspace, rel: &str) -> bool {
     git_out(workspace.root(), &["check-ignore", "-q", rel])
         .status
         .success()
 }
 
-/// The path each blob in HEAD opens to with the workspace's key, sorted,
-/// so a file sealed twice shows twice.
 fn sealed_paths(workspace: &TestWorkspace) -> Vec<String> {
     let state = workspace.state();
     let key = vault::key_for(workspace.root(), state.key_store.as_ref())
@@ -254,8 +244,6 @@ fn finance_pages(workspace: &TestWorkspace) {
     workspace.write_bytes("assets/card.png", b"\x89PNG card-image-bytes");
     workspace.write("Home.md", "# Home\n\nhello\n");
 }
-
-// Vault core
 
 #[test]
 fn sealed_content_opens_with_the_same_key() {
@@ -372,8 +360,6 @@ fn committed_tree_holds_no_private_name_or_content() {
         "# Finance\n\nsecret-balance-4242\n"
     );
 }
-
-// Privacy rules
 
 #[test]
 fn marking_covers_sub_pages_and_drops_redundant_marks() {
@@ -674,8 +660,6 @@ fn workspace_export_leaves_private_pages_out_unless_asked() {
     );
 }
 
-// Two-clone sync
-
 struct Clones {
     _remote: TempDir,
     remote: std::path::PathBuf,
@@ -684,7 +668,6 @@ struct Clones {
     key: String,
 }
 
-/// A marks Finance private, commits and pushes; B clones without the key.
 fn clones() -> Clones {
     let remote_dir = TempDir::new().expect("remote");
     let remote = remote_dir.path().join("notes.git");
@@ -834,10 +817,6 @@ fn a_pull_that_fails_on_a_damaged_blob_leaves_the_private_pages_in_place() {
     assert!(!c.b.root().join(".git/aether-stash").exists());
 }
 
-// Conflicts
-
-/// Both clones edit Finance/Bank.md and Home.md on the same line. A pushes
-/// first; B commits and pulls into a conflict.
 fn conflicted() -> Clones {
     let c = clones();
     enter(&c.b, &c.key).expect("enter key");
@@ -945,8 +924,6 @@ fn abort_merge_restores_the_state_before_the_pull() {
     assert_eq!(git(c.b.root(), &["status", "--porcelain"]), "");
 }
 
-/// Conflicts wait in the header while the user keeps writing; canceling the
-/// sync must not take back what they wrote to pages the merge left alone.
 #[test]
 fn abort_merge_keeps_edits_made_while_conflicts_waited() {
     let c = conflicted();
@@ -1075,8 +1052,6 @@ fn forget_key(workspace: &TestWorkspace) {
         .expect("forget the key");
 }
 
-/// Without the key, a pull commits its merge with no private-page step, so
-/// only the merge's refusal of a dirty index keeps a staged private page out.
 #[test]
 fn a_sync_never_merges_a_staged_private_page_into_its_commit() {
     let c = clones();
@@ -1159,7 +1134,6 @@ fn git_is_on_as_set_and_when_unset_in_a_repository_only() {
     assert!(enabled(&on));
 }
 
-/// What `remove_workspace` checks before it deletes the folder.
 fn removable(workspace: &TestWorkspace) -> Result<(), String> {
     let state = workspace.state();
     block_on(crate::commands::git::with_vault(
@@ -1211,8 +1185,6 @@ fn a_workspace_with_commits_and_no_upstream_is_not_removable() {
     );
 }
 
-// Key commands
-
 #[test]
 fn key_commands_generate_show_and_enter() {
     let workspace = workspace();
@@ -1238,7 +1210,6 @@ fn key_commands_generate_show_and_enter() {
     assert!(!before.has_vault && !before.unlocked);
     assert!(no_key.is_err());
     assert!(workspace.root().join(".git").is_dir());
-    // 32 random bytes, unpadded base64
     assert!(key.starts_with("aether-key-"));
     assert_eq!(key.len(), "aether-key-".len() + 43);
     assert_eq!(shown, key);
@@ -1271,8 +1242,6 @@ fn duplicating_a_private_page_makes_the_copy_private() {
         .contains(&"Finance (Copy)".to_string()));
     assert_holds_none(&tree, &["Finance", "secret-balance-4242"]);
 }
-
-// Leaks outside the private files
 
 #[test]
 fn pins_of_private_pages_stay_out_of_the_committed_settings() {
@@ -1399,7 +1368,6 @@ fn saving_a_private_page_keeps_its_new_asset_out_of_git_at_once() {
         workspace.state(),
     ))
     .expect("save_page");
-    // What a commit from the terminal would take.
     git(workspace.root(), &["add", "-A"]);
     let staged = git(workspace.root(), &["ls-files"]);
 
@@ -1418,7 +1386,6 @@ fn marking_untracks_a_page_at_once() {
     commit(&workspace);
     set_private(&workspace, &["Finance"], true).expect("mark");
     workspace.write("Finance.md", "# Finance\n\nnew-secret-after-marking\n");
-    // A commit from the terminal, which skips Aether's commit.
     git(workspace.root(), &["add", "-A"]);
     git(workspace.root(), &["commit", "-q", "-m", "terminal"]);
     let tree = committed_tree(workspace.root());
@@ -1489,7 +1456,6 @@ fn a_damaged_blob_leaves_no_plaintext_behind() {
 #[test]
 fn a_blob_whose_page_lost_its_mark_stays_private() {
     let c = clones();
-    // As a merge can leave it: the root blob is gone, the file blobs remain.
     for p in c.a.tree() {
         if p.starts_with(".aether/vault/roots/") {
             std::fs::remove_file(c.a.root().join(&p)).expect("remove root blob");
@@ -1609,7 +1575,6 @@ fn a_pull_of_a_blob_rewritten_to_the_same_text_keeps_the_page() {
     assert_eq!(changed_count(&c.b), 0);
 }
 
-/// A private page whose file another app removed, leaving its sub-pages.
 fn bare_private_page() -> TestWorkspace {
     let workspace = repo();
     workspace.write("Work.md", "# Work\n");
@@ -1750,7 +1715,6 @@ fn a_failed_write_keeps_stashed_assets_excluded() {
     commit(&c.a);
     assert!(push(&c.a).success);
     git(c.b.root(), &["pull", "-q"]);
-    // As a pull leaves it mid-way: the asset is stashed, and a page write fails.
     let stashed = c.b.root().join(".git/aether-stash/assets");
     std::fs::create_dir_all(&stashed).expect("stash dir");
     std::fs::rename(c.b.root().join("assets/card.png"), stashed.join("card.png"))
@@ -1860,9 +1824,6 @@ fn a_merge_retried_after_a_failed_stage_keeps_one_blob_per_file() {
     );
 }
 
-// Commits from outside the app
-
-/// Finance private and committed by the app, as a terminal commit finds it.
 fn private_finance() -> TestWorkspace {
     let workspace = repo();
     finance_pages(&workspace);
@@ -1900,8 +1861,6 @@ fn a_terminal_commit_of_a_force_added_private_page_is_refused() {
     assert_holds_none(&tree, &["secret-balance-4242", "line two"]);
 }
 
-/// libgit2 runs no pre-commit hook, so on Android this refusal is the only
-/// thing between a staged private page and the remote.
 #[test]
 fn an_app_commit_of_a_force_added_private_page_is_refused_without_the_key() {
     let workspace = private_finance();
@@ -2024,8 +1983,6 @@ fn a_terminal_merge_that_brings_a_private_sub_page_is_refused() {
     assert_holds_none(&tree, &["new-on-b"]);
 }
 
-// Agent requests (agent_git)
-
 fn agent(workspace: &TestWorkspace, action: Action, message: Option<&str>) -> Reply {
     let request = Request {
         workspace: workspace.root().to_path_buf(),
@@ -2036,7 +1993,6 @@ fn agent(workspace: &TestWorkspace, action: Action, message: Option<&str>) -> Re
     agent_git::answer(&request, &open(workspace, Some(workspace.root()), &ignored))
 }
 
-/// The app's side of a request: `root` open, with git on.
 fn open<'a>(
     workspace: &'a TestWorkspace,
     root: Option<&'a Path>,
@@ -2150,7 +2106,6 @@ fn an_agent_sync_carries_changes_between_clones_and_refuses_uncommitted_private_
     );
 }
 
-/// Both clones edit Home.md on the same line. A syncs first; B commits.
 fn public_conflict() -> Clones {
     let c = clones();
     enter(&c.b, &c.key).expect("enter key");
@@ -2442,7 +2397,6 @@ fn app_git_work_and_agent_requests_wait_for_each_other() {
     });
 
     assert!(waited, "git work ran while the lock was held");
-    // One commits, the other finds nothing left.
     assert_ok(&reply);
     assert!(committed.success, "{:?}", committed.error);
     assert_eq!(

@@ -1,6 +1,3 @@
-//! Git sync commands, the merge editor's, and the agent CLI's requests. All
-//! git work holds one lock, so the app's and an agent's never interleave.
-
 #[cfg(desktop)]
 use crate::agent_git;
 use crate::git::libgit;
@@ -13,7 +10,6 @@ use std::sync::Mutex;
 use tauri::Emitter;
 use tauri::{AppHandle, Manager, Runtime, State};
 
-/// The git lock. A panic during git work leaves nothing for the next to wait on.
 pub(crate) fn lock_git(lock: &Mutex<()>) -> std::sync::MutexGuard<'_, ()> {
     lock.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -46,7 +42,6 @@ pub(crate) fn run_agent_request(
     state: &AppState,
     request: &agent_git::Request,
 ) -> agent_git::Reply {
-    // After the lock, so a request that waited sees the workspace open now.
     let _git = lock_git(&state.git_lock);
     let root = state.require_workspace().ok();
     let git_enabled = root.as_deref().is_some_and(|root| {
@@ -190,8 +185,6 @@ pub(crate) async fn git_push_with_upstream(
     .await
 }
 
-/// Clones `url` into the app's own workspace folder and returns its path,
-/// for a device with no folder to pick. An empty `token` is for public remotes.
 #[tauri::command]
 pub(crate) async fn git_clone_workspace<R: Runtime>(
     url: String,
@@ -242,7 +235,6 @@ pub(crate) async fn git_remove_token(state: State<'_, AppState>) -> Result<(), S
     super::blocking(move || store.delete(libgit::TOKEN_ID)).await?
 }
 
-/// The name and email the open workspace's own git config commits as.
 #[tauri::command]
 pub(crate) async fn git_get_author(
     state: State<'_, AppState>,
@@ -262,8 +254,6 @@ pub(crate) async fn git_set_author(
     .await?
 }
 
-/// Deletes the cloned workspace and its token, once the remote has all of
-/// it. Under the git lock, so no sync lands between the check and the delete.
 #[tauri::command]
 pub(crate) async fn remove_workspace<R: Runtime>(
     app: AppHandle<R>,

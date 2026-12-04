@@ -12,7 +12,6 @@ interface PageNode {
   children: PageNode[];
 }
 
-/** The pages in `ids`, each under its nearest ancestor page. */
 function buildTree(pages: PageMetadata[], ids: string[]): PageNode[] {
   const offered = new Set(ids);
   const nodes = new Map<string, PageNode>();
@@ -41,7 +40,6 @@ function buildTree(pages: PageMetadata[], ids: string[]): PageNode[] {
   return roots;
 }
 
-/** Ids of the pages matching `query` and of their ancestors. */
 function matchingIds(roots: PageNode[], query: string): Set<string> {
   const ids = new Set<string>();
   const visit = (node: PageNode): boolean => {
@@ -57,11 +55,9 @@ function matchingIds(roots: PageNode[], query: string): Set<string> {
 interface RowProps {
   node: PageNode;
   depth: number;
-  /** An ancestor is checked, which covers this page. */
   covered: boolean;
   checked: Set<string>;
   expanded: Set<string>;
-  /** While searching: the pages to show, all expanded. */
   visible: Set<string> | null;
   onCheck: (id: string, checked: boolean) => void;
   onToggle: (id: string) => void;
@@ -140,7 +136,6 @@ const PickerRow = memo(function PickerRow({
 });
 
 interface PrivatePagePickerProps {
-  /** Ids of the pages offered. */
   pageIds: string[];
   onBack: () => void;
   onDone: () => void;
@@ -165,7 +160,6 @@ export function PrivatePagePicker({
     [roots, search],
   );
 
-  // The top-most checked pages, and how many pages they cover.
   const { ids, covered } = useMemo(() => {
     const top: string[] = [];
     let count = 0;

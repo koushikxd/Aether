@@ -12,7 +12,6 @@ function toggle(app: AetherApp, name: string) {
   return app.row(name).locator("[data-sub-pages-toggle]");
 }
 
-/** Edits the page at `id` (titled after its last part) so it becomes the newest. */
 async function touch(app: AetherApp, id: string) {
   const name = id.split("/").pop() ?? id;
   await app.row(name).click();
@@ -39,7 +38,6 @@ test("pages nest under their parent, newest first at every level, and collapse",
     "Beta/Two/Deep.md": "# Deep\n\nDeep body.\n",
   });
 
-  // Pages start collapsed
   await expect(app.row("Beta")).toHaveAttribute("aria-expanded", "false");
   await expect(app.row("One")).toBeHidden();
   await toggle(app, "Beta").click();
@@ -51,8 +49,6 @@ test("pages nest under their parent, newest first at every level, and collapse",
   expect(await app.indent("Deep")).toBeGreaterThan(await app.indent("Two"));
   await expect(app.row("Alpha")).not.toHaveAttribute("aria-expanded");
 
-  // Each edit makes a page the newest. The fake gives unedited files one
-  // shared time, so every page is edited to make the order unambiguous.
   const oldestFirst = [
     "Gamma",
     "Beta/One",
@@ -62,7 +58,6 @@ test("pages nest under their parent, newest first at every level, and collapse",
     "Alpha",
   ];
   for (const id of oldestFirst) await touch(app, id);
-  // The pinned Gamma is the oldest and stays last in the tree
   await expect(tree(app).getByRole("button")).toHaveText([
     "Alpha",
     "Beta",
@@ -199,7 +194,6 @@ test("Move to... in the row menu and the selection bar opens the picker", async 
   await app.screenshot("selection-bar-move");
   await bar.getByRole("button", { name: "Move to..." }).click();
 
-  // Child moves with Page, so only the outermost pages go to the picker
   await expect(movePickerTitle(app)).toHaveText("Move 2 pages to");
 });
 
@@ -209,7 +203,6 @@ test("arrow keys outside the tree follow the tree order", async ({ app }) => {
     "Alpha/Child.md": "# Child\n\nChild body.",
     "Zed.md": "# Zed\n\nZed body.",
   });
-  // Newest first: Alpha, then Zed. Child sits under Alpha in the tree.
   await touch(app, "Zed");
   await touch(app, "Alpha");
   await toggle(app, "Alpha").click();
@@ -246,14 +239,12 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
   const first = (await rows.first().textContent()) ?? "";
   const last = (await rows.last().textContent()) ?? "";
 
-  // A link opens the sub-page; its page stays collapsed
   await app.openRow("Parent");
   await app.editor.getByRole("link", { name: "Child" }).click();
   await expect(app.editor).toContainText("Child body.");
   await expect(app.row("Parent")).toHaveAttribute("aria-expanded", "false");
   await expect(app.row("Child")).toBeHidden();
 
-  // Switching between tabs of the first and last rows leaves the scroll alone
   await app.row(first).click();
   await app.row(last).click({ modifiers: ["ControlOrMeta"] });
   await expect(app.editor.locator("h1").first()).toHaveText(last);
@@ -262,7 +253,6 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
   await strip.getByRole("tab", { name: first, exact: true }).click();
   await strip.getByRole("tab", { name: last, exact: true }).click();
   await expect(app.editor.locator("h1").first()).toHaveText(last);
-  // Give a smooth scroll time to start before reading the position
   await app.page.waitForTimeout(300);
   expect(await scrollTop()).toBe(0);
   await app.screenshot("tree-ignores-open-page");
@@ -303,7 +293,6 @@ test("right-click and the ... on a row open the row menu, the ... below it", asy
   expect(menu!.y).toBeGreaterThanOrEqual(button!.y + button!.height);
   await app.screenshot("row-more-menu");
 
-  // The ... opens the menu without opening the page
   await app.page.keyboard.press("Escape");
   await expect(app.editor).toBeHidden();
 });
@@ -345,7 +334,6 @@ test("the delete dialog shows why it cannot count sub-pages, and Cancel still cl
 
   await app.page.keyboard.press("Delete");
   await expect(dialog).toContainText("Could not read the sub-pages of Alpha.");
-  // Deleting without the count could take more than the dialog says
   await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
   await app.screenshot("delete-dialog-count-failed");
   await dialog.getByRole("button", { name: "Cancel" }).click();

@@ -11,6 +11,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 - `docs/android.md`: the Android app: building, debugging on a phone, and where it differs from desktop.
 - `docs/releasing.md`: cutting a release.
 - `tests/README.md`: E2E fixture helpers and the fake backend.
+- `docs/adr/`: the decisions behind the code, by area. Read the ADR for an area before changing it, and add to it when you make a decision a reader could not recover from the code.
 
 ## How it works
 
@@ -35,7 +36,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 - Thin edges, one core: commands parse and delegate, services wrap `invoke()`, components render. The core in Rust holds the rules.
 - Typing must feel instant. Blocking work runs in `spawn_blocking`. User-triggered work is debounced.
 - No `any`. Type the fields you actually read and narrow from `unknown`.
-- Comments say why, in a sentence. The code already says what.
+- No comments. Name things so the code explains itself. A decision goes in `docs/adr/`; a shortcut you knowingly take goes in a GitHub issue. `bun lint` and `bun lint/rust-comments.ts` enforce this with a ratchet: see `docs/adr/0001-no-code-comments.md`.
 - Errors are sentences the user can act on: "No Notion pages found. In Notion, export as HTML with sub-pages included."
 - If a rule here fights the task in front of you, say so loudly and get sign-off before breaking it.
 
@@ -47,7 +48,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 ## Verify
 
 - `bun fmt --check`, `bun lint --max-warnings=0`, and `bun check -b`. CI fails on any lint warning. Use the Bun version pinned in `package.json`: `bun lint` ships only in that canary.
-- `cargo clippy -- -D warnings` in `src-tauri/`.
+- `cargo clippy -- -D warnings` in `src-tauri/`, and `bun lint/rust-comments.ts`.
 - `bun run test:e2e <spec>` for the specs your change touches, `bun run test:rust` for backend changes, then `bun run test` once at the end. `bun test` without `run` is Bun's own test runner, which this repo does not use.
 - Commits and PR titles: follow `docs/git-conventions.md`. A PR title becomes the release-notes line and picks the next version.
 - Fixed a failing test? Add a row to `tests/failure-log.md` until 2026-12-18.

@@ -18,7 +18,6 @@ import { BLOCK_TYPES } from "./blocks";
 import { suggestionPopup } from "./popups";
 import { SlashCommandList } from "./SlashCommandList";
 
-/** Inserts that need the editor around this extension: a file picker, a popup, a new page. */
 export interface SlashCommandOptions {
   onBlockMath: () => void;
   onInlineMath: () => void;
@@ -124,10 +123,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
   },
 ];
 
-/** The slash menu, in its order. The phone toolbar's + sheet lists the same. */
 export const SLASH_COMMANDS = ALL_COMMANDS.filter(
-  // Android's file picker returns content:// URIs, which the asset commands
-  // cannot read. The phone toolbar's Add image covers images.
   ({ label }) => !isAndroid || (label !== "File" && label !== "Image"),
 );
 

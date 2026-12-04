@@ -1,32 +1,17 @@
 import { alt, isMac, mod, shift, shortcut } from "./platform";
 
-/**
- * A key and the modifiers held with it. `mod` is Cmd on macOS and Ctrl
- * elsewhere; `ctrl` is the Ctrl key on every platform.
- */
 export interface KeyCombo {
-  /** `KeyboardEvent.key`, lowercase for letters. */
   key: string;
-  /**
-   * `KeyboardEvent.code`, matched instead of `key` where a modifier changes
-   * the character: on macOS ⌥F types "ƒ".
-   */
   code?: string;
   mod?: boolean;
   ctrl?: boolean;
   alt?: boolean;
-  /**
-   * When unset, letters need Shift up and other keys ignore it: Shift picks
-   * between "=" and "+" on some layouts and not on others.
-   */
   shift?: boolean;
 }
 
 interface Shortcut {
-  /** What the shortcut lists call it. */
   description: string;
   keys: KeyCombo[];
-  /** Shown instead of `keys`, for a range such as Cmd+1-8. */
   caps?: string[];
 }
 
@@ -153,7 +138,6 @@ const SHORTCUTS = {
     keys: [{ mod: true, shift: true, key: "l" }],
   },
   findInPage: { description: "Find in page", keys: [{ mod: true, key: "f" }] },
-  // Cmd+H is macOS's Hide, so replace follows each platform's convention
   replaceInPage: {
     description: "Find and replace",
     keys: isMac
@@ -176,7 +160,6 @@ const SHORTCUTS = {
     description: "Focus mode",
     keys: [{ mod: true, shift: true, key: "Enter" }],
   },
-  // Listed only: the editor's own Mod-d binding handles it
   duplicateBlock: {
     description: "Duplicate block",
     keys: [],
@@ -184,7 +167,6 @@ const SHORTCUTS = {
   },
   slashCommands: { description: "Slash commands", keys: [], caps: ["/"] },
 
-  // Not listed: keys the app takes so the webview does nothing with them
   tab: { description: "Tab", keys: [{ key: "Tab" }] },
   windowPrint: {
     description: "Print the window",
@@ -194,7 +176,6 @@ const SHORTCUTS = {
 
 export type ShortcutId = keyof typeof SHORTCUTS;
 
-/** The parts of a key event a shortcut reads, so DOM and React events both fit. */
 type KeyPress = Pick<
   KeyboardEvent,
   "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"
@@ -218,7 +199,6 @@ export function matchesShortcut(event: KeyPress, id: ShortcutId): boolean {
   return keys.some((combo) => comboMatches(event, combo));
 }
 
-/** What the shortcut lists call it, which is also its action's label. */
 export function shortcutDescription(id: ShortcutId): string {
   return SHORTCUTS[id].description;
 }
@@ -242,23 +222,19 @@ function capsOf(combo: KeyCombo): string[] {
   return caps;
 }
 
-/** The key caps of each way to press the shortcut, one list per row. */
 function capRows(id: ShortcutId): string[][] {
   const { keys, caps }: Shortcut = SHORTCUTS[id];
   return caps ? [caps] : keys.map(capsOf);
 }
 
-/** Key caps for a menu row, such as "⌘ ⇧ F". */
 export function shortcutKeys(id: ShortcutId): string {
   return capRows(id)[0].join(" ");
 }
 
-/** Key caps for Cmd plus a digit: a command menu sub-view row, or a Settings tab. */
 export function digitKeys(digit: number): string {
   return capsOf({ mod: true, key: String(digit) }).join(" ");
 }
 
-/** Compact text for a tooltip or hint: "⌘⇧F" on macOS, "Ctrl+Shift+F" elsewhere. */
 export function shortcutHint(id: ShortcutId): string {
   return shortcut(...capRows(id)[0]);
 }
@@ -287,7 +263,6 @@ function category(title: string, ids: ShortcutId[]): ShortcutCategory {
   };
 }
 
-/** The app's shortcuts, as the shortcut lists show them. */
 export const shortcutCategories: ShortcutCategory[] = [
   category("Navigation", [
     "commandMenu",

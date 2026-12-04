@@ -1,28 +1,19 @@
-// Image, attachment, and page link paths in pages. On disk a page stores paths relative to its own
-// folder (`../../assets/x.png` for `a/b/Page`); the editor needs display URLs
-// from convertFileSrc. Only files inside the workspace are converted.
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { JSONContent } from "@tiptap/core";
 
 export interface PageLocation {
   workspace: string;
-  /** Page id: path relative to the workspace, without `.md`. */
   pageId: string;
 }
 
-// convertFileSrc output: `asset://localhost/` on macOS and Linux,
-// `http(s)://asset.localhost/` on Windows and Android.
 const ASSET_URL = /^(?:asset:\/\/localhost|https?:\/\/asset\.localhost)\/(.+)$/;
-// A URL scheme (also matches Windows drive letters), an absolute path, or an anchor.
 const NOT_RELATIVE = /^(?:[a-z][a-z\d+.-]*:|[/\\#])/i;
-// Characters that end or break a markdown link destination.
 const UNSAFE_IN_LINK = /[\s%<>()#?]/g;
 
 function segments(path: string): string[] {
   return path.split(/[\\/]/).filter(Boolean);
 }
 
-/** Resolves `.` and `..`; null when the path climbs above where it starts. */
 function normalize(parts: string[]): string[] | null {
   const out: string[] = [];
   for (const part of parts) {
@@ -48,7 +39,6 @@ function pageDir(pageId: string): string[] {
   return segments(pageId).slice(0, -1);
 }
 
-/** Path inside the workspace that a display or legacy asset URL points to. */
 function fromAssetUrl(src: string, workspace: string): string[] | null {
   const encoded = ASSET_URL.exec(src)?.[1];
   const absolute = encoded && decode(encoded);
@@ -60,7 +50,6 @@ function fromAssetUrl(src: string, workspace: string): string[] | null {
     : null;
 }
 
-/** Path inside the workspace that a src relative to page `pageId` points to. */
 function fromRelative(src: string, pageId: string): string[] | null {
   const decoded = NOT_RELATIVE.test(src) ? null : decode(src);
   if (!decoded) return null;
@@ -68,10 +57,6 @@ function fromRelative(src: string, pageId: string): string[] | null {
   return path?.length ? path : null;
 }
 
-/**
- * Path inside the workspace (`assets/x.png`) that a display URL, legacy
- * asset URL, or path relative to the page points to.
- */
 export function pagePath(src: string, location: PageLocation): string | null {
   return (
     (
@@ -81,13 +66,11 @@ export function pagePath(src: string, location: PageLocation): string | null {
   );
 }
 
-/** Id of the page a relative `.md` link in page `pageId` points to. */
 export function linkedPageId(href: string, pageId: string): string | null {
   const path = fromRelative(href.split("#")[0], pageId)?.join("/");
   return path?.endsWith(".md") ? path.slice(0, -3) : null;
 }
 
-/** Display URL for a path inside the workspace, e.g. `assets/x.png`. */
 export function assetUrl(workspace: string, path: string): string {
   const sep = workspace.includes("\\") ? "\\" : "/";
   const root = workspace.replace(/[\\/]+$/, "");
@@ -111,12 +94,10 @@ function relativeTo(pageId: string, path: string[]): string {
     );
 }
 
-/** Link from page `fromId` to page `toId`, as stored in markdown. */
 export function pageHref(fromId: string, toId: string): string {
   return relativeTo(fromId, segments(`${toId}.md`));
 }
 
-/** Extensions the backend copies as images; other files become file cards. */
 export const IMAGE_EXTENSIONS = [
   "jpg",
   "jpeg",
@@ -135,13 +116,11 @@ export function isImagePath(path: string): boolean {
   return IMAGE_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
 }
 
-/** Absolute path of the file a display URL points to. */
 export function assetFilePath(src: string): string | null {
   const encoded = ASSET_URL.exec(src)?.[1];
   return encoded ? decode(encoded) : null;
 }
 
-// Node attributes that hold a path into the workspace.
 export const PATH_ATTRS: Record<string, string> = {
   image: "src",
   fileCard: "href",
@@ -165,10 +144,6 @@ export function mapAssetSrcs(
   };
 }
 
-/**
- * A paragraph holding nothing but a link to a non-image file directly in
- * `assets/` becomes a file card.
- */
 function withFileCards(node: JSONContent, location: PageLocation): JSONContent {
   const [only, ...rest] = node.content ?? [];
   const link = only?.marks?.length === 1 ? only.marks[0] : undefined;
@@ -194,7 +169,6 @@ function withFileCards(node: JSONContent, location: PageLocation): JSONContent {
     : node;
 }
 
-/** Markdown to editor: relative paths and legacy asset URLs become display URLs. */
 export function withDisplaySrcs(
   doc: JSONContent,
   location: PageLocation | null,
@@ -206,7 +180,6 @@ export function withDisplaySrcs(
   });
 }
 
-/** Editor to markdown: display URLs become paths relative to the page. */
 export function withRelativeSrcs(
   doc: JSONContent,
   location: PageLocation | null,

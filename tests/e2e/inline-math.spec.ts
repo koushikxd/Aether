@@ -63,8 +63,6 @@ test("the slash menu inserts inline math", async ({ app }) => {
 test("clicking inline math edits its formula", async ({ app }) => {
   await openPage(app, "# Note\n\nBefore $a^2$ after\n\nEnd");
 
-  // Playwright's own click point for KaTeX's inline wrapper falls above the
-  // glyphs, onto the paragraph, so click the middle of its box like a user.
   const box = await inlineMath(app).boundingBox();
   if (!box) throw new Error("inline math is not visible");
   await app.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

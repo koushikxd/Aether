@@ -41,6 +41,9 @@ jobs:
           - name: Lint
             run: bun lint --max-warnings=0 --format=github
 
+          - name: Rust comment ratchet
+            run: bun lint/rust-comments.ts
+
           - name: Check formatting
             run: bun fmt --check
 

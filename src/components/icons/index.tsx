@@ -1637,7 +1637,6 @@ export function AtSignIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   );
 }
 
-/** A keyboard with a chevron under it pointing down. */
 export function KeyboardHideIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg

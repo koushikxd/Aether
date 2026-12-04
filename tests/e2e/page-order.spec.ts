@@ -1,6 +1,5 @@
 import { expect, SETTINGS, test, type AetherApp } from "./app";
 
-/** The tree's row ids, top to bottom. */
 function rowIds(app: AetherApp) {
   return app.sidebar
     .locator("[data-page-tree] [data-tree-row]")
@@ -9,10 +8,6 @@ function rowIds(app: AetherApp) {
     );
 }
 
-/**
- * Presses on row `source` and holds it over the top or bottom edge of row
- * `target`, where a drop places it before or after that row.
- */
 async function holdOverEdge(
   app: AetherApp,
   source: string,
@@ -46,7 +41,6 @@ test("dragging a page onto the bottom edge of another puts it below that page, a
   await expect.poll(() => rowIds(app)).toEqual(["Note 1", "Note 2", "Note 3"]);
 
   await holdOverEdge(app, "Note 1", "Note 2", "bottom");
-  // A line under the row, not the nest ring around it
   await expect(app.row("Note 2").locator("[data-drop-line]")).toHaveAttribute(
     "data-drop-line",
     "after",
@@ -56,7 +50,6 @@ test("dragging a page onto the bottom edge of another puts it below that page, a
 
   await expect.poll(() => rowIds(app)).toEqual(["Note 2", "Note 1", "Note 3"]);
   await expect(app.row("Note 2").locator("[data-drop-line]")).toHaveCount(0);
-  // A reorder moves no file
   expect(await app.fileList()).toEqual(
     expect.arrayContaining(["Note 1.md", "Note 2.md", "Note 3.md"]),
   );
@@ -132,7 +125,6 @@ test("a page dropped under another parent right after a title edit goes in its p
   });
   await app.expand("Plans");
   await app.row("Trip").click();
-  // Freeze time so the 500 ms autosave is still pending at the drop
   await app.page.clock.pauseAt(
     await app.page.evaluate(() => Date.now() + 1000),
   );

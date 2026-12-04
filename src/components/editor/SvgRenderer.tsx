@@ -7,8 +7,6 @@ interface SvgRendererProps {
 const messageClass =
   "text-xs text-text-muted italic px-2 pt-6 pb-3 text-center";
 
-// Loaded as an <img>, the SVG cannot run scripts or fetch external resources.
-// Never insert it into the DOM.
 export function SvgRenderer({ code }: SvgRendererProps) {
   const [failedCode, setFailedCode] = useState<string | null>(null);
 

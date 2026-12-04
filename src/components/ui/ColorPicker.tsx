@@ -44,8 +44,6 @@ function parseColor(cssColor: string): RgbaColor {
       a: hex.length === 8 ? parseInt(hex.slice(6, 8), 16) / 255 : 1,
     };
   }
-  // A canvas writes any other CSS color, such as a name or hsl(), as
-  // #rrggbb or rgba(), which the cases above read
   const ctx = document.createElement("canvas").getContext("2d");
   if (!ctx) return { r: 0, g: 0, b: 0, a: 1 };
   ctx.fillStyle = cssColor;
@@ -73,7 +71,6 @@ function colorsEqual(a: RgbaColor, b: RgbaColor): boolean {
 }
 
 interface ColorPickerProps {
-  /** What the color is for, such as "Background". Names the swatch button. */
   label: string;
   color: string;
   defaultColor: string;
@@ -96,7 +93,6 @@ export function ColorPicker({
   const parsedDefault = useMemo(() => parseColor(defaultColor), [defaultColor]);
   const isCustom = !colorsEqual(parsed, parsedDefault);
 
-  // Sync hex draft from parsed color (when color changes externally)
   const hex = rgbaToHex(parsed).toUpperCase();
   const [hexDraft, setHexDraft] = useState(hex);
   const [syncedHex, setSyncedHex] = useState(hex);

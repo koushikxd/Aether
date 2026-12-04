@@ -37,7 +37,6 @@ test("the copy and export shortcut unfolds the actions while its menu is open", 
   await app.open("Plan");
   await expect(app.editor).toContainText("Hello from the fake backend.");
 
-  // By attribute: while the menu is open Radix hides the rest from the role tree
   const share = app.page.locator('button[aria-label="Copy and export"]');
   await expect(share).toBeHidden();
 
@@ -47,7 +46,6 @@ test("the copy and export shortcut unfolds the actions while its menu is open", 
     menu.getByRole("menuitem", { name: "Copy Markdown" }),
   ).toBeVisible();
   await expect(share).toBeVisible();
-  // The menu hangs below its button, right edges aligned, once the row settles
   await expect
     .poll(async () => {
       const button = await share.boundingBox();

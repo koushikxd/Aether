@@ -1,14 +1,7 @@
-// Highlight and text color, written as inline HTML (`<mark>`, `<span style>`)
-// so other markdown apps keep them.
 import type { MarkdownTokenizer } from "@tiptap/core";
 import { Highlight } from "@tiptap/extension-highlight";
 import { TextStyle } from "@tiptap/extension-text-style";
 
-/**
- * Tokenizes `<tag ...>inline markdown</tag>`, where `open` matches the opening
- * tag. Its first group, if any, becomes the token's `value`. Escaped
- * characters and code spans cannot close the tag.
- */
 function inlineHtmlTokenizer(
   name: string,
   tag: string,
@@ -50,7 +43,6 @@ function inlineHtmlTokenizer(
   };
 }
 
-// Replaces the `==text==` syntax: `<mark>` is what Obsidian and GitHub both render.
 export const MarkHighlight = Highlight.extend({
   renderMarkdown: (node, h) => `<mark>${h.renderChildren(node)}</mark>`,
   markdownTokenizer: inlineHtmlTokenizer("highlight", "mark", /^<mark>/i),

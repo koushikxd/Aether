@@ -1,17 +1,11 @@
 import { expect, test, type AetherApp } from "../app";
 
-// What the fake backend's plugin:app|version returns
 const APP_VERSION = "1.0.1";
 const REPO = "https://api.github.com/repos/koushikxd/Aether";
 const ANDROID_TAGS = `${REPO}/git/matching-refs/tags/android-v`;
 const APK =
   "https://github.com/koushikxd/Aether/releases/download/android-v1.10.0/Aether_1.10.0_android_arm64.apk";
 
-/**
- * Makes GitHub hold the Android tags `tags` and publish the releases in
- * `published`. A tag without a published release is a draft, which GitHub
- * hides from anonymous requests.
- */
 async function androidReleases(
   app: AetherApp,
   tags: string[],
@@ -44,7 +38,6 @@ async function androidReleases(
 test("offers the newest Android release at launch and downloads its APK", async ({
   app,
 }) => {
-  // Listed in name order, where 1.9.0 sorts after 1.10.0
   const tags = ["android-v1.0.1", "android-v1.10.0", "android-v1.9.0"];
   await androidReleases(app, tags, tags);
   await app.page.clock.install();
@@ -61,7 +54,6 @@ test("offers the newest Android release at launch and downloads its APK", async 
 });
 
 test("Settings shows the version and checks for updates", async ({ app }) => {
-  // The newer tag's release is still a draft, so the phone is up to date
   await androidReleases(
     app,
     [`android-v${APP_VERSION}`, "android-v1.0.2"],
@@ -77,7 +69,6 @@ test("Settings shows the version and checks for updates", async ({ app }) => {
   await expect(page.getByText("Aether is up to date")).toBeVisible();
   await app.screenshotThemes("updates-up-to-date");
 
-  // Offline, the check says so instead of staying quiet as at launch
   await page.unroute(ANDROID_TAGS);
   await row.tap();
   await expect(

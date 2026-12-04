@@ -10,7 +10,6 @@ import { normalizeBlockMath } from "./MathExtensions";
 import { normalizeUrl } from "./links";
 import { popupAt, selectionRect } from "./popups";
 
-/** The box of the node at `pos`, or of the positions around it before it renders. */
 function nodeRect(editor: Editor, pos: number, nodeSize: number): DOMRect {
   const dom = editor.view.nodeDOM(pos);
   if (dom instanceof HTMLElement) return dom.getBoundingClientRect();
@@ -28,10 +27,6 @@ function nodeRect(editor: Editor, pos: number, nodeSize: number): DOMRect {
   );
 }
 
-/**
- * The link and math editors that open in a popup at the cursor. One shows at
- * a time. Cmd/Ctrl+Shift+L in the editor opens the link editor.
- */
 export function useEditorPopups(editorRef: RefObject<Editor | null>) {
   const popupRef = useRef<Instance | null>(null);
 
@@ -62,7 +57,6 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
     const component = new ReactRenderer(LinkEditor, {
       props: {
         initialUrl,
-        // Asks for the link text only when there is none to link
         initialText: from !== to || initialUrl ? undefined : "",
         onSubmit: (url: string, text?: string) => {
           const href = normalizeUrl(url);
@@ -136,8 +130,6 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
             close();
           },
           onCancel: () => {
-            // After the node, not back to a NodeSelection, whose native
-            // selection highlight would bleed around it
             editor.chain().focus().setTextSelection(after).run();
             close();
           },
@@ -156,7 +148,6 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
     const { selection, doc } = editor.state;
     const { from, to, empty, $from } = selection;
 
-    // At or next to a math block: edit that one
     if (
       selection instanceof NodeSelection &&
       selection.node.type.name === "blockMath"
@@ -202,7 +193,6 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
             )
             .command(({ state, tr, dispatch }) => {
               if (!dispatch) return true;
-              // Into the block after the math, or a new paragraph there
               const { $to } = tr.selection;
               if ($to.nodeAfter?.isTextblock) {
                 tr.setSelection(TextSelection.create(tr.doc, $to.pos + 1));

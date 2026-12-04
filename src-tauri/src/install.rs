@@ -1,12 +1,9 @@
-//! Puts the bundled `aether-cli` on PATH as `aether`, and installs the agent skill.
-
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const SKILL: &str = include_str!("../../skills/aether/SKILL.md");
 
-/// The file beside a copied CLI that holds the app's path, for `aether open`.
 pub const APP_PATH_FILE: &str = "aether-app.txt";
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -17,7 +14,6 @@ pub enum SkillStatus {
     NotInstalled,
 }
 
-/// The folders Claude Code (`~/.claude/skills`) and Codex (`~/.agents/skills`) read.
 fn skill_files(home: &Path) -> [PathBuf; 2] {
     [".agents", ".claude"].map(|dir| home.join(dir).join("skills/aether/SKILL.md"))
 }
@@ -44,7 +40,6 @@ pub fn install_skill(home: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// "Could not `verb` `path`", with the fix of a folder Aether may not write to.
 fn could_not_write(verb: &str, path: &Path, dir: &Path, e: std::io::Error) -> String {
     format!(
         "Could not {verb} {}: {e}. Check that you can write to {}, then install again.",
@@ -61,14 +56,11 @@ fn could_not_remove(file: &Path, e: std::io::Error) -> String {
     )
 }
 
-/// The CLI binary the bundler ships next to the app binary.
 pub fn bundled_cli() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(|e| format!("Could not find the app: {e}."))?;
     cli_beside(&exe, std::env::var_os("APPIMAGE").is_some())
 }
 
-/// The CLI next to app binary `exe`. An AppImage runs from a temporary mount, so a link
-/// into it breaks once the app quits.
 fn cli_beside(exe: &Path, in_appimage: bool) -> Result<PathBuf, String> {
     if in_appimage {
         return Err(
@@ -83,8 +75,6 @@ fn cli_beside(exe: &Path, in_appimage: bool) -> Result<PathBuf, String> {
     }
 }
 
-/// A copy of the CLI with a file beside it naming the app. Windows installs this, since
-/// symlinks there need admin rights.
 #[cfg(any(windows, test))]
 mod copy {
     use super::*;
@@ -101,7 +91,6 @@ mod copy {
     pub fn install(target: &Path, cli: &Path, app: &Path) -> Result<(), String> {
         let dir = target.parent().ok_or("Invalid CLI path")?;
         fs::create_dir_all(dir).map_err(|e| could_not_write("create", dir, dir, e))?;
-        // Windows refuses to replace an aether.exe that is running.
         fs::copy(cli, target).map_err(|e| {
             format!("Could not copy the CLI: {e}. Close any terminal running aether, then install again.")
         })?;
@@ -109,7 +98,6 @@ mod copy {
             .map_err(|e| could_not_write("write", &app_file(target), dir, e))
     }
 
-    /// Brings an installed copy up to date after an app update or move. Installs nothing new.
     pub fn refresh(target: &Path, cli: &Path, app: &Path) -> Result<(), String> {
         if target.exists() && !installed(target, cli, app) {
             install(target, cli, app)?;
@@ -134,11 +122,8 @@ pub use unix::*;
 mod unix {
     use super::*;
 
-    /// Marks the shell wrapper that older versions installed on macOS.
     const WRAPPER_MARKER: &str = "# AETHER_CLI_WRAPPER";
 
-    /// Homebrew's bin folder, which is on PATH: `/opt/homebrew/bin` on Apple Silicon, else
-    /// `/usr/local/bin`.
     #[cfg(target_os = "macos")]
     pub fn cli_target() -> Result<PathBuf, String> {
         let homebrew = std::env::var("PATH")
@@ -161,7 +146,6 @@ mod unix {
         fs::read_link(target).is_ok_and(|dest| dest == cli)
     }
 
-    /// Whether Aether put `target` there: a link to some copy's `aether-cli`, or the old wrapper.
     fn ours(target: &Path) -> bool {
         match fs::read_link(target) {
             Ok(dest) => dest.file_name() == Some("aether-cli".as_ref()),
@@ -207,8 +191,6 @@ mod windows {
 
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    /// Rewrites the user PATH in the registry, keeping `%VAR%` entries unexpanded, then sets and
-    /// clears a variable through .NET so new terminals see the change.
     const PATH_SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
 $path = (Get-Item -LiteralPath 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
@@ -219,7 +201,6 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
 [Environment]::SetEnvironmentVariable('AETHER_PATH_REFRESH', $null, 'User')
 "#;
 
-    /// `aether.exe` in a per-user folder that holds only the CLI copy.
     pub fn cli_target() -> Result<PathBuf, String> {
         dirs::data_local_dir()
             .map(|dir| {
@@ -248,7 +229,6 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
         set_user_path(target.parent().ok_or("Invalid CLI path")?, false)
     }
 
-    /// Run at startup: an app update leaves the installed copy on the old CLI.
     pub fn refresh_cli() -> Result<(), String> {
         copy::refresh(&cli_target()?, &bundled_cli()?, &app()?)
     }
@@ -344,7 +324,6 @@ mod tests {
             target: PathBuf,
         }
 
-        /// An installed app with its CLI, and a target in a bin folder that does not exist yet.
         fn setup() -> Setup {
             let dir = TempDir::new().unwrap();
             let app = dir.path().join("Aether/Aether.exe");
@@ -429,7 +408,6 @@ mod tests {
             target: PathBuf,
         }
 
-        /// A bundled CLI, and a target in a bin folder that does not exist yet.
         fn setup() -> Setup {
             let dir = TempDir::new().unwrap();
             let cli = dir.path().join("Aether.app/Contents/MacOS/aether-cli");

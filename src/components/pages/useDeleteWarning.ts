@@ -9,11 +9,6 @@ type Counted =
   | { ids: readonly string[]; counts: SubPageCounts }
   | { ids: readonly string[]; error: string };
 
-/**
- * What deleting each of `ids` takes along, summed, or why it could not be
- * counted. Pass null while no dialog is open, so each opening counts again,
- * and keep `ids` stable between renders. Null until every count arrives.
- */
 function useSubPageCounts(ids: readonly string[] | null): Counted | null {
   const [counted, setCounted] = useState<Counted | null>(null);
 
@@ -45,17 +40,9 @@ function useSubPageCounts(ids: readonly string[] | null): Counted | null {
   return counted?.ids === ids ? counted : null;
 }
 
-/**
- * Title and text confirming the delete of `ids` (none inside another, see
- * `outermostIds`), which take their sub-page folders along. Pass null while
- * no dialog is open, and keep `ids` stable between renders. `ready` stays
- * false until the sub-pages are counted, and for good when counting failed,
- * so a dialog never understates what goes; `error` then says why.
- */
 export function useDeleteWarning(ids: readonly string[] | null): {
   title: string;
   text: string;
-  /** The confirm button's label. */
   action: string;
   ready: boolean;
   error: string | null;
@@ -76,7 +63,6 @@ export function useDeleteWarning(ids: readonly string[] | null): {
       parts.length === 0
         ? "This will permanently delete the page and all its content. This action cannot be undone."
         : `This will permanently delete the page. This also deletes ${parts.join(" and ")}. This action cannot be undone.`;
-    // A page missing from the list still has its file name
     const pageTitle =
       listed.find((p) => p.id === ids[0])?.title ?? leafOf(ids[0]);
     return {

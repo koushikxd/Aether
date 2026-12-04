@@ -40,7 +40,6 @@ export const Wikilink = Node.create({
     level: "inline" as const,
     start: "[[",
     tokenize(src: string, _tokens: MarkdownToken[]) {
-      // Note: titles containing ']' are not supported (e.g. [[Page [v2]]])
       const match = src.match(/^\[\[([^\]]+?)\]\]/);
       if (!match) return undefined;
       return {

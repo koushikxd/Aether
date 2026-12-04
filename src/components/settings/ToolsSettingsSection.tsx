@@ -222,7 +222,6 @@ export function ToolsSettingsSection() {
           {shortcutHint("commandMenu")} while editing a page).
         </p>
 
-        {/* The rows show while detecting, so the sections below stay put */}
         <div className="space-y-2">
           {AI_PROVIDER_ORDER.map((provider) => {
             const installed = aiProviders.includes(provider);

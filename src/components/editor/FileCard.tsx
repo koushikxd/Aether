@@ -11,7 +11,6 @@ import { TruncateMiddle } from "../ui";
 import { assetFilePath } from "../../lib/assetPaths";
 import { getAssetSize, openAsset } from "../../services/assets";
 
-// Sizes by absolute path. Asset names are never reused, so a size stays right.
 const sizes = new Map<string, Promise<number | null>>();
 
 function assetSize(path: string): Promise<number | null> {
@@ -23,8 +22,6 @@ function assetSize(path: string): Promise<number | null> {
   return size;
 }
 
-// Kept in view when the name is truncated: names often differ only there,
-// as in "report-v11.pdf" and "report-v12.pdf"
 const NAME_END = 12;
 
 function formatSize(bytes: number): string {
@@ -55,7 +52,6 @@ const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
     if (!path) return;
     openAsset(path).catch((error: unknown) => {
       console.error("Failed to open file:", error);
-      // The backend says why, such as refusing to run an executable
       toast.error(
         typeof error === "string"
           ? error
@@ -73,8 +69,6 @@ const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
         contentEditable={false}
         onClick={open}
         title={label}
-        // The name is split in two below, which a screen reader would read
-        // as two words
         aria-label={size ? `${label} ${size}` : label}
       >
         <PaperclipIcon className="w-5 h-5 stroke-[1.6] text-text-muted shrink-0" />
@@ -93,12 +87,6 @@ const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
   );
 });
 
-/**
- * A file in `assets/`, stored as a paragraph holding only a link to it.
- * `href` is the display URL; assetPaths maps it to and from the stored path.
- * Cards come only from such links (assetPaths checks they point into
- * `assets/`), never from HTML, whose `data-href` could open any file.
- */
 export const FileCard = Node.create({
   name: "fileCard",
   group: "block",

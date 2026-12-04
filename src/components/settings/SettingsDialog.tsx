@@ -32,10 +32,6 @@ const isField = (target: EventTarget | null): target is HTMLElement =>
   target instanceof HTMLElement &&
   (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
 
-/**
- * Closing Settings removes a focused field without a blur, so a field that
- * saves on blur would drop what was typed. Blurring it first saves it.
- */
 export function blurSettingsField() {
   const focused = document.activeElement;
   if (isField(focused) && focused.closest("[data-settings-content]")) {
@@ -45,13 +41,11 @@ export function blurSettingsField() {
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
-  // Radix returns focus to a trigger, and the shortcut that opens this has none
   const returnFocusRef = useRef<HTMLElement | null>(null);
   return (
     <AlertDialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
       <AlertDialogContent
         ref={contentRef}
-        // A plain dialog: Settings asks nothing, unlike an alert
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Radix renders the div and manages its focus and layering, which a native <dialog> would fight
         role="dialog"
         aria-describedby={undefined}
@@ -60,25 +54,20 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           const active = document.activeElement;
           returnFocusRef.current =
             active instanceof HTMLElement ? active : null;
-          // The dialog itself rather than the search field, so "/" and the
-          // tab shortcuts work as soon as it opens
           e.preventDefault();
           contentRef.current?.focus();
         }}
         onCloseAutoFocus={(e) => {
           e.preventDefault();
-          // What closed Settings, such as the command menu, may have focus
           if (document.activeElement === document.body) {
             returnFocusRef.current?.focus();
           }
         }}
         onEscapeKeyDown={(e) => {
-          // A held Esc that closed a dialog over Settings keeps repeating
           if (e.repeat) {
             e.preventDefault();
             return;
           }
-          // Esc in a field leaves the field; the next Esc closes Settings
           if (isField(e.target)) {
             e.preventDefault();
             contentRef.current?.focus();
@@ -94,8 +83,6 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
 function SettingsBody() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
-  // The section a search result opened, which the content scrolls to. The
-  // id remounts the content, so picking the same section again scrolls too.
   const [jump, setJump] = useState<{ title: string; id: number } | null>(null);
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -169,7 +156,6 @@ function SettingsBody() {
                   <Button
                     key={`${section.tab}:${section.title}`}
                     onClick={() => openSection(section)}
-                    // The first result is what Enter opens
                     variant={index === 0 ? "secondary" : "ghost"}
                     size="sm"
                     className="justify-between gap-2.5 h-10 pr-3.5"
@@ -217,7 +203,6 @@ function SettingsBody() {
         >
           <XIcon className="w-4.5 h-4.5" />
         </AlertDialogCancel>
-        {/* Keyed so scroll resets on a tab change and a search jump */}
         <div
           key={`${activeTab}:${jump?.id ?? 0}`}
           ref={scrollToJump}

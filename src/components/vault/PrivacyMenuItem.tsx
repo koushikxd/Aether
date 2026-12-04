@@ -9,7 +9,6 @@ interface PrivacyMenuItemProps {
   className: string;
 }
 
-/** Make private, Make public, or (on a sub-page of a private page) why it cannot be made public. */
 export function PrivacyMenuItem({
   id,
   title,

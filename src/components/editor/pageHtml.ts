@@ -11,7 +11,6 @@ import { plural } from "../../lib/utils";
 import { readAssetBase64 } from "../../services/assets";
 import { saveTextFile } from "../../services/files";
 
-// `image/<subtype>` for extensions where the two differ.
 const IMAGE_SUBTYPES: Record<string, string> = {
   jpg: "jpeg",
   svg: "svg+xml",
@@ -44,13 +43,6 @@ ul[data-type="taskList"] li p { margin: 0; }
 .frontmatter { display: none; }
 `;
 
-/**
- * The page as one HTML document: images (files in the workspace) embedded
- * as data URLs, math rendered to MathML, and file cards as links with the
- * page's relative path, since attachments cannot be embedded usefully. An
- * image that cannot be read keeps its relative path, and a web image its URL;
- * `missing` counts them.
- */
 async function pageHtml(
   editor: Editor,
   location: PageLocation,
@@ -118,7 +110,6 @@ function warnMissing(missing: number) {
   }
 }
 
-/** Asks where to save `<name>.html` and writes the page there as one HTML document. */
 export async function exportPageHtml(
   editor: Editor,
   location: PageLocation,
@@ -138,7 +129,6 @@ export async function exportPageHtml(
   }
 }
 
-/** The page's HTML for the clipboard, with images embedded as in the export. */
 export async function pageClipboardHtml(
   editor: Editor,
   location: PageLocation,

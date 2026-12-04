@@ -15,7 +15,6 @@ import { errorMessage } from "../lib/errors";
 import { isInside } from "../lib/pageIds";
 import * as vault from "../services/vault";
 import type { VaultStatus } from "../services/vault";
-/** The key or confirmation dialog to show; `key` null: not generated yet. */
 export type VaultDialog =
   | { kind: "generate"; key: string | null }
   | { kind: "enter" }
@@ -24,29 +23,19 @@ export type VaultDialog =
 
 interface VaultContextValue {
   status: VaultStatus | null;
-  /** Every private page id. */
   privateIds: Set<string>;
-  /** The marked page ids; their sub-pages are private through them. */
   privateRoots: Set<string>;
-  /** Whether page `id` is under a private mark, as a page created there since the last status is. */
   isPrivate: (id: string) => boolean;
-  /** Whether page `id` or a page inside it is private. */
   containsPrivate: (id: string) => boolean;
   generateKey: () => Promise<void>;
   enterKey: () => void;
   showKey: () => Promise<void>;
-  /** Marks `ids` private, first asking for a key when there is none or it is locked. */
   makePrivate: (ids: string[]) => Promise<boolean>;
-  /** Asks for confirmation, then unmarks `id`. */
   makePublic: (id: string, title: string) => void;
   dialog: VaultDialog | null;
-  /** A key is being generated in the generate dialog. */
   generating: boolean;
-  /** `keyReady`: a key is now there, so a waiting makePrivate goes on. */
   closeDialog: (keyReady: boolean) => void;
-  /** Checks and saves an entered key. Returns an error to show in the dialog. */
   unlock: (key: string) => Promise<string | null>;
-  /** Unmarks the page the make-public dialog asked about. */
   confirmMakePublic: () => void;
 }
 
@@ -59,25 +48,19 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [dialog, setDialog] = useState<VaultDialog | null>(null);
   const [generating, setGenerating] = useState(false);
-  // Resolves the pending makePrivate once its key dialog closes.
   const keyWaiterRef = useRef<((ready: boolean) => void) | null>(null);
 
-  // Decrypting after a sync writes pages, and a sync can bring vault blobs
-  // without any page, so a pages or git status change can change the status.
   useEffect(() => {
     if (!workspace) return undefined;
     let cancelled = false;
     vault
       .getVaultStatus()
       .then((next) => {
-        // The same status keeps its object, so private page sets stay the same
-        // and a large sidebar's memoized rows skip the refetch after a save
         if (cancelled) return;
         setStatus((prev) =>
           JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
         );
       })
-      // One toast, however many refetches fail
       .catch((error: unknown) =>
         toast.error(
           errorMessage(
@@ -247,7 +230,6 @@ export function useVault() {
   return context;
 }
 
-// Returns null outside a VaultProvider (preview mode)
 export function useOptionalVault() {
   return useContext(VaultContext);
 }

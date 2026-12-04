@@ -15,14 +15,12 @@ export type EditorFont = {
   [K in keyof EditorFontSettings]-?: NonNullable<EditorFontSettings[K]>;
 };
 
-/** Every settings field with its default in place of null or an invalid value. */
 export interface AppSettings {
   themeMode: ThemeMode;
   editorFont: EditorFont;
   textDirection: TextDirection;
   editorWidth: EditorWidth;
   customEditorWidthPx: number;
-  /** Null when the user never resized the sidebar. */
   sidebarWidthPx: number | null;
   interfaceZoom: number;
   customColorsLight: CustomColors;
@@ -31,9 +29,7 @@ export interface AppSettings {
   ollamaModel: string;
   pinnedPageIds: string[];
   pageOrder: PageOrder;
-  /** Null means the backend's default list (`get_default_ignored_patterns`). */
   ignoredPatterns: string[] | null;
-  /** Null means the backend decides (`git_is_enabled`): on in a git repo. */
   gitEnabled: boolean | null;
 }
 
@@ -48,7 +44,6 @@ export const SIDEBAR_WIDTH_PX = { min: 180, max: 800, default: 256 } as const;
 export const FONT_SIZE_PX = { min: 12, max: 24 } as const;
 export const LINE_HEIGHT = { min: 1, max: 2.5 } as const;
 
-/** The model an Ollama edit uses when the settings name none. */
 export const DEFAULT_OLLAMA_MODEL = "qwen3:8b";
 
 export const DEFAULT_EDITOR_FONT: EditorFont = {
@@ -58,10 +53,6 @@ export const DEFAULT_EDITOR_FONT: EditorFont = {
   lineHeight: 1.6,
 };
 
-/**
- * App.css declares the same values under `:root` and `.dark`, which apply
- * them; these are for the color settings, which show both modes at once.
- */
 export const DEFAULT_THEME_COLORS: Record<
   "light" | "dark",
   Record<ThemeColorKey, string>
@@ -93,7 +84,6 @@ export const DEFAULT_THEME_COLORS: Record<
 export const clamp = (value: number, { min, max }: Range) =>
   Math.min(Math.max(value, min), max);
 
-/** Clamped to the zoom range, in whole steps. */
 export function clampZoom(zoom: number) {
   const steps = 1 / ZOOM.step;
   return Math.round(clamp(zoom, ZOOM) * steps) / steps;
@@ -117,12 +107,10 @@ const isEditorWidth = oneOf<EditorWidth>(
   "custom",
 );
 
-// Shared, so an unset field keeps its identity across reads
 const NO_COLORS: CustomColors = {};
 const NO_PINS: string[] = [];
 const NO_ORDER: PageOrder = {};
 
-/** `settings` as the app shows them: unset or invalid fields get their default. */
 export function resolveSettings(settings: Partial<Settings>): AppSettings {
   const font = settings.editorFont;
   const mode = settings.theme?.mode;
@@ -174,14 +162,12 @@ const APPEARANCE_KEYS = [
   "customColorsDark",
 ] as const satisfies readonly (keyof Settings & keyof AppSettings)[];
 
-/** Unsets every appearance setting: fonts, layout, zoom, sidebar width, colors. */
 export const APPEARANCE_RESET: SettingsPatch = Object.fromEntries(
   APPEARANCE_KEYS.map((key) => [key, null]),
 );
 
 const DEFAULTS = resolveSettings({});
 
-/** Whether any setting `APPEARANCE_RESET` unsets shows other than its default. */
 export function hasCustomAppearance(settings: AppSettings): boolean {
   return APPEARANCE_KEYS.some(
     (key) => JSON.stringify(settings[key]) !== JSON.stringify(DEFAULTS[key]),

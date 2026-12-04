@@ -5,10 +5,6 @@ import { useLatest } from "../editor/useLatest";
 
 export type SetPageIds = React.Dispatch<React.SetStateAction<Set<string>>>;
 
-/**
- * Click handler for a sidebar page row. `orderedIds` is the order the rows
- * show in, for Shift+click ranges. `selecting` is selection mode.
- */
 export function usePageRowClick(
   orderedIds: readonly string[],
   selecting: boolean,
@@ -16,8 +12,6 @@ export function usePageRowClick(
 ) {
   const { selectedPageId, selectPage } = usePages();
   const { openInNewTab } = useTabs();
-  // Read at click time, so the handler stays the same as rows collapse or the
-  // selection moves and a large tree's memoized rows skip re-rendering
   const latestRef = useLatest({ orderedIds, selecting, selectedPageId });
   return useCallback(
     (pageId: string, event: React.MouseEvent) => {

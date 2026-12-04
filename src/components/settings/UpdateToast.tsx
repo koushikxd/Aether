@@ -7,7 +7,6 @@ import {
 } from "@tauri-apps/plugin-updater";
 import { usePagesActions } from "../../context/PagesContext";
 
-/** Checks for an update and offers it in a toast: at startup, and from About. */
 export async function showUpdateToast(): Promise<
   "update" | "no-update" | "offline" | "error"
 > {
@@ -23,9 +22,6 @@ export async function showUpdateToast(): Promise<
     }
     return "no-update";
   } catch (err) {
-    // The updater plugin rejects with a bare message and no error kind, so
-    // only its text tells a missing release (404, no release published yet)
-    // or an offline machine from a real failure
     const msg = String(err);
     if (msg.includes("404")) return "no-update";
     if (msg.includes("network") || msg.includes("Could not fetch")) {
@@ -45,7 +41,6 @@ function UpdateToast({ update }: { update: Update }) {
     setInstalling(true);
     try {
       await update.download();
-      // Before install: on Windows, install quits Aether itself
       await settleEdits(() => setWaitingForChoice(true));
       await update.install();
       await relaunch();

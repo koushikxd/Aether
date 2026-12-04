@@ -19,15 +19,12 @@ import type { MobileSync } from "./useMobileSync";
 interface SyncStatusProps {
   sync: MobileSync;
   onOpenConflicts: () => void;
-  /** Shows only the states the user must act on: a failure or conflicts. */
   alertsOnly?: boolean;
 }
 
-// A 44 px tap target around a line of text
 const alertClass =
   "relative truncate text-[13px] font-medium cursor-pointer after:absolute after:-inset-x-2 after:-inset-y-3.5 after:content-['']";
 
-/** The sync state in words, and the failure or conflicts to tap. */
 export function SyncStatus({
   sync,
   onOpenConflicts,
@@ -48,8 +45,6 @@ export function SyncStatus({
     );
   }
   if (!sync.ready) {
-    // Android's workspace is always a clone with a remote, so its status
-    // line arrives once git answers: hold its place so the title stays put
     return isAndroid && !alertsOnly ? (
       <span className="text-[13px]">{"\u00a0"}</span>
     ) : null;
@@ -96,7 +91,6 @@ export function SyncStatus({
   );
 }
 
-/** Syncs now; spins while a sync runs. */
 export function SyncNowButton({ sync }: { sync: MobileSync }) {
   const { conflicts } = useGit();
   if (!sync.ready || conflicts.length > 0) return null;

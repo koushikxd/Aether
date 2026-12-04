@@ -6,7 +6,6 @@ export function KeyboardKey({ keyLabel }: { keyLabel: string }) {
   );
 }
 
-/** One key cap per key of a shortcut, such as ⌘ ⇧ F. */
 export function KeyCaps({ caps }: { caps: string[] }) {
   return (
     <div className="flex items-center gap-1.5 shrink-0">

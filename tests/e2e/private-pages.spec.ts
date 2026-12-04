@@ -1,6 +1,5 @@
 import { expect, test, VAULT_KEY as KEY, type AetherApp } from "./app";
 
-// 32 bytes, as Rust's Key::parse requires, but not the workspace's key.
 const OTHER_KEY = "aether-key-YS1kaWZmZXJlbnQta2V5LWZvci10ZXN0cy0xMjM0NTY";
 
 function lockIcon(app: AetherApp, row: string) {

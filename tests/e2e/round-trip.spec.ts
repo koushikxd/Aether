@@ -2,14 +2,12 @@ import { expect, test } from "./app";
 
 const PAGE = "Note";
 
-// Markdown that other apps write, which opening and saving must leave alone
 const CASES: Record<string, string> = {
   "bare url": "https://example.com/a?utm_source=x&utm_medium=email",
   "underscores in link text": "[report_final_v2.pdf](https://example.com/r)",
   "ampersand in link text": "[Q&A notes](https://example.com/qa)",
   "underscores in a word": "Call snake_case_name here",
   "ampersand in text": "Fish & chips",
-  // Padded the way Aether writes tables
   table:
     "| Name                   | Owner |\n| ---------------------- | ----- |\n| Quarterly planning doc | Ana   |",
   "less than": "When a < b, swap them",

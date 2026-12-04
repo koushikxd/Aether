@@ -1,6 +1,3 @@
-//! Workspace commands: which workspace is open, opening another, and its
-//! search index.
-
 use crate::state::AppState;
 use crate::workspace;
 use tauri::{AppHandle, State};

@@ -55,7 +55,6 @@ async function seedRepo(
   await app.seed(files);
 }
 
-/** The git commands that syncs ran, in order. */
 async function gitRuns(app: AetherApp): Promise<string[]> {
   const runs = ["git_commit", "git_sync", "git_push_with_upstream"];
   return (await app.calls())
@@ -63,7 +62,6 @@ async function gitRuns(app: AetherApp): Promise<string[]> {
     .filter((cmd) => runs.includes(cmd));
 }
 
-/** Android sends the app to the background, or brings it back. */
 async function setVisibility(app: AetherApp, state: "visible" | "hidden") {
   await app.page.evaluate((visibility) => {
     Object.defineProperty(document, "visibilityState", {
@@ -113,14 +111,11 @@ test("a sync runs a few seconds after edits stop", async ({ app }) => {
   await openInbox(app);
 
   await app.typeAtEnd("To sort", " today");
-  // Past the autosave delay, then the status refresh after the save
   await app.page.clock.runFor(1000);
   await expect.poll(() => app.file("Inbox.md")).toContain("today");
   await app.page.clock.runFor(1000);
-  // The page's app bar shows sync state only when it needs the user
   await expect(app.page.getByText("Changes waiting")).toHaveCount(0);
 
-  // More typing starts the wait again
   await app.page.keyboard.type(" and tomorrow");
   await app.page.clock.runFor(4000);
   expect(await gitRuns(app)).toEqual(["git_sync"]);
@@ -152,11 +147,9 @@ test("going to the background syncs waiting changes at once, and nothing else", 
   await expect
     .poll(() => gitRuns(app))
     .toEqual(["git_sync", "git_commit", "git_sync"]);
-  // The sync after the edit already ran
   await app.page.clock.runFor(10_000);
   expect(await gitRuns(app)).toHaveLength(3);
 
-  // With nothing waiting, hiding the app does not sync; coming back does
   const syncing = app.page.getByText("Syncing...", { exact: true });
   await expect(syncing).toHaveCount(0);
   await setVisibility(app, "hidden");
@@ -226,7 +219,6 @@ test("after a failed sync, file changes do not retry it, and coming back does", 
   ).toBeVisible();
   const runs = (await gitRuns(app)).length;
 
-  // A failed sync moves private pages out and back, which the watcher reports
   await app.writeExternally("Ideas.md", FILES["Ideas.md"]);
   await app.page.clock.runFor(10_000);
   expect(await gitRuns(app)).toHaveLength(runs);
@@ -289,7 +281,6 @@ async function seedConflicts(app: AetherApp) {
     { "Work/Plan.md": "# Plan\n", "Finance/Bank.md": "# Bank\n" },
   );
   const button = app.page.getByRole("button", { name: "Resolve conflicts" });
-  // The sync on open stopped on conflicts
   await expect(button).toBeVisible();
   return button;
 }
@@ -328,7 +319,6 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
     const box = (await pick(label).boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
-  // The actions share a bar across the bottom
   const cancelBox = (await editor
     .getByRole("button", { name: "Cancel sync" })
     .boundingBox())!;
@@ -356,7 +346,6 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
   await app.screenshot("merge-editor-picked");
   await editor.getByRole("button", { name: "Save" }).tap();
 
-  // Saving moves on to the next page
   await expect(pages).toContainText("Page 2 of 2");
   await expect(pages).toContainText("Bank");
   await expect(pages).toContainText("Private");
@@ -404,6 +393,5 @@ test("Back leaves the merge for later, no sync runs meanwhile, and Cancel sync a
   await expect(editor).toBeHidden();
   await expect(conflicts).toHaveCount(0);
   await expect.poll(() => app.calls("git_abort_merge")).toHaveLength(1);
-  // Only the sync on open ran: the one on resume waited for the merge
   expect(await gitRuns(app)).toEqual(["git_sync"]);
 });

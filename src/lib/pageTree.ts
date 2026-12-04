@@ -1,13 +1,11 @@
 import type { PageMetadata, PageOrder } from "../types/page";
 import { leafOf, parentOf } from "./pageIds";
 
-/** A page and its sub-pages, in sidebar order. */
 export interface PageNode {
   page: PageMetadata;
   children: PageNode[];
 }
 
-/** Where a dropped page goes next to a row. */
 export type PlaceSide = "before" | "after";
 
 function sortLevels(nodes: PageNode[], order: PageOrder) {
@@ -16,12 +14,6 @@ function sortLevels(nodes: PageNode[], order: PageOrder) {
   for (const node of nodes) sortLevels(node.children, order);
 }
 
-/**
- * Nests every page under its parent page (`Page/Child` under `Page`). At
- * every level, pages without a rank in `order` come first, newest first,
- * then the ranked ones by rank. A page whose parent is not in `pages` goes
- * under a stand-in page for that parent, so it stays reachable.
- */
 export function buildPageTree(
   pages: PageMetadata[],
   order: PageOrder = {},
@@ -58,11 +50,6 @@ export function buildPageTree(
   return roots;
 }
 
-/**
- * The ids of `target`'s level, in order, with the pages `ids` placed on
- * `side` of it. The placed pages keep the ids they have now: the caller
- * follows them to where its moves take them.
- */
 export function placedOrder(
   tree: PageNode[],
   ids: readonly string[],
@@ -88,7 +75,6 @@ function* allNodes(nodes: PageNode[]): Generator<PageNode> {
   }
 }
 
-/** Ids of the rows a tree shows, top to bottom, skipping the sub-pages of pages not expanded. */
 export function visiblePageIds(
   tree: PageNode[],
   expanded: Set<string>,
@@ -104,7 +90,6 @@ export function visiblePageIds(
   return ids;
 }
 
-/** True when both trees show the same rows: the same ids and titles, in the same order. */
 export function sameRows(a: PageNode[], b: PageNode[]): boolean {
   return (
     a.length === b.length &&

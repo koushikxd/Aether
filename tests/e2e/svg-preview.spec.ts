@@ -20,8 +20,6 @@ function preview(app: AetherApp) {
   return app.editor.getByRole("img", { name: "SVG preview" });
 }
 
-// In preview mode the source stays in the DOM for TipTap, but inside a hidden
-// wrapper, so a <pre> directly under the block means the source is showing.
 function source(app: AetherApp) {
   return app.editor.locator(".code-block-wrapper > pre");
 }

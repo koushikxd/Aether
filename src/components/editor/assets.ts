@@ -11,11 +11,6 @@ import {
   saveClipboardImage,
 } from "../../services/assets";
 
-/**
- * Images and attachments the editor adds: from the file pickers, a pasted
- * image, and files dropped from the OS. Each is copied into the workspace's
- * `assets/` and inserted at the cursor.
- */
 export function useAssets(
   editorRef: RefObject<Editor | null>,
   workspace: () => Promise<string | null>,
@@ -29,7 +24,6 @@ export function useAssets(
     [workspace],
   );
 
-  // Replaces the selection, as a paste does
   const insertImage = useCallback(
     async (path: string) => {
       const src = await displayUrl(path);
@@ -38,7 +32,6 @@ export function useAssets(
     [editorRef, displayUrl],
   );
 
-  // Images as images, anything else as a file card
   const insertFiles = useCallback(
     async (sourcePaths: string[]) => {
       for (const sourcePath of sourcePaths) {
@@ -49,7 +42,6 @@ export function useAssets(
           );
           const src = await displayUrl(path);
           const editor = editorRef.current;
-          // After the selection, so a file inserted before is not replaced
           editor
             ?.chain()
             .focus()
@@ -83,7 +75,6 @@ export function useAssets(
       const reader = new FileReader();
       reader.addEventListener("load", async () => {
         if (typeof reader.result !== "string") return;
-        // Without the `data:image/...;base64,` prefix
         const base64Data = reader.result.split(",")[1];
         try {
           const path = await saveClipboardImage(base64Data);
@@ -126,7 +117,6 @@ export function useAssets(
     if (selected) await insertFiles([selected]);
   }, [insertFiles]);
 
-  // The backend opens dropped .md files itself
   useEffect(() => {
     const unlisten = getCurrentWebview().onDragDropEvent(({ payload }) => {
       const editor = editorRef.current;

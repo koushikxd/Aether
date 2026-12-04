@@ -3,14 +3,11 @@ import { getAvailableAiProviders, type AiProvider } from "../../services/ai";
 import { ClaudeIcon, CodexIcon, OllamaIcon, OpenCodeIcon } from "../icons";
 
 interface AiProviderInfo {
-  /** The product, as Settings and the command menu list it. */
   name: string;
-  /** What runs the edit, as in "Claude is editing your page...". */
   agent: string;
   cliName: string;
   installUrl: string;
   Icon: ComponentType<{ className?: string }>;
-  /** The icon's motion while the edit runs. */
   busyClass: string;
 }
 
@@ -49,7 +46,6 @@ export const AI_PROVIDERS: Record<AiProvider, AiProviderInfo> = {
   },
 };
 
-/** The providers whose CLI is installed, asked each time `active` turns true; none while it is false. */
 export function useAvailableAiProviders(active: boolean): AiProvider[] {
   const [available, setAvailable] = useState<AiProvider[]>([]);
 
@@ -62,7 +58,6 @@ export function useAvailableAiProviders(active: boolean): AiProvider[] {
   useEffect(() => {
     if (!active) return undefined;
     let current = true;
-    // Each check already counts a failure as not installed
     void getAvailableAiProviders().then((providers) => {
       if (current) setAvailable(providers);
     });

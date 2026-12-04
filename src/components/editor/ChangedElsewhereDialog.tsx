@@ -15,7 +15,6 @@ interface ChangedElsewhereDialogProps {
   onKeep: () => void;
 }
 
-/** Asks which version wins when the open page's file changed under unsaved edits. */
 export function ChangedElsewhereDialog({
   open,
   onLoad,
@@ -24,7 +23,6 @@ export function ChangedElsewhereDialog({
   return (
     <AlertDialog open={open}>
       <AlertDialogContent
-        // It opens mid-typing: a focused button would take the next Space or Enter
         onOpenAutoFocus={(e) => {
           e.preventDefault();
           if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus();

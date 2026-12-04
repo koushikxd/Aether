@@ -1,7 +1,3 @@
-// Pure checks of buildPageTree and placedOrder in src/lib/pageTree.ts, for
-// cases the E2E fake cannot reach: a page whose parent is missing from the
-// page list (the backend lists a bare page for every folder), and exact
-// modified times. Runs in Node, no browser.
 import { expect, test } from "@playwright/test";
 import {
   buildPageTree,
@@ -15,7 +11,6 @@ function page(id: string, modified: number): PageMetadata {
   return { id, title: id.split("/").pop() ?? id, preview: "", modified };
 }
 
-/** The tree as nested `[id, children]` pairs, in display order. */
 function shape(nodes: PageNode[]): unknown[] {
   return nodes.map((node) => [node.page.id, shape(node.children)]);
 }

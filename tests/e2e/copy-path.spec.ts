@@ -1,6 +1,5 @@
 import { expect, test } from "./app";
 
-// The fake workspace is rooted at /fake/workspace.
 test("Copy file path in the sidebar copies the absolute path", async ({
   app,
 }) => {

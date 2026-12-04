@@ -5,10 +5,6 @@ const item = (text: string, action: () => void) =>
   MenuItem.new({ text, action });
 const separator = () => PredefinedMenuItem.new({ item: "Separator" });
 
-/**
- * Right-click in the editor: puts the cursor where the click was and, in a
- * table, shows the native menu of row and column actions.
- */
 export async function showTableMenu(
   editor: Editor,
   e: Pick<MouseEvent, "clientX" | "clientY" | "preventDefault">,
@@ -29,7 +25,6 @@ export async function showTableMenu(
       cellDepth--;
     }
     if (cellDepth <= 0) return;
-    // The cell's index in its row, and the row's in its table
     const isFirstColumn = $anchor.index(cellDepth - 1) === 0;
     const isFirstRow = $anchor.index(cellDepth - 2) === 0;
 

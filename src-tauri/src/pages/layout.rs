@@ -1,6 +1,3 @@
-//! Page layout changes on disk: bare page files, free names, renames that
-//! keep a page with its sub-pages, and empty sub-page folders.
-
 use super::text::new_page_markdown;
 use super::PageError;
 use crate::paths::{abs_path, abs_path_from_id, bare_page_dir, leaf_of};
@@ -24,10 +21,6 @@ pub fn create_bare_page_file(
     Ok(())
 }
 
-/// Whether page `id` would take the name of an existing page, or of a folder
-/// it would then pass off as its sub-pages. `own` holds the renamed page's
-/// file and sub-page folder, which a case-only rename finds under the new
-/// name on a case-insensitive file system.
 pub fn page_name_taken(workspace_root: &Path, id: &str, own: &[&Path]) -> bool {
     let Ok(file) = abs_path_from_id(workspace_root, id) else {
         return false;
@@ -40,9 +33,6 @@ pub fn page_name_taken(workspace_root: &Path, id: &str, own: &[&Path]) -> bool {
     })
 }
 
-/// Renames page file `from` to `to` and its sub-page folder, the folder
-/// first. When the file cannot follow, the folder goes back, so a failure
-/// leaves both where they were.
 pub fn rename_page(
     from: &Path,
     to: &Path,
@@ -58,8 +48,6 @@ pub fn rename_page(
     })
 }
 
-/// `std::fs::rename`, through a temporary name when only the case changes,
-/// which some case-insensitive file systems need.
 fn rename_path(from: &Path, to: &Path) -> std::io::Result<()> {
     let case_only =
         from != to && from.to_string_lossy().to_lowercase() == to.to_string_lossy().to_lowercase();
@@ -74,13 +62,10 @@ fn rename_path(from: &Path, to: &Path) -> std::io::Result<()> {
     })
 }
 
-/// Removes `folder` when it is an empty sub-page folder, so its page becomes
-/// a leaf page again. Plain folders stay, even when empty.
 pub fn remove_empty_sub_page_dir(workspace_root: &Path, folder: &str) {
     let is_page = !folder.is_empty()
         && abs_path_from_id(workspace_root, folder).is_ok_and(|page| page.is_file());
     if is_page {
-        // Fails, and keeps the folder, while anything is left in it.
         let _ = std::fs::remove_dir(abs_path(workspace_root, folder));
     }
 }

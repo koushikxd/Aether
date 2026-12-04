@@ -1,8 +1,3 @@
-//! Private pages. Their plaintext stays on disk, excluded from git through
-//! `.git/info/exclude`, and only encrypted blobs in `.aether/vault/` are
-//! committed. Local state (the marks and a per-file cache) lives in
-//! `.git/aether-vault.json`, which is never committed.
-
 use crate::git::{self, conflict_markers, GitResult};
 use crate::paths::{
     self, abs_path, id_or_path, in_assets, page_file, page_id, Move, APP_DIR, ASSETS_DIR, GIT_DIR,
@@ -31,10 +26,6 @@ const NONCE_LEN: usize = 24;
 const BLOCK_BEGIN: &str = "# aether-private-begin";
 const BLOCK_END: &str = "# aether-private-end";
 const HOOK_MARKER: &str = "# aether-private-pages";
-/// Refuses a commit made outside the app whose index holds a private file.
-/// The hook runs at the top of the work tree, where `ls-files` lists all of
-/// the index. Only the patterns of the Aether block are passed, so a
-/// `.gitignore` negation does not hide a staged private file.
 fn hook() -> String {
     format!(
         r##"#!/bin/sh
@@ -62,17 +53,14 @@ exit 1
     )
 }
 
-/// With the key already checked, a blob fails to open only when its bytes or name changed.
 const DAMAGED: &str = "A private page could not be decrypted: its encrypted copy in .aether/vault is damaged or was changed outside Aether.";
 
 const FILES: &str = "files";
 const ROOTS: &str = "roots";
 
-/// Where the key of each vault is kept, by vault id.
 pub trait KeyStore: Send + Sync {
     fn get(&self, vault_id: &str) -> Result<Option<String>, String>;
     fn set(&self, vault_id: &str, key: &str) -> Result<(), String>;
-    /// Removes the entry `id`. Ok when there is none.
     fn delete(&self, id: &str) -> Result<(), String>;
 }
 
@@ -143,8 +131,6 @@ impl Key {
     }
 }
 
-/// Encrypts `plaintext` with a random nonce, bound to `aad` (the blob's name),
-/// as `nonce || ciphertext`.
 pub fn seal(key: &Key, aad: &str, plaintext: &[u8]) -> Vec<u8> {
     let nonce: [u8; NONCE_LEN] = rand::random();
     let payload = Payload {
@@ -191,8 +177,6 @@ fn io(e: std::io::Error) -> String {
     format!("Could not update the private pages files: {e}. Check that you can write to the workspace folder, then try again.")
 }
 
-/// Lossy, unlike `paths::rel_path`: a private file whose name is not UTF-8
-/// still counts, so the commit fails on it instead of leaving it tracked.
 fn relative(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)
         .unwrap_or(path)
@@ -209,12 +193,10 @@ fn vault_dir(root: &Path) -> PathBuf {
     root.join(APP_DIR).join("vault")
 }
 
-/// A blob's name, `files/<id>` or `roots/<id>`, which is also its associated data.
 fn blob_name(kind: &str, id: &str) -> String {
     format!("{kind}/{id}")
 }
 
-/// The path of a file blob relative to the workspace, as git shows it.
 pub fn file_blob_path(id: &str) -> String {
     format!(".aether/vault/{FILES}/{id}.enc")
 }
@@ -289,11 +271,8 @@ fn read_vault(root: &Path) -> Result<Option<VaultFile>, String> {
 #[derive(Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 struct Local {
-    /// The page ids marked private on this device.
     marks: BTreeSet<String>,
-    /// Root blobs as of the last commit or sync, by blob id.
     roots: BTreeMap<String, CachedRoot>,
-    /// Private files as of the last commit or sync, by plaintext path.
     files: BTreeMap<String, CachedFile>,
 }
 
@@ -308,14 +287,10 @@ struct CachedRoot {
 #[serde(rename_all = "camelCase")]
 struct CachedFile {
     blob: String,
-    /// Hash of the plaintext.
     hash: String,
-    /// Hash of the encrypted blob, to notice blobs that a pull changed.
     blob_hash: String,
 }
 
-/// This device's private pages state (marks and the per-file cache), which
-/// is never committed. A folder that has one is a workspace with private pages.
 pub fn state_file(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-vault.json")
 }
@@ -326,7 +301,6 @@ fn load(root: &Path) -> Result<Local, String> {
             .map_err(|_| {
                 "This device's private pages state, in .git/aether-vault.json, is damaged. Restore it from a backup, then try again.".to_string()
             }),
-        // No store: no marks yet, or `.git` is a worktree or submodule pointer file
         Err(e) if e.kind() == std::io::ErrorKind::NotFound || !root.join(GIT_DIR).is_dir() => {
             Ok(Local::default())
         }
@@ -341,12 +315,10 @@ fn save(root: &Path, local: &Local) -> Result<(), String> {
     fs::write(state_file(root), text).map_err(io)
 }
 
-/// Where private plaintext waits while `pull` runs.
 fn stash_dir(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-stash")
 }
 
-/// Whether `file`, gone from the workspace, waits in the stash for a pull to end.
 pub(crate) fn is_stashed(root: &Path, file: &Path) -> bool {
     file.strip_prefix(root)
         .is_ok_and(|rel| stash_dir(root).join(rel).is_file())
@@ -372,13 +344,10 @@ pub fn key_for(root: &Path, store: &dyn KeyStore) -> Result<Option<Key>, String>
         .and_then(|text| Key::parse(&text)))
 }
 
-/// The files that are private: marked pages, everything in their sub-page
-/// folders, and assets that only private pages use.
 #[derive(Default)]
 pub struct PrivateSet {
     roots: BTreeSet<String>,
     assets: BTreeSet<String>,
-    /// Public pages that link to a private file, which would expose its path.
     linked_from_public: BTreeSet<String>,
 }
 
@@ -387,7 +356,6 @@ impl PrivateSet {
         self.roots.is_empty()
     }
 
-    /// The marked pages and their sub-pages, without the assets.
     fn pages(marks: &BTreeSet<String>) -> Self {
         PrivateSet {
             roots: marks.clone(),
@@ -405,7 +373,6 @@ impl PrivateSet {
         self.assets.contains(path) || self.in_pages(path)
     }
 
-    /// Whether page `id` is a marked page or one of their sub-pages.
     pub fn has_page(&self, id: &str) -> bool {
         self.in_pages(&page_file(id))
     }
@@ -414,20 +381,14 @@ impl PrivateSet {
         self.roots.iter().any(|r| dir == r || inside(dir, r))
     }
 
-    /// Whether file `path` is private, or reached through a symlink, which
-    /// could lead to a private page here or in another workspace.
     pub fn hides(&self, root: &Path, path: &str) -> bool {
         self.contains(path) || through_symlink(root, path)
     }
 
-    /// Whether page `id` is private, as a page or as a folder of sub-pages,
-    /// or is reached through a symlink.
     pub fn hides_page(&self, root: &Path, id: &str) -> bool {
         self.contains_dir(id) || self.hides(root, &page_file(id)) || through_symlink(root, id)
     }
 
-    /// Whether public page `path` (`<id>.md`) links to a private page, by a
-    /// relative link or a `[[Title]]` wikilink.
     pub fn linked_from_public(&self, path: &str) -> bool {
         self.linked_from_public.contains(path)
     }
@@ -439,7 +400,6 @@ impl PrivateSet {
             if abs_path(root, &page).is_file() {
                 files.insert(page);
             }
-            // Every file, in hidden folders too: the whole folder is private.
             let under = WalkDir::new(abs_path(root, r))
                 .min_depth(1)
                 .into_iter()
@@ -463,8 +423,6 @@ fn through_symlink(root: &Path, rel: &str) -> bool {
     })
 }
 
-/// The page files to read for links and titles. Unlike `paths::page_files`,
-/// symlinked pages count: what a private one links to stays private.
 fn page_files(root: &Path, ignored: &[String]) -> Vec<String> {
     paths::walk(root, ignored, |_| true)
         .flatten()
@@ -489,7 +447,6 @@ fn private_set(root: &Path, local: &Local, ignored: &[String]) -> PrivateSet {
     if local.marks.is_empty() && local.files.is_empty() {
         return set;
     }
-    // An asset stays private once encrypted, until a public page uses it.
     let mut private: BTreeSet<String> = local
         .files
         .keys()
@@ -507,7 +464,6 @@ fn private_set(root: &Path, local: &Local, ignored: &[String]) -> PrivateSet {
         let used = links.iter().filter(|p| in_assets(p)).cloned();
         if set.in_pages(&path) {
             private.extend(used);
-            // The editor inserts wikilinks by shown title; people may type the heading as written.
             let heading = crate::pages::text::extract_title(&markdown);
             private_titles.insert(crate::pages::text::display_title(&heading).to_lowercase());
             private_titles.insert(heading.to_lowercase());
@@ -537,12 +493,10 @@ pub fn current_private_set(root: &Path, ignored: &[String]) -> Result<PrivateSet
     Ok(private_set(root, &load(root)?, ignored))
 }
 
-/// The marked pages and their sub-pages, without reading any page.
 pub fn private_pages(root: &Path) -> Result<PrivateSet, String> {
     Ok(PrivateSet::pages(&load(root)?.marks))
 }
 
-/// Escapes the characters that gitignore patterns treat as wildcards.
 fn escape_pattern(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for c in path.chars() {
@@ -590,11 +544,8 @@ fn write_exclude(root: &Path, set: &PrivateSet) -> Result<(), String> {
     fs::write(path, text).map_err(io)
 }
 
-/// Writes `hook()` as the pre-commit and pre-merge-commit hooks. Leaves alone a hook that is not
-/// Aether's, and skips when `core.hooksPath` makes git ignore `.git/hooks`.
 fn install_hook(root: &Path) -> Result<(), String> {
     let hook = hook();
-    // A terminal `git merge` that commits runs `pre-merge-commit`, not `pre-commit`.
     for name in ["pre-commit", "pre-merge-commit"] {
         let path = root.join(GIT_DIR).join("hooks").join(name);
         if let Ok(current) = fs::read(&path) {
@@ -623,16 +574,12 @@ fn save_and_exclude(root: &Path, local: &Local, ignored: &[String]) -> Result<()
     save(root, local)?;
     let set = private_set(root, local, ignored);
     write_exclude(root, &set)?;
-    // Excluded files that git tracks still get staged. A merge keeps its
-    // conflicts for the editor; `commit_merge` untracks then.
     if git::merge_in_progress(root) {
         return Ok(());
     }
     untrack(root, &set.files(root))
 }
 
-/// Updates the exclude block when a private page that uses assets is saved,
-/// so an asset it just started using stays out of a commit from the terminal.
 pub fn page_saved(root: &Path, ignored: &[String], id: &str, markdown: &str) -> Result<(), String> {
     let local = load(root)?;
     let path = page_file(id);
@@ -647,8 +594,6 @@ pub fn page_saved(root: &Path, ignored: &[String], id: &str, markdown: &str) -> 
     Ok(())
 }
 
-/// `git rm --cached` for the private files git still tracks, such as a page
-/// that was public before, or one a `.gitignore` negation let `git add` stage.
 fn untrack(root: &Path, files: &BTreeSet<String>) -> Result<(), String> {
     let tracked: Vec<String> = git::tracked_files(root)?
         .into_iter()
@@ -700,7 +645,6 @@ pub fn write_private(
     save(root, &local)
 }
 
-/// Deletes private file `path`, whose blob is gone.
 pub fn remove_private(root: &Path, path: &str) -> Result<(), String> {
     let target = abs_path(root, path);
     if target.is_file() {
@@ -711,10 +655,6 @@ pub fn remove_private(root: &Path, path: &str) -> Result<(), String> {
     save(root, &local)
 }
 
-/// Brings the blobs up to date with the private plaintext, before a commit.
-/// Unchanged files keep their blobs byte for byte. Returns the private set,
-/// for `refuse_staged`, and the private files, for `untrack` once the commit
-/// has staged: none without the key.
 fn before_commit(
     root: &Path,
     ignored: &[String],
@@ -737,7 +677,6 @@ fn before_commit(
         ));
     }
     let files = set.files(root);
-    // The `git add -A` of the commit stages the files no longer private.
     for path in update_blobs(root, &mut local, &files, &key)? {
         local.files.remove(&path);
     }
@@ -749,8 +688,6 @@ fn before_commit(
 pub const PRIVATE_STAGED: &str =
     "Private pages are staged to be committed without encryption. Enter this workspace's key, then commit again.";
 
-/// The pre-commit hook's check, made in Rust because libgit2 runs no hooks:
-/// no file of the private set may be in the index when the commit is made.
 fn refuse_staged(root: &Path, set: &PrivateSet) -> Result<(), String> {
     if git::tracked_files(root)?
         .iter()
@@ -772,8 +709,6 @@ pub fn commit(root: &Path, ignored: &[String], store: &dyn KeyStore, message: &s
     }
 }
 
-/// The private page ids and file paths this device knows, to keep them out
-/// of messages for agents.
 pub fn private_names(root: &Path, ignored: &[String]) -> Result<BTreeSet<String>, String> {
     let local = load(root)?;
     let mut names = private_set(root, &local, ignored).files(root);
@@ -782,9 +717,6 @@ pub fn private_names(root: &Path, ignored: &[String]) -> Result<BTreeSet<String>
     Ok(names)
 }
 
-/// Encrypts the private `files` that changed into their blobs, deletes the
-/// blobs of files no longer private, and writes the root blobs of new marks.
-/// Returns the paths no longer private, whose cache entries the caller drops.
 fn update_blobs(
     root: &Path,
     local: &mut Local,
@@ -841,8 +773,6 @@ fn update_blobs(
     Ok(gone)
 }
 
-/// Private changes git cannot see: edited, new or removed private files and
-/// changed marks since the last commit.
 pub fn pending_count(root: &Path, ignored: &[String]) -> usize {
     let Ok(local) = load(root) else {
         return 0;
@@ -875,8 +805,6 @@ fn remove_empty_parents(root: &Path, file: &Path) {
     }
 }
 
-/// Moves the private plaintext out of the way of `git pull`, which would
-/// refuse to overwrite it with a file another device made public.
 pub(crate) fn stash(root: &Path) -> Result<(), String> {
     let stash = stash_dir(root);
     for path in load(root)?.files.keys() {
@@ -892,8 +820,6 @@ pub(crate) fn stash(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Moves stashed file `path` back. A file saved here while the pull ran is
-/// newer than the stashed one, which is dropped.
 fn unstash(root: &Path, path: &str) -> Result<(), String> {
     let stashed = stash_dir(root).join(path);
     let target = abs_path(root, path);
@@ -905,8 +831,6 @@ fn unstash(root: &Path, path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Moves every stashed file back, after a pull that failed before
-/// `sync_plaintext` could. Their paths are still in the exclude block.
 pub(crate) fn unstash_all(root: &Path) -> Result<(), String> {
     for path in load(root)?.files.keys() {
         unstash(root, path)?;
@@ -918,9 +842,6 @@ pub(crate) fn unstash_all(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Brings the private plaintext and marks up to date with the blobs: after
-/// a pull, when a workspace opens, and when a key is entered. Local edits since
-/// the last commit are kept.
 pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Result<(), String> {
     let mut local = load(root)?;
     let stash = stash_dir(root);
@@ -959,8 +880,6 @@ pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Resu
         .iter()
         .map(|(path, c)| (c.blob.clone(), path.clone()))
         .collect();
-    // Blobs this device knows come first, so they keep their paths when a
-    // new blob claims the same one.
     let (old, new): (Vec<_>, Vec<_>) = files.iter().partition(|(id, _)| known.contains_key(*id));
     let unchanged = |id: &String, blob_hash: &String| {
         known
@@ -968,15 +887,12 @@ pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Resu
             .and_then(|path| local.files.get(path))
             .is_some_and(|c| &c.blob_hash == blob_hash)
     };
-    // Every changed blob opens before any plaintext is written, so a damaged
-    // one leaves no plaintext behind without its exclusion.
     let mut opened = BTreeMap::new();
     for (id, blob) in &files {
         if !unchanged(id, &sha(blob)) {
             opened.insert(id.clone(), open_file_blob(key, id, blob)?);
         }
     }
-    // Excluded before any write or unstash, so a failure leaves none unexcluded.
     let mut excluded = private_set(root, &local, ignored);
     excluded.assets.extend(local.files.keys().cloned());
     excluded
@@ -1009,9 +925,6 @@ pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Resu
         let cached = local.files.get(&path).map(|c| &c.hash);
         let edited = current_hash.is_some() && current_hash.as_ref() != cached;
         let incoming = cached != Some(&hash) && current_hash.as_ref() != Some(&hash);
-        // An edit made here since the last commit stays, and that commit
-        // will encrypt it over this blob. When the blob changed too, as after
-        // a pull from the terminal, a page keeps both versions.
         let write = match (edited, incoming, current) {
             (true, true, Some(here)) if path.ends_with(".md") => Some(conflict_markers::both(
                 "This device",
@@ -1059,7 +972,6 @@ pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Resu
     if stash.exists() {
         fs::remove_dir_all(&stash).map_err(io)?;
     }
-    // A merge can drop a page's mark and keep its file blob. The page stays private.
     for path in local.files.keys() {
         if let Some(id) = page_id(path) {
             if !PrivateSet::pages(&local.marks).in_pages(path) {
@@ -1070,31 +982,23 @@ pub(crate) fn sync_plaintext(root: &Path, ignored: &[String], key: &Key) -> Resu
     save_and_exclude(root, &local, ignored)
 }
 
-/// Commits the merge in progress without the private files, which a
-/// resolution or the other clone may have staged, and with their blobs.
-/// `git::sync` calls it after `sync_plaintext` for a pull, before it to
-/// finish a merge.
 pub(crate) fn commit_merge(
     root: &Path,
     ignored: &[String],
     key: Option<&Key>,
 ) -> Result<(), String> {
     let mut local = load(root)?;
-    // From the resolved pages, so a file they made public can be staged.
     let set = private_set(root, &local, ignored);
     write_exclude(root, &set)?;
     let files = set.files(root);
     if let Some(key) = key {
         let gone = update_blobs(root, &mut local, &files, key)?;
-        // Saved before staging, so a retry reuses the new blob ids and still
-        // finds the files no longer private.
         save(root, &local)?;
         let public: Vec<String> = gone
             .iter()
             .filter(|p| abs_path(root, p).is_file())
             .cloned()
             .collect();
-        // A file no longer private goes in as its public copy, replacing its blob.
         let paths = [vec![".aether/vault".to_string()], public].concat();
         git::add(root, &paths)?;
         for path in &gone {
@@ -1122,7 +1026,6 @@ pub fn status(
     let Some(vault) = read_vault(root)? else {
         return Ok(VaultStatus::default());
     };
-    // A keychain that cannot be read counts as locked; entering the key shows its error.
     if store.get(&vault.vault_id).unwrap_or_default().is_none() {
         return Ok(VaultStatus {
             has_vault: true,
@@ -1132,7 +1035,6 @@ pub fn status(
     }
     let marks = load(root)?.marks;
     let pages = PrivateSet::pages(&marks);
-    // The pages the sidebar lists, bare pages too.
     let scan = paths::scan(root, ignored);
     let mut private_page_ids: Vec<String> = scan
         .files
@@ -1169,7 +1071,6 @@ pub fn generate_key(root: &Path, store: &dyn KeyStore) -> Result<String, String>
     fs::create_dir_all(&dir).map_err(io)?;
     let json = serde_json::to_string_pretty(&vault).map_err(|e| e.to_string())?;
     fs::write(dir.join("vault.json"), json).map_err(io)?;
-    // Blobs never merge as text.
     fs::write(dir.join(".gitattributes"), "*.enc binary\n").map_err(io)?;
     Ok(key.text())
 }
@@ -1205,8 +1106,6 @@ pub fn show_key(root: &Path, store: &dyn KeyStore) -> Result<String, String> {
         .ok_or_else(|| "This device does not have the key. Enter it first.".to_string())
 }
 
-/// Marks or unmarks page ids as private pages. Marking a page drops the
-/// marks of its sub-pages; a sub-page of a private page cannot be unmarked.
 pub fn set_private(
     root: &Path,
     ignored: &[String],
@@ -1255,7 +1154,6 @@ pub fn follow_moves(root: &Path, ignored: &[String], moves: &[Move]) -> Result<(
 pub fn prune_marks(root: &Path, ignored: &[String]) -> Result<(), String> {
     let mut local = load(root)?;
     let before = local.marks.len();
-    // A bare page is its folder: its sub-pages stay private without the page file.
     local
         .marks
         .retain(|m| abs_path(root, &page_file(m)).is_file() || abs_path(root, m).is_dir());

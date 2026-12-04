@@ -57,7 +57,6 @@ test("a file from the slash menu becomes a card that shows its size and opens th
   await app.slash("Body", "file");
 
   const card = app.editor.locator("[data-file-card]");
-  // The fake copies the text "copied from <source path>": 45 bytes
   const size = "45 B";
   await expect(card).toContainText("Q3 report.pdf");
   await expect(card).toContainText(size);

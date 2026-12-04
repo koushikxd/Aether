@@ -1,12 +1,10 @@
 import { expect, test, type AetherApp } from "./app";
 
-// The default device is Windows, which has no window dots on the left
 test.use({
   userAgent:
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
 });
 
-// The macOS window dots end at about 68px, inside the 44px title bar row
 const DOTS_RIGHT_PX = 68;
 const TITLE_BAR_PX = 44;
 
@@ -25,7 +23,6 @@ test("the sidebar toggle sits beside the window dots, open or collapsed", async 
 }) => {
   await app.seed({ "Welcome.md": "# Welcome\n\nHello\n" });
 
-  // No page open: the Home view has no header of its own
   await expectBesideWindowDots(app, /^Hide sidebar/);
   await app.page.getByRole("button", { name: /^Hide sidebar/ }).click();
   await expect(app.sidebar).toBeHidden();
@@ -33,7 +30,6 @@ test("the sidebar toggle sits beside the window dots, open or collapsed", async 
   await app.page.getByRole("button", { name: /^Show sidebar/ }).click();
   await expect(app.sidebar).toBeVisible();
 
-  // A page open: collapsed, the editor header starts after the toggle
   await app.sidebar.getByText("Welcome").click();
   await expect(app.editor).toContainText("Hello");
   await expectBesideWindowDots(app, /^Hide sidebar/);

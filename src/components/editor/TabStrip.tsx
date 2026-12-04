@@ -69,7 +69,6 @@ const SortableTab = memo(function SortableTab({
           role="tab"
           aria-selected={active}
           onClick={() => onActivate(id)}
-          // An Arabic or Hebrew title reads, and truncates, from the right
           dir="auto"
           className="flex-1 min-w-0 h-full pl-2.5 pr-6 text-start text-xs font-medium truncate outline-none"
         >
@@ -92,11 +91,6 @@ const SortableTab = memo(function SortableTab({
   );
 });
 
-/**
- * The open tabs, in the editor header, then a + that opens a page in a new
- * tab. Tabs shrink to a minimum width, then the strip scrolls. Empty strip
- * space still drags the window.
- */
 export function TabStrip({ onNewTab }: { onNewTab: () => void }) {
   const { tabs, activeTabId, activateTab, closeTab, moveTab } = useTabs();
   const { pages, currentPage } = usePages();
@@ -106,7 +100,6 @@ export function TabStrip({ onNewTab }: { onNewTab: () => void }) {
 
   const titles = useMemo(() => {
     const byId = new Map(pages.map((n) => [n.id, n.title]));
-    // A just-created or just-renamed page may not be in the list yet
     if (currentPage) byId.set(currentPage.id, currentPage.title);
     return new Map(
       tabs.map((t) => {

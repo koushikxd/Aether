@@ -17,7 +17,6 @@ test("replaces and removes the token", async ({ app }) => {
   await expect(page.getByText("A token is saved on this phone.")).toBeVisible();
   await app.screenshotThemes("settings");
 
-  // The row opens a sheet with the form
   const row = page.getByRole("button", { name: /^Access token/ });
   await row.tap();
   const sheet = page.getByRole("dialog", { name: "Access token" });
@@ -30,7 +29,6 @@ test("replaces and removes the token", async ({ app }) => {
   await expect(sheet).toBeHidden();
   await app.screenshot("token-replaced");
 
-  // Removing asks first, and Cancel keeps the token
   const confirm = page.getByRole("alertdialog", {
     name: "Remove the access token?",
   });
@@ -135,7 +133,6 @@ test("private pages take the key here, as on desktop", async ({ app }) => {
   await app.seedVault({ key: VAULT_KEY, unlocked: false });
   await openSettings(app);
   const { page } = app;
-  // The desktop's sidebar hint has no place on the phone
   await expect(page.getByText(/Right-click/)).toHaveCount(0);
   await expect(page.getByText(/select the three dots/)).toBeVisible();
   await page.getByRole("button", { name: "Enter key" }).tap();
@@ -164,7 +161,6 @@ test("Theme picks the soft-black dark theme on the phone, and saves it as deskto
   await theme.getByText("Dark", { exact: true }).tap();
   await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(html).toHaveClass(/\bdark\b/);
-  // The desktop's dark background, not a darker or tinted one
   await expect(page.locator("[data-mobile-shell]").locator("..")).toHaveCSS(
     "background-color",
     "rgb(20, 20, 20)",

@@ -1,10 +1,3 @@
-//! Imports Notion's HTML export (one or more zips) as pages. Pages become
-//! sub-page nodes (`Page.md` plus `Page/`), files go to `assets/`, links
-//! between pages become relative links to the imported pages, and the
-//! markdown takes the forms the editor writes, so a first save changes
-//! nothing. Anything without a mapping is kept as plain text and listed in
-//! the summary.
-
 use crate::paths::{child_id, leaf_of, page_file, parent_of};
 use crate::relink::resolve_link;
 use crate::{export, pages, paths, relink};
@@ -16,7 +9,6 @@ use std::fs::File;
 use std::path::{Path, PathBuf};
 use zip::ZipArchive;
 
-// Notion's text colors, as the editor's color menu offers them.
 const COLORS: [(&str, &str); 9] = [
     ("gray", "#787774"),
     ("brown", "#9f6b53"),
@@ -29,8 +21,6 @@ const COLORS: [(&str, &str); 9] = [
     ("red", "#d44c47"),
 ];
 
-// Elements that start a block of their own inside a container; everything
-// else is inline content.
 const BLOCK_TAGS: [&str; 22] = [
     "p",
     "h1",
@@ -58,7 +48,6 @@ const BLOCK_TAGS: [&str; 22] = [
 
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Skipped {
-    /// The imported page's id, or the zip entry that was refused.
     pub page: String,
     pub reason: String,
 }
@@ -66,7 +55,6 @@ pub struct Skipped {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
-    /// Ids of the pages written.
     pub ids: Vec<String>,
     pub pages: usize,
     pub images: usize,
@@ -94,7 +82,6 @@ fn text(el: ElementRef) -> String {
     el.text().collect::<String>().trim().to_string()
 }
 
-/// `tag.class1.class2`, for the summary.
 fn describe(el: ElementRef) -> String {
     let mut out = el.value().name().to_string();
     for class in el.value().classes() {
@@ -104,9 +91,6 @@ fn describe(el: ElementRef) -> String {
     out
 }
 
-/// Text escaped the way the editor's markdown serializer does it: only what
-/// would otherwise read as markup. A character at either end may touch markup
-/// next to it, so it is escaped.
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut before = None;
@@ -138,7 +122,6 @@ fn escape(text: &str) -> String {
     out
 }
 
-/// Whether `rest`, the text after an `&`, starts with the rest of an entity.
 fn starts_entity(rest: &str) -> bool {
     let Some((name, _)) = rest.split_once(';') else {
         return false;
@@ -153,8 +136,6 @@ fn starts_entity(rest: &str) -> bool {
     }
 }
 
-/// Whether a link reading `text` to `href` is a bare URL, as the editor
-/// writes it.
 fn is_autolink(text: &str, href: &str) -> bool {
     if text.is_empty() || text.contains(char::is_whitespace) {
         return false;
@@ -179,12 +160,10 @@ fn is_autolink(text: &str, href: &str) -> bool {
             .all(|part| !part.is_empty() && part.chars().all(word))
 }
 
-/// A Notion id: 32 hex digits, without dashes.
 fn is_notion_id(s: &str) -> bool {
     s.len() == 32 && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// A file name without the ` <id>` Notion adds before the extension.
 fn strip_id(stem: &str) -> &str {
     match stem.rsplit_once(' ') {
         Some((name, id)) if is_notion_id(id) => name,
@@ -192,13 +171,10 @@ fn strip_id(stem: &str) -> &str {
     }
 }
 
-/// Every file in the export's zips by its path. Zips at an archive's root
-/// are how Notion wraps a multi-part export; they are opened as part of it.
 #[derive(Default)]
 struct Export {
     archives: Vec<ZipArchive<File>>,
     files: HashMap<String, (usize, usize)>,
-    /// HTML pages, in zip order.
     pages: Vec<String>,
 }
 
@@ -257,7 +233,6 @@ impl Export {
 
     fn copy(&mut self, path: &str, out: &mut impl std::io::Write) -> Result<(), String> {
         let (archive, index) = self.files[path];
-        // Bare causes: the callers name the file.
         let mut entry = self.archives[archive]
             .by_index(index)
             .map_err(|e| e.to_string())?;
@@ -275,24 +250,17 @@ impl Export {
     }
 }
 
-/// An entry to write: a page, or the index page of a database inside a page.
 struct Entry {
     title: String,
-    /// The page's path in the export; empty for databases.
     path: String,
-    /// Where Notion keeps this node's sub-pages.
     child_dir: String,
-    /// Database rows: pages this node holds for certain.
     rows: Vec<String>,
-    /// Pages this node shows as sub-page blocks.
     links: Vec<String>,
     parent: Option<usize>,
 }
 
-/// Collects the pages and databases, without rendering anything yet.
 fn scan(export: &mut Export) -> Result<(Vec<Entry>, HashMap<String, usize>), String> {
     let mut nodes = Vec::new();
-    // Databases go after the pages, so their nodes start at `pages.len()`.
     let mut databases = Vec::new();
     let mut notion_ids = HashMap::new();
     for path in export.pages.clone() {
@@ -314,7 +282,6 @@ fn scan(export: &mut Export) -> Result<(Vec<Entry>, HashMap<String, usize>), Str
             .collect();
         let mut rows = Vec::new();
         for collection in root.select(&selector(".page-body div.collection-content")) {
-            // Rows live under the page's own folder, which also rules out cycles.
             let held: Vec<String> = collection
                 .select(&selector("td.cell-title a[href]"))
                 .filter_map(|a| resolve_link(dir, a.attr("href")?))
@@ -353,7 +320,6 @@ fn scan(export: &mut Export) -> Result<(Vec<Entry>, HashMap<String, usize>), Str
     Ok((nodes, notion_ids))
 }
 
-/// A page is a full-page database when its body is only the database.
 fn is_full_page_database(root: ElementRef) -> bool {
     first(root, ".page-body").is_some_and(|body| {
         let mut children = body.child_elements();
@@ -364,9 +330,6 @@ fn is_full_page_database(root: ElementRef) -> bool {
     })
 }
 
-/// A page's parent is the database listing it as a row, or else the page
-/// whose sub-page folder holds it; with several pages of the same name,
-/// the one that shows it as a sub-page.
 fn assign_parents(nodes: &mut [Entry]) {
     let mut row_owner = HashMap::new();
     let mut by_child_dir: HashMap<&str, Vec<usize>> = HashMap::new();
@@ -400,8 +363,6 @@ fn assign_parents(nodes: &mut [Entry]) {
     }
 }
 
-/// Page ids for every node: `<parent>/<title>`, with `-N` added while the
-/// name is taken in this import or, by the rule every new page follows, on disk.
 fn place(nodes: &[Entry], root: &Path, ignored: &[String]) -> Vec<String> {
     fn id_of(
         i: usize,
@@ -461,8 +422,6 @@ impl Block {
     }
 }
 
-/// Blocks separated by blank lines. The editor keeps a paragraph at the end
-/// of a page, so after any other block it writes an empty one.
 fn join_blocks(blocks: &[Block]) -> String {
     let mut out = blocks
         .iter()
@@ -488,8 +447,6 @@ fn prefix_lines(markdown: &str, first: &str, rest: &str) -> String {
         .join("\n")
 }
 
-/// A markdown table as the editor writes it: columns padded to their widest
-/// cell (in UTF-16 units, as JavaScript counts).
 fn markdown_table(rows: &[Vec<String>]) -> String {
     let columns = rows.iter().map(Vec::len).max().unwrap_or(0);
     let width = |s: &str| s.encode_utf16().count();
@@ -535,7 +492,6 @@ fn table_cell(markdown: &str) -> String {
     markdown.trim().replace('\n', "<br>").replace('|', "\\|")
 }
 
-/// A YAML key or scalar, quoted when plain YAML would read it differently.
 fn yaml(value: &str) -> String {
     let plain = value
         .chars()
@@ -557,7 +513,6 @@ fn checkbox(el: ElementRef) -> Option<bool> {
 
 fn code_language(notion: &str) -> String {
     match notion.to_lowercase().as_str() {
-        // Notion offers TypeScript but exports its blocks as `tsx`.
         "tsx" => "typescript".to_string(),
         "plain text" => String::new(),
         other => other.replace(' ', "-"),
@@ -568,9 +523,6 @@ fn longest_backtick_run(text: &str) -> usize {
     text.split(|c| c != '`').map(str::len).max().unwrap_or(0)
 }
 
-/// `code` as a CommonMark code span: between more backticks than it holds,
-/// with a space inside each end where the edge would otherwise merge with
-/// them or lose a space.
 fn inline_code(code: &str) -> String {
     let ticks = "`".repeat(longest_backtick_run(code) + 1);
     let pad = code.starts_with('`')
@@ -591,18 +543,14 @@ fn image_width(img: ElementRef) -> Option<u32> {
     })
 }
 
-/// Where a link or image in the page points.
 enum Target {
     Page(String),
     Asset(String),
     Url,
 }
 
-/// The page being rendered.
 struct Page<'a> {
-    /// Its folder in the export, against which its links resolve.
     dir: &'a str,
-    /// Its file path (`<id>.md`), from which written links are relative.
     file: String,
     id: &'a str,
     full_page_database: bool,
@@ -611,13 +559,9 @@ struct Page<'a> {
 struct Importer<'a> {
     root: &'a Path,
     export: Export,
-    /// Page id for each page's export path.
     page_ids: HashMap<String, String>,
-    /// Page id for each Notion page or database id.
     notion_ids: HashMap<String, String>,
-    /// `assets/<name>` for each export file already copied.
     assets: HashMap<String, String>,
-    /// Database index pages found while rendering a page: `(id, markdown)`.
     pending: Vec<(String, String)>,
     images: usize,
     files: usize,
@@ -708,8 +652,6 @@ impl Importer<'_> {
         lines.join("\n")
     }
 
-    /// The blocks in a container. Inline content between blocks becomes a
-    /// paragraph, and Notion's one-item lists in a row become one list.
     fn blocks(&mut self, page: &Page, parent: ElementRef) -> Vec<Block> {
         let mut out = Vec::new();
         let mut inline = String::new();
@@ -912,7 +854,6 @@ impl Importer<'_> {
             vec![Block::paragraph(format!("[{}]({href})", escape(title)))]
         } else if let Some(a) = first(el, "a[href]") {
             let link = self.link(page, a);
-            // A link to a copied file is a file card, which is not a paragraph.
             let card = a
                 .attr("href")
                 .and_then(|href| resolve_link(page.dir, href))
@@ -923,8 +864,6 @@ impl Importer<'_> {
                 Block::paragraph(link)
             }]
         } else if let Some(url) = embed_url(el) {
-            // Notion exports a link preview or embed as its bare URL, which
-            // the editor reads as a link and saves as it is.
             vec![Block::paragraph(url.to_string())]
         } else {
             return self.unsupported(page, el);
@@ -984,7 +923,6 @@ impl Importer<'_> {
         Ok(asset)
     }
 
-    /// What `a` points to, or why it cannot be linked.
     fn target(&mut self, page: &Page, a: ElementRef) -> Result<Target, String> {
         let href = a.attr("href").unwrap_or("");
         let Some(path) = resolve_link(page.dir, href) else {
@@ -1026,7 +964,6 @@ impl Importer<'_> {
         }
     }
 
-    /// A simple table; the first row is the header.
     fn table(&mut self, page: &Page, el: ElementRef) -> String {
         let rows: Vec<Vec<String>> = el
             .select(&selector("tr"))
@@ -1039,8 +976,6 @@ impl Importer<'_> {
         markdown_table(&rows)
     }
 
-    /// An inline database becomes an index page beside the rows' folder
-    /// and a link to it; a full-page database is the page's own table.
     fn database(&mut self, page: &Page, el: ElementRef) -> Vec<Block> {
         if page.full_page_database {
             return vec![Block::other(self.collection_table(page, el))];
@@ -1065,7 +1000,6 @@ impl Importer<'_> {
         vec![Block::paragraph(format!("[{}]({link})", escape(&title)))]
     }
 
-    /// A database's rows as a table, with the titles linking to the row pages.
     fn collection_table(&mut self, page: &Page, el: ElementRef) -> String {
         let header: Vec<String> = el
             .select(&selector("thead th"))
@@ -1157,7 +1091,6 @@ impl Importer<'_> {
     }
 }
 
-/// The URL of a figure whose only text is a web address.
 fn embed_url<'a>(el: ElementRef<'a>) -> Option<&'a str> {
     let mut words = el.text().flat_map(str::split_whitespace);
     let url = words.next()?;
@@ -1165,8 +1098,6 @@ fn embed_url<'a>(el: ElementRef<'a>) -> Option<&'a str> {
     (web && words.next().is_none()).then_some(url)
 }
 
-/// Blocks inside a list item, quote, toggle or callout. Lists follow the
-/// line before them directly; other blocks are separated by `separator`.
 fn join_blocks_tight(blocks: &[Block], separator: &str) -> String {
     let mut out = String::new();
     for (i, block) in blocks.iter().enumerate() {
@@ -1201,9 +1132,6 @@ fn list_kind(el: ElementRef) -> Option<&'static str> {
     })
 }
 
-/// Imports the Notion HTML export in `zips` (the parts of one export) into
-/// the workspace `root`, its top-level pages at the root. Calls
-/// `progress(written, total)` after each page.
 pub fn import(
     root: &Path,
     zips: &[PathBuf],
@@ -1286,7 +1214,6 @@ pub fn import(
 mod tests {
     use super::*;
 
-    // The same text the round-trip E2E test saves unchanged from the editor
     #[test]
     fn escape_leaves_text_that_reads_back_the_same() {
         for text in [

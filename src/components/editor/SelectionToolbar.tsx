@@ -62,7 +62,6 @@ export const MARKS: {
   },
 ];
 
-// Notion's text colors, readable on light and dark backgrounds.
 const COLORS = [
   { label: "Gray", value: "#787774" },
   { label: "Brown", value: "#9f6b53" },
@@ -75,7 +74,6 @@ const COLORS = [
   { label: "Red", value: "#d44c47" },
 ];
 
-// Text selections only: not images or other selected nodes, not code.
 const shouldShow: BubbleMenuProps["shouldShow"] = ({
   editor,
   element,
@@ -121,7 +119,6 @@ export const SelectionToolbar = memo(function SelectionToolbar({
       role="toolbar"
       aria-label="Formatting"
       className="flex items-center gap-0.5 p-1 bg-bg border border-border rounded-lg shadow-lg z-20"
-      // Keep the editor focused, and its selection, while using the toolbar
       onMouseDown={(e) => e.preventDefault()}
     >
       <DropdownMenu.Root modal={false}>

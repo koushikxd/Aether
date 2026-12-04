@@ -9,10 +9,6 @@ import { errorMessage } from "../../lib/errors";
 import { openUrl } from "../../services/system";
 import type { PageMetadata } from "../../types/page";
 
-/**
- * Prepends https:// when there is no scheme, except to relative links:
- * paths, anchors, and links to .md pages.
- */
 export function normalizeUrl(url: string): string {
   const trimmed = url.trim();
   if (!trimmed) return trimmed;
@@ -22,7 +18,6 @@ export function normalizeUrl(url: string): string {
   return `https://${trimmed}`;
 }
 
-/** Opens `url` in the browser, toasting why if it cannot. The backend opens only http, https, and mailto links. */
 export function openInBrowser(url: string) {
   openUrl(url).catch((error: unknown) =>
     toast.error(
@@ -34,7 +29,6 @@ export function openInBrowser(url: string) {
   );
 }
 
-/** Turns typed `[text](url)` into a link. */
 export const MarkdownLinkInputRule = Extension.create({
   name: "markdownLinkInputRule",
   addInputRules() {
@@ -59,7 +53,6 @@ export const MarkdownLinkInputRule = Extension.create({
   },
 });
 
-/** A relative link to a `.md` file: a link to a page. */
 function isPageHref(href: unknown): boolean {
   return (
     typeof href === "string" &&
@@ -88,10 +81,6 @@ function pageLinkBlocks(doc: PmNode): DecorationSet {
   return DecorationSet.create(doc, decorations);
 }
 
-/**
- * Shows a paragraph that holds only a link to a page as a page block, the way
- * a sub-page link looks in Notion. The markdown stays a plain link.
- */
 export const PageLinkBlocks = Extension.create({
   name: "pageLinkBlocks",
   addProseMirrorPlugins() {
@@ -111,18 +100,12 @@ export const PageLinkBlocks = Extension.create({
   },
 });
 
-/** The pages a click can open; there are none for a file outside the workspace. */
 export interface LinkTargets {
   pages: PageMetadata[];
-  /** The page the links are in. */
   fromId: string | null;
   open: (id: string, inNewTab: boolean) => void;
 }
 
-/**
- * Clicks on wikilinks and links to pages open the page (Cmd/Ctrl+click in a
- * new tab). Other links open in the browser on Cmd/Ctrl+click only.
- */
 export function useLinkClicks(
   editor: Editor | null,
   targets: () => LinkTargets | null,
@@ -154,7 +137,6 @@ export function useLinkClicks(
         return;
       }
 
-      // A page block opens its page from anywhere on the block
       const link =
         target.closest("a") ??
         target.closest("[data-page-link-block]")?.querySelector("a");

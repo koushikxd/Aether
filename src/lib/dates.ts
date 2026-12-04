@@ -1,4 +1,3 @@
-/** Formats a Unix timestamp in seconds, e.g. "Sun, Mar 15, 2026, 12:00 PM". */
 export function formatDateTime(timestamp: number): string {
   const date = new Date(timestamp * 1000);
   return date.toLocaleDateString(undefined, {
@@ -23,7 +22,6 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
   ["minute", 60],
 ];
 
-/** Formats a Unix timestamp in seconds relative to now, e.g. "5 minutes ago". */
 export function formatRelative(timestamp: number): string {
   const seconds = timestamp - Date.now() / 1000;
   for (const [unit, size] of units) {

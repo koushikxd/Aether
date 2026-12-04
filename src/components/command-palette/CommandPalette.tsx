@@ -20,14 +20,12 @@ import { SUB_VIEWS, type AppAction, type SubView } from "../actions/actions";
 
 type View = "root" | SubView;
 
-/** Wraps each query word found in `text` in a <mark>, ignoring case. */
 function highlight(text: string, query: string): ReactNode {
   const words = query
     .split(/\s+/)
     .filter(Boolean)
     .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   if (words.length === 0) return text;
-  // Longest first, so "pages" wins over "pa" where both match
   words.sort((a, b) => b.length - a.length);
   return text.split(new RegExp(`(${words.join("|")})`, "gi")).map((part, i) =>
     i % 2 === 1 ? (
@@ -42,17 +40,12 @@ function highlight(text: string, query: string): ReactNode {
 
 interface CommandPaletteProps {
   open: boolean;
-  /** Sub-view to show when the palette opens; root when unset. */
   initialView?: SubView;
-  /** Picked pages open in a new tab, and Esc closes the palette (Cmd+T). */
   newTab?: boolean;
   navigation: PageNavigation;
-  /** Each action with a label is a row, in the view it names. */
   actions: Record<string, AppAction>;
   onClose: () => void;
-  /** Runs when a page row opens a page, so App can leave Settings. */
   onOpenPage: () => void;
-  /** Takes focus when the menu closes, unless Settings is open. */
   onFocusAway: () => void;
 }
 
@@ -69,7 +62,6 @@ export function CommandPalette({
   const { pages, selectPage, currentPage } = usePages();
   const { openInNewTab } = useTabs();
   const { recentPages } = navigation;
-  // Cmd+Shift+O opens Recent Pages on the previous page, so Enter switches back
   const startIndex =
     initialView === "recent" &&
     recentPages.length > 1 &&
@@ -85,7 +77,6 @@ export function CommandPalette({
   const [searchError, setSearchError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  // What had focus when the menu opened, which gets it back over Settings
   const openerRef = useRef<HTMLElement | null>(null);
 
   const [prevOpen, setPrevOpen] = useState(open);
@@ -143,7 +134,6 @@ export function CommandPalette({
     const trimmed = query.trim();
     if (!open || view !== "search" || !trimmed) return undefined;
 
-    // A response for an older query must not replace newer results
     let current = true;
     const timer = setTimeout(async () => {
       try {
@@ -174,7 +164,6 @@ export function CommandPalette({
     );
   }, [viewActions, query]);
 
-  // Root and Recent Pages filter titles in memory; Search Pages asks the backend
   const visiblePages = useMemo<PageMetadata[]>(() => {
     const lower = query.trim().toLowerCase();
     const byTitle = (list: PageMetadata[]) =>
@@ -205,7 +194,6 @@ export function CommandPalette({
     [visibleCommands, visiblePages, openPage, runAction],
   );
 
-  // Focus input when opened, and again on entering a sub-view by clicking its row
   useEffect(() => {
     if (open) inputRef.current?.focus();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- view is a deliberate refocus trigger
@@ -222,8 +210,6 @@ export function CommandPalette({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      // Cmd+1-9 runs the row in that slot. Stopping the event keeps App and
-      // Settings (which binds Cmd+1-5 to tabs) from handling it too.
       if (view !== "root" && matchesShortcut(e, "menuRow")) {
         e.preventDefault();
         e.stopPropagation();
@@ -244,7 +230,6 @@ export function CommandPalette({
         case "Enter":
           e.preventDefault();
           e.stopPropagation();
-          // Cmd+Enter opens a page in a new tab
           runRow(selectedIndex, e.metaKey || e.ctrlKey || undefined);
           break;
         case "Escape":
@@ -269,14 +254,11 @@ export function CommandPalette({
 
   const commandsCount = visibleCommands.length;
   const highlightQuery = view === "search" ? query.trim() : "";
-  // Root rows show their own shortcut; sub-view rows show their Cmd+1-9 slot
   const shortcutFor = (index: number, own?: string) => {
     if (view === "root") return own;
     return index < 9 ? digitKeys(index + 1) : undefined;
   };
 
-  // A Radix dialog, so it stacks over Settings: Esc, focus, and clicks go to
-  // the menu, and back to Settings when it closes
   return (
     <DialogPrimitive.Root open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogPrimitive.Portal>
@@ -296,20 +278,15 @@ export function CommandPalette({
               e.preventDefault();
               inputRef.current?.focus();
             }}
-            // After the menu's focus trap is gone, which would pull focus back
             onCloseAutoFocus={(e) => {
               e.preventDefault();
               const opener = openerRef.current;
-              // The editor behind Settings cannot take focus
               if (opener?.closest("[role='dialog'][data-state='open']")) {
                 opener.focus();
               } else if (document.activeElement === document.body) {
-                // Unless what closed the menu took it, such as Edit with AI
                 onFocusAway();
               }
             }}
-            // The input handles Esc: Radix learns which layer is on top a
-            // render late, so an Esc right after opening could reach Settings
             onEscapeKeyDown={(e) => e.preventDefault()}
             className="relative w-full h-full max-h-108 max-w-2xl bg-bg rounded-xl shadow-2xl overflow-hidden border border-border animate-slide-down flex flex-col pointer-events-auto focus:outline-none"
           >
@@ -356,8 +333,7 @@ export function CommandPalette({
                     ? searchError
                     : query.trim()
                       ? `No results for "${query.trim()}".`
-                      : // Only Recent and Search pages list nothing for an empty query
-                        "No recent pages yet."}
+                      : "No recent pages yet."}
                 </div>
               ) : (
                 <>
@@ -395,7 +371,6 @@ export function CommandPalette({
                       )}
                       {visiblePages.map((page, i) => {
                         const title = page.title;
-                        // By code point, so an emoji-first title keeps its emoji
                         const firstLetter = (
                           Array.from(title)[0] ?? ""
                         ).toUpperCase();

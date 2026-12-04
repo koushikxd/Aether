@@ -6,7 +6,6 @@ import { suggestionPopup } from "./popups";
 import { WikilinkSuggestionList } from "./WikilinkSuggestionList";
 
 export interface WikilinkSuggestionOptions {
-  /** The pages `[[` can link to, read each time the query changes. */
   pages: () => PageMetadata[];
 }
 

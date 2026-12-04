@@ -1,10 +1,3 @@
-//! `aether`: the command line for reading and writing an Aether
-//! workspace with the app closed. Installed on PATH as `aether`.
-//!
-//! Private pages do not exist for the CLI: they never show in output, and
-//! any command that touches one fails with "path unavailable", naming
-//! nothing private.
-
 use aether_lib::agent_git::{self, Action, Outcome, Reply, Request};
 use aether_lib::install;
 use aether_lib::pages::{self, PageError};
@@ -55,7 +48,6 @@ enum Command {
     Path(Vec<OsString>),
 }
 
-/// The commands that work on the workspace.
 #[derive(Subcommand)]
 enum PageCommand {
     /// List pages with their ids and titles
@@ -125,7 +117,6 @@ enum Failure {
     Conflict,
     Invalid(String),
     Other(String),
-    /// A sync stopped on conflicts, or handed to the app.
     Sync(Reply),
 }
 
@@ -175,7 +166,6 @@ impl From<PageError> for Failure {
     }
 }
 
-/// What a command prints: `json` with `--json`, else `text`.
 struct Report {
     json: Value,
     text: String,
@@ -191,7 +181,6 @@ impl Workspace {
     fn open(flag: Option<PathBuf>) -> Result<Self, Failure> {
         let root = workspace_root(flag)?;
         let root = dunce::canonicalize(&root).unwrap_or(root);
-        // Marks live at the workspace's root, so a folder inside one would show its private pages.
         if let Some(outer) = root
             .ancestors()
             .skip(1)
@@ -212,8 +201,6 @@ impl Workspace {
         })
     }
 
-    /// Whether `id` is private, or reached through a symlink, which could
-    /// lead to a private page here or in another workspace.
     fn is_private(&self, id: &str) -> bool {
         self.private.hides_page(&self.root, id)
     }
@@ -239,15 +226,10 @@ impl Workspace {
         Ok(pages::read(&self.root, &self.ignored, id)?)
     }
 
-    /// Whether a new or renamed page may not take name `id`, nor pass over
-    /// it to the next free name: it is private, under this spelling or the
-    /// one the file system matches it to.
     fn forbids(&self, id: &str) -> bool {
         self.is_private(id) || self.is_private(&self.as_on_disk(id))
     }
 
-    /// `id` respelled as the entries a case-insensitive file system matches
-    /// it to, so a mark under another spelling still applies.
     fn as_on_disk(&self, id: &str) -> String {
         let mut dir = self.root.clone();
         let mut parts = Vec::new();
@@ -301,7 +283,6 @@ fn workspace_root(flag: Option<PathBuf>) -> Result<PathBuf, Failure> {
     })
 }
 
-/// The workspace open in the app.
 fn app_workspace() -> Option<PathBuf> {
     let saved = workspace::load_config(&agent_git::app_data_dir()?).workspace?;
     let root = workspace::normalize_path(&saved).ok()?;
@@ -421,8 +402,6 @@ fn written(page: &pages::Page) -> Report {
     }
 }
 
-/// How long stdin may stay open with nothing on it. Some agent shells leave
-/// it open and never write, and reading would wait forever.
 const STDIN_WAIT: Duration = Duration::from_secs(5);
 
 fn stdin() -> Result<String, Failure> {
@@ -523,7 +502,6 @@ fn check(workspace: &Workspace) -> Result<Report, Failure> {
     let mut problems: Vec<(String, &str, String)> = Vec::new();
     for page in workspace.pages() {
         let path = paths::page_file(&page.id);
-        // A bare page has no file to check.
         let Ok(markdown) = std::fs::read_to_string(paths::abs_path(&workspace.root, &path)) else {
             continue;
         };
@@ -585,7 +563,6 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 }
 
 fn status(workspace: &Workspace) -> Result<Report, Failure> {
-    // The app may be committing: a status that refreshed the index could get in its way.
     std::env::set_var("GIT_OPTIONAL_LOCKS", "0");
     let status = agent_git::status(&workspace.root, &workspace.ignored).map_err(Failure::Other)?;
     let mut lines = vec![match (&status.branch, status.ahead, status.behind) {
@@ -630,8 +607,6 @@ fn status(workspace: &Workspace) -> Result<Report, Failure> {
     })
 }
 
-/// The app's executable, next to the real CLI binary (inside the bundle on
-/// macOS) whatever symlink on PATH started it, or named by the file beside a copy.
 fn app_executable() -> Result<PathBuf, Failure> {
     let cli = std::env::current_exe()
         .and_then(|exe| exe.canonicalize())
@@ -642,7 +617,6 @@ fn app_executable() -> Result<PathBuf, Failure> {
         &["Aether", "aether"]
     };
     let dir = cli.parent().unwrap_or(Path::new(""));
-    // A copied CLI (the Windows install) finds the app through the file beside it.
     let named = std::fs::read_to_string(dir.join(install::APP_PATH_FILE))
         .ok()
         .map(PathBuf::from);
@@ -676,8 +650,6 @@ fn open(path: Option<&Path>) -> Result<Report, Failure> {
     })
 }
 
-/// Starts the app with `args`, detached from this terminal. A running app
-/// gets them through its single-instance handler.
 fn spawn_app<I: AsRef<std::ffi::OsStr>>(args: impl IntoIterator<Item = I>) -> Result<(), Failure> {
     let mut app = std::process::Command::new(app_executable()?);
     app.args(args)
@@ -698,8 +670,6 @@ fn spawn_app<I: AsRef<std::ffi::OsStr>>(args: impl IntoIterator<Item = I>) -> Re
         .map_err(|e| Failure::Other(format!("could not start the Aether app: {e}")))
 }
 
-/// Sends `action` to the app, which holds the key that private pages
-/// need, and waits for its reply.
 fn ask_app(
     workspace: &Workspace,
     action: Action,
@@ -730,7 +700,6 @@ fn ask_app(
     }
 }
 
-/// `aether <path>`: opens `path` when it exists. Anything else is a typo'd command.
 fn open_bare(args: &[OsString]) -> Result<Report, Failure> {
     let [path] = args else {
         let first = args
@@ -782,9 +751,6 @@ fn run(cli: Cli) -> Result<Report, Failure> {
     result.map_err(|failure| withhold_private(&workspace, failure))
 }
 
-/// `failure` with its message withheld when it names a private page or
-/// file, as git's errors from the vault can. Page commands refuse private
-/// pages, so the names after the command cover the ones before it.
 fn withhold_private(workspace: &Workspace, failure: Failure) -> Failure {
     let Failure::Other(message) = failure else {
         return failure;
@@ -824,12 +790,10 @@ pub(crate) fn main() -> ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(e) if !e.use_stderr() => {
-            // --help and --version
             let _ = e.print();
             return ExitCode::SUCCESS;
         }
         Err(e) => {
-            // clap exits 2 on usage errors, which means "not found" here.
             let as_json = std::env::args().any(|a| a == "--json");
             if !as_json {
                 let _ = e.print();

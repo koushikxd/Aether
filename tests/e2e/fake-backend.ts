@@ -1,5 +1,3 @@
-// Runs in the browser before the app (injected by tests/e2e/app.ts).
-// Fakes the Tauri backend with an in-memory workspace.
 import { Channel } from "@tauri-apps/api/core";
 import { emit as emitEvent } from "@tauri-apps/api/event";
 import type {
@@ -27,7 +25,6 @@ import {
 
 const WORKSPACE_ROOT = "/fake/workspace";
 
-/** Emits a backend event with the payload the app expects for it. */
 function emit<K extends keyof BackendEvents>(
   event: K,
   payload: BackendEvents[K],
@@ -35,7 +32,6 @@ function emit<K extends keyof BackendEvents>(
   return emitEvent(event, payload);
 }
 
-/** Relative path (with extension, `/` separators) to file content. */
 export type FakeFiles = Record<string, string>;
 
 export interface FakeCall {
@@ -47,34 +43,19 @@ export interface FakeBackend {
   files: FakeFiles;
   calls: FakeCall[];
   unhandled: string[];
-  /** Path or paths the next file-picker dialog returns (null = cancelled). */
   pickedFile: string | string[] | null;
-  /** Ends the pending `import_notion` call: writes the files, returns the summary. */
   finishNotionImport: ((files: FakeFiles, summary: unknown) => void) | null;
-  /** Holds calls to `cmd` (a slow backend) until `release(cmd)` runs them in order. */
   hold: (cmd: string) => void;
   release: (cmd: string) => void;
-  /** Answers only the most recent held call to `cmd`, ahead of earlier ones. */
   releaseLatest: (cmd: string) => void;
-  /** Makes every later call to `cmd` reject with `message`, as a Rust Err(String) does. */
   fail: (cmd: string, message: string) => void;
-  /** Undoes `fail`: later calls to `cmd` succeed again. */
   recover: (cmd: string) => void;
   emit: (event: string, payload: unknown) => Promise<void>;
-  /** Birth time `get_page_info` reports for every page (null = the platform has none). */
   pageCreated: number | null;
-  /** Ms `move_page` takes after the watcher reports the move (0 = no report). */
   moveLag: number;
-  /** Writes a file as another program would, and reports it like the watcher. */
   writeExternally: (path: string, content: string) => Promise<void>;
-  /** The remote's token in the device's key store (null = none saved). */
   gitToken: string | null;
-  /** The commit author `git_get_author` reports. */
   gitAuthor: CommitAuthor | null;
-  /**
-   * Presses Android's system Back. Returns false when the app registered no
-   * handler, so Android would close it.
-   */
   pressBack: () => boolean;
 }
 
@@ -82,9 +63,7 @@ declare global {
   interface Window {
     aetherFakeSeed?: FakeFiles;
     aetherFake?: FakeBackend;
-    /** Use Windows display URLs (`http://asset.localhost/...`), which a test can serve. */
     aetherFakeWindowsUrls?: boolean;
-    /** No workspace chosen yet, as on first launch. */
     aetherFakeNoWorkspace?: boolean;
   }
 }
@@ -113,7 +92,6 @@ const DEFAULT_IGNORED_DIRS = [
   ".turbo",
   ".parcel-cache",
 ];
-// paths.rs reserved dirs, which no case of the name escapes.
 const RESERVED_DIRS = new Set([
   ".git",
   ".aether",
@@ -122,13 +100,10 @@ const RESERVED_DIRS = new Set([
   "assets",
 ]);
 
-/** Mirrors is_hidden_dir with the workspace's ignored dirs. */
 function isHiddenDir(name: string): boolean {
   const ignored = readSettings().ignoredPatterns ?? DEFAULT_IGNORED_DIRS;
   return RESERVED_DIRS.has(name.toLowerCase()) || ignored.includes(name);
 }
-// Rust `Settings::default()` serialized: every Option is null. Typed as the
-// app's Settings, so a field added there must be added here.
 const DEFAULT_SETTINGS: Settings = {
   theme: { mode: "system" },
   editorFont: null,
@@ -148,7 +123,6 @@ const DEFAULT_SETTINGS: Settings = {
 };
 
 const files: FakeFiles = { ...window.aetherFakeSeed };
-// Any folder opened holds `files`; file paths stay under WORKSPACE_ROOT.
 let workspace: string | null = window.aetherFakeNoWorkspace
   ? null
   : WORKSPACE_ROOT;
@@ -156,7 +130,6 @@ const modified = new Map<string, number>();
 const calls: FakeCall[] = [];
 const unhandled: string[] = [];
 let clock = Math.floor(Date.now() / 1000);
-/** When the seeded files were written: older than any save in the test. */
 const seededAt = clock;
 
 function writeFile(path: string, content: string) {
@@ -203,7 +176,6 @@ function stripFrontmatter(content: string): string {
   return match ? content.slice(match[0].length) : content;
 }
 
-// Mirrors extract_title in src-tauri/src/pages/text.rs.
 function extractTitle(content: string): string {
   for (const line of stripFrontmatter(content).split("\n")) {
     const trimmed = line.trim();
@@ -215,8 +187,6 @@ function extractTitle(content: string): string {
   return "Untitled";
 }
 
-// unwrap_pairs in src-tauri/src/pages/text.rs: each `marker`...`marker` pair
-// becomes what it encloses; with `nonEmpty`, an adjacent pair ends the search.
 function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
   let result = text;
   for (;;) {
@@ -231,8 +201,6 @@ function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
   }
 }
 
-// display_title in src-tauri/src/pages/text.rs, step for step (strip_markdown,
-// then "Untitled").
 function displayTitle(title: string): string {
   let result = title.trimStart().startsWith("#")
     ? title.trimStart().replace(/^#+/, "").trimStart()
@@ -254,7 +222,6 @@ function displayTitle(title: string): string {
   return result || "Untitled";
 }
 
-// Simplified generate_preview: first non-empty line after the title.
 function generatePreview(content: string): string {
   const lines = stripFrontmatter(content).split("\n").slice(1);
   const line = lines.find((l) => l.trim()) ?? "";
@@ -273,7 +240,6 @@ function sanitizeFilename(title: string): string {
   return cleaned || "Untitled";
 }
 
-// Mirrors bare_page_dir: a visible folder with no page file of its own.
 function isBarePage(id: string): boolean {
   const leaf = leafOf(id);
   return (
@@ -284,7 +250,6 @@ function isBarePage(id: string): boolean {
   );
 }
 
-// bare_page_markdown: what a bare page reads as until its file exists.
 function bareMarkdown(id: string): string {
   return `# ${leafOf(id)}\n`;
 }
@@ -292,7 +257,6 @@ function bareMarkdown(id: string): string {
 function metadata(id: string): PageMetadata {
   const path = `${id}.md`;
   if (isBarePage(id)) {
-    // Rust gives the folder's mtime; the newest file under it stands in.
     const times = Object.keys(files)
       .filter((p) => p.startsWith(`${id}/`))
       .map((p) => modified.get(p) ?? seededAt);
@@ -321,7 +285,6 @@ function page(id: string): Page {
   };
 }
 
-// Mirrors create_bare_page_file, for actions that need the page's file.
 function createBarePageFile(id: string) {
   if (isBarePage(id)) writeFile(`${id}.md`, bareMarkdown(id));
 }
@@ -339,7 +302,6 @@ const isStringList: Check = (value) =>
   Array.isArray(value) && value.every(isString);
 const isStringMap: Check = (value) =>
   isArgs(value) && Object.values(value).every(isString);
-// A serde struct: a missing field defaults, an unknown one is ignored.
 const struct =
   (fields: Record<string, Check>): Check =>
   (value) =>
@@ -348,7 +310,6 @@ const struct =
       ([key, check]) => !(key in value) || check(value[key]),
     );
 
-// The types of Rust's Settings fields. Only an Option field may be null.
 const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
   theme: struct({ mode: isString }),
   editorFont: optional(
@@ -378,10 +339,6 @@ const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
   customColorsDark: optional(isStringMap),
 };
 
-/**
- * Mirrors serde's parse of Settings: a missing field takes its default, and
- * a mistyped one fails the whole parse. Unknown keys are kept.
- */
 function parseSettings(stored: unknown): Settings | { invalid: string } {
   if (!isArgs(stored)) return { invalid: "expected an object" };
   for (const [key, check] of Object.entries(SETTINGS_FIELDS)) {
@@ -404,7 +361,6 @@ function parseSettings(stored: unknown): Settings | { invalid: string } {
   };
 }
 
-/** Mirrors settings::load_for_update: refuses a file that does not parse. */
 function settingsForUpdate(): Settings {
   const raw = files[SETTINGS_PATH];
   if (raw === undefined) return structuredClone(DEFAULT_SETTINGS);
@@ -415,13 +371,11 @@ function settingsForUpdate(): Settings {
     parsed = { invalid: String(error) };
   }
   if ("invalid" in parsed) {
-    // Commands reject with a string, as Tauri does for Err(String)
     throw `Aether cannot read .aether/settings.json (${parsed.invalid}). Fix or delete that file, then try again.`;
   }
   return parsed;
 }
 
-/** Mirrors settings::load: the defaults while the file does not parse. */
 function readSettings(): Settings {
   try {
     return settingsForUpdate();
@@ -434,7 +388,6 @@ function writeSettings(settings: Settings) {
   writeFile(SETTINGS_PATH, JSON.stringify(settings, null, 2));
 }
 
-/** Mirrors settings::update: writes only when `change` changed something. */
 function updateSettings(change: (settings: Settings) => Settings): Settings {
   const before = settingsForUpdate();
   const after = change(structuredClone(before));
@@ -442,7 +395,6 @@ function updateSettings(change: (settings: Settings) => Settings): Settings {
   return after;
 }
 
-// Mirrors patch_settings: only the fields in the patch change.
 function patchSettings(args: Args): Settings {
   return updateSettings((settings) => {
     const patched = parseSettings({ ...settings, ...asArgs(args.patch) });
@@ -453,8 +405,6 @@ function patchSettings(args: Args): Settings {
   });
 }
 
-// Mirrors set_page_pinned: a new pin goes last, and pinning a pinned page
-// keeps it where it is.
 function setPagePinned(args: Args): Settings {
   const id = str(args, "id");
   return updateSettings((settings) => {
@@ -465,7 +415,6 @@ function setPagePinned(args: Args): Settings {
   });
 }
 
-// Mirrors set_page_order: ranks `ids`, one level's pages, in that order.
 function setPageOrder(args: Args): Settings {
   const ids: unknown = args.ids;
   if (
@@ -481,7 +430,6 @@ function setPageOrder(args: Args): Settings {
   });
 }
 
-// IMAGE_EXTENSIONS in commands/assets.rs.
 const IMAGE_EXTENSIONS = new Set([
   "jpg",
   "jpeg",
@@ -495,7 +443,6 @@ const IMAGE_EXTENSIONS = new Set([
   "ico",
   "avif",
 ]);
-// Leading bytes per type, as sniffed by image_extension in commands/assets.rs.
 const IMAGE_SIGNATURES: [string, string][] = [
   ["\x89PNG", "png"],
   ["\xff\xd8\xff", "jpg"],
@@ -505,7 +452,6 @@ const IMAGE_SIGNATURES: [string, string][] = [
   ["MM\0*", "tiff"],
 ];
 
-// `assets/<stem>.<ext>`, adding `-N` to the stem while the name is taken.
 function freeAssetPath(stem: string, ext: string): string {
   let path = `assets/${stem}.${ext}`;
   for (let n = 1; path in files; n += 1) path = `assets/${stem}-${n}.${ext}`;
@@ -524,8 +470,6 @@ function copyImageToAssets(args: Args): Promise<string> | string {
   return path;
 }
 
-// Mirrors copy_file_to_assets: any file, by its sanitized name. Paths outside
-// the workspace are files unless they end in a separator.
 function copyFileToAssets(args: Args): Promise<never> | string {
   const source = str(args, "sourcePath");
   const prefix = `${WORKSPACE_ROOT}/`;
@@ -547,7 +491,6 @@ function copyFileToAssets(args: Args): Promise<never> | string {
   return path;
 }
 
-/** Mirrors asset_file: the `path` arg as a file in the workspace's assets/, or null. */
 function assetFile(args: Args): string | null {
   const prefix = `${WORKSPACE_ROOT}/`;
   const path = str(args, "path");
@@ -561,14 +504,12 @@ function getAssetSize(args: Args): Promise<number> | number {
   return files[rel].length;
 }
 
-// commands/assets.rs EXECUTABLE_EXTENSIONS.
 const EXECUTABLE_EXTENSIONS = new Set(
   "exe com bat cmd msi msp scr pif cpl hta lnk url reg vbs vbe js jse wsf wsh ps1 psm1 jar app command tool terminal workflow action pkg mpkg sh bash zsh csh ksh fish py pyw pl rb desktop appimage run".split(
     " ",
   ),
 );
 
-// Mirrors openable_asset.
 function openAsset(args: Args): Promise<never> | null {
   const rel = assetFile(args);
   if (!rel) return Promise.reject("Not a file in the assets folder");
@@ -636,9 +577,6 @@ function relativeTo(dir: string[], target: string): string {
     .replace(/[\s%<>()#?]/g, encodeURIComponent);
 }
 
-// relink_pages in src-tauri/src/relink.rs, without its code-block,
-// angle-bracket, reference-definition, and single-quoted src handling:
-// re-points relative links after files moved.
 function relink(moves: Move[]) {
   const moved = (path: string, back = false) =>
     moves
@@ -669,18 +607,14 @@ function relink(moves: Move[]) {
   }
 }
 
-// Folders exist only through the files in them, so an emptied sub-page
-// folder disappears on its own (Rust removes it explicitly).
 function hasFolder(path: string): boolean {
   return Object.keys(files).some((p) => p.startsWith(`${path}/`));
 }
 
-/** Mirrors name_taken: a page's file or its folder exists, or its name is a hidden folder's. */
 function nameTaken(id: string): boolean {
   return `${id}.md` in files || hasFolder(id) || isHiddenDir(leafOf(id));
 }
 
-/** Moves a file, or every file under a folder, keeping modified times. */
 function moveFiles(from: string, to: string) {
   for (const path of Object.keys(files)) {
     const next = relocate(path, from, to);
@@ -691,9 +625,6 @@ function moveFiles(from: string, to: string) {
   }
 }
 
-// settings::follow_moves: pinned ids and ranks follow their pages, and a page
-// that changed parent loses its rank. A settings file that does not parse is
-// left alone, as Rust logs and goes on.
 function followPins(moves: Move[]) {
   const follow = (id: string) => {
     const path = moves
@@ -719,13 +650,9 @@ function followPins(moves: Move[]) {
           )
         : null,
     }));
-  } catch {
-    // Pins stay as they were
-  }
+  } catch {}
 }
 
-// Mirrors move_page: keeps the leaf name, takes the sub-page folder along,
-// follows pins, rewrites links.
 function movePage(args: Args): Promise<string> | string {
   const id = str(args, "id");
   const target = str(args, "parentId");
@@ -753,14 +680,11 @@ function movePage(args: Args): Promise<string> | string {
   followPins(moves);
   relink(moves);
   if (!fake.moveLag) return newId;
-  // The real watcher reports the rename at once, while relinking still runs
   return emit("file-change", { changedIds: [id, newId] }).then(
     () => new Promise((done) => setTimeout(() => done(newId), fake.moveLag)),
   );
 }
 
-// Mirrors save_page: the file is named after the H1 and renamed, with its
-// sub-page folder, when it changes.
 function savePage(args: Args): Page {
   const id = optStr(args, "id");
   const content = str(args, "content");
@@ -782,21 +706,16 @@ function savePage(args: Args): Page {
     followPins(moves);
     relink(moves);
   }
-  // The watcher reports the app's own saves too. Only the git fake's specs
-  // wait for that report, so the others keep the timing they were written for.
   if (window.aetherFakeConflicts) {
     void emit("file-change", { changedIds: [newId] });
   }
   return page(newId);
 }
 
-// Mirrors create_page with the default "Untitled" name template, which leaves
-// the title empty for the editor to show as a placeholder.
 function createPage(args: Args): Page {
   const folder = optStr(args, "parentId");
   const hidden = folder?.split("/").find(isHiddenDir);
   if (hidden) {
-    // Commands reject with a string, as Tauri does for Err(String)
     throw `The sidebar hides pages in a folder named "${hidden}". Rename the page first.`;
   }
   const base = folder ? `${folder}/Untitled` : "Untitled";
@@ -806,8 +725,6 @@ function createPage(args: Args): Page {
   return page(id);
 }
 
-// Mirrors delete_page: a page takes its sub-page folder, and their pins and
-// ranks, with it.
 function deletePage(args: Args): null {
   const id = str(args, "id");
   delete files[`${id}.md`];
@@ -827,14 +744,10 @@ function deletePage(args: Args): null {
           )
         : null,
     }));
-  } catch {
-    // As settings::forget_deleted's failure: logged, and the delete stands
-  }
+  } catch {}
   return null;
 }
 
-// Mirrors duplicate_page: a copy next to the page, named like a save, with
-// " (Copy)" after an H1 title. Sub-pages are not copied.
 function duplicatePage(args: Args): Promise<PageMetadata> | PageMetadata {
   const id = str(args, "id");
   if (!(`${id}.md` in files) && !isBarePage(id)) {
@@ -853,7 +766,6 @@ function duplicatePage(args: Args): Promise<PageMetadata> | PageMetadata {
   return metadata(savePage({ id: created.id, content: copy }).id);
 }
 
-// Mirrors sub_page_counts: what deletePage takes along besides the page.
 function subPageCounts(args: Args): SubPageCounts {
   const id = str(args, "id");
   const counts = { subPages: 0, otherFiles: 0 };
@@ -866,8 +778,6 @@ function subPageCounts(args: Args): SubPageCounts {
   return counts;
 }
 
-// Case-insensitive substring match over each line, title line included (the
-// Rust phrase matching has its own tests). `preview` is the first matching line.
 function searchPages(args: Args): SearchResult[] {
   const query = str(args, "query").trim().toLowerCase();
   return Object.keys(files)
@@ -881,10 +791,8 @@ function searchPages(args: Args): SearchResult[] {
     });
 }
 
-// Calls waiting on a held command, run in order on release.
 const held = new Map<string, (() => void)[]>();
 const failing = new Map<string, string>();
-// The handler `onBackButtonPress` registered, as Tauri's app plugin keeps it
 let backHandler: Channel | null = null;
 
 const fake: FakeBackend = {
@@ -911,7 +819,6 @@ const fake: FakeBackend = {
     failing.delete(cmd);
   },
   emit: emitEvent,
-  // 2026-03-15 12:00 UTC: the same calendar day in every time zone.
   pageCreated: 1773576000,
   moveLag: 0,
   writeExternally: (path, content) => {
@@ -924,13 +831,11 @@ const fake: FakeBackend = {
   gitAuthor: null,
   pressBack: () => {
     if (!backHandler) return false;
-    // OnBackButtonPressPayload; the webview has no history of its own
     backHandler.onmessage({ canGoBack: false });
     return true;
   },
 };
 
-// Mirrors paths::scan: page files, then bare pages.
 function pageIds(): string[] {
   const folders = new Set<string>();
   for (const path of Object.keys(files)) {
@@ -971,7 +876,6 @@ const handlers: Record<string, Handler> = {
     }
     return page(id);
   },
-  // Mirrors pages::on_disk: the page's file, or a bare page's folder.
   page_path: (args) => {
     const id = str(args, "id");
     if (`${id}.md` in files) return `${WORKSPACE_ROOT}/${id}.md`;
@@ -993,7 +897,6 @@ const handlers: Record<string, Handler> = {
   delete_page: deletePage,
   sub_page_counts: subPageCounts,
   move_page: movePage,
-  // With no workspace, Rust's Settings::default().
   get_settings: () =>
     workspace === null ? structuredClone(DEFAULT_SETTINGS) : readSettings(),
   patch_settings: patchSettings,
@@ -1001,9 +904,7 @@ const handlers: Record<string, Handler> = {
   set_page_order: setPageOrder,
   duplicate_page: duplicatePage,
   git_is_available: () => false,
-  // Mirrors git_is_enabled: the setting, else whether the workspace is a repo (it is not).
   git_is_enabled: () => readSettings().gitEnabled ?? false,
-  // git::GitStatus::default(): the workspace is not a repository.
   git_get_status: (): GitStatus => ({
     isRepo: false,
     hasRemote: false,
@@ -1014,19 +915,15 @@ const handlers: Record<string, Handler> = {
     behindCount: 0,
     currentBranch: null,
   }),
-  // GitContext fetches every 60 s while the workspace has a remote, which
-  // only the merge and vault fakes give it. git::fetch's success, GitResult.
   git_fetch: (): GitResult => ({
     message: "Fetched successfully",
     error: null,
   }),
   set_title_bar_theme: () => null,
-  // Settings page. Template tags are not expanded.
   get_default_ignored_patterns: () => DEFAULT_IGNORED_DIRS,
   rebuild_search_index: () => null,
   preview_page_name: (args) => sanitizeFilename(str(args, "template")),
   copy_to_clipboard: () => null,
-  // Mirrors open_url_safe's scheme allowlist.
   open_url_safe: (args) => {
     const url = str(args, "url");
     if (/^(https?|mailto):/i.test(url)) return null;
@@ -1041,15 +938,12 @@ const handlers: Record<string, Handler> = {
   get_asset_size: getAssetSize,
   open_asset: openAsset,
   "plugin:dialog|open": () => fake.pickedFile,
-  // The user accepts the suggested file name on the Desktop.
   "plugin:dialog|save": (args) =>
     `/Users/me/Desktop/${str(asArgs(args.options), "defaultPath")}`,
-  // Writes outside the workspace (exports); the call log is the record.
   write_file: () => null,
   export_page_zip: () => null,
   export_workspace_zip: () => null,
   import_zip: () => 3,
-  // Pending until the test calls finishNotionImport; the test emits progress.
   import_notion: () =>
     new Promise((finish) => {
       fake.finishNotionImport = (imported, summary) => {
@@ -1059,8 +953,6 @@ const handlers: Record<string, Handler> = {
         finish(summary);
       };
     }),
-  // read_asset_base64 without its image-only check: any file in the workspace,
-  // by its relative path.
   read_asset_base64: (args) => {
     const path = str(args, "path");
     return path in files
@@ -1068,17 +960,11 @@ const handlers: Record<string, Handler> = {
       : Promise.reject(`Could not read ${path}`);
   },
   "plugin:updater|check": () => null,
-  // The downloaded bytes' resource id, which install takes back
   "plugin:updater|download": () => 2,
   "plugin:updater|install": () => null,
-  // The relaunch after an update; the call log is the record.
   "plugin:process|restart": () => null,
-  // The phone's update check compares GitHub's latest release with this
   "plugin:app|version": () => "1.0.1",
-  // Cmd+W on the last tab; the call log is the record.
   "plugin:window|close": () => null,
-  // Android's mobile setup. The clone lands in the folder every open shows,
-  // holding the seeded files; the app opens it with set_workspace.
   git_clone_workspace: (args) => {
     str(args, "url");
     fake.gitToken = str(args, "token");
@@ -1102,7 +988,6 @@ const handlers: Record<string, Handler> = {
     fake.gitAuthor = { name: str(args, "name"), email: str(args, "email") };
     return null;
   },
-  // Rust refuses while changes are unpushed; a test makes it refuse with app.fail.
   remove_workspace: () => {
     workspace = null;
     return null;
@@ -1122,8 +1007,6 @@ const handlers: Record<string, Handler> = {
   ...integrationsHandlers(),
 };
 
-// The commands that run with no workspace open. The rest reject, as
-// require_workspace does.
 const WORKSPACE_FREE = new Set([
   "get_workspace",
   "set_workspace",

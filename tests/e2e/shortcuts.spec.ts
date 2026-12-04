@@ -13,7 +13,6 @@ function linkEditor(app: AetherApp) {
   return app.page.getByRole("textbox", { name: "Link URL" });
 }
 
-/** Opens Alpha and puts the cursor in its body. */
 async function focusEditor(app: AetherApp) {
   await app.open("Alpha");
   await app.editor.getByText("First line.", { exact: true }).click();
@@ -28,7 +27,6 @@ test("Cmd+Shift+F opens Search Pages, and Enter on a body match opens the page",
   await app.page.keyboard.press("ControlOrMeta+Shift+f");
   await expect(searchInput(app)).toBeFocused();
 
-  // From the menu's root, Cmd+Shift+F also lands in Search Pages
   await app.page.keyboard.press("Escape");
   await expect(app.menu.getByPlaceholder(/type a command/)).toBeVisible();
   await app.page.keyboard.press("ControlOrMeta+Shift+f");

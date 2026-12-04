@@ -9,8 +9,6 @@ export function WorkspacePicker() {
     <div className="h-full flex flex-col bg-bg-secondary">
       {!isWindows && <div className="h-10 shrink-0" data-tauri-drag-region />}
 
-      {/* Auto margins center the content and, unlike align-items, let it
-          scroll when a short window cuts it off */}
       <div className="flex-1 min-h-0 flex overflow-y-auto">
         <div className="m-auto text-center p-8 max-w-lg select-none">
           <div

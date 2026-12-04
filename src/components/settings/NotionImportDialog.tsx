@@ -27,7 +27,6 @@ function summaryText({ pages, images, files }: NotionImportSummary) {
   return `Imported ${plural(pages, "page")}, ${plural(images, "image")} and ${plural(files, "file")}`;
 }
 
-/** Skipped items by reason, in first-seen order, so a reason many pages share shows once. */
 function byReason(skipped: NotionImportSummary["skipped"]) {
   const pages = new Map<string, string[]>();
   for (const { page, reason } of skipped) {
@@ -39,7 +38,6 @@ function byReason(skipped: NotionImportSummary["skipped"]) {
 }
 
 interface NotionImportDialogProps {
-  /** The zips of the export. */
   paths: string[];
   onClose: () => void;
 }
@@ -70,7 +68,6 @@ export function NotionImportDialog({
         ),
       });
     }
-    // A failed import can still have written some pages.
     await refreshPages();
   };
 
@@ -146,7 +143,6 @@ export function NotionImportDialog({
                 const name = fileName(path);
                 return (
                   <li key={path} title={path}>
-                    {/* The parts of one export differ only at the end */}
                     <TruncateMiddle text={name} tail={name.slice(-12)} />
                   </li>
                 );

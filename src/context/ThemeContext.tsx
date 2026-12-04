@@ -48,8 +48,6 @@ const editorWidthMap: Record<Exclude<EditorWidth, "custom">, string> = {
 
 type ColorMode = "light" | "dark";
 
-// Normalize any CSS color string (hex, rgb(), rgba(), hsl(), named) to an RGB
-// triple by letting the browser parse it via getComputedStyle.
 function parseCssColorToRgb(value: string): [number, number, number] | null {
   const probe = document.createElement("div");
   probe.style.color = value;
@@ -71,24 +69,19 @@ interface ThemeContextType {
     key: K,
     value: EditorFont[K],
   ) => void;
-  /** Resets every appearance setting: fonts, layout, zoom, sidebar width, colors. */
   resetAppearance: () => void;
   textDirection: TextDirection;
   setTextDirection: (dir: TextDirection) => void;
   editorWidth: EditorWidth;
   setEditorWidth: (width: EditorWidth) => void;
   interfaceZoom: number;
-  /** Clamps to the zoom range in whole steps and returns the zoom set. */
   setInterfaceZoom: (
     zoomOrUpdater: number | ((prev: number) => number),
   ) => number;
   customEditorWidthPx: number;
   setCustomEditorWidthPx: (px: number) => void;
-  /** Null when the sidebar has its default width. */
   sidebarWidthPx: number | null;
-  /** Saves the width, clamped; null goes back to the default. */
   setSidebarWidthPx: (px: number | null) => void;
-  /** Shows a width without saving it, as during a drag; null shows the saved one. */
   previewSidebarWidth: (px: number | null) => void;
   customColorsLight: CustomColors;
   customColorsDark: CustomColors;
@@ -136,18 +129,12 @@ function applyEditorWidth(width: EditorWidth, customWidthPx: number) {
   );
 }
 
-// The one writer of --sidebar-width; App.css falls back to the default
 function applySidebarWidth(px: number | null) {
   const root = document.documentElement;
   if (px === null) root.style.removeProperty("--sidebar-width");
   else root.style.setProperty("--sidebar-width", `${px}px`);
 }
 
-/**
- * Applies the appearance settings to the document (theme class, colors,
- * fonts, widths, zoom) and offers setters for them. The values live in
- * SettingsContext.
- */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { settings, current, update } = useSettings();
   const {
@@ -190,7 +177,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [update],
   );
 
-  // Layout effects, so the first paint already has them
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("dark", resolvedTheme === "dark");
   }, [resolvedTheme]);
@@ -217,7 +203,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => cancelAnimationFrame(raf);
   }, [interfaceZoom]);
 
-  // Only overrides go on the element; App.css holds each mode's defaults
   useLayoutEffect(() => {
     const root = document.documentElement;
     const colors =
@@ -299,7 +284,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     [current],
   );
 
-  // Each mode's colors are one settings field
   const setCustomColors = useCallback(
     (mode: ColorMode, colors: CustomColors) => {
       const value = Object.keys(colors).length === 0 ? null : colors;

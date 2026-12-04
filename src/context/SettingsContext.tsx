@@ -19,28 +19,12 @@ import type { Settings, SettingsPatch } from "../types/page";
 import { useTauriEvent } from "./useTauriEvent";
 
 interface SettingsContextValue {
-  /** The open workspace's settings, each field with its default filled in. */
   settings: AppSettings;
-  /**
-   * The settings with every write so far, for a handler that builds a write
-   * on the last one before a render shows it.
-   */
   current: () => AppSettings;
-  /**
-   * Shows `patch` at once and writes it (null clears a field). A failed write
-   * rejects, and the settings on disk show again.
-   */
   update: (patch: SettingsPatch) => Promise<void>;
-  /** Pins a page (last in the pinned list) or unpins it. */
   setPinned: (id: string, pinned: boolean) => Promise<void>;
-  /** Shows `ids`, the pages of one sidebar level, in that order at once, and saves it. */
   setPageOrder: (ids: string[]) => Promise<void>;
-  /**
-   * Reads the settings again: after another workspace opens, and after page
-   * changes whose pins the backend moved along.
-   */
   reload: () => Promise<void>;
-  /** Resolves once the writes started so far are done, failed or not. */
   settled: () => Promise<void>;
 }
 
@@ -53,26 +37,17 @@ function isSettingsKey(key: string, settings: Settings): key is keyof Settings {
   return key in settings;
 }
 
-/**
- * The one copy of the settings in the app. Renders its children once the
- * first read is done, so nothing shows with defaults and then jumps.
- */
 export function SettingsProvider({ children }: { children: ReactNode }) {
-  // What the backend last returned, with the local writes not yet confirmed
   const [stored, setStoredState] = useState<Partial<Settings> | null>(null);
   const storedRef = useRef(stored);
   const setStored = useCallback((next: Partial<Settings>) => {
     storedRef.current = next;
     setStoredState(next);
   }, []);
-  // A read that started before a local write, or during one, would show
-  // the settings without it
   const writesRef = useRef(0);
   const writingRef = useRef(0);
   const lastWriteRef = useRef<Promise<unknown>>(Promise.resolve());
 
-  // Keeps each unchanged field's old value, and the old object when nothing
-  // changed, so a consumer of one field skips the renders of another's change
   const show = useCallback(
     (next: Settings) => {
       const prev = storedRef.current;

@@ -28,12 +28,8 @@ interface SidebarProps {
   onOpenSearch?: () => void;
 }
 
-// Outside the component: dnd-kit memoizes on this object, and a new one each
-// render would re-render every page row in the tree
 const POINTER = { activationConstraint: { distance: 5 } };
 
-// The dragged label hangs just below the pointer, so the drop line it points
-// at stays in view
 const BELOW_POINTER: Modifier = ({
   transform,
   activatorEvent,
@@ -77,7 +73,6 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
       const pageId = data.id;
       setDragLabel(data.title);
 
-      // A page in the selection drags the whole selection
       const selected = multiSelectedRef.current;
       setDragCount(selected.has(pageId) ? selected.size : 1);
     }
@@ -96,12 +91,9 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
         return;
       }
       if (typeof overData?.path !== "string") return;
-      // A page id, or "" for the top level
       const parentId = overData.path;
       const pageId = activeData.id;
       const selected = multiSelectedRef.current;
-      // A page in the selection drags the whole selection. A page moves its
-      // sub-pages along, so only the outermost move.
       const dragged = selected.has(pageId) ? outermostIds(selected) : [pageId];
       const place = placeTarget(event);
       if (place) {
@@ -113,7 +105,6 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
         return;
       }
       if (!(await movePages(dragged, parentId))) return;
-      // The target shows what was dropped on it
       if (parentId) pageList.current?.expand(parentId);
       if (selected.has(pageId)) exitSelection();
     },
@@ -123,14 +114,12 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
   return (
     <DndContext
       sensors={sensors}
-      // The row under the pointer, so the drop line follows the pointer
       collisionDetection={pointerWithin}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setDragLabel(null)}
     >
       <div className="relative w-full h-full bg-bg-secondary border-r border-border flex flex-col select-none">
-        {/* Title bar row: the window controls sit on its left */}
         <div
           className="h-11 shrink-0 flex items-center justify-end gap-px px-2"
           data-tauri-drag-region
@@ -183,7 +172,6 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
         {dragLabel && (
           <div className="flex items-center gap-1.5 px-3 py-1.5 bg-bg border border-border rounded-md shadow-lg text-sm text-text">
             <PageIcon className="w-3.5 h-3.5 stroke-[1.6] opacity-50 shrink-0" />
-            {/* One line at the dragged row's width, so it hides no drop target */}
             <span className="truncate">{dragLabel}</span>
             {dragCount > 1 && (
               <span className="ml-1 shrink-0 px-1.5 py-0.5 bg-accent text-text-inverse text-xs rounded-full leading-none">

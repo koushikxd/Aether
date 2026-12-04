@@ -10,8 +10,7 @@ import { errorMessage } from "../../lib/errors";
 interface AiEditModalProps {
   open: boolean;
   provider: AiProvider;
-  onBack: () => void; // Go back to command palette
-  /** `ollamaModel` is the model to run, read by Ollama only. */
+  onBack: () => void;
   onExecute: (prompt: string, ollamaModel: string) => Promise<void>;
   isExecuting: boolean;
 }
@@ -45,7 +44,6 @@ export function AiEditModal({
   useEffect(() => {
     if (!open) return undefined;
     let active = true;
-    // A check that fails shows the install hint, as a missing CLI does
     void checkAiCli(provider)
       .catch(() => false)
       .then((installed) => {
@@ -65,7 +63,6 @@ export function AiEditModal({
     } else setOllamaModel(settings.ollamaModel);
   }
 
-  // On the window, so Escape still works while the input is disabled
   useEffect(() => {
     if (!open) return undefined;
 
@@ -83,7 +80,6 @@ export function AiEditModal({
   const handleExecute = async () => {
     if (!prompt.trim() || isExecuting || !cliInstalled) return;
 
-    // An empty field, which shows the default as its placeholder, unsets it
     const model = ollamaModel.trim();
     if (provider === "ollama" && model !== settings.ollamaModel) {
       update({ ollamaModel: model || null }).catch((error: unknown) =>

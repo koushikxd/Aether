@@ -37,6 +37,7 @@ CI runs these, and fails on any warning:
 ```bash
 bun fmt --check
 bun lint --max-warnings=0
+bun lint/rust-comments.ts
 bun check -b
 cd src-tauri && cargo clippy -- -D warnings
 ```
@@ -48,6 +49,8 @@ bun run test:e2e <spec>   # one Playwright spec
 bun run test:rust         # backend tests
 bun run test              # everything
 ```
+
+Code has no comments: record a decision in `docs/adr/` and file an issue for a shortcut. See [docs/adr/0001-no-code-comments.md](docs/adr/0001-no-code-comments.md).
 
 Format the Rust files you changed with `rustfmt --edition 2021 <file>`, not `cargo fmt`, which would reformat unrelated code.
 

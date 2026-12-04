@@ -1,7 +1,3 @@
-// Block-level editing shared by the selection toolbar, the block handle, and
-// the slash menu: the block types and the duplicate, move, delete and insert
-// actions.
-// A block is a top-level node, or a list item when it sits in a list.
 import type { ComponentType } from "react";
 import {
   Extension,
@@ -38,17 +34,10 @@ import { menuItemClass } from "../ui/menu";
 export interface BlockType {
   label: string;
   icon: ComponentType<{ className?: string }>;
-  /** What the slash menu also matches, besides the label. */
   description: string;
   aliases: string[];
   isActive: (state: EditorState) => boolean;
-  /**
-   * Makes the blocks at the selection this type. Turn into first clears them
-   * to paragraphs; the slash menu runs it on the block the `/` was typed in,
-   * so it stays inside its list, quote, or callout.
-   */
   apply: (chain: ChainedCommands) => ChainedCommands;
-  /** In the slash menu but not in Turn into. */
   slashOnly?: true;
 }
 
@@ -68,8 +57,6 @@ function heading(
   };
 }
 
-// Menu order. Wrappers come after the textblocks they hold, so the last
-// active entry is the one the selection is in.
 export const BLOCK_TYPES: BlockType[] = [
   {
     label: "Text",
@@ -150,7 +137,6 @@ export function currentBlockType(state: EditorState): BlockType | undefined {
   return TURN_INTO_TYPES.filter((type) => type.isActive(state)).pop();
 }
 
-/** Turns the selection, or `block` when given, into `type`. */
 export function turnInto(editor: Editor, type: BlockType, block?: Block) {
   let chain = editor.chain().focus();
   if (block) {
@@ -172,7 +158,6 @@ export function turnInto(editor: Editor, type: BlockType, block?: Block) {
 
 export const MENU_ITEM_CLASS = `${menuItemClass} data-disabled:opacity-40 data-disabled:pointer-events-none`;
 
-/** Radio items for every block type; picking the current one does nothing. */
 export function TurnIntoItems({
   current,
   onSelect,
@@ -206,7 +191,6 @@ export function TurnIntoItems({
 }
 
 interface Block {
-  /** Position right before the node. */
   pos: number;
   node: PMNode;
 }
@@ -216,15 +200,12 @@ export interface DomBlock extends Block {
 }
 
 const isList = (node: PMNode) => node.type.isInGroup("list");
-// Blocks that must stay where they are.
 const isFixed = (node: PMNode) => node.type.name === "frontmatter";
 
-/** Whether Turn into applies: the block holds text directly or first. */
 export function canTurnInto(node: PMNode): boolean {
   return node.isTextblock || Boolean(node.firstChild?.isTextblock);
 }
 
-/** The text of a block, as a selection that Turn into can work on. */
 function blockSelection(doc: PMNode, block: Block): Selection {
   return TextSelection.between(
     doc.resolve(block.pos + 1),
@@ -232,7 +213,6 @@ function blockSelection(doc: PMNode, block: Block): Selection {
   );
 }
 
-/** State with `block` selected, to read its current type without touching the editor. */
 export function stateWithBlockSelected(
   state: EditorState,
   block: Block,
@@ -240,7 +220,6 @@ export function stateWithBlockSelected(
   return state.apply(state.tr.setSelection(blockSelection(state.doc, block)));
 }
 
-/** The block that holds a position: the innermost list item, else the top-level node. */
 export function blockAt($pos: ResolvedPos): Block | null {
   if ($pos.depth === 0) {
     const node = $pos.nodeAfter;
@@ -256,7 +235,6 @@ export function blockAt($pos: ResolvedPos): Block | null {
   return isFixed(node) ? null : { pos: $pos.before(depth), node };
 }
 
-/** The child of `parent` (whose content starts at `start`) at or below `y`. */
 function childAtY(
   view: EditorView,
   parent: PMNode,
@@ -275,7 +253,6 @@ function childAtY(
   return null;
 }
 
-/** The block at height `y`; with `topLevel`, list items are not looked into. */
 export function blockAtY(
   view: EditorView,
   y: number,
@@ -298,7 +275,6 @@ export function isListItem(doc: PMNode, block: Block): boolean {
   return isList(doc.resolve(block.pos).parent);
 }
 
-/** The range a block leaves behind; a list's only item takes the list along. */
 function ownRange(doc: PMNode, block: Block): Block {
   let range = block;
   let $pos = doc.resolve(block.pos);
@@ -315,13 +291,11 @@ interface Move {
   node: PMNode;
 }
 
-/** How `block` moves to `target`, or null when it cannot go there. */
 function planMove(doc: PMNode, block: Block, target: number): Move | null {
   const range = ownRange(doc, block);
   const end = range.pos + range.node.nodeSize;
   if (target >= range.pos && target <= end) return null;
   const list = doc.resolve(block.pos).parent;
-  // A list item dropped outside a list keeps its list type.
   const candidates = isList(list)
     ? [block.node, list.type.create(list.attrs, block.node)]
     : [block.node];
@@ -352,7 +326,6 @@ export function moveBlock(editor: Editor, block: Block, target: number) {
   view.dispatch(tr.insert(tr.mapping.map(target), move.node));
 }
 
-/** Where `block` lands when it swaps with its previous (-1) or next (1) sibling. */
 export function siblingTarget(
   doc: PMNode,
   block: Block,
@@ -377,10 +350,6 @@ export function deleteBlock(editor: Editor, block: Block) {
   view.dispatch(state.tr.delete(range.pos, range.pos + range.node.nodeSize));
 }
 
-/**
- * Adds a block holding `text` after `block`, a list item in a list, with the
- * caret at its end. With `/`, the slash menu opens there.
- */
 export function insertBlockBelow(editor: Editor, block: Block, text = "") {
   const { state, view, schema } = editor;
   const at = block.pos + block.node.nodeSize;
@@ -393,7 +362,6 @@ export function insertBlockBelow(editor: Editor, block: Block, text = "") {
     at,
     item ? block.node.type.create(null, paragraph) : paragraph,
   );
-  // Past the text: one step into the paragraph, one more into the list item.
   tr.setSelection(
     TextSelection.create(tr.doc, at + (item ? 2 : 1) + text.length),
   );

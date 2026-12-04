@@ -11,14 +11,12 @@ import { menuSeparatorClass } from "../ui/menu";
 interface PageInfoPanelProps {
   pageId: string;
   modified: number;
-  /** Plain text of the page as edited right now, one line per block. */
   getText: () => string;
 }
 
 function countText(text: string) {
   return {
     words: text.split(/\s+/).filter(Boolean).length,
-    // Block breaks are not characters
     characters: text.replace(/\n/g, "").length,
   };
 }
@@ -39,22 +37,18 @@ export function PageInfoPanel({
 }: PageInfoPanelProps) {
   const [open, setOpen] = useState(false);
   const [counts, setCounts] = useState({ words: 0, characters: 0 });
-  // `at` is null when the platform records no creation time
   const [created, setCreated] = useState<{
     id: string;
     at: number | null;
   } | null>(null);
-  // Undefined until the backend answers, so the row holds its place meanwhile
   const createdAt = created?.id === pageId ? created.at : undefined;
   const { workspace } = usePagesData();
   const [path, setPath] = useState<string | null>(null);
-  // Shown relative to the workspace; copied whole
   const shownPath =
     path && workspace && path.startsWith(workspace)
       ? path.slice(workspace.length + 1)
       : path;
 
-  // The menu is modal, so the text cannot change while it is open.
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) return;

@@ -1,7 +1,5 @@
 import { expect, test, type AetherApp } from "./app";
 
-// Image insert through the slash menu is covered in images.spec.ts.
-
 async function openPage(app: AetherApp) {
   await app.seed({ "Note.md": "# Note\n\nBody\n" });
   await app.open("Note");

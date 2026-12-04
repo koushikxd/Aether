@@ -15,29 +15,21 @@ import {
 import { useDeleteWarning } from "./useDeleteWarning";
 
 interface Request {
-  /** None inside another: a page takes its sub-pages along. */
   ids: string[];
   resolve: (confirmed: boolean) => void;
 }
 
 const confirmHandle = createHandle<(ids: string[]) => Promise<boolean>>();
 
-/**
- * Asks to delete the pages `ids` with their sub-pages, and deletes them on
- * confirm. Resolves to whether the user confirmed; each failed delete has
- * shown its own toast.
- */
 export function confirmDeletePages(ids: string[]): Promise<boolean> {
   return confirmHandle.current?.(ids) ?? Promise.resolve(false);
 }
 
-/** The one delete confirmation, for the row menu, the selection bar, the command menu, and the Delete key. */
 export function DeletePagesDialog() {
   const { deletePage } = usePagesActions();
   const [request, setRequest] = useState<Request | null>(null);
   const [deleting, setDeleting] = useState(false);
   const warning = useDeleteWarning(request?.ids ?? null);
-  // A new request answers the one it replaces, so no caller waits forever
   const pendingRef = useRef<Request | null>(null);
 
   const finish = useCallback((confirmed: boolean) => {
@@ -86,7 +78,6 @@ export function DeletePagesDialog() {
           <AlertDialogAction
             disabled={deleting || !warning.ready}
             onClick={(e) => {
-              // Stays open until the deletes finish
               e.preventDefault();
               void handleDelete();
             }}

@@ -4,7 +4,6 @@ import * as AlertDialogPrimitive from "@radix-ui/react-alert-dialog";
 import { cn } from "../../lib/utils";
 import { useKeyboardInset } from "../mobile/useKeyboardInset";
 
-// How many sheets are open, so Android's Back closes one before it navigates
 let openSheets = 0;
 const listeners = new Set<() => void>();
 
@@ -18,17 +17,14 @@ function countOpen(change: number) {
   for (const listener of listeners) listener();
 }
 
-/** Whether a bottom sheet is open. */
 export function useSheetOpen(): boolean {
   return useSyncExternalStore(subscribe, () => openSheets > 0);
 }
 
-/** Closes the top sheet as Escape does, which its dialog may refuse. */
 export function closeTopSheet() {
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 }
 
-// Mounted only while the sheet's content is, which outlasts `open` by its exit
 function OpenMarker() {
   useEffect(() => {
     countOpen(1);
@@ -37,11 +33,6 @@ function OpenMarker() {
   return null;
 }
 
-/**
- * The phone's dialogs and menus: a panel that slides up from the bottom
- * edge, above the soft keyboard. One that a tap outside closes is not an
- * alert, so it takes the plain dialog role.
- */
 export const BottomSheetContent = React.forwardRef<
   React.ElementRef<typeof AlertDialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof AlertDialogPrimitive.Content> & {
@@ -66,7 +57,6 @@ export const BottomSheetContent = React.forwardRef<
         style={{
           bottom: keyboard,
           maxHeight: `calc(100dvh - ${keyboard}px - env(safe-area-inset-top, 0px) - 1.5rem)`,
-          // The keyboard covers the gesture bar
           ...(keyboard > 0 && { paddingBottom: "1.25rem" }),
           ...style,
         }}

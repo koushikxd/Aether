@@ -7,8 +7,6 @@ use tauri::{App, AppHandle, Manager, State};
 use tempfile::TempDir;
 use walkdir::WalkDir;
 
-/// The workspaces that `git::libgit` picks libgit2 for. By root rather than
-/// by thread, because commands run off the test's thread.
 static LIBGIT_ROOTS: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
 
 pub fn uses_libgit(root: &Path) -> bool {
@@ -18,8 +16,6 @@ pub fn uses_libgit(root: &Path) -> bool {
         .contains(root)
 }
 
-/// A temporary workspace wired into a mock Tauri app, so tests can call
-/// `#[tauri::command]` functions directly with `workspace.state()`.
 pub struct TestWorkspace {
     dir: TempDir,
     app: App<MockRuntime>,
@@ -35,7 +31,6 @@ impl TestWorkspace {
         Self { dir, app }
     }
 
-    /// A workspace whose git work goes through libgit2, as on Android.
     pub fn with_libgit() -> Self {
         let workspace = Self::new();
         LIBGIT_ROOTS
@@ -71,7 +66,6 @@ impl TestWorkspace {
         std::fs::read_to_string(self.root().join(rel)).expect("read file")
     }
 
-    /// Sets the pinned pages to `ids`, in that order.
     pub fn pin(&self, ids: &[&str]) {
         crate::settings::update(self.root(), |s| {
             s.pinned_page_ids = Some(ids.iter().map(|id| id.to_string()).collect())
@@ -79,7 +73,6 @@ impl TestWorkspace {
         .expect("pin");
     }
 
-    /// Marks `ids` private as the app does: a key, then the marks.
     pub fn mark_private(&self, ids: &[&str]) {
         use tauri::async_runtime::block_on;
         block_on(crate::commands::vault::vault_generate_key(self.state())).expect("generate key");
@@ -109,8 +102,6 @@ impl TestWorkspace {
         files
     }
 
-    /// Writes the file tree and every file's text to
-    /// `target/test-artifacts/<name>.txt` for inspection after the run.
     pub fn save_artifact(&self, name: &str) -> PathBuf {
         let mut dump = String::new();
         for rel in self.tree() {

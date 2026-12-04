@@ -21,13 +21,10 @@ test("info panel shows modified, created, counts, and the relative path", async 
   await expect(app.editor).toContainText("Hello from the fake backend.");
 
   const panel = await openInfo(app);
-  // The seeded file was last written when the test began
   await expect(field(panel, "Last modified")).toContainText(
     String(new Date().getFullYear()),
   );
-  // The fake reports 2026-03-15 12:00 UTC.
   await expect(field(panel, "Created")).toContainText("Mar 15, 2026");
-  // "Plan" + "Hello from the fake backend."
   await expect(field(panel, "Words")).toHaveText("6");
   await expect(field(panel, "Characters")).toHaveText("32");
   const path = panel.getByRole("menuitem", { name: "Projects/Plan.md" });
@@ -36,7 +33,6 @@ test("info panel shows modified, created, counts, and the relative path", async 
 
   await path.click();
   await expect(app.page.getByText("File path copied")).toBeVisible();
-  // Shown relative to the workspace, copied whole
   expect(await app.clipboard()).toBe("/fake/workspace/Projects/Plan.md");
   await expect(panel).toBeHidden();
 });

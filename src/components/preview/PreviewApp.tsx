@@ -40,7 +40,6 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
       });
   }, [filePath]);
 
-  // Listen for window focus to detect external changes
   useEffect(() => {
     const handleFocus = async () => {
       if (recentlySavedRef.current) {
@@ -52,9 +51,7 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
         if (result.modified !== modified && content !== null) {
           setHasExternalChanges(true);
         }
-      } catch {
-        // File may have been deleted
-      }
+      } catch {}
     };
 
     window.addEventListener("focus", handleFocus);
@@ -89,7 +86,6 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
     }
   }, [filePath]);
 
-  // The preview window's subset of the app's shortcuts
   const hasPage = content !== null;
   const actions = useMemo(
     (): Record<string, AppAction> => ({
@@ -118,7 +114,6 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
         run: () => setFocusMode(false),
       },
       ...editorActions(hasPage),
-      // Cmd+P would print the whole window, toolbar included
       windowPrint: { shortcut: "windowPrint", run: () => undefined },
       reloadPage: { shortcut: "reloadPage", run: () => void reload() },
       tab: {
@@ -140,7 +135,6 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
     setIsSaving(true);
     try {
       await filesService.importFileToWorkspace(filePath);
-      // Backend emits select-page + focuses main window; close this preview
       await getCurrentWindow().close();
     } catch (error) {
       toast.error(

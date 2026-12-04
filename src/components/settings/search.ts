@@ -1,14 +1,9 @@
 import { shortcutCategories } from "../../lib/shortcuts";
 import { SETTINGS_TABS, type SettingsTab } from "./tabs";
 
-/**
- * A section of a Settings tab, for the Settings search. Picking it scrolls to
- * the tab's heading named `title`, so the two must stay the same.
- */
 export interface SettingsSection {
   tab: SettingsTab;
   title: string;
-  /** Words for what the section holds, so a search finds it by its settings. */
   keywords: string;
 }
 
@@ -86,10 +81,6 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
 ];
 
-/**
- * The sections holding every word of `query`, in their title, their tab's
- * name, or their keywords. Sections whose title holds the query come first.
- */
 export function searchSettings(query: string): SettingsSection[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const phrase = words.join(" ");

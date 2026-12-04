@@ -24,7 +24,6 @@ import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
 
 type SyncResult =
-  /** `conflicts`: the pull stopped on them and the merge editor has them. */
   | { ok: true; message: string; conflicts?: true }
   | { ok: false; error: string };
 
@@ -39,17 +38,13 @@ interface GitContextValue {
   gitEnabled: boolean;
   isUpdatingGitEnabled: boolean;
   lastError: string | null;
-  /** Files of an unfinished merge; the merge editor shows while non-empty. */
   conflicts: ConflictFile[];
 
-  // Each action below resolves to its failure, a sentence, or null.
   setGitEnabled: (enabled: boolean) => Promise<string | null>;
   initRepo: () => Promise<string | null>;
   commit: (message: string) => Promise<string | null>;
   sync: () => Promise<SyncResult>;
-  /** Stages each resolution, commits the merge, and pushes. Returns an error to show in the merge editor. */
   finishMerge: (resolved: ResolvedFile[]) => Promise<string | null>;
-  /** Back to the state before the pull. Returns an error to show in the merge editor. */
   abortMerge: () => Promise<string | null>;
   addRemote: (url: string) => Promise<string | null>;
   setRemoteUrl: (url: string) => Promise<string | null>;
@@ -86,7 +81,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const [isUpdatingGitEnabled, setIsUpdatingGitEnabled] = useState(false);
   const [lastError, setLastError] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<ConflictFile[]>([]);
-  // With the setting unset, the backend decides (on in a git repo)
   const [detected, setDetected] = useState<{
     workspace: string;
     enabled: boolean;
@@ -131,7 +125,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const gitToggleRequestIdRef = useRef(0);
   const workspaceRef = useRef(workspace);
   const gitEnabledRef = useRef(gitEnabled);
-  // Layout effect so async staleness checks see the new values as soon as they commit
   useLayoutEffect(() => {
     workspaceRef.current = workspace;
     gitEnabledRef.current = gitEnabled;
@@ -197,11 +190,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
     [workspace, gitEnabled, update],
   );
 
-  /**
-   * Runs a git action, `busy` set meanwhile. A failure goes to `lastError`
-   * and is what it resolves to; a success refreshes the status and resolves
-   * to null.
-   */
   const run = useCallback(
     async (
       failure: string,
@@ -301,7 +289,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
     try {
       const outcome = await gitService.gitSync();
       if (outcome.kind === "conflicts") {
-        // The merge editor continues the sync once the merge is done
         await loadConflicts();
         return {
           ok: true,
@@ -337,7 +324,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
       let outcome: SyncOutcome;
       setIsSyncing(true);
       try {
-        // One at a time: each call stages into the same git index
         for (const { path, resolution } of resolved) {
           await gitService.resolveConflict(path, resolution);
         }
@@ -349,7 +335,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
       }
       if (outcome.kind === "conflicts")
         return "Resolve every conflict, then finish the sync.";
-      // Not merged yet: the editor stays open with the error
       if (outcome.kind === "failed" && !outcome.pulled) return outcome.error;
 
       setConflicts([]);
@@ -381,14 +366,12 @@ export function GitProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // A check that fails reads as no git, as a missing git does
     void gitService
       .isGitAvailable()
       .catch(() => false)
       .then(setGitAvailable);
   }, []);
 
-  // Invalidate in-flight refreshes when disabled (UI state is cleared during render above)
   useEffect(() => {
     if (gitEnabled) return;
 
@@ -397,7 +380,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
     refreshInFlightRef.current = false;
   }, [gitEnabled]);
 
-  // Keep stable refs so timers don't need to re-register
   const refreshStatusRef = useRef(refreshStatus);
   const isSyncingRef = useRef(false);
   useLayoutEffect(() => {
@@ -412,7 +394,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
     }
   }, [workspace, gitAvailable, gitEnabled, refreshStatus]);
 
-  // The repo can already be mid-merge when the folder opens
   useEffect(() => {
     if (!workspace || !gitAvailable || !gitEnabled || !status?.isRepo) {
       return undefined;
@@ -438,8 +419,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
     };
   }, [workspace, gitAvailable, gitEnabled, status?.isRepo]);
 
-  // Fetch runs apart from status checks, which stay fast and work offline.
-  // Each poll schedules the next, so a slow fetch never overlaps another.
   useEffect(() => {
     if (!workspace || !gitAvailable || !gitEnabled || !status?.hasRemote) {
       return undefined;
@@ -450,7 +429,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
 
     const poll = async () => {
       if (!isSyncingRef.current) {
-        // Offline is normal here; the next poll tries again
         await gitService.gitFetch().catch(() => {});
         await refreshStatusRef.current();
       }
@@ -467,7 +445,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
     };
   }, [workspace, gitAvailable, gitEnabled, status?.hasRemote]);
 
-  // A burst of file changes refreshes the status once
   const statusTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(statusTimerRef.current), []);
   useTauriEvent("file-change", () => {
@@ -478,8 +455,6 @@ export function GitProvider({ children }: { children: ReactNode }) {
     }, 1000);
   });
 
-  // The agent CLI's commit and sync run in the backend, which then says so.
-  // A sync stopped on conflicts opens the merge editor.
   useTauriEvent("git-state-changed", () => {
     if (!gitEnabledRef.current) return;
     void refreshStatusRef.current();

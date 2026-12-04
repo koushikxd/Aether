@@ -33,8 +33,6 @@ import { useChooseWorkspace } from "../layout/useChooseWorkspace";
 
 function formatRemoteUrl(url: string | null): string {
   if (!url) return "Connected";
-  // SSH: git@github.com:user/repo.git
-  // HTTPS: https://github.com/user/repo.git
   const sshMatch = url.match(/:([^/]+\/[^/]+?)(?:\.git)?$/);
   const httpsMatch = url.match(/\/([^/]+\/[^/]+?)(?:\.git)?$/);
   return sshMatch?.[1] || httpsMatch?.[1] || url;
@@ -42,12 +40,10 @@ function formatRemoteUrl(url: string | null): string {
 
 function getRemoteWebUrl(url: string | null): string | null {
   if (!url) return null;
-  // SSH: git@github.com:user/repo.git -> https://github.com/user/repo
   const sshMatch = url.match(/^git@([^:]+):(.+?)(?:\.git)?$/);
   if (sshMatch) {
     return `https://${sshMatch[1]}/${sshMatch[2]}`;
   }
-  // HTTPS: https://github.com/user/repo.git -> https://github.com/user/repo
   const httpsMatch = url.match(/^(https?:\/\/.+?)(?:\.git)?$/);
   if (httpsMatch) {
     return httpsMatch[1];
@@ -100,7 +96,6 @@ export function GeneralSettingsSection() {
   }, [pageTemplate]);
 
   const handleSaveTemplate = async () => {
-    // Runs on every blur, so an unchanged name saves nothing and says nothing
     if ((pageTemplate || UNTITLED) === settings.defaultPageName) return;
     try {
       await update({ defaultPageName: pageTemplate || null });
@@ -132,7 +127,6 @@ export function GeneralSettingsSection() {
     if (workspace) void exportWorkspaceZip(workspace, includePrivate);
   };
 
-  // Only a folder with private pages has anything to ask about.
   const handleExportWorkspace = () => {
     if (vault?.hasVault) setExportDialogOpen(true);
     else exportWorkspace(false);
@@ -606,7 +600,6 @@ export function GeneralSettingsSection() {
                 </div>
               )}
 
-              {/* Hidden on error, since the counts may be stale */}
               {lastError ? (
                 <div className="flex items-center justify-between pt-3 border-t border-border border-dashed">
                   <span className="text-sm text-text font-medium">Status</span>
@@ -767,7 +760,6 @@ export function GeneralSettingsSection() {
 
 function IgnoredFoldersEditor() {
   const { settings, update } = useSettings();
-  // Null while loading
   const [defaults, setDefaults] = useState<string[] | null>(null);
   const [newPattern, setNewPattern] = useState("");
   const [isSaving, setIsSaving] = useState(false);

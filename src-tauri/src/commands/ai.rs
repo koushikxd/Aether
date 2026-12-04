@@ -1,5 +1,3 @@
-//! AI edits of a page through a local CLI (Claude, Codex, OpenCode, Ollama).
-
 use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -14,8 +12,6 @@ pub struct AiExecutionResult {
     pub error: Option<String>,
 }
 
-/// PATH with the folders that node version managers and native installers
-/// put CLIs in, which an app started from the Dock does not get.
 fn get_expanded_path() -> String {
     let system_path = std::env::var("PATH").unwrap_or_default();
     let home = std::env::var("HOME").unwrap_or_else(|_| String::new());
@@ -63,8 +59,9 @@ fn no_window_cmd(program: &str) -> std::process::Command {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         let mut cmd = cmd;
-        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        cmd.creation_flags(CREATE_NO_WINDOW);
         cmd
     }
     #[cfg(not(target_os = "windows"))]
@@ -110,7 +107,6 @@ pub(crate) async fn ai_check_opencode_cli() -> Result<bool, String> {
     cli_installed("opencode", "OpenCode").await
 }
 
-/// One run of an AI CLI: what to start and what to send it.
 #[derive(Debug)]
 struct CliRun {
     cli_name: &'static str,
@@ -173,7 +169,6 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
     if let Some(dir) = &current_dir {
         cmd.current_dir(dir);
     }
-    // Dropping the run on timeout kills the CLI.
     cmd.stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -191,8 +186,6 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
             "Could not send the prompt to {cli_name}. Try again."
         )));
     };
-    // The prompt goes in while stdout and stderr drain, so the CLI never
-    // waits on a full pipe. Dropping stdin sends EOF.
     let write =
         tauri::async_runtime::spawn(async move { stdin.write_all(stdin_input.as_bytes()).await });
     let Ok(output) = tokio::time::timeout(Duration::from_secs(300), child.wait_with_output()).await
@@ -210,7 +203,6 @@ async fn execute_ai_cli(run: CliRun) -> Result<AiExecutionResult, String> {
         )));
     }
 
-    // Strip ANSI escape sequences from output (e.g. Ollama progress spinners)
     let ansi_re = regex::Regex::new(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\].*?\x07").unwrap();
     let clean = |bytes: &[u8]| {
         ansi_re
@@ -250,7 +242,6 @@ pub(crate) fn workspace_markdown_file(
         .map_err(|_| "Invalid workspace".to_string())?;
     let rel = crate::paths::rel_path(&workspace_root, &canonical)
         .ok_or_else(|| "File must be within workspace".to_string())?;
-    // The AI tools send the page to a model, so private text would leave the device
     if crate::vault::private_pages(&workspace_root)?.hides(&workspace_root, &rel) {
         return Err(
             "AI can't edit private pages: their text never leaves this device.".to_string(),
@@ -500,8 +491,6 @@ mod tests {
         .expect("the CLI ran")
     }
 
-    /// A pipe holds about 64 KB, so a CLI that fills stderr before it
-    /// closes stdout waits on whoever reads only stdout first.
     #[cfg(unix)]
     #[test]
     fn a_cli_that_fills_stderr_before_stdout_still_finishes() {

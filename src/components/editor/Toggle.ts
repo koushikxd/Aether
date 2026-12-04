@@ -1,5 +1,3 @@
-// The toggle block: TipTap's details nodes, stored as an HTML `<details>`
-// element whose body is markdown, which GitHub and Obsidian both render.
 import {
   encodeHtmlEntities,
   type CommandProps,
@@ -17,12 +15,10 @@ const NESTED_OPEN = /^ {0,3}<details(?:\s+open)?>/i;
 const CLOSE = /^ {0,3}<\/details>\s*$/i;
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
-/** The text a `<summary>` shows: tags dropped, entities decoded. */
 function summaryText(html: string): string {
   return new DOMParser().parseFromString(html, "text/html").body.textContent;
 }
 
-/** Length of `src` up to and including the `</details>` line that closes it, or -1. */
 function closingEnd(src: string, start: number): number {
   let depth = 1;
   let fence: string | null = null;
@@ -53,8 +49,6 @@ export const Toggle = Details.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
-      // The `<summary>` source and `open` attribute as written, kept so a
-      // hand-written toggle saves unchanged. The title shows as plain text.
       summaryHtml: { default: null, rendered: false },
       openInSource: { default: false, rendered: false },
     };
@@ -115,17 +109,10 @@ export const Toggle = Details.extend({
   },
 });
 
-// The summary is plain text, as `<summary>` holds no markdown.
 export const ToggleSummary = DetailsSummary.extend({ marks: "" });
 
 export { DetailsContent as ToggleContent };
 
-/**
- * Turns the selected blocks into a toggle: the first block's text becomes its
- * title and the rest its body. A first block the plain-text title would lose
- * parts of (atoms such as inline math, or links) goes to the body whole. The
- * cursor ends up at the end of the title.
- */
 export function wrapInToggle({ state, tr, dispatch }: CommandProps): boolean {
   const { schema, selection } = state;
   const range = selection.$from.blockRange(selection.$to);

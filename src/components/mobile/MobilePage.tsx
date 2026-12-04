@@ -8,17 +8,11 @@ import { AppBarButton } from "./AppBarButton";
 import { PageActionsSheet } from "./PageActionsSheet";
 import { slideTo } from "./screenSlide";
 
-/**
- * Whether the page's title heading, inside `root`, has scrolled out of
- * view. The editor replaces the heading's element when a page loads.
- */
 function useTitleScrolledAway(root: HTMLElement | null): boolean {
   const [away, setAway] = useState(false);
   useEffect(() => {
     if (!root) return undefined;
     let title: Element | null = null;
-    // With no root, the editor's scroller clips the heading out. A batch can
-    // still hold a replaced heading, which reads as out of view.
     const visibility = new IntersectionObserver((entries) => {
       for (const entry of entries) {
         if (entry.target === title) setAway(!entry.isIntersecting);
@@ -43,7 +37,6 @@ function useTitleScrolledAway(root: HTMLElement | null): boolean {
   return away;
 }
 
-/** The open page, full screen, with its sub-pages to drill into. */
 export function MobilePage({
   onBack,
   syncAlert,
@@ -99,8 +92,6 @@ export function MobilePage({
             </>
           ),
           aboveContent: subPages.length > 0 && (
-            // One row that scrolls sideways, so the page's text stays close.
-            // Each chip is 32 px tall with a 44 px tap target.
             <ul
               aria-label="Sub-pages"
               className="flex gap-2 overflow-x-auto overscroll-contain px-6 py-1.5"
@@ -116,8 +107,6 @@ export function MobilePage({
                     className="relative h-8 max-w-56 flex items-center gap-1.5 pl-2.5 pr-3 rounded-full bg-bg-muted text-[13px] text-text cursor-pointer after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']"
                   >
                     <PageIcon className="w-4 h-4 stroke-[1.5] text-text-muted shrink-0" />
-                    {/* Its own direction, so an Arabic title does not set
-                        the direction of the editor's auto around it */}
                     <span dir="auto" className="truncate">
                       {page.title}
                     </span>

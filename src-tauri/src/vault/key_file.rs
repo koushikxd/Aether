@@ -1,15 +1,9 @@
-//! The vault key store on desktop: one file per vault id in the app's data
-//! folder, readable only by the user. Private pages are plaintext on this
-//! disk already, so the OS keychain guarded little more, and macOS asked for
-//! the login password on every read after each update.
-
 use super::KeyStore;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::PathBuf;
 
 pub struct FileKeyStore {
-    /// None when the OS reports no data folder.
     dir: Option<PathBuf>,
 }
 
@@ -18,8 +12,6 @@ impl FileKeyStore {
         Self { dir }
     }
 
-    /// The file of `id`. Ids are hex vault ids or "git-token"; anything else
-    /// could name a path outside the folder, since `vault.json` is committed.
     fn path(&self, id: &str) -> Result<PathBuf, String> {
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
             return Err(format!("The private pages id \"{id}\" in .aether/vault.json is not valid. Restore that file from git history."));
@@ -53,7 +45,6 @@ impl KeyStore for FileKeyStore {
         std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
         builder.create(dir).map_err(key_file_error)?;
 
-        // Written beside it, then renamed over it, so a crash never leaves half a key
         let tmp = path.with_extension("tmp");
         let mut options = fs::OpenOptions::new();
         options.write(true).create(true).truncate(true);
@@ -129,7 +120,6 @@ mod tests {
 
     #[test]
     fn an_id_that_is_not_a_plain_name_is_refused_and_writes_nothing() {
-        // vault.json is committed, so its id may come from anyone with push access
         let (tmp, store) = store();
         for id in ["../escape", "a/b", "..", "", "a\\b"] {
             assert!(store.set(id, KEY).is_err(), "{id:?} was accepted");

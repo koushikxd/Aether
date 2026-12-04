@@ -15,41 +15,29 @@ import { onPageEvent } from "../lib/pageEvents";
 
 export interface Tab {
   id: string;
-  /** Pages opened in this tab; the open one is `ids[index]`. */
   history: { ids: string[]; index: number };
 }
 
 interface TabsState {
   tabs: Tab[];
   activeTabId: string | null;
-  /** Closed tabs, newest last, for Cmd+Shift+T. Not saved. */
   closed: { pageId: string; index: number }[];
 }
 
 interface TabsContextValue {
   tabs: Tab[];
   activeTabId: string | null;
-  /** Focuses the page's tab, or opens the page in a new tab. */
   openInNewTab: (pageId: string) => void;
   activateTab: (tabId: string) => void;
-  /** Index into the strip; -1 is the last tab. Out of range does nothing. */
   activateIndex: (index: number) => void;
   cycleTab: (step: 1 | -1) => void;
   closeTab: (tabId: string) => void;
-  /** Closes the active tab. Returns false, closing nothing, when no tab is open. */
   closeActiveTab: () => boolean;
   reopenClosedTab: () => void;
   moveTab: (tabId: string, toIndex: number) => void;
-  /** Unset when the active tab has nothing to go back to. */
   goBack?: () => void;
-  /** Unset when the active tab has nothing to go forward to. */
   goForward?: () => void;
-  /**
-   * The editor calls this when it shows a page. Returns the scroll position
-   * to restore for it, once, after a tab switch.
-   */
   takeScrollRestore: (pageId: string) => number | undefined;
-  /** The editor calls this as its page scrolls. */
   reportScroll: (top: number) => void;
 }
 
@@ -78,7 +66,6 @@ function parseTabs(saved: unknown): TabsState {
   return { tabs, activeTabId: active?.id ?? null, closed: [] };
 }
 
-/** Each tab's page and the active tab; histories and closed tabs are not saved. */
 function savedTabs(state: TabsState) {
   return {
     tabs: state.tabs.map((t) => ({ id: t.id, pageId: tabPageId(t) })),
@@ -86,7 +73,6 @@ function savedTabs(state: TabsState) {
   };
 }
 
-/** Removes tabs, activating the right neighbor of a removed active tab, else the left. */
 function removeTabs(
   state: TabsState,
   remove: (tab: Tab) => boolean,
@@ -104,7 +90,6 @@ function removeTabs(
   return { ...state, tabs, activeTabId: next?.id ?? null };
 }
 
-/** Shows `pageId`: in its own tab if it has one, else in a new or the active tab. */
 function placePage(
   state: TabsState,
   pageId: string,
@@ -127,7 +112,6 @@ function placePage(
   return { ...state, tabs };
 }
 
-/** Index of the first entry from `start`, stepping by `step`, that passes `ok`; -1 if none. */
 function nearest(
   ids: string[],
   start: number,
@@ -140,25 +124,16 @@ function nearest(
   return -1;
 }
 
-/**
- * Open tabs, each with its own back/forward history. The active tab follows
- * the selected page: a plain open replaces the active tab's page, and the
- * active tab's page is selected when tabs change. Saved per workspace.
- */
 export function TabsProvider({ children }: { children: ReactNode }) {
   const { pages, selectedPageId } = usePagesData();
   const { selectPage, closePage } = usePagesActions();
   const [state, setState] = usePersisted("tabs", parseTabs, savedTabs);
-  // The id of a page just created, which opens in a new tab
   const [createdId, setCreatedId] = useState<string | null>(null);
   const scrollsRef = useRef(new Map<string, number>());
   const restoreRef = useRef<{ pageId: string; top: number } | null>(null);
-  // The page the editor shows, which can lag the active tab while it loads,
-  // and how far it is scrolled
   const shownPageRef = useRef<string | null>(null);
   const lastScrollRef = useRef(0);
 
-  // Updates during render are functional: one render can apply several
   const [prevSelectedId, setPrevSelectedId] = useState(selectedPageId);
   if (selectedPageId !== prevSelectedId) {
     setPrevSelectedId(selectedPageId);
@@ -169,8 +144,6 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     if (createdId) setCreatedId(null);
   }
 
-  // Pages deleted outside the app lose their tabs. The selected page keeps
-  // its tab: a just-renamed or just-created page may be missing from a stale list.
   const pagesById = useMemo(
     () => new Map(pages.map((page) => [page.id, page])),
     [pages],
@@ -186,7 +159,6 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  // Tab changes (switch, close, open, back) select the active tab's page
   const activeTab = state.tabs.find((t) => t.id === state.activeTabId);
   const activePageId = activeTab ? tabPageId(activeTab) : null;
   useEffect(() => {
@@ -222,8 +194,6 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     [setState],
   );
 
-  // Every tab switch, from a tab action or a selection, lands here before the
-  // editor loads the entering page, so the editor still shows the tab left behind
   const leftTabRef = useRef(state.activeTabId);
   useLayoutEffect(() => {
     const leaving = leftTabRef.current;
@@ -271,7 +241,6 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     [state, activateTab],
   );
 
-  // Closing the last tab closes its page, which shows the home view
   const closeTab = useCallback(
     (tabId: string) => {
       scrollsRef.current.delete(tabId);
@@ -294,7 +263,6 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     return true;
   }, [state.activeTabId, closeTab]);
 
-  // Skips closed tabs whose page is gone or open again
   const reopenClosedTab = useCallback(() => {
     setState((s) => {
       const open = new Set(s.tabs.map(tabPageId));
@@ -324,7 +292,6 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     [setState],
   );
 
-  // Back and forward skip pages that are gone or open in another tab
   const openElsewhere = new Set(
     state.tabs.filter((t) => t !== activeTab).map(tabPageId),
   );
@@ -355,7 +322,6 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     const restore = restoreRef.current;
     const top = restore?.pageId === pageId ? restore.top : undefined;
     if (top !== undefined) restoreRef.current = null;
-    // The editor scrolls the page there; a scroll event follows only if it moved
     lastScrollRef.current = top ?? 0;
     return top;
   }, []);
@@ -408,7 +374,6 @@ export function useTabs() {
   return context;
 }
 
-/** Null outside a TabsProvider (the preview window has no tabs). */
 export function useOptionalTabs() {
   return useContext(TabsContext);
 }

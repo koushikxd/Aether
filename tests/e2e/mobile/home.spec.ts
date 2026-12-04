@@ -8,7 +8,6 @@ const FILES = {
   [SETTINGS]: JSON.stringify({ pinnedPageIds: ["Projects/Aether"] }),
 };
 
-/** Boots on a clone of https://github.com/me/notes.git. */
 async function seedClone(app: AetherApp) {
   await app.page.addInitScript(
     (seed) => {
@@ -33,8 +32,6 @@ test("home's title is Aether, with the sync status", async ({ app }) => {
 test("search and New page share a bar at the bottom, which rides above the keyboard", async ({
   app,
 }) => {
-  // The phone's keyboard shrinks the visual viewport and leaves the layout
-  // viewport alone; a stand-in visualViewport plays the keyboard here.
   await app.page.addInitScript(() => {
     const fake = Object.assign(new EventTarget(), {
       height: window.innerHeight,
@@ -86,7 +83,6 @@ test("the New page button floats bottom-right and creates a page", async ({
   const fab = page.getByRole("button", { name: "New page", exact: true });
   const box = (await fab.boundingBox())!;
   const viewport = page.viewportSize()!;
-  // Clear of the edges by a margin, in the thumb's corner
   expect(box.x + box.width).toBeGreaterThan(viewport.width - 40);
   expect(box.x + box.width).toBeLessThan(viewport.width);
   expect(box.y + box.height).toBeGreaterThan(viewport.height - 40);

@@ -32,11 +32,6 @@ import { AppBarButton } from "./AppBarButton";
 import { showApkUpdateToast } from "./apkUpdate";
 import { Field, TokenHint } from "./CloneScreen";
 
-/**
- * The phone's settings, as Android's: rows in grouped cards, each opening a
- * sheet. The git account parts exist only on Android, where the app cloned
- * the workspace itself.
- */
 export function MobileSettings({ onBack }: { onBack: () => void }) {
   return (
     <div className="h-full flex flex-col">
@@ -126,7 +121,6 @@ const THEMES = [
   { mode: "dark", label: "Dark" },
 ] as const;
 
-/** The desktop's Theme setting: one per workspace, so it syncs with the rest. */
 function ThemeGroup() {
   const { theme, setTheme } = useTheme();
   return (
@@ -136,7 +130,6 @@ function ThemeGroup() {
         {THEMES.map(({ mode, label }) => (
           <label
             key={mode}
-            // 18 px inside the card's 24 px corners, 6 px in
             className="flex-1 h-11 flex items-center justify-center rounded-[18px] text-[15px] text-text-muted cursor-pointer transition-colors duration-150 has-checked:bg-bg has-checked:text-text has-checked:font-medium has-checked:shadow-sm dark:has-checked:bg-bg-emphasis"
           >
             <input
@@ -155,7 +148,6 @@ function ThemeGroup() {
   );
 }
 
-/** A form in a sheet, which a tap outside it closes. */
 function FormSheet({
   title,
   open,
@@ -228,7 +220,6 @@ function TokenRow() {
       <Row
         title="Access token"
         detail={
-          // A blank line until the key store answers, so the rows below stay put
           saved === null
             ? "\u00a0"
             : saved
@@ -299,7 +290,6 @@ function TokenRow() {
 
 function AuthorRow() {
   const [author, setSavedAuthor] = useState<CommitAuthor | null>(null);
-  // What the open sheet holds; null while it is closed
   const [draft, setDraft] = useState<CommitAuthor | null>(null);
 
   useEffect(() => {
@@ -455,7 +445,6 @@ function RemoveWorkspaceRow({ onRemoved }: { onRemoved: () => void }) {
   const { removeWorkspace } = usePagesActions();
   const [confirming, setConfirming] = useState(false);
 
-  // A refusal, such as changes not pushed yet, shows as a toast
   const remove = async () => {
     if (await removeWorkspace()) onRemoved();
   };

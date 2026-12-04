@@ -45,7 +45,6 @@ export function KeyboardShortcutsModal({
   open,
   onClose,
 }: KeyboardShortcutsModalProps) {
-  // Radix returns focus to a trigger, and the shortcut that opens this has none
   const returnFocusRef = useRef<HTMLElement | null>(null);
   return (
     <AlertDialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>

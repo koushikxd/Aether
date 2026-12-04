@@ -44,7 +44,6 @@ import {
 
 type Panel = "insert" | "style" | "turnInto" | "linkPage";
 
-/** The list item type the caret is in, innermost first, for indenting. */
 function listItemType(state: EditorState): "listItem" | "taskItem" {
   const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth -= 1) {
@@ -54,8 +53,6 @@ function listItemType(state: EditorState): "listItem" | "taskItem" {
   return "listItem";
 }
 
-// A tap on the toolbar must not take focus from the editor, or the keyboard
-// closes. The page search box is the exception.
 function keepEditorFocus(event: SyntheticEvent) {
   if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
 }
@@ -85,7 +82,6 @@ function ToolButton({
       type="button"
       aria-label={label}
       aria-pressed={pressed}
-      // Not `disabled`: a tap on a disabled button would blur the editor
       aria-disabled={disabled || undefined}
       onClick={disabled ? undefined : onClick}
       className={BUTTON_CLASS}
@@ -105,9 +101,7 @@ function LinkPagePanel({
   const { pages } = usePagesData();
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  // The keyboard stays up, now for the search
   useEffect(() => input.current?.focus(), []);
-  // As `[[` suggests them
   const q = query.toLowerCase();
   const matches = pages
     .filter((page) => page.title.toLowerCase().includes(q))
@@ -147,8 +141,6 @@ function LinkPagePanel({
                 onClick={() => onPick(page)}
                 className={ROW_CLASS}
               >
-                {/* Its own direction, so an Arabic title does not turn the
-                    toolbar around through the editor's dir="auto" */}
                 <span dir="auto" className="truncate">
                   {page.title}
                 </span>
@@ -168,19 +160,12 @@ function LinkPagePanel({
 
 interface MobileToolbarProps {
   editor: TiptapEditor;
-  /** What the slash menu's inserts need from the editor around them. */
   slash: SlashCommandOptions;
-  /** Opens the link editor on the selection. */
   onLink: () => void;
-  /** Adds an image file the way a pasted one is added. */
   onImage: (file: File) => void;
   onLinkPage: (page: PageMetadata) => void;
 }
 
-/**
- * The phone's editing toolbar, pinned above the soft keyboard while the
- * editor has focus. Its sheets open above it.
- */
 export function MobileToolbar({
   editor,
   slash,
@@ -208,7 +193,6 @@ export function MobileToolbar({
     },
   });
 
-  // Back in the editor, the keyboard is back: sheets close
   useEffect(() => {
     const close = () => setPanel(null);
     editor.on("focus", close);
@@ -226,7 +210,6 @@ export function MobileToolbar({
     }
   };
 
-  // An empty block becomes the new one, as with `/`; otherwise it goes below
   const insert = ({ run }: SlashCommandItem) => {
     setPanel(null);
     const { $from } = editor.state.selection;
@@ -243,7 +226,6 @@ export function MobileToolbar({
 
   return (
     <>
-      {/* Mounted while hidden too: the photo picker can blur the editor */}
       <input
         ref={imageInput}
         type="file"
@@ -261,7 +243,6 @@ export function MobileToolbar({
           className="fixed inset-x-0 z-40 bg-bg border-t border-border"
           style={{
             bottom,
-            // Clears Android's gesture bar while no keyboard covers it
             paddingBottom:
               bottom === 0 ? "env(safe-area-inset-bottom)" : undefined,
           }}
@@ -367,7 +348,6 @@ export function MobileToolbar({
                     return;
                   }
                   setPanel("insert");
-                  // The sheet takes the keyboard's place
                   editor.commands.blur();
                 }}
               />

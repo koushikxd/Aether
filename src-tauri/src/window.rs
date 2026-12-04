@@ -1,16 +1,11 @@
-//! The app's windows: the main one, and a preview window for each markdown
-//! file opened from outside the workspace.
-
 use crate::paths;
 use crate::state::AppState;
 use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-/// The start of every preview window's label.
 #[cfg(desktop)]
 pub(crate) const PREVIEW_LABEL_PREFIX: &str = "preview-";
 
-/// Brings the main window up, shown and focused.
 pub(crate) fn show_main<R: Runtime>(app: &AppHandle<R>) {
     if let Some(main) = app.get_webview_window("main") {
         let _ = main.show();
@@ -18,24 +13,18 @@ pub(crate) fn show_main<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// Opens page `id` in the main window and brings it up.
 pub(crate) fn select_page<R: Runtime>(app: &AppHandle<R>, id: &str) {
     let _ = app.emit_to("main", "select-page", id);
     show_main(app);
 }
 
-/// What opening a file from the OS did.
 #[derive(PartialEq, Eq)]
 pub(crate) enum Opened {
-    /// Not a markdown file, or not one that exists.
     Nothing,
-    /// A page of the workspace, in the main window.
     Page,
     Preview,
 }
 
-/// Opens markdown file `path`, from the command line, a drop, or Open With:
-/// as its page when it is one of the workspace, else in a preview window.
 pub(crate) fn open_markdown_file(app: &AppHandle, path: &Path) -> Opened {
     if !paths::is_markdown_extension(path) || !path.is_file() {
         return Opened::Nothing;
@@ -53,7 +42,6 @@ pub(crate) fn open_markdown_file(app: &AppHandle, path: &Path) -> Opened {
     }
 }
 
-/// The id of the workspace page at `path`, if it is one.
 fn workspace_page(app: &AppHandle, path: &Path) -> Option<String> {
     let state = app.state::<AppState>();
     let root = state.require_workspace().ok()?.canonicalize().ok()?;
@@ -106,8 +94,6 @@ fn create_preview_window(app: &AppHandle, path: &Path) -> Result<(), String> {
         .build()
         .map_err(|e| format!("Failed to create preview window: {e}"))?;
 
-    // During a cold start the main window can take focus back when its
-    // webview finishes loading, so focus the preview again a moment later.
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(500));
         let _ = window.set_focus();

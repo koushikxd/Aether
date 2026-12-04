@@ -30,15 +30,11 @@ import { PageRow } from "./PageRow";
 import { slideTo } from "./screenSlide";
 import { useKeyboardInset } from "./useKeyboardInset";
 
-// Long enough to skip the keystrokes of a word typed on a phone
 const SEARCH_DELAY_MS = 200;
 
-// Held this long before a row lifts, so a swipe still scrolls and a tap still opens
 const HOLD_MS = 250;
-// A finger drifts this much while holding still
 const HOLD_TOLERANCE_PX = 8;
 
-// The dragged page's label floats over the finger, which would hide it and the drop line
 const ABOVE_FINGER: Modifier = ({
   transform,
   activatorEvent,
@@ -59,7 +55,6 @@ const ABOVE_FINGER: Modifier = ({
     : transform;
 };
 
-// Every drop goes next to a row: nesting stays in the Move action
 const placeAt = (event: DragMoveEvent) => placeTarget(event, 0.5);
 
 const parseExpanded = (saved: unknown) => new Set(savedStrings(saved));
@@ -83,7 +78,6 @@ interface Search {
   error: string | null;
 }
 
-/** The phone's start: pinned pages and the page tree, with search and New page at the bottom. */
 export function MobileHome({
   onOpenSettings,
   syncStatus,
@@ -106,7 +100,6 @@ export function MobileHome({
     id: string;
     side: PlaceSide;
   } | null>(null);
-  // Collapsed by default, unlike desktop's tree: a phone shows few rows
   const [expanded, setExpanded] = usePersisted(
     "mobile-expanded",
     parseExpanded,
@@ -119,7 +112,6 @@ export function MobileHome({
 
   useEffect(() => {
     if (!trimmed) return undefined;
-    // A response for an older query must not replace newer results
     let current = true;
     const timer = setTimeout(async () => {
       try {
@@ -170,7 +162,6 @@ export function MobileHome({
   };
   const shown = search?.query === trimmed ? search : null;
 
-  // Only the Pages tree drags: a pin's place is not its page's place
   const treeRow = (
     node: PageNode,
     depth: number,
@@ -306,7 +297,6 @@ export function MobileHome({
                   <ul aria-label="Pages">
                     {topLevel.map((node) => treeRow(node, 0, true))}
                   </ul>
-                  {/* The row is already in its new place: nothing to fly back to */}
                   <DragOverlay modifiers={[ABOVE_FINGER]} dropAnimation={null}>
                     {dragged && (
                       <div className="mx-4 flex items-center gap-3 px-4 min-h-12 rounded-xl bg-bg border border-border shadow-lg">
@@ -327,8 +317,6 @@ export function MobileHome({
         )}
       </div>
 
-      {/* Under the thumb, and above the keyboard while it is up. The list
-          fades out under it. */}
       <div
         className="fixed inset-x-0 bottom-0 z-10 flex items-center gap-3 px-4 pt-6 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-linear-to-t from-bg from-60% to-transparent"
         style={keyboard ? { paddingBottom: keyboard + 16 } : undefined}

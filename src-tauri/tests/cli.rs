@@ -1,7 +1,3 @@
-//! Runs the built `aether-cli` binary against temporary workspaces. Each
-//! test leaves its transcript (args, stdin, stdout, stderr, exit code) in
-//! `test-results/cli/<test>.txt` at the repo root.
-
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -17,8 +13,6 @@ struct Output {
     code: i32,
 }
 
-/// One test's CLI session: a temporary home (so the user's app config is
-/// never read), a working directory, and the transcript of every run.
 struct Cli {
     name: String,
     home: TempDir,
@@ -76,8 +70,6 @@ impl Cli {
         self.record(args, stdin.unwrap_or(""), out)
     }
 
-    /// Runs with stdin left open and never written, as some agent shells
-    /// leave it. Kills the CLI if it is still waiting after 30 seconds.
     fn run_with_idle_stdin(&mut self, args: &[&str]) -> Output {
         let home = self.home.path();
         let mut child = Command::new(env!("CARGO_BIN_EXE_aether-cli"))
@@ -122,7 +114,6 @@ impl Cli {
 }
 
 impl Drop for Cli {
-    /// Written on drop, so a failing test leaves its transcript too.
     fn drop(&mut self) {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../test-results/cli");
         let _ = std::fs::create_dir_all(&dir);
@@ -142,7 +133,6 @@ fn help_prints_usage() {
     );
 }
 
-/// A workspace in a git repo, with `.aether/` as the app creates it.
 fn workspace_with(files: &[(&str, &str)]) -> TempDir {
     let dir = TempDir::new().expect("create workspace");
     let status = Command::new("git")
@@ -164,10 +154,6 @@ fn write(root: &Path, rel: &str, content: &str) {
     std::fs::write(path, content).expect("write file");
 }
 
-/// Marks `ids` private the way the app records it on this device. The CLI
-/// reads only the marks, so no key is needed. Written by hand on purpose:
-/// marks persist across app versions, so a change to this format needs a
-/// migration, and should break this.
 fn mark_private(root: &Path, ids: &[&str]) {
     let marks = serde_json::json!({ "marks": ids });
     write(root, ".git/aether-vault.json", &marks.to_string());
@@ -296,7 +282,6 @@ fn a_private_page_stays_unreadable_by_another_spelling_a_sub_folder_or_damaged_m
         let out = cli.run(&[&["--workspace", public, "--json"], &args[..]].concat());
         assert_ne!(out.code, 0, "{args:?}: {}", out.stdout);
         assert!(!out.stdout.contains("Hidden"), "{args:?}: {}", out.stdout);
-        // Windows paths as people type them, not the \\?\ form canonicalize gives
         let error = json(&out);
         let message = error["error"]["message"].as_str().expect("error message");
         assert!(!message.contains(r"\\?\"), "{message}");
@@ -331,7 +316,6 @@ fn a_symlinked_page_or_a_nested_workspace_reaches_nothing_private() {
         workspace.path().join("Linked"),
     )
     .expect("link folder");
-    // Into another workspace, whose marks this one cannot see
     let other = private_fixture();
     symlink(
         other.path().join("Secret.md"),
@@ -366,7 +350,6 @@ fn a_symlinked_page_or_a_nested_workspace_reaches_nothing_private() {
         );
     }
 
-    // A workspace the app once opened inside this one
     std::fs::create_dir_all(workspace.path().join("Public/.aether")).expect("nested .aether");
     cli.cwd = workspace.path().join("Public");
     let out = cli.run(&["--json", "read", "Hidden"]);
@@ -726,7 +709,6 @@ fn create_under_or_named_like_a_private_page_is_unavailable() {
         vec!["create", "New", "--under", "Secret/Child"],
         vec!["create", "Secret"],
         vec!["create", "Hidden", "--under", "Public"],
-        // Dup is taken, and Dup-2 would give away that Dup-1 exists.
         vec!["create", "Dup"],
     ] {
         let mut full = vec!["--workspace", folder, "--json"];
@@ -994,7 +976,6 @@ fn move_of_into_or_onto_a_private_page_is_unavailable() {
     for args in [
         ["move", "Secret", "--to", "/"],
         ["move", "Public/Sub", "--to", "Secret"],
-        // Public/Hidden is private, so Other/Hidden cannot land next to it.
         ["move", "Other/Hidden", "--to", "Public"],
     ] {
         let mut full = vec!["--workspace", folder, "--json"];
@@ -1073,10 +1054,6 @@ fn check_reports_each_problem_once_and_nothing_private() {
     }
 }
 
-/// A copy of the CLI next to a fake `Aether` app that writes the arguments
-/// it was started with to `opened.txt`, reached through a symlink on a
-/// fake PATH as the install makes it. `serve` plays the app's half of an
-/// agent request with the app's own code.
 #[cfg(unix)]
 struct FakeInstall {
     dir: TempDir,
@@ -1092,7 +1069,6 @@ impl FakeInstall {
         std::fs::copy(env!("CARGO_BIN_EXE_aether-cli"), bundle.join("aether-cli"))
             .expect("copy cli");
         let app = bundle.join("Aether");
-        // One line per argument, moved into place once written
         let script = r#"#!/bin/sh
 d=$(dirname "$0")
 for a in "$@"; do echo "$a"; done > "$d/opened.tmp"
@@ -1110,8 +1086,6 @@ mv "$d/opened.tmp" "$d/opened.txt"
         self.dir.path().join("bin/aether")
     }
 
-    /// A copy of the CLI away from the app, as the Windows install puts
-    /// it, with the file naming the app that the install writes beside it.
     fn copied_cli(&self) -> PathBuf {
         let copy = self.dir.path().join("copy");
         std::fs::create_dir_all(&copy).expect("create copy dir");
@@ -1126,7 +1100,6 @@ mv "$d/opened.tmp" "$d/opened.txt"
         self.dir.path().join("bundle/opened.txt")
     }
 
-    /// The arguments the fake app got, once it has run.
     fn opened(&self) -> Vec<String> {
         take_args(&self.opened_file())
     }
@@ -1135,8 +1108,6 @@ mv "$d/opened.tmp" "$d/opened.txt"
         self.opened_file().exists()
     }
 
-    /// Answers the next agent request of `cli`'s session with `reply`, as
-    /// the app does once the CLI starts it, and gives back the request.
     fn serve(&self, cli: &Cli, reply: Reply) -> std::thread::JoinHandle<Taken> {
         let opened = self.opened_file();
         let mailbox = mailbox(cli);
@@ -1156,7 +1127,6 @@ mv "$d/opened.tmp" "$d/opened.txt"
     }
 }
 
-/// An agent request as the app took it.
 #[cfg(unix)]
 struct Taken {
     workspace: PathBuf,
@@ -1164,7 +1134,6 @@ struct Taken {
     message: Option<String>,
 }
 
-/// Waits for the fake app to write its arguments to `file`, then takes them.
 #[cfg(unix)]
 fn take_args(file: &Path) -> Vec<String> {
     let deadline = Instant::now() + Duration::from_secs(30);
@@ -1178,7 +1147,6 @@ fn take_args(file: &Path) -> Vec<String> {
     panic!("the fake app never ran");
 }
 
-/// The agent request id in the fake app's arguments, read as the app reads it.
 #[cfg(unix)]
 fn request_id(args: &[String]) -> String {
     let args: Vec<String> = std::iter::once("Aether".to_string())
@@ -1251,7 +1219,6 @@ fn a_command_name_wins_over_a_folder_with_that_name() {
     assert_eq!(ids(&json(&out), "pages"), ["Page", "list", "list/Inner"]);
 }
 
-/// Runs git in `dir` with a test identity, panicking when it fails.
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
@@ -1268,7 +1235,6 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).into_owned()
 }
 
-/// A workspace on branch `main` with `files` committed.
 fn committed_workspace(files: &[(&str, &str)]) -> TempDir {
     let workspace = workspace_with(files);
     git(workspace.path(), &["checkout", "-q", "-b", "main"]);
@@ -1285,8 +1251,6 @@ fn a_failure_whose_git_error_names_a_private_page_is_withheld() {
         ("Archive.md", "# Archive\n"),
         ("Secret.md", "# Secret\n"),
     ]);
-    // Staged content that differs from both HEAD and the file, which
-    // `git rm --cached` refuses, naming the file
     write(workspace.path(), "Secret.md", "# Secret\n\nstaged\n");
     git(workspace.path(), &["add", "Secret.md"]);
     write(workspace.path(), "Secret.md", "# Secret\n\nedited\n");
@@ -1370,8 +1334,6 @@ fn status_reports_ahead_behind_and_a_merge_in_progress() {
     let folder = workspace.path().to_str().expect("utf-8 path");
 
     let ahead = cli.run(&["--workspace", folder, "--json", "status"]);
-    // Not through `git()`, which asserts success, but with its identity: a
-    // runner with none of its own refuses to merge before it starts
     let merge = Command::new("git")
         .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
         .args(["merge", "-q", "other"])
@@ -1417,8 +1379,6 @@ fn status_outside_a_git_repository_is_an_error() {
     assert_eq!(json(&out)["error"]["code"], "error");
 }
 
-/// The app's data folder in the CLI session's temporary home, where Tauri's
-/// app_data_dir puts it.
 fn app_data(cli: &Cli) -> PathBuf {
     let conf: serde_json::Value =
         serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
@@ -1446,7 +1406,6 @@ fn ok(message: &str) -> Reply {
     }
 }
 
-/// Long enough for any test, short enough that a missed reply fails it.
 #[cfg(unix)]
 const REPLY_WAIT: (&str, &str) = ("AETHER_REPLY_TIMEOUT_MS", "30000");
 
@@ -1563,7 +1522,6 @@ fn no_reply_in_time_exits_1_and_takes_back_the_request() {
     cli.env.push(("AETHER_REPLY_TIMEOUT_MS", "300".to_string()));
 
     let out = cli.run_program(&install.cli(), &["--json", "commit"]);
-    // The app starts late, after the CLI gave up.
     let id = request_id(&install.opened());
     let mut ran = false;
     let late = agent_git::serve(&mailbox(&cli), &id, |_| {

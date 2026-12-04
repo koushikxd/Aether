@@ -2,8 +2,6 @@ import type { Locator } from "@playwright/test";
 import type { GitStatus } from "../../src/services/git";
 import { expect, SETTINGS, test, type AetherApp } from "./app";
 
-// Worst-case page titles a real workspace holds, for the sidebar, Home, the
-// command menu, and the move and delete dialogs.
 const LONG =
   "Q3 2026 Board Meeting Notes: Northwind Industries Holdings Acquisition Due Diligence";
 const URL_TITLE =
@@ -27,11 +25,9 @@ const NESTED = [
   "2026-11-14 Database Failover Postmortem",
 ];
 const DEEPEST = NESTED[NESTED.length - 1];
-// A pasted tracking link: its query string has no place to break a line
 const TRACKING_URL =
   "https://example.com/newsletter?utm_source=newsletter&utm_medium=email&utm_campaign=q3_2026_board_update_northwind_acquisition";
 
-/** The file name the app gives a title, as sanitize_filename does. */
 function fileName(title: string) {
   return title.replace(/[/\\:*?"<>|]/g, "-");
 }
@@ -73,7 +69,6 @@ async function expectInside(inner: Locator, outer: Locator) {
   expect(a.x + a.width).toBeLessThanOrEqual(b.x + b.width);
 }
 
-/** Waits for entry animations; ones that fill forwards stay listed once done. */
 async function settled(app: AetherApp) {
   await expect
     .poll(() =>
@@ -87,7 +82,6 @@ async function settled(app: AetherApp) {
     .toBe(0);
 }
 
-/** Whether the first letter of `label`'s text is drawn inside its box. */
 function startShows(label: Locator) {
   return label.evaluate((el) => {
     const text = el.firstChild;
@@ -101,7 +95,6 @@ function startShows(label: Locator) {
   });
 }
 
-/** Whether `locator`'s text runs past its own box. */
 function overflows(locator: Locator) {
   return locator.evaluate((el) => el.scrollWidth > el.clientWidth);
 }
@@ -157,7 +150,6 @@ test("an emoji-first title shows its whole emoji as the command menu icon", asyn
   await app.openMenu();
   await app.page.keyboard.type("fox");
 
-  // The icon's text, then the title
   await expect(
     app.menu.getByRole("button", { name: /Fox sightings/ }),
   ).toContainText(`🦊${EMOJI}`);
@@ -219,7 +211,6 @@ test("the move picker fits a window at its minimum height", async ({ app }) => {
   const b = await box(picker);
   expect(b.y).toBeGreaterThanOrEqual(0);
   expect(b.y + b.height).toBeLessThanOrEqual(400);
-  // The last target scrolls into reach
   const last = picker.getByRole("button").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
@@ -235,7 +226,6 @@ test("the welcome screen scrolls to its last line in the smallest window", async
   await expect(hint).toBeVisible();
   await settled(app);
 
-  // Scrolled the way the user does: a script can scroll a clipped box too
   await app.page.mouse.move(300, 200);
   await app.page.mouse.wheel(0, 400);
   await expect(hint).toBeInViewport({ ratio: 1 });
@@ -311,7 +301,6 @@ test("a dragged page shows its title on one line", async ({ app }) => {
   await mouse.move(from.x + 40, from.y + from.height / 2 + 10, { steps: 3 });
   await mouse.move(to.x + 40, to.y + to.height / 2, { steps: 10 });
 
-  // The tree row comes first in the DOM, the drag overlay last
   const overlay = app.sidebar.getByText(/^Q3 2026 Board Meeting Notes/).last();
   await expect(overlay).toHaveText(LONG);
   expect((await box(overlay)).height).toBeLessThanOrEqual(to.height);

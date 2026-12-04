@@ -27,7 +27,6 @@ mod tests;
 pub mod vault;
 #[cfg(test)]
 mod vault_tests;
-// The same tests again, through libgit2 as on Android.
 #[cfg(test)]
 #[path = "vault_tests.rs"]
 #[allow(clippy::duplicate_mod)]
@@ -36,9 +35,6 @@ mod watcher;
 mod window;
 pub mod workspace;
 
-/// Opens the `.md` files and folders in `args`, the app's command line: a
-/// file in the workspace as its page, another file in a preview window, a
-/// folder as the workspace. Returns whether it opened a preview window.
 fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
     #[cfg(desktop)]
     if let Some(id) = agent_git::request_id(args) {
@@ -72,7 +68,6 @@ fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
             let state = app.state::<AppState>();
             match workspace::choose(app, &state, &canonical) {
                 Ok(()) => {
-                    // For when the app is already running (single-instance)
                     let _ = app.emit("set-workspace", canonical.to_string_lossy());
                     opened_file = true;
                 }
@@ -91,12 +86,6 @@ fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
     opened_preview
 }
 
-// On macOS, WKWebView reads per-app preferences from NSUserDefaults to decide
-// whether to show the spelling underline and apply auto-correct in contenteditable
-// regions. These keys default to off for new bundle IDs, which is why a fresh
-// Tauri app gets neither the red underline nor auto-replace even when the HTML
-// `spellcheck`/`autocorrect` attributes are set. Seed missing WebKit preferences
-// before the webview is constructed; existing user-toggled values still win.
 #[cfg(target_os = "macos")]
 fn enable_webview_spellcheck_defaults() {
     use objc2_foundation::{NSString, NSUserDefaults};
@@ -128,18 +117,14 @@ pub fn run() {
     let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::key_file::FileKeyStore::new(
         dirs::data_local_dir().map(|dir| dir.join(&context.config().identifier).join("vault-keys")),
     ));
-    // Before any plugin, so every handler, the single-instance one too, finds it.
     let builder = tauri::Builder::default().manage(AppState::with_store(key_store));
     #[cfg(desktop)]
     let builder = builder
-        // Single-instance: forward CLI args from subsequent launches to the running instance
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             handle_cli_args(app, &args, &cwd);
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        // Visibility stays with setup below, which hides the main window when
-        // only a preview opens; native fullscreen is not restored.
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(
@@ -157,7 +142,6 @@ pub fn run() {
             #[cfg(desktop)]
             std::thread::spawn(agent_git::prune_mailbox);
 
-            // Before any sync, so the first HTTPS remote already verifies.
             #[cfg(target_os = "android")]
             if let Err(e) = git::libgit::load_android_cas() {
                 eprintln!("Failed to load the system CA certificates for git: {e}");
@@ -172,9 +156,6 @@ pub fn run() {
 
             workspace::restore(app.handle(), &app.state::<AppState>());
 
-            // The main window starts hidden. A file opened from outside the workspace
-            // shows only its preview window, unless no workspace is set yet: then the
-            // main window shows too, so a new user can pick one in the WorkspacePicker.
             let args: Vec<String> = std::env::args().collect();
             let opened_preview = if args.len() > 1 {
                 let cwd = std::env::current_dir()
@@ -303,8 +284,6 @@ pub fn run() {
         .build(context)
         .expect("error while building tauri application");
 
-    // Use .run() callback to handle macOS "Open With" file events
-    // RunEvent::Opened is macOS-only in Tauri v2
     app.run(|_app_handle, _event| {
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = _event {

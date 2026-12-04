@@ -3,11 +3,8 @@ import { toast } from "sonner";
 import { openInBrowser } from "../editor/links";
 
 const REPO = "https://api.github.com/repos/koushikxd/Aether";
-// Android releases are tagged android-vX.Y.Z apart from desktop's vX.Y.Z,
-// and desktop's release holds GitHub's "Latest" for its updater.
 const TAG_PREFIX = "android-v";
 
-/** The newest Android tag's version, by version rather than name order. */
 async function fetchNewestTag(): Promise<string | null> {
   const response = await fetch(`${REPO}/git/matching-refs/tags/${TAG_PREFIX}`, {
     headers: { Accept: "application/vnd.github+json" },
@@ -30,11 +27,6 @@ async function fetchNewestTag(): Promise<string | null> {
   );
 }
 
-/**
- * The newest Android release's version and its APK, or its page if it has
- * none. Null when there is none, or when its release is still a draft:
- * release-please tags drafts, and GitHub hides them from anonymous requests.
- */
 async function fetchLatestRelease(): Promise<{
   version: string;
   url: string;
@@ -76,7 +68,6 @@ async function fetchLatestRelease(): Promise<{
   return { version, url: apkUrl ?? data.html_url };
 }
 
-/** Whether `a` is a later `x.y.z` than `b`. */
 function isNewer(a: string, b: string): boolean {
   const [pa, pb] = [a, b].map((v) => v.split(".").map(Number));
   for (let i = 0; i < 3; i++) {
@@ -85,11 +76,6 @@ function isNewer(a: string, b: string): boolean {
   return false;
 }
 
-/**
- * Android has no updater plugin, so the phone compares GitHub's newest
- * Android release with its own version and offers the APK, which the browser
- * downloads and Android installs.
- */
 export async function showApkUpdateToast(): Promise<
   "update" | "no-update" | "offline" | "error"
 > {
@@ -97,7 +83,6 @@ export async function showApkUpdateToast(): Promise<
   try {
     release = await fetchLatestRelease();
   } catch (err) {
-    // fetch rejects with a TypeError only when no response arrived
     if (err instanceof TypeError) return "offline";
     console.error("Update check failed:", err);
     return "error";

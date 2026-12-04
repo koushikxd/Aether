@@ -62,7 +62,6 @@ function Item({
   );
 }
 
-/** Splits the sheet's rows into groups, so Delete stands apart. */
 function Divider() {
   return <li aria-hidden className="mx-5 my-1 h-px bg-border" />;
 }
@@ -73,10 +72,6 @@ interface PageActionsSheetProps {
   sourceMode: boolean;
 }
 
-/**
- * The page's overflow button and the sheet it opens: the desktop page
- * menus' actions that fit a phone, run through the same code.
- */
 export function PageActionsSheet({
   pageId,
   title,
@@ -87,7 +82,6 @@ export function PageActionsSheet({
   const { pinPage, unpinPage, createSubPage } = usePagesActions();
   const { privateRoots, isPrivate, makePrivate, makePublic } = useVault();
   const pinned = pinnedIds.has(pageId);
-  // The sheet closes first, so what the action opens takes the focus
   const run = (action: () => void) => () => {
     setOpen(false);
     action();

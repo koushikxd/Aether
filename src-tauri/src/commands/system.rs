@@ -1,6 +1,3 @@
-//! App and OS helpers: the file manager, links, the clipboard, and the
-//! Windows title bar.
-
 use std::path::Path;
 use tauri::AppHandle;
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -68,7 +65,6 @@ mod windows_title_bar {
         };
         let hwnd = hwnd.0 as isize;
 
-        // Windows COLORREF is little-endian 0x00BBGGRR
         let (r, g, b) = rgb;
         let caption_color: u32 = ((b as u32) << 16) | ((g as u32) << 8) | (r as u32);
 
@@ -114,8 +110,6 @@ pub(crate) fn set_title_bar_theme(
             }
         }
     }
-    // Android sets the status bar icons' color from the system theme once;
-    // MainActivity.setDarkBars makes them follow the app's theme.
     #[cfg(target_os = "android")]
     {
         use tauri::Manager;

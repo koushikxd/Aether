@@ -52,7 +52,6 @@ test("selecting text shows the toolbar, and its marks save as markdown", async (
   await app.select("here");
   await expect(toolbar).toBeHidden();
 
-  // ArrowLeft from the start of "after" selects the image node.
   await app.editor.getByText("after").click({ position: { x: 0, y: 4 } });
   await expect
     .poll(async () => (await app.editorSelection()).block)

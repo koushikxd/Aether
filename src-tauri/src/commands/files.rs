@@ -1,6 +1,3 @@
-//! Markdown files outside the page model: the file a preview window shows,
-//! and importing one as a page.
-
 use crate::state::AppState;
 use crate::{pages, paths, window};
 use serde::{Deserialize, Serialize};
@@ -10,7 +7,6 @@ use tokio::fs;
 
 #[tauri::command]
 pub(crate) async fn write_file(path: String, contents: Vec<u8>) -> Result<(), String> {
-    // No path: the suggested file name is the page's title, and the page may be private.
     fs::write(&path, contents).await.map_err(|e| {
         format!("Could not save the file: {e}. Check that you can write to the folder you picked, then try again.")
     })
@@ -24,7 +20,6 @@ pub struct FileContent {
     pub modified: i64,
 }
 
-/// The markdown file at `path`, which must exist.
 fn markdown_file(path: &str) -> Result<PathBuf, String> {
     let file_path = PathBuf::from(path);
     if !paths::is_markdown_extension(&file_path) {

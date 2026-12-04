@@ -1,7 +1,6 @@
 import { expect, test, VAULT_KEY, type AetherApp } from "../app";
 import type { Locator } from "@playwright/test";
 
-/** Waits for `sheet` to settle, then checks it spans the bottom edge, with a handle. */
 async function expectBottomSheet(app: AetherApp, sheet: Locator) {
   await expect(sheet).toBeVisible();
   await expect

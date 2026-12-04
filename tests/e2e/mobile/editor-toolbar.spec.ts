@@ -21,7 +21,6 @@ async function openInbox(app: AetherApp, extra: Record<string, string> = {}) {
   await expect(app.editor.locator("h1").first()).toHaveText("Inbox");
 }
 
-/** Taps into the block whose text is `block`, as a finger does, with the caret at its end. */
 async function tapInto(app: AetherApp, block: string) {
   await app.editor.getByText(block, { exact: true }).tap();
   await expect(app.editor).toBeFocused();
@@ -40,7 +39,6 @@ test("shows only while the editor has focus, and Close keyboard blurs it", async
   await tapInto(app, "First line");
   await expect(toolbar(app)).toBeVisible();
   await expect(button(app, "Insert block")).toBeVisible();
-  // Thumb-sized targets
   for (const name of ["Insert block", "Undo", "Close keyboard"]) {
     const box = await button(app, name).boundingBox();
     expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -55,8 +53,6 @@ test("shows only while the editor has focus, and Close keyboard blurs it", async
 });
 
 test("pins to the top of the soft keyboard", async ({ app }) => {
-  // The phone's keyboard shrinks the visual viewport and leaves the layout
-  // viewport alone; a stand-in visualViewport plays the keyboard here.
   await app.page.addInitScript(() => {
     const fake = Object.assign(new EventTarget(), {
       height: window.innerHeight,
@@ -84,7 +80,6 @@ test("pins to the top of the soft keyboard", async ({ app }) => {
       ([h, top]) => {
         const viewport = window.visualViewport;
         if (!viewport) throw new Error("no visualViewport");
-        // The stand-in's fields are plain, so they take new values
         Object.assign(viewport, { height: h, offsetTop: top });
         viewport.dispatchEvent(new Event("resize"));
         viewport.dispatchEvent(new Event("scroll"));
@@ -96,15 +91,12 @@ test("pins to the top of the soft keyboard", async ({ app }) => {
   await expect.poll(bottom).toBe(500);
   await app.screenshot("toolbar-above-keyboard");
 
-  // Panned: the visual viewport's bottom edge is offsetTop + height
   await keyboard(500, 40);
   await expect.poll(bottom).toBe(540);
 
   await keyboard(innerHeight, 0);
   await expect.poll(bottom).toBe(innerHeight);
 
-  // WebView 158 on a 2.625 dpr phone reports the visual viewport 0.14px
-  // short of the layout viewport with no keyboard: not a keyboard
   await keyboard(innerHeight - 0.14, 0);
   await expect.poll(bottom).toBe(innerHeight);
 });
@@ -119,12 +111,10 @@ test("+ hides the keyboard for a sheet of the slash menu's blocks, and inserts o
   await button(app, "Insert block").tap();
   const sheet = app.page.getByRole("menu", { name: "Insert block" });
   await expect(sheet).toBeVisible();
-  // The sheet takes the keyboard's place
   await expect(app.editor).not.toBeFocused();
   await expect(toolbar(app)).toBeVisible();
   const sheetLabels = await sheet.getByRole("menuitem").allTextContents();
   expect(sheetLabels.length).toBeGreaterThan(10);
-  // Android's file picker returns content:// URIs, which the asset commands cannot read
   expect(sheetLabels).not.toContain("File");
   expect(sheetLabels).not.toContain("Image");
   await app.screenshot("insert-sheet");
@@ -138,7 +128,6 @@ test("+ hides the keyboard for a sheet of the slash menu's blocks, and inserts o
     .toContain("First line\n\n## Section\n\none two");
   await app.screenshot("insert-sheet-heading");
 
-  // The same items as the slash menu, in the same order
   await app.page.keyboard.press("Enter");
   await app.page.keyboard.type("/");
   const slashItems = app.page.locator("[data-tippy-root] button[data-index]");
@@ -166,7 +155,6 @@ test("Aa marks the selection with each mark, and links it", async ({ app }) => {
     await expect(
       marks.getByRole("button", { name: mark, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
-    // The keyboard stays up: the editor keeps focus
     await expect(app.editor).toBeFocused();
   }
   await app.screenshot("text-style-marks");
@@ -223,7 +211,6 @@ test("Undo and Redo", async ({ app }) => {
     .toContain("First line more");
   await app.screenshot("undo-redo");
 
-  // Opening the page was not an edit: undoing past the typing leaves it be
   await button(app, "Undo").tap();
   await expect(app.editor).not.toContainText("First line more");
   await button(app, "Undo").tap();
@@ -251,7 +238,6 @@ test("@ searches pages and inserts the relative link desktop writes", async ({
   await results.getByRole("menuitem", { name: "Mobile App" }).tap();
   await expect(results).toBeHidden();
   await expect(app.editor).toBeFocused();
-  // The link ends at the caret: what follows is plain text
   await app.page.keyboard.type(" now");
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
@@ -321,7 +307,6 @@ test("Delete block removes the block at the caret", async ({ app }) => {
 test("a long-press keeps the word it selected", async ({ app }) => {
   await openInbox(app);
   await tapInto(app, "one two three four five six seven");
-  // Android selects the word under the finger, then fires contextmenu
   await app.select("three");
   await app.page.evaluate(() => {
     const word = getSelection()!.getRangeAt(0).getBoundingClientRect();
@@ -347,7 +332,6 @@ test("Image opens the photo picker and adds the photo through the asset flow", a
 
   const chooser = app.page.waitForEvent("filechooser");
   await button(app, "Add image").tap();
-  // The photo the user picks, set on the input the button opened
   await (await chooser).element().evaluate((input) => {
     if (!(input instanceof HTMLInputElement)) throw new Error("not an input");
     const jpeg = new Uint8Array([

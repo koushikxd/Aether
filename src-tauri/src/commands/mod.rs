@@ -1,6 +1,3 @@
-//! The Tauri commands, by area. Each one parses its arguments, calls the core,
-//! updates the search index, and emits what the frontend listens for.
-
 #[cfg(desktop)]
 pub(crate) mod ai;
 pub(crate) mod assets;
