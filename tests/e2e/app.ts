@@ -177,6 +177,13 @@ export class AetherApp {
     await this.page.getByRole("button", { name: /^Settings/ }).click();
   }
 
+  async closeSettings() {
+    await this.page
+      .getByRole("dialog", { name: "Settings" })
+      .getByRole("button", { name: "Close" })
+      .click();
+  }
+
   /** Drags a sidebar row onto another with the pointer, as dnd-kit expects. */
   async drag(source: string, target: string) {
     const from = await this.row(source).boundingBox();
