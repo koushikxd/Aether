@@ -50,3 +50,4 @@ Read the doc for an area before changing it. Update it in the same change when b
 - `cargo clippy -- -D warnings` in `src-tauri/`.
 - `bun run test:e2e <spec>` for the specs your change touches, `bun run test:rust` for backend changes, then `bun run test` once at the end. `bun test` without `run` is Bun's own test runner, which this repo does not use.
 - Commits and PR titles: follow `docs/git-conventions.md`. A PR title becomes the release-notes line and picks the next version.
+- Fixed a failing test? Add a row to `tests/failure-log.md` until 2026-12-18.
