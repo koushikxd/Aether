@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.3.0](https://github.com/koushikxd/Aether/compare/v1.2.0...v1.3.0) (2026-12-04)
+
+
+### Features
+
+* **settings:** open settings as a dialog you can search ([#38](https://github.com/koushikxd/Aether/issues/38)) ([44422e0](https://github.com/koushikxd/Aether/commit/44422e0dc2cd578a64c38dc6876ab1d17c0024c5))
+
+
+### Performance Improvements
+
+* **sidebar:** re-render only the rows that change on autosave, expand, and collapse in a large workspace ([#36](https://github.com/koushikxd/Aether/issues/36)) ([1fa5f08](https://github.com/koushikxd/Aether/commit/1fa5f0884d5b383a5d2b8630ffa50dd04ff913b4))
+
 ## [1.2.0](https://github.com/koushikxd/Aether/compare/v1.1.0...v1.2.0) (2026-12-03)
 
 
