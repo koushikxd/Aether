@@ -8,30 +8,29 @@ async function openAppearance(app: AetherApp) {
 test("reset unsets every appearance setting, custom colors included", async ({
   app,
 }) => {
+  const appearance = {
+    editorFont: { baseFontFamily: "serif", baseFontSize: 20 },
+    textDirection: "rtl",
+    editorWidth: "custom",
+    customEditorWidthPx: 900,
+    interfaceZoom: 1.2,
+    sidebarWidthPx: 300,
+    customColorsLight: { bg: "#ffeeee" },
+    customColorsDark: { bg: "#220000" },
+  };
   await app.seed({
     "Home.md": "# Home\n",
-    [SETTINGS]: JSON.stringify({
-      theme: { mode: "system" },
-      customColorsLight: { bg: "#ffeeee" },
-    }),
+    [SETTINGS]: JSON.stringify(appearance),
   });
   await openAppearance(app);
 
   const reset = app.page.getByRole("button", { name: "Reset appearance" });
   await reset.click();
-  await expect
-    .poll(() => app.settings())
-    .toMatchObject({
-      editorFont: null,
-      textDirection: null,
-      editorWidth: null,
-      interfaceZoom: null,
-      customEditorWidthPx: null,
-      sidebarWidthPx: null,
-      customColorsLight: null,
-      customColorsDark: null,
-    });
   await expect(reset).toBeHidden();
+  const settings = await app.settings();
+  for (const key of Object.keys(appearance)) {
+    expect(settings).not.toHaveProperty(key);
+  }
   await app.screenshot("appearance-after-reset");
 });
 

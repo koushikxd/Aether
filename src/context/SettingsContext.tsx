@@ -14,8 +14,12 @@ import {
   setPageOrder as setPageOrderService,
   setPagePinned,
 } from "../services/settings";
-import { resolveSettings, type AppSettings } from "../lib/settings";
-import type { Settings, SettingsPatch } from "../types/page";
+import {
+  resolveSettings,
+  type AppSettings,
+  type SettingsPatch,
+} from "../lib/settings";
+import type { Settings } from "../types/page";
 import { useTauriEvent } from "./useTauriEvent";
 
 interface SettingsContextValue {

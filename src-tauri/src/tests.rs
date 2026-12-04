@@ -285,7 +285,7 @@ fn a_settings_change_refuses_to_write_over_a_file_it_cannot_read() {
     let workspace = TestWorkspace::new();
     for text in [
         r#"{"theme": {"mode": "dark"},"#,
-        r#"{"theme": {"mode": "dark"}, "textDirection": "vertical"}"#,
+        r#"{"theme": {"mode": "dark"}, "pinnedPageIds": "Home"}"#,
     ] {
         workspace.write(".aether/settings.json", text);
         let mut patch = serde_json::Map::new();
@@ -300,7 +300,31 @@ fn a_settings_change_refuses_to_write_over_a_file_it_cannot_read() {
         }
         assert_eq!(workspace.read(".aether/settings.json"), text);
     }
-    assert_eq!(crate::settings::load(workspace.root()).theme.mode, "system");
+    assert_eq!(
+        crate::settings::load(workspace.root()).pinned_page_ids,
+        None
+    );
+}
+
+#[test]
+fn a_mistyped_appearance_setting_keeps_pins_readable_and_writable() {
+    let workspace = TestWorkspace::new();
+    let text =
+        r#"{"pinnedPageIds": ["Home"], "interfaceZoom": "big", "textDirection": "vertical"}"#;
+    workspace.write(".aether/settings.json", text);
+
+    let loaded = crate::settings::load(workspace.root());
+    let pinned = crate::settings::set_pinned(workspace.root(), "Plan", true).expect("pinned");
+
+    assert_eq!(loaded.pinned_page_ids, Some(vec!["Home".to_string()]));
+    assert_eq!(
+        pinned.pinned_page_ids,
+        Some(vec!["Home".to_string(), "Plan".to_string()])
+    );
+    let saved: serde_json::Value =
+        serde_json::from_str(&workspace.read(".aether/settings.json")).expect("json");
+    assert_eq!(saved["interfaceZoom"], "big");
+    assert_eq!(saved["textDirection"], "vertical");
 }
 
 #[test]
@@ -2344,8 +2368,7 @@ fn a_workspace_named_like_an_ignored_folder_lists_its_pages() {
 #[test]
 fn reading_settings_writes_nothing() {
     let workspace = TestWorkspace::new();
-    let settings = crate::commands::settings::get_settings(workspace.state());
-    assert_eq!(settings.theme.mode, "system");
+    crate::commands::settings::get_settings(workspace.state());
     assert!(workspace.tree().is_empty());
     assert!(!workspace.root().join(".aether").exists());
 }
@@ -2363,15 +2386,18 @@ fn patching_settings_changes_only_the_fields_sent_and_null_clears_one() {
     let settings = patch(serde_json::json!({ "ollamaModel": null })).expect("patch");
 
     workspace.save_artifact("patching_settings_changes_only_the_fields_sent_and_null_clears_one");
-    assert_eq!(settings.ollama_model, None);
-    assert_eq!(settings.interface_zoom, Some(1.25));
+    let zoom = serde_json::json!(1.25);
+    assert_eq!(settings.other.get("ollamaModel"), None);
+    assert_eq!(settings.other.get("interfaceZoom"), Some(&zoom));
     let on_disk = crate::settings::load(workspace.root());
-    assert_eq!(on_disk.interface_zoom, Some(1.25));
-    assert_eq!(on_disk.ollama_model, None);
-    assert!(patch(serde_json::json!({ "interfaceZoom": "big" })).is_err());
+    assert_eq!(on_disk.other.get("interfaceZoom"), Some(&zoom));
+    assert_eq!(on_disk.other.get("ollamaModel"), None);
+    assert!(patch(serde_json::json!({ "pinnedPageIds": "Home" })).is_err());
     assert_eq!(
-        crate::settings::load(workspace.root()).interface_zoom,
-        Some(1.25)
+        crate::settings::load(workspace.root())
+            .other
+            .get("interfaceZoom"),
+        Some(&zoom)
     );
 }
 

@@ -8,6 +8,7 @@ import type {
 import type { SearchResult, SubPageCounts } from "../../src/services/pages";
 import type { BackendEvents } from "../../src/types/events";
 import type {
+  BackendSettings,
   Page,
   PageInfo,
   PageMetadata,
@@ -105,21 +106,11 @@ function isHiddenDir(name: string): boolean {
   return RESERVED_DIRS.has(name.toLowerCase()) || ignored.includes(name);
 }
 const DEFAULT_SETTINGS: Settings = {
-  theme: { mode: "system" },
-  editorFont: null,
   gitEnabled: null,
   pinnedPageIds: null,
   pageOrder: null,
-  textDirection: null,
-  editorWidth: null,
   defaultPageName: null,
-  interfaceZoom: null,
-  customEditorWidthPx: null,
-  sidebarWidthPx: null,
-  ollamaModel: null,
   ignoredPatterns: null,
-  customColorsLight: null,
-  customColorsDark: null,
 };
 
 const files: FakeFiles = { ...window.aetherFakeSeed };
@@ -295,85 +286,39 @@ const optional =
   (value) =>
     value === null || check(value);
 const isString: Check = (value) => typeof value === "string";
-const isNumber: Check = (value) => typeof value === "number";
 const isU32: Check = (value) =>
   Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 0xffffffff;
 const isStringList: Check = (value) =>
   Array.isArray(value) && value.every(isString);
-const isStringMap: Check = (value) =>
-  isArgs(value) && Object.values(value).every(isString);
-const struct =
-  (fields: Record<string, Check>): Check =>
-  (value) =>
-    isArgs(value) &&
-    Object.entries(fields).every(
-      ([key, check]) => !(key in value) || check(value[key]),
-    );
-
-const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
-  theme: struct({ mode: isString }),
-  editorFont: optional(
-    struct({
-      baseFontFamily: optional(isString),
-      baseFontSize: optional(isNumber),
-      boldWeight: optional(Number.isInteger),
-      lineHeight: optional(isNumber),
-    }),
-  ),
+const SETTINGS_FIELDS: Record<keyof BackendSettings, Check> = {
   gitEnabled: optional((value) => typeof value === "boolean"),
   pinnedPageIds: optional(isStringList),
   pageOrder: optional(
     (value) => isArgs(value) && Object.values(value).every(isU32),
   ),
-  textDirection: optional((value) =>
-    ["auto", "ltr", "rtl"].includes(String(value)),
-  ),
-  editorWidth: optional(isString),
-  customEditorWidthPx: optional(isU32),
-  sidebarWidthPx: optional(isU32),
   defaultPageName: optional(isString),
-  interfaceZoom: optional(isNumber),
-  ollamaModel: optional(isString),
   ignoredPatterns: optional(isStringList),
-  customColorsLight: optional(isStringMap),
-  customColorsDark: optional(isStringMap),
 };
 
-function parseSettings(stored: unknown): Settings | { invalid: string } {
-  if (!isArgs(stored)) return { invalid: "expected an object" };
+function parseSettings(stored: unknown): Settings {
+  if (!isArgs(stored)) throw "expected an object";
   for (const [key, check] of Object.entries(SETTINGS_FIELDS)) {
     if (key in stored && !check(stored[key])) {
-      return { invalid: `invalid value for "${key}"` };
+      throw `invalid value for "${key}"`;
     }
   }
-  const font = isArgs(stored.editorFont) ? stored.editorFont : null;
-  return {
-    ...DEFAULT_SETTINGS,
-    ...stored,
-    theme: { ...DEFAULT_SETTINGS.theme, ...asArgs(stored.theme) },
-    editorFont: font && {
-      baseFontFamily: null,
-      baseFontSize: null,
-      boldWeight: null,
-      lineHeight: null,
-      ...font,
-    },
-  };
+  const fields = Object.entries(stored).filter(([, value]) => value !== null);
+  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(fields) };
 }
 
 function settingsForUpdate(): Settings {
   const raw = files[SETTINGS_PATH];
   if (raw === undefined) return structuredClone(DEFAULT_SETTINGS);
-  let parsed: ReturnType<typeof parseSettings>;
   try {
-    parsed = parseSettings(JSON.parse(raw));
+    return parseSettings(JSON.parse(raw));
   } catch (error) {
-    parsed = { invalid: String(error) };
+    throw `Aether cannot read .aether/settings.json (${String(error)}). Fix or delete that file, then try again.`;
   }
-  if ("invalid" in parsed) {
-    throw `Aether cannot read .aether/settings.json (${parsed.invalid}). Fix or delete that file, then try again.`;
-  }
-  return parsed;
 }
 
 function readSettings(): Settings {
@@ -397,11 +342,11 @@ function updateSettings(change: (settings: Settings) => Settings): Settings {
 
 function patchSettings(args: Args): Settings {
   return updateSettings((settings) => {
-    const patched = parseSettings({ ...settings, ...asArgs(args.patch) });
-    if ("invalid" in patched) {
-      throw `Those settings are not valid: ${patched.invalid}`;
+    try {
+      return parseSettings({ ...settings, ...asArgs(args.patch) });
+    } catch (error) {
+      throw `Those settings are not valid: ${String(error)}`;
     }
-    return patched;
   });
 }
 

@@ -1,15 +1,61 @@
 import { UNTITLED } from "./utils";
-import type {
-  CustomColors,
-  EditorFontSettings,
-  EditorWidth,
-  PageOrder,
-  Settings,
-  SettingsPatch,
-  TextDirection,
-  ThemeColorKey,
-  ThemeMode,
-} from "../types/page";
+import type { BackendSettings, PageOrder, Settings } from "../types/page";
+
+export const THEME_MODES = ["light", "dark", "system"] as const;
+export const FONT_FAMILIES = ["system-sans", "serif", "monospace"] as const;
+export const TEXT_DIRECTIONS = ["auto", "ltr", "rtl"] as const;
+export const EDITOR_WIDTHS = [
+  "narrow",
+  "normal",
+  "wide",
+  "full",
+  "custom",
+] as const;
+export const BOLD_WEIGHTS = [500, 600, 700, 800] as const;
+export const THEME_COLOR_KEYS = [
+  "bg",
+  "bg-secondary",
+  "bg-muted",
+  "bg-emphasis",
+  "text",
+  "text-muted",
+  "border",
+  "accent",
+  "selection",
+] as const;
+
+export type ThemeMode = (typeof THEME_MODES)[number];
+export type FontFamily = (typeof FONT_FAMILIES)[number];
+export type TextDirection = (typeof TEXT_DIRECTIONS)[number];
+export type EditorWidth = (typeof EDITOR_WIDTHS)[number];
+export type ThemeColorKey = (typeof THEME_COLOR_KEYS)[number];
+export type CustomColors = Partial<Record<ThemeColorKey, string>>;
+
+export interface EditorFontSettings {
+  baseFontFamily?: FontFamily | null;
+  baseFontSize?: number | null;
+  boldWeight?: number | null;
+  lineHeight?: number | null;
+}
+
+interface FrontendSettings {
+  theme: { mode: ThemeMode };
+  editorFont: EditorFontSettings;
+  textDirection: TextDirection;
+  editorWidth: EditorWidth;
+  customEditorWidthPx: number;
+  sidebarWidthPx: number;
+  interfaceZoom: number;
+  ollamaModel: string;
+  customColorsLight: CustomColors;
+  customColorsDark: CustomColors;
+}
+
+type AllSettings = BackendSettings & FrontendSettings;
+
+export type SettingsPatch = {
+  [K in keyof AllSettings]?: AllSettings[K] | null;
+};
 
 export type EditorFont = {
   [K in keyof EditorFontSettings]-?: NonNullable<EditorFontSettings[K]>;
@@ -93,38 +139,64 @@ const inRange = (value: unknown, { min, max }: Range): value is number =>
   typeof value === "number" && value >= min && value <= max;
 
 const oneOf =
-  <T extends string>(...values: T[]) =>
+  <T extends string | number>(values: readonly T[]) =>
   (value: unknown): value is T =>
     (values as readonly unknown[]).includes(value);
 
-const isThemeMode = oneOf<ThemeMode>("light", "dark", "system");
-const isTextDirection = oneOf<TextDirection>("auto", "ltr", "rtl");
-const isEditorWidth = oneOf<EditorWidth>(
-  "narrow",
-  "normal",
-  "wide",
-  "full",
-  "custom",
-);
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isThemeMode = oneOf(THEME_MODES);
+const isFontFamily = oneOf(FONT_FAMILIES);
+const isTextDirection = oneOf(TEXT_DIRECTIONS);
+const isEditorWidth = oneOf(EDITOR_WIDTHS);
+const isBoldWeight = oneOf(BOLD_WEIGHTS);
+const isColorKey = oneOf(THEME_COLOR_KEYS);
 
 const NO_COLORS: CustomColors = {};
 const NO_PINS: string[] = [];
 const NO_ORDER: PageOrder = {};
 
+function resolveEditorFont(stored: unknown): EditorFont {
+  if (!isRecord(stored)) return DEFAULT_EDITOR_FONT;
+  const family = isFontFamily(stored.baseFontFamily)
+    ? stored.baseFontFamily
+    : DEFAULT_EDITOR_FONT.baseFontFamily;
+  const weight = isBoldWeight(stored.boldWeight)
+    ? stored.boldWeight
+    : DEFAULT_EDITOR_FONT.boldWeight;
+  return {
+    baseFontFamily: family,
+    baseFontSize: inRange(stored.baseFontSize, FONT_SIZE_PX)
+      ? stored.baseFontSize
+      : DEFAULT_EDITOR_FONT.baseFontSize,
+    boldWeight:
+      family === "monospace" && weight === 500
+        ? DEFAULT_EDITOR_FONT.boldWeight
+        : weight,
+    lineHeight: inRange(stored.lineHeight, LINE_HEIGHT)
+      ? stored.lineHeight
+      : DEFAULT_EDITOR_FONT.lineHeight,
+  };
+}
+
+function resolveColors(stored: unknown): CustomColors {
+  if (!isRecord(stored)) return NO_COLORS;
+  const colors = Object.entries(stored).filter(
+    (entry): entry is [ThemeColorKey, string] =>
+      isColorKey(entry[0]) && typeof entry[1] === "string",
+  );
+  return colors.length ? Object.fromEntries(colors) : NO_COLORS;
+}
+
+const nonEmptyString = (value: unknown): value is string =>
+  typeof value === "string" && value !== "";
+
 export function resolveSettings(settings: Partial<Settings>): AppSettings {
-  const font = settings.editorFont;
-  const mode = settings.theme?.mode;
+  const mode = isRecord(settings.theme) ? settings.theme.mode : undefined;
   return {
     themeMode: isThemeMode(mode) ? mode : "system",
-    editorFont: font
-      ? {
-          baseFontFamily:
-            font.baseFontFamily ?? DEFAULT_EDITOR_FONT.baseFontFamily,
-          baseFontSize: font.baseFontSize ?? DEFAULT_EDITOR_FONT.baseFontSize,
-          boldWeight: font.boldWeight ?? DEFAULT_EDITOR_FONT.boldWeight,
-          lineHeight: font.lineHeight ?? DEFAULT_EDITOR_FONT.lineHeight,
-        }
-      : DEFAULT_EDITOR_FONT,
+    editorFont: resolveEditorFont(settings.editorFont),
     textDirection: isTextDirection(settings.textDirection)
       ? settings.textDirection
       : "auto",
@@ -140,10 +212,12 @@ export function resolveSettings(settings: Partial<Settings>): AppSettings {
     interfaceZoom: inRange(settings.interfaceZoom, ZOOM)
       ? settings.interfaceZoom
       : ZOOM.default,
-    customColorsLight: settings.customColorsLight ?? NO_COLORS,
-    customColorsDark: settings.customColorsDark ?? NO_COLORS,
+    customColorsLight: resolveColors(settings.customColorsLight),
+    customColorsDark: resolveColors(settings.customColorsDark),
     defaultPageName: settings.defaultPageName || UNTITLED,
-    ollamaModel: settings.ollamaModel || DEFAULT_OLLAMA_MODEL,
+    ollamaModel: nonEmptyString(settings.ollamaModel)
+      ? settings.ollamaModel
+      : DEFAULT_OLLAMA_MODEL,
     pinnedPageIds: settings.pinnedPageIds ?? NO_PINS,
     pageOrder: settings.pageOrder ?? NO_ORDER,
     ignoredPatterns: settings.ignoredPatterns ?? null,
@@ -160,7 +234,7 @@ const APPEARANCE_KEYS = [
   "sidebarWidthPx",
   "customColorsLight",
   "customColorsDark",
-] as const satisfies readonly (keyof Settings & keyof AppSettings)[];
+] as const satisfies readonly (keyof FrontendSettings & keyof AppSettings)[];
 
 export const APPEARANCE_RESET: SettingsPatch = Object.fromEntries(
   APPEARANCE_KEYS.map((key) => [key, null]),

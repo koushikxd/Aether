@@ -17,6 +17,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src-tauri/src/settings.rs`
 
 - `settings::Settings` uses `#[serde(default)]` so a settings file written by hand or by an older version keeps the fields it has and the missing ones take defaults, while a field with the wrong type fails the parse instead of being silently replaced.
+- `settings::Settings` types only the fields Rust reads; the frontend's fields stay untyped in `other` and `resolveSettings` validates them. Typing them in Rust too made one mistyped appearance value (say `"interfaceZoom": "big"`) fail the whole parse, so pins, page order, and ignored folders fell back to defaults and every write refused.
 - `Settings::page_order` maps each page id to its rank among its sibling pages in the sidebar, lowest first. Pages without a rank show above the ranked ones, newest first (`sortLevels` in src/lib/pageTree.ts).
 - `Settings::other` is a `#[serde(flatten)]` map that keeps keys this version does not know, such as a newer version's, so saving the settings from an older app does not drop them.
 - `settings::WRITE` is a global mutex held around every read-modify-write of the settings files (`update`, `resplit_private`), so the app's commands and page operations on other threads never drop each other's changes.

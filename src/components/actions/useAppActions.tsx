@@ -6,10 +6,9 @@ import { useTheme } from "../../context/ThemeContext";
 import { useVault } from "../../context/VaultContext";
 import type { PageNavigation } from "../../context/usePageNavigation";
 import { errorMessage } from "../../lib/errors";
-import { ZOOM } from "../../lib/settings";
+import { THEME_MODES, ZOOM, type ThemeMode } from "../../lib/settings";
 import type { AiProvider } from "../../services/ai";
 import { openInFileManager } from "../../services/system";
-import type { ThemeSettings } from "../../types/page";
 import { AI_PROVIDERS, useAvailableAiProviders } from "../ai/providers";
 import { editorHandle } from "../editor/editorHandle";
 import { PAGE_EXPORT_IDS, PAGE_EXPORTS } from "../editor/pageExport";
@@ -171,17 +170,15 @@ export function useAppActions(ui: AppUi): AppActions {
   );
 
   const themeActions = Object.fromEntries(
-    (["light", "dark", "system"] as const).map(
-      (mode: ThemeSettings["mode"]): [string, AppAction] => [
-        `theme-${mode}`,
-        {
-          label: mode.charAt(0).toUpperCase() + mode.slice(1),
-          icon: icon(SwatchIcon),
-          view: "theme",
-          run: () => setTheme(mode),
-        },
-      ],
-    ),
+    THEME_MODES.map((mode: ThemeMode): [string, AppAction] => [
+      `theme-${mode}`,
+      {
+        label: mode.charAt(0).toUpperCase() + mode.slice(1),
+        icon: icon(SwatchIcon),
+        view: "theme",
+        run: () => setTheme(mode),
+      },
+    ]),
   );
 
   const { sourceMode, ...editor } = editorActions(hasPage);

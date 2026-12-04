@@ -8,16 +8,14 @@ import {
   hasCustomAppearance,
   LINE_HEIGHT,
   ZOOM,
+  type EditorWidth,
+  type FontFamily,
+  type TextDirection,
+  type ThemeColorKey,
 } from "../../lib/settings";
 import { Button, IconButton, Input, Select } from "../ui";
 import { CodeCopyButton } from "../editor/CodeCopyButton";
 import { ColorPicker } from "../ui/ColorPicker";
-import type {
-  FontFamily,
-  TextDirection,
-  EditorWidth,
-  ThemeColorKey,
-} from "../../types/page";
 import { ChevronRightIcon, EyeIcon, MinusIcon, PlusIcon } from "../icons";
 import { cn } from "../../lib/utils";
 

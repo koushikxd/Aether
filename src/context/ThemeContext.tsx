@@ -16,19 +16,17 @@ import {
   clampZoom,
   EDITOR_WIDTH_PX,
   SIDEBAR_WIDTH_PX,
-  type EditorFont,
-} from "../lib/settings";
-import { errorMessage } from "../lib/errors";
-import {
   THEME_COLOR_KEYS,
   type CustomColors,
+  type EditorFont,
   type EditorWidth,
   type FontFamily,
   type SettingsPatch,
   type TextDirection,
   type ThemeColorKey,
   type ThemeMode,
-} from "../types/page";
+} from "../lib/settings";
+import { errorMessage } from "../lib/errors";
 import { useSettings } from "./SettingsContext";
 
 const fontFamilyMap: Record<FontFamily, string> = {
