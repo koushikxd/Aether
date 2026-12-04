@@ -23,8 +23,11 @@ function keyTarget(target: Element, place: KeyPlace): KeyTarget {
     inPageList: !!pageList.current?.contains(target),
     inSidebar: !!place.sidebar?.current?.contains(target),
     inSettings: place.inSettings,
-    // Dialogs handle their own Tab, Enter, and arrow keys
-    inDialog: !!target.closest("[role='dialog'], [role='alertdialog']"),
+    // Dialogs handle their own Tab, Enter, and arrow keys. The command menu
+    // is one only to stack over Settings, and its keys switch its views.
+    inDialog: !!target.closest(
+      "[role='dialog']:not([data-command-menu]), [role='alertdialog']",
+    ),
   };
 }
 

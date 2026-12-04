@@ -15,7 +15,10 @@ import { editorHandle } from "./components/editor/editorHandle";
 import { Home } from "./components/layout/Home";
 import { WorkspacePicker } from "./components/layout/WorkspacePicker";
 import { CommandPalette } from "./components/command-palette/CommandPalette";
-import { SettingsDialog } from "./components/settings/SettingsDialog";
+import {
+  blurSettingsField,
+  SettingsDialog,
+} from "./components/settings/SettingsDialog";
 import { PanelLeftIcon } from "./components/icons";
 import { Initializing } from "./components/layout/Initializing";
 import { MobileApp } from "./components/mobile/MobileApp";
@@ -76,11 +79,7 @@ function AppContent() {
   const [paletteNewTab, setPaletteNewTab] = useState(false);
   // Bumped to remount an open palette in the requested sub-view
   const [paletteKey, setPaletteKey] = useState(0);
-  // Settings is a modal, which would keep focus and clicks from the menu
-  const openPalette = useCallback(() => {
-    setView("main");
-    setPaletteOpen(true);
-  }, []);
+  const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openPaletteIn = useCallback(
     (subView: SubView, newTab = false) => {
       setPaletteView(subView);
@@ -121,10 +120,12 @@ function AppContent() {
   }, [selectedPageId]);
 
   const toggleSettings = useCallback(() => {
+    blurSettingsField();
     setView((prev) => (prev === "settings" ? "main" : "settings"));
   }, []);
 
   const closeSettings = useCallback(() => {
+    blurSettingsField();
     setView("main");
   }, []);
 
@@ -188,6 +189,8 @@ function AppContent() {
 
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const openAiModal = useCallback((provider: AiProvider) => {
+    // It edits the open page, which Settings would cover
+    setView("main");
     setAiProvider(provider);
     setAiModalOpen(true);
   }, []);
@@ -234,7 +237,6 @@ function AppContent() {
     setPaletteOpen(false);
     setPaletteView(undefined);
     setPaletteNewTab(false);
-    editorHandle.current?.focus();
   }, []);
 
   if (isLoading) {
@@ -285,14 +287,12 @@ function AppContent() {
       </div>
       <SettingsDialog open={view === "settings"} onClose={closeSettings} />
 
-      {(paletteOpen || aiModalOpen) && (
+      {aiModalOpen && (
+        // No fade: it takes over from the menu's own backdrop
         <div
-          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40 animate-fade-in"
+          className="fixed inset-0 bg-black/50 backdrop-blur-sm z-40"
           aria-hidden="true"
-          onClick={() => {
-            if (paletteOpen) handleClosePalette();
-            if (aiModalOpen) setAiModalOpen(false);
-          }}
+          onClick={() => setAiModalOpen(false)}
         />
       )}
 
@@ -312,6 +312,7 @@ function AppContent() {
         actions={actions}
         onClose={handleClosePalette}
         onOpenPage={closeSettings}
+        onFocusAway={() => editorHandle.current?.focus()}
       />
       <AiEditModal
         open={aiModalOpen}

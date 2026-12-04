@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import * as DialogPrimitive from "@radix-ui/react-alert-dialog";
 import { usePages } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
 import * as pagesService from "../../services/pages";
@@ -51,6 +52,8 @@ interface CommandPaletteProps {
   onClose: () => void;
   /** Runs when a page row opens a page, so App can leave Settings. */
   onOpenPage: () => void;
+  /** Takes focus when the menu closes, unless Settings is open. */
+  onFocusAway: () => void;
 }
 
 export function CommandPalette({
@@ -61,6 +64,7 @@ export function CommandPalette({
   actions,
   onClose,
   onOpenPage,
+  onFocusAway,
 }: CommandPaletteProps) {
   const { pages, selectPage, currentPage } = usePages();
   const { openInNewTab } = useTabs();
@@ -81,6 +85,8 @@ export function CommandPalette({
   const [searchError, setSearchError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  // What had focus when the menu opened, which gets it back over Settings
+  const openerRef = useRef<HTMLElement | null>(null);
 
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
@@ -269,136 +275,175 @@ export function CommandPalette({
     return index < 9 ? digitKeys(index + 1) : undefined;
   };
 
+  // A Radix dialog, so it stacks over Settings: Esc, focus, and clicks go to
+  // the menu, and back to Settings when it closes
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center py-11 px-4 pointer-events-none">
-      <div
-        data-command-menu
-        className="relative w-full h-full max-h-108 max-w-2xl bg-bg rounded-xl shadow-2xl overflow-hidden border border-border animate-slide-down flex flex-col pointer-events-auto"
-      >
-        <div className="border-b border-border flex-none flex items-center">
-          {view !== "root" && (
-            <span className="ml-4 shrink-0 rounded-md bg-bg-muted px-2 py-0.5 text-sm font-medium text-text">
-              {SUB_VIEWS[view]}
-            </span>
-          )}
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelectedIndex(0);
-              if (!e.target.value.trim()) setSearchResults([]);
+    <DialogPrimitive.Root open onOpenChange={(isOpen) => !isOpen && onClose()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Overlay
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm animate-fade-in"
+          onClick={onClose}
+        />
+        <div className="fixed inset-0 z-50 flex items-center justify-center py-11 px-4 pointer-events-none">
+          <DialogPrimitive.Content
+            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- Radix renders the div and manages its focus and layering, which a native <dialog> would fight
+            role="dialog"
+            aria-describedby={undefined}
+            data-command-menu
+            onOpenAutoFocus={(e) => {
+              const active = document.activeElement;
+              openerRef.current = active instanceof HTMLElement ? active : null;
+              e.preventDefault();
+              inputRef.current?.focus();
             }}
-            onKeyDown={handleKeyDown}
-            placeholder={
-              view === "root"
-                ? "Search pages or type a command..."
-                : newTab
-                  ? "Open a page in a new tab..."
-                  : view === "search"
-                    ? "Search page contents..."
-                    : "Type to filter..."
-            }
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="off"
-            spellCheck={false}
-            className="flex-1 min-w-0 px-4.5 py-3.5 text-[17px] bg-transparent outline-none text-text placeholder-text-muted/50"
-          />
-        </div>
-
-        <div ref={listRef} className="overflow-y-auto h-full p-2.5 flex-1">
-          {rowCount === 0 ? (
-            <div className="text-sm font-medium opacity-50 text-text-muted p-2 [overflow-wrap:anywhere]">
-              {view === "search" && searchError
-                ? searchError
-                : query.trim()
-                  ? `No results for "${query.trim()}".`
-                  : // Only Recent and Search pages list nothing for an empty query
-                    "No recent pages yet."}
+            // After the menu's focus trap is gone, which would pull focus back
+            onCloseAutoFocus={(e) => {
+              e.preventDefault();
+              const opener = openerRef.current;
+              // The editor behind Settings cannot take focus
+              if (opener?.closest("[role='dialog'][data-state='open']")) {
+                opener.focus();
+              } else if (document.activeElement === document.body) {
+                // Unless what closed the menu took it, such as Edit with AI
+                onFocusAway();
+              }
+            }}
+            // The input handles Esc: Radix learns which layer is on top a
+            // render late, so an Esc right after opening could reach Settings
+            onEscapeKeyDown={(e) => e.preventDefault()}
+            className="relative w-full h-full max-h-108 max-w-2xl bg-bg rounded-xl shadow-2xl overflow-hidden border border-border animate-slide-down flex flex-col pointer-events-auto focus:outline-none"
+          >
+            <DialogPrimitive.Title className="sr-only">
+              Command menu
+            </DialogPrimitive.Title>
+            <div className="border-b border-border flex-none flex items-center">
+              {view !== "root" && (
+                <span className="ml-4 shrink-0 rounded-md bg-bg-muted px-2 py-0.5 text-sm font-medium text-text">
+                  {SUB_VIEWS[view]}
+                </span>
+              )}
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSelectedIndex(0);
+                  if (!e.target.value.trim()) setSearchResults([]);
+                }}
+                onKeyDown={handleKeyDown}
+                placeholder={
+                  view === "root"
+                    ? "Search pages or type a command..."
+                    : newTab
+                      ? "Open a page in a new tab..."
+                      : view === "search"
+                        ? "Search page contents..."
+                        : "Type to filter..."
+                }
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                className="flex-1 min-w-0 px-4.5 py-3.5 text-[17px] bg-transparent outline-none text-text placeholder-text-muted/50"
+              />
             </div>
-          ) : (
-            <>
-              {visibleCommands.length > 0 && (
-                <div className="space-y-0.5 mb-5">
-                  {view === "root" && (
-                    <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
-                      Commands
+
+            <div ref={listRef} className="overflow-y-auto h-full p-2.5 flex-1">
+              {rowCount === 0 ? (
+                <div className="text-sm font-medium opacity-50 text-text-muted p-2 [overflow-wrap:anywhere]">
+                  {view === "search" && searchError
+                    ? searchError
+                    : query.trim()
+                      ? `No results for "${query.trim()}".`
+                      : // Only Recent and Search pages list nothing for an empty query
+                        "No recent pages yet."}
+                </div>
+              ) : (
+                <>
+                  {visibleCommands.length > 0 && (
+                    <div className="space-y-0.5 mb-5">
+                      {view === "root" && (
+                        <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
+                          Commands
+                        </div>
+                      )}
+                      {visibleCommands.map(([id, action], i) => (
+                        <div key={id} data-index={i}>
+                          <CommandItem
+                            label={action.label ?? ""}
+                            shortcut={shortcutFor(
+                              i,
+                              action.shortcut && shortcutKeys(action.shortcut),
+                            )}
+                            subView={!!action.opens}
+                            icon={action.icon}
+                            isSelected={selectedIndex === i}
+                            onClick={() => void runAction(action)}
+                          />
+                        </div>
+                      ))}
                     </div>
                   )}
-                  {visibleCommands.map(([id, action], i) => (
-                    <div key={id} data-index={i}>
-                      <CommandItem
-                        label={action.label ?? ""}
-                        shortcut={shortcutFor(
-                          i,
-                          action.shortcut && shortcutKeys(action.shortcut),
-                        )}
-                        subView={!!action.opens}
-                        icon={action.icon}
-                        isSelected={selectedIndex === i}
-                        onClick={() => void runAction(action)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              )}
 
-              {visiblePages.length > 0 && (
-                <div className="space-y-0.5">
-                  {view === "root" && (
-                    <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
-                      Pages
+                  {visiblePages.length > 0 && (
+                    <div className="space-y-0.5">
+                      {view === "root" && (
+                        <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
+                          Pages
+                        </div>
+                      )}
+                      {visiblePages.map((page, i) => {
+                        const title = page.title;
+                        // By code point, so an emoji-first title keeps its emoji
+                        const firstLetter = (
+                          Array.from(title)[0] ?? ""
+                        ).toUpperCase();
+                        const cleanSubtitle = page.preview
+                          ?.replace(/&nbsp;/g, " ")
+                          .replace(/\u00A0/g, " ")
+                          .trim();
+                        const index = commandsCount + i;
+                        return (
+                          <div key={page.id} data-index={index}>
+                            <CommandItem
+                              label={title}
+                              subtitle={
+                                cleanSubtitle &&
+                                highlight(cleanSubtitle, highlightQuery)
+                              }
+                              shortcut={shortcutFor(index)}
+                              iconText={firstLetter}
+                              variant="page"
+                              isSelected={selectedIndex === index}
+                              onClick={() => openPage(page.id)}
+                            />
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
-                  {visiblePages.map((page, i) => {
-                    const title = page.title;
-                    // By code point, so an emoji-first title keeps its emoji
-                    const firstLetter = (
-                      Array.from(title)[0] ?? ""
-                    ).toUpperCase();
-                    const cleanSubtitle = page.preview
-                      ?.replace(/&nbsp;/g, " ")
-                      .replace(/\u00A0/g, " ")
-                      .trim();
-                    const index = commandsCount + i;
-                    return (
-                      <div key={page.id} data-index={index}>
-                        <CommandItem
-                          label={title}
-                          subtitle={
-                            cleanSubtitle &&
-                            highlight(cleanSubtitle, highlightQuery)
-                          }
-                          shortcut={shortcutFor(index)}
-                          iconText={firstLetter}
-                          variant="page"
-                          isSelected={selectedIndex === index}
-                          onClick={() => openPage(page.id)}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+                </>
               )}
-            </>
-          )}
-        </div>
+            </div>
 
-        <div className="flex-none border-t border-border px-4.5 py-2 flex items-center gap-4 text-xs text-text-muted">
-          {[
-            ["↑↓", "Navigate"],
-            ["↵", "Select"],
-            ["Esc", view === "root" ? "Close" : "Back"],
-          ].map(([key, action]) => (
-            <span key={action} className="flex items-center gap-1.5">
-              <kbd className="px-1.5 py-0.5 rounded-md bg-bg-muted">{key}</kbd>
-              {action}
-            </span>
-          ))}
+            <div className="flex-none border-t border-border px-4.5 py-2 flex items-center gap-4 text-xs text-text-muted">
+              {[
+                ["↑↓", "Navigate"],
+                ["↵", "Select"],
+                ["Esc", view === "root" ? "Close" : "Back"],
+              ].map(([key, action]) => (
+                <span key={action} className="flex items-center gap-1.5">
+                  <kbd className="px-1.5 py-0.5 rounded-md bg-bg-muted">
+                    {key}
+                  </kbd>
+                  {action}
+                </span>
+              ))}
+            </div>
+          </DialogPrimitive.Content>
         </div>
-      </div>
-    </div>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

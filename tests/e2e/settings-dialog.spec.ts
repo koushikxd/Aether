@@ -102,6 +102,26 @@ test("Esc in a settings field leaves the field, not Settings", async ({
   await expect(settings).toBeHidden();
 });
 
+test("a field typed in saves when Cmd+, or a click outside closes Settings", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const template = dialog(app).getByPlaceholder("Untitled");
+
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await template.fill("Note {date}");
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(dialog(app)).toBeHidden();
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(template).toHaveValue("Note {date}");
+
+  await template.fill("Draft {counter}");
+  await app.page.mouse.click(8, 8);
+  await expect(dialog(app)).toBeHidden();
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(template).toHaveValue("Draft {counter}");
+});
+
 test("a toast shown over Settings still takes clicks", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
   await app.fail("plugin:updater|check", "boom");
@@ -115,6 +135,68 @@ test("a toast shown over Settings still takes clicks", async ({ app }) => {
   const toast = app.page.locator("[data-sonner-toast]");
   await expect(toast).toContainText("Could not check for updates");
   await toast.click();
+});
+
+test("the command menu opens over Settings, and Esc returns to Settings", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n", "Ideas.md": "# Ideas\n" });
+  // The menu over it hides Settings from the accessibility tree
+  const content = app.page.locator("[data-settings-content]");
+
+  await app.openSettings();
+  await app.openMenu();
+  await expect(content).toBeVisible();
+  await app.screenshot("command-menu-over-settings");
+  await app.page.keyboard.press("Escape");
+  await expect(app.menu).toBeHidden();
+  await expect(content).toBeVisible();
+  // Focus came back to Settings, so its own keys work
+  await app.page.keyboard.press("/");
+  await expect(dialog(app).getByPlaceholder("Search")).toBeFocused();
+
+  // Opening a page leaves Settings for it
+  await app.openMenu();
+  await app.page.keyboard.type("Ideas");
+  await app.page.keyboard.press("Enter");
+  await expect(content).toBeHidden();
+  await expect(app.editor.locator("h1").first()).toHaveText("Ideas");
+});
+
+test("Edit with AI from the command menu over Settings leaves Settings for the page", async ({
+  app,
+}) => {
+  await app.page.addInitScript(() => {
+    window.aetherFakeIntegrations = { aiClis: ["claude"] };
+  });
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.open("Home");
+  await app.openSettings();
+  await app.openMenu();
+  await app.menu
+    .getByRole("button")
+    .filter({ hasText: "Edit with AI" })
+    .click();
+  await app.menu.getByRole("button").filter({ hasText: "Claude Code" }).click();
+
+  await expect(app.page.locator("[data-settings-content]")).toBeHidden();
+  await expect(
+    app.page.getByPlaceholder("Describe how to edit the current page..."),
+  ).toBeFocused();
+});
+
+test("a held Esc that closes the command menu leaves Settings open", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.openSettings();
+  await app.openMenu();
+
+  // Each keydown after the first, until the key comes up, is a repeat
+  for (let i = 0; i < 4; i++) await app.page.keyboard.down("Escape");
+  await app.page.keyboard.up("Escape");
+  await expect(app.menu).toBeHidden();
+  await expect(dialog(app)).toBeVisible();
 });
 
 test("every Settings search entry opens a heading that exists", async ({

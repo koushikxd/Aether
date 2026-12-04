@@ -104,7 +104,7 @@ Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or 
 
 ## Settings
 
-Settings (`Cmd+,`) opens as a dialog over the page. `Esc`, a click outside it, its close button, or `Cmd+,` again closes it; `Esc` in a field first leaves the field. Opening the command menu closes Settings.
+Settings (`Cmd+,`) opens as a dialog over the page. `Esc`, a click outside it, its close button, or `Cmd+,` again closes it; `Esc` in a field first leaves the field. The command menu opens over Settings, and `Esc` returns to it; opening a page or Edit with AI from the menu closes Settings.
 
 Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcuts (`Cmd+4`), About (`Cmd+5`).
 
