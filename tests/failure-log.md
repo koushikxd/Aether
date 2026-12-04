@@ -9,3 +9,4 @@ Every test failure fixed from 2026-12-04 to 2026-12-18 gets one row, whoever fix
 | Date | Test (`file:line`) | Kind | Why, in one sentence |
 | ---- | ------------------ | ---- | -------------------- |
 | 2026-12-04 | `src-tauri/tests/cli.rs:1356` | Flaky | Its raw `git merge` had no identity, so on a runner without one the merge aborted before conflicting; the test now passes the same identity as its `git()` helper. |
+| 2026-12-04 | `tests/e2e/large-workspace.spec.ts:36` | Flaky | Setup clicked 33 pages open, re-rendering 1,320 rows each time, and outran the 30 s timeout once both tests shared a 4-core CI machine; the tree is now saved as expanded before boot. |
