@@ -59,7 +59,7 @@ jobs:
     runs-on: ${{ matrix.platform }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install system dependencies (Ubuntu only)
         if: matrix.platform == 'ubuntu-22.04'
@@ -68,14 +68,24 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev \
             libappindicator3-dev librsvg2-dev patchelf
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: lts/*
-          cache: pnpm
+
+      # From npm, where each canary stays downloadable: `bun lint` ships only in canary.
+      - name: Install bun
+        shell: bash
+        run: |
+          version=$(jq -r '.packageManager | sub("^bun@"; "")' package.json)
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) platform=linux-x64 ;;
+            macOS-ARM64) platform=darwin-aarch64 ;;
+            macOS-X64) platform=darwin-x64 ;;
+            Windows-X64) platform=windows-x64 ;;
+          esac
+          curl -fsSL "https://registry.npmjs.org/@oven/bun-$platform/-/bun-$platform-$version.tgz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -88,7 +98,7 @@ jobs:
           workspaces: ./src-tauri -> target
 
       - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # Uploads into the draft release-please created. The release body also
       # becomes the notes in latest.json, which the in-app update toast shows.
@@ -123,16 +133,26 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: lts/*
-          cache: pnpm
+
+      # From npm, where each canary stays downloadable: `bun lint` ships only in canary.
+      - name: Install bun
+        shell: bash
+        run: |
+          version=$(jq -r '.packageManager | sub("^bun@"; "")' package.json)
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            Linux-X64) platform=linux-x64 ;;
+            macOS-ARM64) platform=darwin-aarch64 ;;
+            macOS-X64) platform=darwin-x64 ;;
+            Windows-X64) platform=windows-x64 ;;
+          esac
+          curl -fsSL "https://registry.npmjs.org/@oven/bun-$platform/-/bun-$platform-$version.tgz" | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
 
       - name: Setup Java
         uses: actions/setup-java@v6
@@ -163,7 +183,7 @@ jobs:
           workspaces: ./src-tauri -> target
 
       - name: Install frontend dependencies
-        run: pnpm install --frozen-lockfile
+        run: bun install --frozen-lockfile
 
       # app/build.gradle.kts signs the release APK only when keystore.properties exists.
       - name: Set up Android signing
@@ -185,7 +205,7 @@ jobs:
           } > keystore.properties
 
       - name: Build APK
-        run: pnpm tauri android build --apk --target aarch64
+        run: bun run tauri android build --apk --target aarch64
 
       - name: Upload APK to the release
         env:

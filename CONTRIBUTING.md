@@ -10,14 +10,16 @@ Thanks for helping with Aether. Bug reports, fixes, and features are all welcome
 
 ## Set up
 
-You need Node.js 18+, pnpm, Rust 1.70+, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
+You need Node.js (the current LTS), Bun at the version in `package.json` (`packageManager`; install it with `npm i -g bun@<version>`, since `bun lint` ships only in canary builds), Rust 1.70+, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
 ```bash
 git clone https://github.com/koushikxd/Aether.git
 cd Aether
-pnpm install
-pnpm tauri dev
+bun install   # also installs the git hooks: pre-commit formats and lints staged files, pre-push runs the CI checks
+bun tauri dev
 ```
+
+The hooks run through [lefthook](https://lefthook.dev). `bun x lefthook run pre-push` runs the CI checks without pushing.
 
 Read [AGENTS.md](AGENTS.md) for how the code is laid out and the rules it follows, then the doc for the area you are changing: [docs/project-spec.md](docs/project-spec.md) for what the app does, [docs/architecture.md](docs/architecture.md) for how the code fits together, and [docs/android.md](docs/android.md) for the Android app.
 
@@ -33,18 +35,18 @@ Read [AGENTS.md](AGENTS.md) for how the code is laid out and the rules it follow
 CI runs these, and fails on any warning:
 
 ```bash
-pnpm fmt:check
-pnpm lint --deny-warnings
-pnpm exec tsc
+bun fmt --check
+bun lint --max-warnings=0
+bun check -b
 cd src-tauri && cargo clippy -- -D warnings
 ```
 
 Run the tests for your change, then the full suite once:
 
 ```bash
-pnpm test:e2e <spec>   # one Playwright spec
-pnpm test:rust         # backend tests
-pnpm test              # everything
+bun run test:e2e <spec>   # one Playwright spec
+bun run test:rust         # backend tests
+bun run test              # everything
 ```
 
 Format the Rust files you changed with `rustfmt --edition 2021 <file>`, not `cargo fmt`, which would reformat unrelated code.

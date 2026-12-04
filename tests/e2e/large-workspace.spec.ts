@@ -34,8 +34,14 @@ async function longestTask(app: AetherApp): Promise<number> {
 }
 
 test.beforeEach(async ({ app }) => {
+  // Saved as expanded, so the tree renders once: 33 clicks re-render 1,320
+  // rows each time and outran the test timeout on a busy CI machine
+  const projects = Array.from({ length: 33 }, (_, i) => `Project ${i + 1}`);
+  await app.page.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    ["aether:expandedPages:/fake/workspace", JSON.stringify(projects)] as const,
+  );
   await app.seed(largeWorkspace());
-  for (let i = 1; i <= 33; i++) await app.expand(`Project ${i}`);
   await expect(app.page.locator("[data-page-tree] [role=button]")).toHaveCount(
     1320,
   );
