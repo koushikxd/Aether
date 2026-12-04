@@ -199,8 +199,6 @@ mod tests {
         assert_eq!(generate_preview("# Plan"), "");
     }
 
-    /// The fake backend's `displayTitle` (tests/e2e/fake-backend.ts) is held
-    /// to the same cases by tests/e2e/display-titles.spec.ts.
     #[test]
     fn display_titles_drop_markdown() {
         let cases: Vec<(String, String)> =

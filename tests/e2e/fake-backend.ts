@@ -232,7 +232,7 @@ function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
 }
 
 // display_title in src-tauri/src/pages/text.rs, step for step (strip_markdown,
-// then "Untitled"). display-titles.spec.ts runs both on the same cases.
+// then "Untitled").
 function displayTitle(title: string): string {
   let result = title.trimStart().startsWith("#")
     ? title.trimStart().replace(/^#+/, "").trimStart()

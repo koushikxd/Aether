@@ -5,7 +5,7 @@
 | Frontend | `pnpm test:e2e`  | `test-results/e2e/<test>/` (trace.zip, screenshots), HTML report in `test-results/e2e-report/` |
 | Backend  | `pnpm test:rust` | `src-tauri/target/test-artifacts/<test>.txt` (file tree and contents)                          |
 
-`pnpm test` runs both. Run one E2E file with `pnpm test:e2e smoke`, and open a trace with `pnpm exec playwright show-trace <trace.zip>`. First run: `pnpm exec playwright install chromium`.
+`pnpm test` runs both. Run one E2E file with `pnpm test:e2e saving`, and open a trace with `pnpm exec playwright show-trace <trace.zip>`. First run: `pnpm exec playwright install chromium`.
 
 ## Frontend: Playwright with a fake backend
 
