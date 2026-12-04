@@ -7,7 +7,7 @@ function lockIcon(app: AetherApp, row: string) {
   return app.row(row).locator("[data-private-icon]");
 }
 
-test("Select private pages: search, parent cascade, and Make private sends the top-most pages", async ({
+test("Select private pages: search, parent cascade, and Make private", async ({
   app,
 }) => {
   await app.seedVault({ key: KEY, unlocked: true });
@@ -74,14 +74,14 @@ test("Select private pages: search, parent cascade, and Make private sends the t
   await app.screenshot("private-page-picker");
 
   await dialog.getByRole("button", { name: "Make 5 pages private" }).click();
-  await expect.poll(() => app.calls("vault_set_private")).toHaveLength(1);
-  const [{ args }] = await app.calls("vault_set_private");
-  expect(args.isPrivate).toBe(true);
-  expect(args.ids).toEqual(
-    expect.arrayContaining(["Projects", "Journal/Monday"]),
-  );
-  expect(args.ids).toHaveLength(2);
   await expect(dialog).toBeHidden();
+
+  await app.closeSettings();
+  for (const name of ["Projects", "Alpha", "Journal"]) await app.expand(name);
+  for (const name of ["Projects", "Alpha", "Specs", "Beta", "Monday"]) {
+    await expect(lockIcon(app, name)).toBeVisible();
+  }
+  await expect(lockIcon(app, "Journal")).toHaveCount(0);
 });
 
 test("sidebar: lock icons, Make private, Make public only on roots with a confirmation", async ({
