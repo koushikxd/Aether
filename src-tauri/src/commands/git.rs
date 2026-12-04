@@ -123,7 +123,7 @@ pub(crate) async fn git_is_enabled(state: State<'_, AppState>) -> Result<bool, S
 
 #[tauri::command]
 pub(crate) async fn git_get_status(state: State<'_, AppState>) -> Result<git::GitStatus, String> {
-    with_vault(&state, |root, ignored, _| sync::status(root, ignored)).await
+    with_vault(&state, |root, ignored, _| sync::status(root, ignored)).await?
 }
 
 #[tauri::command]

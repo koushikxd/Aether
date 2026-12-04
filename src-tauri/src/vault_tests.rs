@@ -1174,6 +1174,18 @@ fn a_workspace_is_removable_only_when_the_remote_has_everything() {
 }
 
 #[test]
+fn a_workspace_whose_private_state_is_damaged_is_not_removable() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    c.b.write("Finance.md", "# Finance\n\nsecret-balance-5555\n");
+    std::fs::write(vault::state_file(c.b.root()), "{").expect("damage state");
+
+    let refused = removable(&c.b).expect_err("refused");
+
+    assert!(refused.contains(".git/aether-vault.json"), "{refused}");
+}
+
+#[test]
 fn a_workspace_with_commits_and_no_upstream_is_not_removable() {
     let workspace = repo();
     workspace.write("Home.md", "# Home\n");

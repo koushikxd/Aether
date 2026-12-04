@@ -246,7 +246,7 @@ pub fn status(root: &Path, ignored: &[String]) -> Result<Status, String> {
     }
     changed_pages.sort();
     changed_pages.dedup();
-    let private_changes = vault::pending_count(root, ignored);
+    let private_changes = vault::pending_count(root, ignored)?;
     let upstream = |count: i32| git.has_upstream.then_some(count);
     Ok(Status {
         branch: git.current_branch,

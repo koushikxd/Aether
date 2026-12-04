@@ -14,19 +14,19 @@ pub enum SyncOutcome {
     Failed { pulled: bool, error: String },
 }
 
-pub fn status(root: &Path, ignored: &[String]) -> GitStatus {
+pub fn status(root: &Path, ignored: &[String]) -> Result<GitStatus, String> {
     let mut status = git::get_status(root);
     if status.is_repo {
-        status.changed_count += vault::pending_count(root, ignored);
+        status.changed_count += vault::pending_count(root, ignored)?;
     }
-    status
+    Ok(status)
 }
 
 pub const UNSYNCED: &str =
     "This workspace has changes your repository does not have yet. Sync, then remove it.";
 
 pub fn check_removable(root: &Path, ignored: &[String]) -> Result<(), String> {
-    let status = status(root, ignored);
+    let status = status(root, ignored)?;
     let pushed = (status.has_upstream && status.ahead_count == 0) || !git::has_commits(root);
     if status.is_repo && status.changed_count == 0 && pushed {
         Ok(())
@@ -49,7 +49,7 @@ pub fn pull(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<boo
     let Some(key) = vault::key_for(root, store)? else {
         return git::pull(root, false, store);
     };
-    if vault::pending_count(root, ignored) > 0 {
+    if vault::pending_count(root, ignored)? > 0 {
         return Err(git::UNCOMMITTED.to_string());
     }
     let stashed = || {

@@ -773,12 +773,10 @@ fn update_blobs(
     Ok(gone)
 }
 
-pub fn pending_count(root: &Path, ignored: &[String]) -> usize {
-    let Ok(local) = load(root) else {
-        return 0;
-    };
+pub fn pending_count(root: &Path, ignored: &[String]) -> Result<usize, String> {
+    let local = load(root)?;
     if local.marks.is_empty() && local.files.is_empty() && local.roots.is_empty() {
-        return 0;
+        return Ok(0);
     }
     let files = private_set(root, &local, ignored).files(root);
     let edited = files
@@ -793,7 +791,7 @@ pub fn pending_count(root: &Path, ignored: &[String]) -> usize {
     let removed = local.files.keys().filter(|p| !files.contains(*p)).count();
     let rooted: BTreeSet<&String> = local.roots.values().map(|r| &r.path).collect();
     let marks: BTreeSet<&String> = local.marks.iter().collect();
-    edited + removed + rooted.symmetric_difference(&marks).count()
+    Ok(edited + removed + rooted.symmetric_difference(&marks).count())
 }
 
 fn remove_empty_parents(root: &Path, file: &Path) {

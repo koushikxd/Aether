@@ -45,6 +45,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src-tauri/src/git/sync.rs`
 
 - git/sync.rs status adds vault::pending_count to git's changed count, because private changes are excluded from git and would otherwise look like no changes.
+- vault::pending_count fails when the vault state file cannot be read, instead of counting 0: removing a workspace trusts that count before deleting it, and 0 let a damaged state delete uncommitted private edits.
 - git/sync.rs commit runs settings::resplit_private before vault::commit, so private pages are encrypted and their pins and ranks are kept out of the committed settings file, whatever changed the marks since the last commit.
 - git/sync.rs pull refuses while private changes are uncommitted, decrypts what the pull brought, and stops a merge that gave two blobs the same private path before its commit, reporting it as a conflict.
 - git/sync.rs pull runs vault::sync_plaintext before the merge commit, so the commit sees the plaintext and the marks the pull brought.
