@@ -130,7 +130,7 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
 
   await dialog.getByRole("button", { name: "Done" }).click();
   await expect(dialog).toBeHidden();
-  await app.page.getByRole("button", { name: /^Back/ }).click();
+  await app.closeSettings();
   await expect(app.sidebar.getByText("Roadmap", { exact: true })).toBeVisible();
   // Imported pages start collapsed
   await expect(app.row("Roadmap")).toHaveAttribute("aria-expanded", "false");

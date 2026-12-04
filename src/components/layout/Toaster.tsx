@@ -11,8 +11,9 @@ export function Toaster() {
       offset={20}
       toastOptions={{
         classNames: {
+          // A modal dialog turns pointer events off everywhere outside it
           toast:
-            "group toast !bg-bg !border-border !text-text shadow-lg rounded-lg w-full max-w-72",
+            "group toast pointer-events-auto !bg-bg !border-border !text-text shadow-lg rounded-lg w-full max-w-72",
           description: "!text-text-muted",
           actionButton: "!bg-accent !text-text-inverse",
           cancelButton: "!bg-bg-muted !text-text",

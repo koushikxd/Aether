@@ -1,0 +1,138 @@
+import type { Locator } from "@playwright/test";
+import { expect, test, type AetherApp } from "./app";
+import { SETTINGS_SECTIONS } from "../../src/components/settings/search";
+import { SETTINGS_TABS } from "../../src/components/settings/tabs";
+
+const dialog = (app: AetherApp) =>
+  app.page.getByRole("dialog", { name: "Settings" });
+
+/** Whether the section's heading sits at the top of the scrolled content. */
+async function expectAtTop(app: AetherApp, heading: Locator) {
+  const content = dialog(app).locator("[data-settings-content]");
+  await expect
+    .poll(async () => {
+      const top = (await heading.boundingBox())?.y ?? Infinity;
+      const contentTop = (await content.boundingBox())?.y ?? 0;
+      return top - contentTop;
+    })
+    .toBeLessThan(48);
+}
+
+test("Settings opens over the page and closes with Esc, a click outside, or Cmd+,", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const settings = dialog(app);
+
+  await app.openSettings();
+  await expect(settings).toBeVisible();
+  // The page stays behind it; the modal hides it from the accessibility tree
+  await expect(app.sidebar.getByText("Home", { exact: true })).toBeVisible();
+  await app.screenshot("settings-dialog");
+  await app.page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(settings).toBeVisible();
+  await app.page.mouse.click(8, 8);
+  await expect(settings).toBeHidden();
+
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(settings).toBeVisible();
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(settings).toBeHidden();
+});
+
+test("/ searches Settings and opens the section picked", async ({ app }) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const settings = dialog(app);
+  const search = settings.getByPlaceholder("Search");
+
+  await app.openSettings();
+  await app.page.keyboard.press("/");
+  await expect(search).toBeFocused();
+
+  await app.page.keyboard.type("git");
+  await expect(
+    settings.getByRole("button", { name: "Version Control Workspace" }),
+  ).toBeVisible();
+  await expect(
+    settings.getByRole("button", { name: /^Appearance/ }),
+  ).toHaveCount(0);
+  await app.screenshot("settings-search-results");
+  await app.page.keyboard.press("Enter");
+  await expectAtTop(
+    app,
+    settings.getByRole("heading", { name: "Version Control", exact: true }),
+  );
+  await expect(search).toHaveValue("");
+
+  // A word from inside a section finds it on another tab
+  await search.fill("line height");
+  await settings.getByRole("button", { name: "Typography Appearance" }).click();
+  await expectAtTop(
+    app,
+    settings.getByRole("heading", { name: "Typography", exact: true }),
+  );
+
+  await search.fill("zzzz");
+  await expect(settings.getByText("No settings match")).toBeVisible();
+
+  // Esc in the field clears it; the next Esc closes Settings
+  await app.page.keyboard.press("Escape");
+  await expect(search).toHaveValue("");
+  await expect(settings).toBeVisible();
+  await app.page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+});
+
+test("Esc in a settings field leaves the field, not Settings", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const settings = dialog(app);
+  const field = settings.getByPlaceholder("node_modules", { exact: true });
+
+  await app.openSettings();
+  await field.fill("Archive");
+  await app.page.keyboard.press("Escape");
+  await expect(settings).toBeVisible();
+  await expect(field).not.toBeFocused();
+  await app.page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+});
+
+test("a toast shown over Settings still takes clicks", async ({ app }) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.fail("plugin:updater|check", "boom");
+  await app.openSettings();
+  await dialog(app)
+    .getByRole("button", { name: /^About/ })
+    .click();
+  await dialog(app).getByRole("button", { name: "Check for updates" }).click();
+
+  // The modal turns pointer events off outside it, toasts included
+  const toast = app.page.locator("[data-sonner-toast]");
+  await expect(toast).toContainText("Could not check for updates");
+  await toast.click();
+});
+
+test("every Settings search entry opens a heading that exists", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const settings = dialog(app);
+  const search = settings.getByPlaceholder("Search");
+  await app.openSettings();
+
+  for (const section of SETTINGS_SECTIONS) {
+    const tab = SETTINGS_TABS.find((t) => t.id === section.tab)?.label;
+    await search.fill(section.title);
+    await settings
+      .getByRole("button", { name: `${section.title} ${tab}`, exact: true })
+      .click();
+    await expect(
+      settings.getByRole("heading", { name: section.title, exact: true }),
+    ).toBeInViewport();
+  }
+});

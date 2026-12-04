@@ -15,7 +15,7 @@ import { editorHandle } from "./components/editor/editorHandle";
 import { Home } from "./components/layout/Home";
 import { WorkspacePicker } from "./components/layout/WorkspacePicker";
 import { CommandPalette } from "./components/command-palette/CommandPalette";
-import { SettingsPage } from "./components/settings/SettingsPage";
+import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { PanelLeftIcon } from "./components/icons";
 import { Initializing } from "./components/layout/Initializing";
 import { MobileApp } from "./components/mobile/MobileApp";
@@ -69,18 +69,27 @@ function AppContent() {
   } = usePages();
   const { conflicts, finishMerge, abortMerge } = useGit();
   const navigation = usePageNavigation();
+  const [view, setView] = useState<ViewState>("main");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [paletteView, setPaletteView] = useState<SubView>();
   // Cmd+T: the page picked in the palette opens in a new tab
   const [paletteNewTab, setPaletteNewTab] = useState(false);
   // Bumped to remount an open palette in the requested sub-view
   const [paletteKey, setPaletteKey] = useState(0);
-  const openPaletteIn = useCallback((subView: SubView, newTab = false) => {
-    setPaletteView(subView);
-    setPaletteNewTab(newTab);
-    setPaletteKey((k) => k + 1);
+  // Settings is a modal, which would keep focus and clicks from the menu
+  const openPalette = useCallback(() => {
+    setView("main");
     setPaletteOpen(true);
   }, []);
+  const openPaletteIn = useCallback(
+    (subView: SubView, newTab = false) => {
+      setPaletteView(subView);
+      setPaletteNewTab(newTab);
+      setPaletteKey((k) => k + 1);
+      openPalette();
+    },
+    [openPalette],
+  );
   const openSearch = useCallback(
     () => openPaletteIn("search"),
     [openPaletteIn],
@@ -89,7 +98,6 @@ function AppContent() {
     () => openPaletteIn("search", true),
     [openPaletteIn],
   );
-  const [view, setView] = useState<ViewState>("main");
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [aiModalOpen, setAiModalOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -178,7 +186,6 @@ function AppContent() {
     [aiProvider, currentPage, reloadCurrentPage],
   );
 
-  const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
   const openAiModal = useCallback((provider: AiProvider) => {
     setAiProvider(provider);
@@ -241,50 +248,42 @@ function AppContent() {
   return (
     <>
       <div className="h-full min-h-0 flex bg-bg text-text overflow-hidden">
-        {view === "settings" ? (
-          <SettingsPage onBack={closeSettings} />
+        <div
+          ref={sidebarRef}
+          data-sidebar
+          style={{
+            width:
+              !sidebarVisible || focusMode
+                ? 0
+                : `var(--sidebar-width, ${SIDEBAR_WIDTH_PX.default}px)`,
+          }}
+          className={`relative transition-all duration-500 ease-out overflow-hidden ${!sidebarVisible || focusMode ? "opacity-0 -translate-x-4 pointer-events-none" : "opacity-100 translate-x-0"}`}
+        >
+          <Sidebar onOpenSettings={toggleSettings} onOpenSearch={openSearch} />
+          {sidebarVisible && !focusMode && <SidebarResizeHandle />}
+        </div>
+        {!focusMode && (
+          // Pinned so it stays beside the window dots whether the sidebar is open or not
+          <IconButton
+            onClick={toggleSidebar}
+            title={`${sidebarVisible ? "Hide" : "Show"} sidebar`}
+            shortcut={shortcutHint("toggleSidebar")}
+            className={`titlebar-no-drag fixed top-2 z-30 ${isWindows ? "left-2" : "left-19"}`}
+          >
+            <PanelLeftIcon className="w-4.5 h-4.5 stroke-[1.5]" />
+          </IconButton>
+        )}
+        {selectedPageId ? (
+          <Editor
+            sidebarVisible={sidebarVisible}
+            focusMode={focusMode}
+            onNewTab={openNewTab}
+          />
         ) : (
-          <>
-            <div
-              ref={sidebarRef}
-              data-sidebar
-              style={{
-                width:
-                  !sidebarVisible || focusMode
-                    ? 0
-                    : `var(--sidebar-width, ${SIDEBAR_WIDTH_PX.default}px)`,
-              }}
-              className={`relative transition-all duration-500 ease-out overflow-hidden ${!sidebarVisible || focusMode ? "opacity-0 -translate-x-4 pointer-events-none" : "opacity-100 translate-x-0"}`}
-            >
-              <Sidebar
-                onOpenSettings={toggleSettings}
-                onOpenSearch={openSearch}
-              />
-              {sidebarVisible && !focusMode && <SidebarResizeHandle />}
-            </div>
-            {!focusMode && (
-              // Pinned so it stays beside the window dots whether the sidebar is open or not
-              <IconButton
-                onClick={toggleSidebar}
-                title={`${sidebarVisible ? "Hide" : "Show"} sidebar`}
-                shortcut={shortcutHint("toggleSidebar")}
-                className={`titlebar-no-drag fixed top-2 z-30 ${isWindows ? "left-2" : "left-19"}`}
-              >
-                <PanelLeftIcon className="w-4.5 h-4.5 stroke-[1.5]" />
-              </IconButton>
-            )}
-            {selectedPageId ? (
-              <Editor
-                sidebarVisible={sidebarVisible}
-                focusMode={focusMode}
-                onNewTab={openNewTab}
-              />
-            ) : (
-              <Home onOpenSearch={openSearch} />
-            )}
-          </>
+          <Home onOpenSearch={openSearch} />
         )}
       </div>
+      <SettingsDialog open={view === "settings"} onClose={closeSettings} />
 
       {(paletteOpen || aiModalOpen) && (
         <div

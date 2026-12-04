@@ -6,6 +6,7 @@ import { expect, test } from "@playwright/test";
 import {
   buildPageTree,
   placedOrder,
+  sameRows,
   type PageNode,
 } from "../../src/lib/pageTree";
 import type { PageMetadata } from "../../src/types/page";
@@ -80,4 +81,29 @@ test("placing pages next to a row orders its level with their ids after the move
     "Plans/B",
     "Plans/A",
   ]);
+});
+
+test("sameRows tells apart only what a row shows: ids, titles, nesting, and order", () => {
+  const tree = buildPageTree([page("A", 1), page("A/B", 1), page("C", 1)]);
+  const saved = buildPageTree([page("A", 9), page("A/B", 9), page("C", 1)]);
+  expect(sameRows(tree, saved)).toBe(true);
+
+  const retitled = buildPageTree([page("A", 1), page("A/B", 1), page("C", 1)]);
+  retitled[0].children[0].page.title = "Renamed";
+  expect(sameRows(tree, retitled)).toBe(false);
+  expect(sameRows(tree, buildPageTree([page("A", 1), page("A/B", 1)]))).toBe(
+    false,
+  );
+  expect(
+    sameRows(tree, buildPageTree([page("A", 1), page("C", 1), page("C/B", 1)])),
+  ).toBe(false);
+  expect(
+    sameRows(
+      tree,
+      buildPageTree([page("A", 1), page("A/B", 1), page("C", 1)], {
+        C: 0,
+        A: 1,
+      }),
+    ),
+  ).toBe(false);
 });

@@ -128,6 +128,16 @@ export class AetherApp {
     });
     if ((await toggle.getAttribute("aria-expanded")) === "false") {
       await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-expanded", "true");
+      // The buttons slide in; a menu opened mid-slide is placed for where its
+      // trigger was, then jumps when it next repositions
+      await this.page
+        .locator(".page-actions")
+        .evaluate((row) =>
+          Promise.allSettled(
+            row.getAnimations({ subtree: true }).map((a) => a.finished),
+          ),
+        );
     }
   }
 
@@ -175,6 +185,13 @@ export class AetherApp {
 
   async openSettings() {
     await this.page.getByRole("button", { name: /^Settings/ }).click();
+  }
+
+  async closeSettings() {
+    await this.page
+      .getByRole("dialog", { name: "Settings" })
+      .getByRole("button", { name: "Close" })
+      .click();
   }
 
   /** Drags a sidebar row onto another with the pointer, as dnd-kit expects. */
