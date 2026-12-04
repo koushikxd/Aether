@@ -5,7 +5,7 @@
 | Frontend | `bun run test:e2e`  | `test-results/e2e/<test>/` (trace.zip, screenshots), HTML report in `test-results/e2e-report/` |
 | Backend  | `bun run test:rust` | `src-tauri/target/test-artifacts/<test>.txt` (file tree and contents)                          |
 
-`bun run test` runs both. Run one E2E file with `bun run test:e2e smoke`, and open a trace with `bunx playwright show-trace <trace.zip>`. First run: `bunx playwright install chromium`.
+`bun run test` runs both. Run one E2E file with `bun run test:e2e saving`, and open a trace with `bunx playwright show-trace <trace.zip>`. First run: `bunx playwright install chromium`.
 
 ## Frontend: Playwright with a fake backend
 

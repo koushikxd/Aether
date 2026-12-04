@@ -9,8 +9,6 @@ test("ignoring a folder in settings hides its pages, and resetting shows them", 
   });
   await expect(app.row("Archive")).toBeVisible();
 
-  const back = app.page.getByRole("button", { name: /^Back/ });
-
   await app.openSettings();
   await app.page
     .getByPlaceholder("node_modules", { exact: true })
@@ -19,7 +17,7 @@ test("ignoring a folder in settings hides its pages, and resetting shows them", 
   await expect
     .poll(() => app.settings())
     .toMatchObject({ ignoredPatterns: expect.arrayContaining(["Archive"]) });
-  await back.click();
+  await app.closeSettings();
 
   await expect(app.row("Home")).toBeVisible();
   await expect(app.row("Archive")).toHaveCount(0);
@@ -27,7 +25,7 @@ test("ignoring a folder in settings hides its pages, and resetting shows them", 
 
   await app.openSettings();
   await app.page.getByRole("button", { name: "Reset to defaults" }).click();
-  await back.click();
+  await app.closeSettings();
   await expect(app.row("Archive")).toBeVisible();
 });
 

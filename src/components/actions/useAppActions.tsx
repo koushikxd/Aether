@@ -17,7 +17,7 @@ import { useQuickGit } from "../git/useQuickGit";
 import { confirmDeletePages } from "../pages/DeletePagesDialog";
 import { pageList } from "../pages/pageList";
 import { openMovePicker } from "../pages/MovePageDialog";
-import { settingsTabs } from "../settings/tabs";
+import { settingsSearch, settingsTabs } from "../settings/tabs";
 import {
   AddPageIcon,
   ArrowLeftIcon,
@@ -387,6 +387,12 @@ export function useAppActions(ui: AppUi): AppActions {
       run: (event) => {
         if (event) settingsTabs.current?.(Number(event.key) - 1);
       },
+    },
+    searchSettings: {
+      shortcut: "searchSettings",
+      scope: "always",
+      takesKey: (at) => at.inSettings && !at.inInput,
+      run: () => settingsSearch.current?.(),
     },
     zoomIn: {
       shortcut: "zoomIn",
