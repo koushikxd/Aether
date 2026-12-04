@@ -28,7 +28,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src-tauri/src/relink.rs`
 
 - `relink::encode` percent-encodes whitespace and `%<>()#?` in link destinations, the same set `src/lib/assetPaths.ts` encodes in the editor, so links written by a relink match what the editor writes and survive a save unchanged.
-- `relink::CodeFence` tracks fenced code blocks as CommonMark reads them: three or more backticks or tildes open a fence (also inside a blockquote), and a run of the same character at least as long with nothing after it closes it. A backtick fence's info string cannot contain backticks, so a line like "`js` text" is inline code and opens no fence; links inside fences are never rewritten.
+- `relink::CodeFence` tracks fenced code blocks as CommonMark reads them: three or more backticks or tildes open a fence (also inside a blockquote), and a run of the same character at least as long with nothing after it closes it. A backtick fence's info string cannot contain backticks, so a line of three backticks followed by an info string that holds another backtick is inline code and opens no fence; links inside fences are never rewritten.
 - `relink::escape_attribute` escapes `&`, `"`, and `<` in HTML attribute values exactly as `src/components/editor/ResizableImage.ts` does when it saves an `<img>`, so a rewritten `src` matches what the editor writes.
 
 ## `src-tauri/src/tests.rs`
@@ -41,7 +41,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/ai/AiResponseToast.tsx`
 
-- The italic pattern in AiResponseToast matches _text_ or _text_ but not ** or __, and, as in CommonMark, treats an underscore inside a word (snake_case, URLs) as plain text rather than emphasis.
+- The italic pattern in AiResponseToast matches `*text*` or `_text_` but not `**` or `__`, and, as in CommonMark, treats an underscore inside a word (snake_case, URLs) as plain text rather than emphasis.
 
 ## `src/components/editor/Callout.tsx`
 
@@ -91,7 +91,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/editor/extensions.ts`
 
-- In src/components/editor/extensions.ts, the codeBlock renderMarkdown uses a fence one backtick longer than the longest backtick run in the code (at least three). TipTap's default always writes `, which a ` line inside the code would end, corrupting the page.
+- In src/components/editor/extensions.ts, the codeBlock renderMarkdown uses a fence one backtick longer than the longest backtick run in the code (at least three). TipTap's default always writes a three-backtick fence, which a line of three backticks inside the code would end, corrupting the page.
 - In src/components/editor/extensions.ts, AetherMarkdown replaces the markdown manager's encodeTextForMarkdown in onBeforeCreate. TipTap escapes every _ * [ ] ~ and &, which would rewrite hand-written snake_case, Q&A, and bare URLs on every save, and it has no option to turn this off, so Aether escapes only text that would read as markup (escapeMarkdownText).
 - In src/components/editor/extensions.ts, the replacement encodeTextForMarkdown returns the text unchanged whenever TipTap's own encoder would, which is how code text is detected. Code must be written as is, never escaped.
 - In src/components/editor/extensions.ts, AetherLink.renderMarkdown writes a link whose text is its own URL (isAutolink) as the bare text. A bare URL in markdown reads back as a link, so saving it as [url](url) would change the user's file on every save.

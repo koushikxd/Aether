@@ -64,7 +64,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - AetherApp.row in tests/e2e/app.ts looks up rows inside [data-page-tree], because a pinned page also appears in the Pinned section with the same label. A locator over the whole sidebar would match two buttons.
 - AetherApp.drag in tests/e2e/app.ts presses the mouse on a sidebar row and moves it in several small steps before heading to the target, because the Sidebar dnd-kit PointerSensor activates a drag only after 5 px of pointer movement.
 - AetherApp.answer in tests/e2e/app.ts must be called before seed, because it wraps invoke through an init script. It exists for commands the fake backend answers only with demo data, letting a spec fix their replies.
-- AetherApp.answer in tests/e2e/app.ts defines an invoke accessor on window.**TAURI_INTERNALS** before mockIPC runs, because mockIPC assigns invoke onto an existing **TAURI_INTERNALS** object. The setter captures the fake's invoke and the getter answers fixed commands first.
+- AetherApp.answer in tests/e2e/app.ts defines an invoke accessor on `window.__TAURI_INTERNALS__` before mockIPC runs, because mockIPC assigns invoke onto an existing `__TAURI_INTERNALS__` object. The setter captures the fake's invoke and the getter answers fixed commands first.
 - AetherApp.screenshotThemes in tests/e2e/app.ts waits for the html dark class and then for document.getAnimations() to be empty before each screenshot, because the app applies the theme one render later and then transitions colors.
 - The app fixture in tests/e2e/app.ts aborts every request to api.github.com so the phone's update check never reaches the network. A spec that needs a release routes the URL itself, and Playwright gives the later route precedence.
 
