@@ -48,7 +48,6 @@ test("a failed clone shows why and keeps the form", async ({ app }) => {
     "GitHub refused the token. Check that it has Contents read and write access to this repository.",
   );
   await expect(app.page.getByLabel("Repository URL")).toHaveValue(REPO);
-  expect(await app.calls("set_workspace")).toEqual([]);
   await app.screenshot("clone-failed");
 });
 

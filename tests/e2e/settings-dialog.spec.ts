@@ -114,7 +114,7 @@ test("a toast shown over Settings still takes clicks", async ({ app }) => {
   // The modal turns pointer events off outside it, toasts included
   const toast = app.page.locator("[data-sonner-toast]");
   await expect(toast).toContainText("Could not check for updates");
-  await expect(toast).toHaveCSS("pointer-events", "auto");
+  await toast.click();
 });
 
 test("every Settings search entry opens a heading that exists", async ({

@@ -35,15 +35,6 @@ async function expectLoaded(app: AetherApp) {
     .toBeGreaterThan(0);
 }
 
-test("svg block shows an image preview instead of its source", async ({
-  app,
-}) => {
-  await openNote(app, noteWith(RED_SQUARE));
-  await expectLoaded(app);
-  await expect(source(app)).toHaveCount(0);
-  await app.screenshot("svg-preview");
-});
-
 test("Edit shows the source and Preview shows the edited image", async ({
   app,
 }) => {
@@ -141,4 +132,5 @@ test("switching notes opens each svg block in its own default mode", async ({
   await expect(app.editor.locator("h1")).toHaveText("Filled");
   await expectLoaded(app);
   await expect(source(app)).toHaveCount(0);
+  await app.screenshot("svg-preview");
 });

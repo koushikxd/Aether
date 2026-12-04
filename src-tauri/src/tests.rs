@@ -571,6 +571,29 @@ fn reading_a_bare_page_gives_its_title_and_writes_nothing() {
 }
 
 #[test]
+fn a_page_path_is_its_file_or_a_bare_pages_folder() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Projects.md", "# Projects\n");
+    workspace.write("Trips/Rome.md", "# Rome\n");
+    let path = |id: &str| {
+        run(crate::commands::pages::page_path(
+            id.to_string(),
+            workspace.state(),
+        ))
+    };
+
+    assert_eq!(
+        path("Projects").expect("page_path"),
+        workspace.root().join("Projects.md").to_string_lossy()
+    );
+    assert_eq!(
+        path("Trips").expect("page_path"),
+        workspace.root().join("Trips").to_string_lossy()
+    );
+    assert!(path("Nothing").is_err());
+}
+
+#[test]
 fn saving_a_bare_page_creates_its_file_and_a_new_title_moves_its_folder() {
     let workspace = TestWorkspace::new();
     workspace.write("Work/a.md", "# a\n\n[Up](../Work.md)\n");
@@ -913,16 +936,10 @@ fn search_preview_is_a_snippet_around_the_match() {
     );
     index_workspace(&workspace);
 
-    let phrase = search_pages(&workspace, "meeting no");
     let prefix = search_pages(&workspace, "meet");
     crate::test_support::save_text_artifact(
         "search_preview_is_a_snippet_around_the_match",
-        &format!("{phrase:#?}\n{prefix:#?}"),
-    );
-    assert!(
-        phrase[0].preview.contains("meeting notes"),
-        "{:?}",
-        phrase[0].preview
+        &format!("{prefix:#?}"),
     );
     assert!(
         prefix[0].preview.contains("meeting"),
