@@ -13,6 +13,7 @@ import { usePages } from "../../context/PagesContext";
 import { useSettings } from "../../context/SettingsContext";
 import {
   buildPageTree,
+  sameRows,
   visiblePageIds,
   type PageNode,
   type PlaceSide,
@@ -321,7 +322,6 @@ const FileItem = memo(function FileItem({
 
 /** What every row of the tree, and of Pinned, needs. */
 interface TreeProps {
-  expanded: Set<string>;
   onToggleExpand: (id: string) => void;
   selectedPageId: string | null;
   pinnedIds: Set<string>;
@@ -376,29 +376,66 @@ function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
   );
 }
 
+/** Whether every page `nodes` shows, down through expanded ones, is expanded in both sets or in neither. */
+function sameExpansion(
+  nodes: PageNode[],
+  a: Set<string>,
+  b: Set<string>,
+): boolean {
+  return nodes.every(({ page, children }) => {
+    if (children.length === 0) return true;
+    const open = a.has(page.id);
+    return open === b.has(page.id) && (!open || sameExpansion(children, a, b));
+  });
+}
+
+type PageRowsProps = TreeProps & {
+  nodes: PageNode[];
+  depth: number;
+  /** Pages whose sub-pages show. */
+  expanded: Set<string>;
+};
+
 /** Page rows at `depth`, each followed by its sub-pages while expanded. */
-function PageRows({
-  nodes,
-  depth,
-  ...tree
-}: TreeProps & { nodes: PageNode[]; depth: number }) {
+function PageLevel({ nodes, depth, expanded, ...tree }: PageRowsProps) {
   return nodes.map(({ page, children }) => {
-    const expanded =
-      children.length > 0 ? tree.expanded.has(page.id) : undefined;
+    const open = children.length > 0 ? expanded.has(page.id) : undefined;
     return (
       <Fragment key={page.id}>
         <Row
           page={page}
           section="tree"
           depth={depth}
-          subPagesExpanded={expanded}
+          subPagesExpanded={open}
           {...tree}
         />
-        {expanded && <PageRows nodes={children} depth={depth + 1} {...tree} />}
+        {open && (
+          <PageRows
+            nodes={children}
+            depth={depth + 1}
+            expanded={expanded}
+            {...tree}
+          />
+        )}
       </Fragment>
     );
   });
 }
+
+// Sub-levels render through the memo too, not PageLevel directly
+const PageRows = memo(
+  PageLevel,
+  // Expanding or collapsing a page re-renders only the levels that show it,
+  // not all of a large tree's rows
+  ({ expanded: before, ...prev }, { expanded: after, ...next }) => {
+    const prevProps = new Map(Object.entries(prev));
+    return (
+      Object.entries(next).every(([key, value]) =>
+        Object.is(prevProps.get(key), value),
+      ) && sameExpansion(next.nodes, before, after)
+    );
+  },
+);
 
 /**
  * Dropping a page on the empty space below the tree moves it to the top level.
@@ -461,10 +498,15 @@ export function PageTree({
     [setExpanded],
   );
 
-  const tree = useMemo(
+  const built = useMemo(
     () => buildPageTree(pages, pageOrder),
     [pages, pageOrder],
   );
+  // Every save lists the pages again with a new preview and modified time,
+  // which no row shows. Keeping the tree then lets the memoized rows skip
+  // re-rendering, which took over 200 ms in a 1,320-page workspace.
+  const [tree, setTree] = useState(built);
+  if (built !== tree && !sameRows(tree, built)) setTree(built);
 
   const [dropLine, setDropLine] = useState<TreeProps["dropLine"]>(null);
   useDndMonitor({
@@ -568,7 +610,6 @@ export function PageTree({
   useProvideHandle(pageList, listHandle);
 
   const treeProps: TreeProps = {
-    expanded,
     onToggleExpand: handleToggleExpand,
     selectedPageId,
     pinnedIds,
@@ -628,7 +669,7 @@ export function PageTree({
         </section>
       )}
       <div data-page-tree className="flex flex-col gap-0.5">
-        <PageRows nodes={tree} depth={0} {...treeProps} />
+        <PageRows nodes={tree} depth={0} expanded={expanded} {...treeProps} />
       </div>
       <TopLevelDropZone />
     </div>

@@ -227,7 +227,8 @@ test("Cancel sync aborts the merge and closes the editor", async ({ app }) => {
   await confirm.getByRole("button", { name: "Cancel sync" }).click();
 
   await expect(mergeEditor(app)).toBeHidden();
-  await expect.poll(() => app.calls("git_abort_merge")).toHaveLength(1);
+  // The merge was undone: the incoming commit waits to be pulled again
+  await expect(syncBadge(app)).toHaveText("1");
 });
 
 test("a workspace that opens mid-merge shows the merge editor", async ({
