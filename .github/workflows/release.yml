@@ -156,11 +156,14 @@ jobs:
           curl -fsSL "https://registry.npmjs.org/@oven/bun-$platform/-/bun-$platform-$version.tgz" | tar -xz -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/package/bin" >> "$GITHUB_PATH"
 
+      # Caches Gradle's downloads. Uncached, every release fetches the Kotlin plugins from
+      # Maven Central, which has answered 429 Too Many Requests and failed the build.
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
