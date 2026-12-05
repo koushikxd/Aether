@@ -151,25 +151,25 @@ test("renaming a page through its title moves its sub-pages", async ({
   await app.row("Page").click();
   await app.editor.locator("h1").click();
   await app.page.keyboard.press("End");
-  await app.page.keyboard.type(" Two");
+  await app.page.keyboard.type(" (Two)");
 
   await expect
-    .poll(() => app.file("Page Two/Child.md"))
-    .toBe("# Child\n\n[Up](../Page%20Two.md)\n");
+    .poll(() => app.file("Page (Two)/Child.md"))
+    .toBe("# Child\n\n[Up](../Page%20%28Two%29.md)\n");
   expect(await app.fileList()).toEqual([
     "Index.md",
-    "Page Two.md",
-    "Page Two/Child.md",
+    "Page (Two).md",
+    "Page (Two)/Child.md",
   ]);
   expect(await app.file("Index.md")).toBe(
-    "# Index\n\n[Child](Page%20Two/Child.md)\n",
+    "# Index\n\n[Child](Page%20%28Two%29/Child.md)\n",
   );
-  expect((await app.settings()).pinnedPageIds).toEqual(["Page Two/Child"]);
+  expect((await app.settings()).pinnedPageIds).toEqual(["Page (Two)/Child"]);
 
-  await expect(app.row("Page Two")).toHaveAttribute("aria-expanded", "true");
+  await expect(app.row("Page (Two)")).toHaveAttribute("aria-expanded", "true");
   await app.row("Child").click();
   await app.editor.getByRole("link", { name: "Up" }).click();
-  await expect(app.editor.locator("h1")).toHaveText("Page Two");
+  await expect(app.editor.locator("h1")).toHaveText("Page (Two)");
   await app.screenshot("renamed-page-with-sub-page");
 });
 

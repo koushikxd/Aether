@@ -104,8 +104,12 @@ function relativeTo(pageId: string, path: string[]): string {
     );
 }
 
+export function relativeLink(fromPath: string, toPath: string): string {
+  return relativeTo(fromPath, segments(toPath));
+}
+
 export function pageHref(fromId: string, toId: string): string {
-  return relativeTo(fromId, segments(`${toId}.md`));
+  return relativeLink(fromId, `${toId}.md`);
 }
 
 export const IMAGE_EXTENSIONS = [

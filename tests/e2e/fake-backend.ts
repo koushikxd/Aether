@@ -15,6 +15,7 @@ import type {
   Settings,
 } from "../../src/types/page";
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
+import { pagePath, relativeLink } from "../../src/lib/assetPaths";
 import { integrationsHandlers } from "./fake-integrations";
 import { mergeHandlers } from "./fake-merge";
 import { vaultHandlers } from "./fake-vault";
@@ -494,34 +495,6 @@ function relocate(path: string, from: string, to: string): string | null {
   return path.startsWith(`${from}/`) ? to + path.slice(from.length) : null;
 }
 
-function parentDir(path: string): string[] {
-  return path.split("/").slice(0, -1);
-}
-
-function resolve(dir: string[], relative: string): string | null {
-  const out = [...dir];
-  for (const part of relative.split("/")) {
-    if (part === "..") {
-      if (!out.pop()) return null;
-    } else if (part && part !== ".") {
-      out.push(part);
-    }
-  }
-  return out.join("/");
-}
-
-function relativeTo(dir: string[], target: string): string {
-  const parts = target.split("/");
-  let shared = 0;
-  while (shared < dir.length && shared < parts.length - 1) {
-    if (dir[shared] !== parts[shared]) break;
-    shared += 1;
-  }
-  return [...dir.slice(shared).map(() => ".."), ...parts.slice(shared)]
-    .join("/")
-    .replace(/[\s%<>()#?]/g, encodeURIComponent);
-}
-
 function relink(moves: Move[]) {
   const moved = (path: string, back = false) =>
     moves
@@ -530,22 +503,22 @@ function relink(moves: Move[]) {
       )
       .find((p) => p !== null) ?? path;
   for (const path of Object.keys(files).filter(isPageFile)) {
-    const oldDir = parentDir(moved(path, true));
-    const newDir = parentDir(path);
+    const oldPath = moved(path, true);
     const content = files[path].replace(
       /(\]\(|src=")([^\s)"]+)/g,
       (match, lead: string, dest: string) => {
         const hash = dest.indexOf("#");
         const link = hash < 0 ? dest : dest.slice(0, hash);
-        if (!link || /^(?:[a-z][a-z\d+.-]*:|\/)/i.test(link)) return match;
-        const target = resolve(oldDir, decodeURIComponent(link));
-        if (target === null) return match;
+        const target =
+          link &&
+          pagePath(link, { workspace: WORKSPACE_ROOT, pageId: oldPath });
+        if (!target) return match;
         const next = moved(target);
-        if (next === target && oldDir.join("/") === newDir.join("/")) {
+        if (next === target && parentOf(oldPath) === parentOf(path)) {
           return match;
         }
         const fragment = hash < 0 ? "" : dest.slice(hash);
-        return `${lead}${relativeTo(newDir, next)}${fragment}`;
+        return `${lead}${relativeLink(path, next)}${fragment}`;
       },
     );
     if (content !== files[path]) writeFile(path, content);
@@ -782,7 +755,7 @@ const fake: FakeBackend = {
 function pageIds(): string[] {
   const folders = new Set<string>();
   for (const path of Object.keys(files)) {
-    const dirs = parentDir(path);
+    const dirs = path.split("/").slice(0, -1);
     const hidden = dirs.findIndex(isHiddenDir);
     const visible = hidden < 0 ? dirs : dirs.slice(0, hidden);
     visible.forEach((_, i) => folders.add(visible.slice(0, i + 1).join("/")));
