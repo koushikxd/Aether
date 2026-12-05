@@ -710,19 +710,20 @@ fn update_blobs(
         .collect();
     for path in &gone {
         if let Some(c) = local.files.get(path) {
-            let _ = fs::remove_file(blob_file(root, FILES, &c.blob));
+            remove_blob(&blob_file(root, FILES, &c.blob))?;
         }
     }
-    let mut rooted = BTreeSet::new();
-    local.roots.retain(|id, r| {
-        let keep = local.marks.contains(&r.path);
-        if keep {
-            rooted.insert(r.path.clone());
-        } else {
-            let _ = fs::remove_file(blob_file(root, ROOTS, id));
-        }
-        keep
-    });
+    let unmarked: Vec<String> = local
+        .roots
+        .iter()
+        .filter(|(_, r)| !local.marks.contains(&r.path))
+        .map(|(id, _)| id.clone())
+        .collect();
+    for id in unmarked {
+        remove_blob(&blob_file(root, ROOTS, &id))?;
+        local.roots.remove(&id);
+    }
+    let rooted: BTreeSet<String> = local.roots.values().map(|r| r.path.clone()).collect();
     for mark in local.marks.difference(&rooted) {
         let id = new_id();
         let blob = seal(key, &blob_name(ROOTS, &id), mark.as_bytes());
@@ -738,6 +739,13 @@ fn update_blobs(
         );
     }
     Ok(gone)
+}
+
+fn remove_blob(file: &Path) -> Result<(), String> {
+    match fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(e)),
+        _ => Ok(()),
+    }
 }
 
 pub fn pending_count(root: &Path, ignored: &[String]) -> Result<usize, String> {

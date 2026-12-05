@@ -542,6 +542,31 @@ fn exclude_lines_that_are_not_utf8_survive_a_mark() {
     assert!(ignored(&workspace, "Diary.md"));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_blob_that_cannot_be_removed_fails_the_commit() {
+    use std::os::unix::fs::PermissionsExt;
+    let workspace = repo();
+    workspace.write("Diary.md", "# Diary\n");
+    workspace.write("Diary/Monday.md", "# Monday\n");
+    generate(&workspace);
+    set_private(&workspace, &["Diary"], true).expect("mark");
+    commit(&workspace);
+    std::fs::remove_file(workspace.root().join("Diary/Monday.md")).expect("delete");
+    let blobs = workspace.root().join(".aether/vault/files");
+    let mode = |m| std::fs::set_permissions(&blobs, std::fs::Permissions::from_mode(m));
+    mode(0o555).expect("read-only blobs");
+
+    let result = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+
+    mode(0o755).expect("writable blobs");
+    assert!(!result.success, "the commit kept a deleted page's blob");
+}
+
 #[test]
 fn making_a_bare_page_private_creates_its_file_first() {
     let workspace = repo();
