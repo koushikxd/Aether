@@ -15,6 +15,13 @@ export function pageLink(text: string, href: string): JSONContent {
   return { type: "text", text, marks: [{ type: "link", attrs: { href } }] };
 }
 
+export function pagesTitled(pages: PageMetadata[], query: string) {
+  const q = query.toLowerCase();
+  return pages
+    .filter((page) => page.title.toLowerCase().includes(q))
+    .slice(0, 10);
+}
+
 const pageLinkSuggestionPluginKey = new PluginKey("pageLinkSuggestion");
 
 export const PageLinkSuggestion = Extension.create<PageLinkSuggestionOptions>({
@@ -37,13 +44,7 @@ export const PageLinkSuggestion = Extension.create<PageLinkSuggestionOptions>({
           return !inCodeBlock(editor) && !editor.isActive("code");
         },
 
-        items: ({ query }) => {
-          const q = query.toLowerCase();
-          return this.options
-            .pages()
-            .filter((page) => page.title.toLowerCase().includes(q))
-            .slice(0, 10);
-        },
+        items: ({ query }) => pagesTitled(this.options.pages(), query),
 
         command: ({ editor, range, props: page }) => {
           const href = this.options.hrefTo(page.id);

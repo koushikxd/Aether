@@ -33,6 +33,7 @@ import {
   type SlashCommandOptions,
 } from "./SlashCommand";
 import { MARKS } from "./SelectionToolbar";
+import { pagesTitled } from "./PageLinkSuggestion";
 import {
   blockAt,
   currentBlockType,
@@ -102,10 +103,7 @@ function LinkPagePanel({
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
-  const q = query.toLowerCase();
-  const matches = pages
-    .filter((page) => page.title.toLowerCase().includes(q))
-    .slice(0, 10);
+  const matches = pagesTitled(pages, query);
   return (
     <div className="flex flex-col">
       <div className="p-2">
