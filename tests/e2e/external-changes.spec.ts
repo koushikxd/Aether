@@ -93,11 +93,13 @@ test("with pending edits, Keep my edits saves the editor over the external chang
 test("typing on while the dialog opens neither picks a version nor edits the page", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await openPage(app);
   await typeThenWriteExternally(app);
 
   await app.page.keyboard.type(" more ");
   await app.page.keyboard.press("Enter");
+  await app.page.clock.runFor(1000);
 
   await expect(conflictDialog(app)).toBeVisible();
   await expect(app.editor).not.toContainText("more");
