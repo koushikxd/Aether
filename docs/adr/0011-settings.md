@@ -49,7 +49,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/settings/GeneralSettingsSection.tsx`
 
-- `handleSaveTemplate` in GeneralSettingsSection runs on every blur, and on unmount once the field was edited, so a name changed elsewhere while Settings was open is not overwritten. It returns early when the name is unchanged to avoid saving and toasting for nothing.
+- `handleSaveTemplate` in GeneralSettingsSection runs on every blur, and on unmount if the field was edited since its last save, so a name changed elsewhere while Settings was open is not overwritten. It returns early when the name is unchanged to avoid saving and toasting for nothing.
 
 ## `src/components/settings/SettingsDialog.tsx`
 

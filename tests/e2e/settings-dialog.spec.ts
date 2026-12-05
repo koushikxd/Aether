@@ -155,6 +155,32 @@ test("closing Settings leaves a default name changed elsewhere alone", async ({
   expect(await app.calls("patch_settings")).toEqual([]);
 });
 
+test("closing Settings after a saved default name leaves a later change elsewhere alone", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const template = dialog(app).getByPlaceholder("Untitled");
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await template.fill("Note {date}");
+  await template.blur();
+  await expect.poll(() => app.calls("patch_settings")).toHaveLength(1);
+
+  const reads = (await app.calls("get_settings")).length;
+  await app.writeExternally(
+    ".aether/settings.json",
+    JSON.stringify({ defaultPageName: "Draft {counter}" }),
+  );
+  await expect
+    .poll(async () => (await app.calls("get_settings")).length)
+    .toBeGreaterThan(reads);
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(dialog(app)).toBeHidden();
+  expect(await app.calls("patch_settings")).toHaveLength(1);
+  expect(await app.settings()).toMatchObject({
+    defaultPageName: "Draft {counter}",
+  });
+});
+
 test("a toast shown over Settings still takes clicks", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
   await app.fail("plugin:updater|check", "boom");

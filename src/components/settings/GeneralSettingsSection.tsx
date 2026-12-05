@@ -97,6 +97,7 @@ export function GeneralSettingsSection() {
   }, [pageTemplate]);
 
   const handleSaveTemplate = async () => {
+    setTemplateEdited(false);
     if ((pageTemplate || UNTITLED) === settings.defaultPageName) return;
     try {
       await update({ defaultPageName: pageTemplate || null });
