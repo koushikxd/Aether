@@ -467,14 +467,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     void init();
   }, [loadWorkspace]);
 
-  useTauriEvent("set-workspace", (path) => {
-    loadWorkspace(path).catch((err: unknown) =>
-      showFailure(
-        err,
-        "Could not open the workspace. Check that the folder still exists.",
-      ),
-    );
-  });
+  useTauriEvent("set-workspace", (path) => void setWorkspace(path));
 
   const isOwnContent = (id: string, content: string) =>
     content === currentPageRef.current?.content ||

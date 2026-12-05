@@ -1,7 +1,9 @@
 use state::AppState;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager};
+#[cfg(desktop)]
+use tauri::Emitter;
+use tauri::{AppHandle, Manager};
 use window::Opened;
 
 #[cfg(desktop)]
@@ -39,7 +41,12 @@ mod watcher;
 mod window;
 pub mod workspace;
 
-fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
+fn handle_cli_args(
+    app: &AppHandle,
+    args: &[String],
+    cwd: &str,
+    open_folder: fn(&AppHandle, &Path),
+) -> bool {
     #[cfg(desktop)]
     if let Some(id) = agent_git::request_id(args) {
         let mailbox = match agent_git::mailbox() {
@@ -68,17 +75,8 @@ fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
             opened_file = true;
             opened_preview |= opened == Opened::Preview;
         } else if path.is_dir() {
-            let canonical = dunce::canonicalize(&path).unwrap_or(path.clone());
-            let state = app.state::<AppState>();
-            match workspace::choose(app, &state, &canonical) {
-                Ok(()) => {
-                    let _ = app.emit("set-workspace", canonical.to_string_lossy());
-                    opened_file = true;
-                }
-                Err(e) => {
-                    eprintln!("Failed to initialize workspace {:?}: {}", canonical, e);
-                }
-            }
+            open_folder(app, &dunce::canonicalize(&path).unwrap_or(path));
+            opened_file = true;
             window::show_main(app);
         }
     }
@@ -125,7 +123,9 @@ pub fn run() {
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-            handle_cli_args(app, &args, &cwd);
+            handle_cli_args(app, &args, &cwd, |app, folder| {
+                let _ = app.emit("set-workspace", folder.to_string_lossy());
+            });
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -166,7 +166,11 @@ pub fn run() {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned();
-                handle_cli_args(app.handle(), &args, &cwd)
+                handle_cli_args(app.handle(), &args, &cwd, |app, folder| {
+                    if let Err(e) = workspace::choose(app, &app.state(), folder) {
+                        eprintln!("Failed to initialize workspace {folder:?}: {e}");
+                    }
+                })
             } else {
                 false
             };

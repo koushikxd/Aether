@@ -16,7 +16,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/lib.rs`
 
-- In `lib.rs` `handle_cli_args`, opening a folder calls `workspace::choose` and also emits `set-workspace`, because when the app is already running (the single-instance plugin forwards a later launch's args) the frontend must be told to switch workspace.
+- In `lib.rs` `handle_cli_args`, each caller says how a folder opens. At startup no page is open, so it calls `workspace::choose`. When the app is already running (the single-instance plugin forwards a later launch's args), it only emits `set-workspace`, and the frontend switches through `setWorkspace`, which saves the page being typed first. Switching in Rust first would let that save land in the new workspace.
 - In `lib.rs` `run`, `AppState` is registered with `.manage` before any plugin, so every handler, including the single-instance plugin's callback, can find it.
 - The main window starts hidden (`visible: false` in tauri.conf.json). In `lib.rs` setup, a file opened from outside the workspace shows only its preview window, unless no workspace is set yet: then the main window shows too, so a new user can pick one in the WorkspacePicker.
 
