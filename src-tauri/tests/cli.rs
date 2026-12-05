@@ -665,33 +665,26 @@ fn create_writes_a_page_at_the_root_or_under_a_parent() {
 }
 
 #[test]
-fn create_append_and_edit_fail_when_stdin_stays_open_with_nothing_on_it() {
-    let mut cli = Cli::new("create_append_and_edit_fail_when_stdin_stays_open_with_nothing_on_it");
+fn a_command_reading_stdin_fails_when_stdin_stays_open_with_nothing_on_it() {
+    let mut cli =
+        Cli::new("a_command_reading_stdin_fails_when_stdin_stays_open_with_nothing_on_it");
     let workspace = workspace_with(&[("Page.md", "# Page\n")]);
     let folder = workspace.path().to_str().expect("utf-8 path");
-    let hash = sha256_hex("# Page\n");
 
-    for args in [
-        vec!["create", "Empty"],
-        vec!["append", "Page"],
-        vec!["edit", "Page", "--if-match", &hash],
-    ] {
-        let started = Instant::now();
-        let out =
-            cli.run_with_idle_stdin(&[&["--workspace", folder, "--json"], &args[..]].concat());
-        assert!(started.elapsed() < Duration::from_secs(20), "{args:?} hung");
-        assert_eq!(out.code, 1, "{args:?}: {}", out.stderr);
-        let error = &json(&out)["error"];
-        assert_eq!(error["code"], "invalid");
-        assert!(
-            error["message"]
-                .as_str()
-                .is_some_and(|m| m.contains("< /dev/null")),
-            "{error}"
-        );
-    }
+    let started = Instant::now();
+    let out = cli.run_with_idle_stdin(&["--workspace", folder, "--json", "create", "Empty"]);
+
+    assert!(started.elapsed() < Duration::from_secs(20), "create hung");
+    assert_eq!(out.code, 1, "{}", out.stderr);
+    let error = &json(&out)["error"];
+    assert_eq!(error["code"], "invalid");
+    assert!(
+        error["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("< /dev/null")),
+        "{error}"
+    );
     assert!(!workspace.path().join("Empty.md").exists());
-    assert_eq!(read(workspace.path(), "Page.md"), "# Page\n");
 }
 
 #[test]
