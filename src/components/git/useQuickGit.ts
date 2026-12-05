@@ -3,16 +3,7 @@ import { toast } from "sonner";
 import { useGit } from "../../context/GitContext";
 
 export function useQuickGit() {
-  const {
-    commit,
-    sync,
-    isCommitting,
-    isSyncing,
-    gitEnabled,
-    gitAvailable,
-    status,
-  } = useGit();
-  const repo = gitEnabled && gitAvailable && status?.isRepo ? status : null;
+  const { commit, sync, isCommitting, isSyncing, repo } = useGit();
   const canCommit = !!repo && repo.changedCount > 0;
   const canSync = !!repo && repo.hasRemote && repo.hasUpstream;
 

@@ -29,13 +29,12 @@ export interface MobileSync {
 export function useMobileSync(): MobileSync {
   const { workspace } = usePagesData();
   const git = useGit();
-  const { status, finishMerge: finishGitMerge } = git;
+  const { status, repo, finishMerge: finishGitMerge } = git;
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [syncedAt, setSyncedAt] = useState<Date | null>(null);
 
-  const ready =
-    git.gitEnabled && git.gitAvailable && !!status?.isRepo && status.hasRemote;
+  const ready = !!repo?.hasRemote;
   const waiting =
     !!status && (status.changedCount > 0 || status.aheadCount > 0);
   const auto = isAndroid && ready;

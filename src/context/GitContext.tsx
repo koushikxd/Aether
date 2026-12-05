@@ -29,6 +29,7 @@ type SyncResult =
 
 interface GitContextValue {
   status: GitStatus | null;
+  repo: GitStatus | null;
   isLoading: boolean;
   isCommitting: boolean;
   isPushing: boolean;
@@ -394,8 +395,11 @@ export function GitProvider({ children }: { children: ReactNode }) {
     }
   }, [workspace, gitAvailable, gitEnabled, refreshStatus]);
 
+  const repo = gitEnabled && gitAvailable && status?.isRepo ? status : null;
+  const isRepo = repo !== null;
+
   useEffect(() => {
-    if (!workspace || !gitAvailable || !gitEnabled || !status?.isRepo) {
+    if (!workspace || !isRepo) {
       return undefined;
     }
     let cancelled = false;
@@ -417,7 +421,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [workspace, gitAvailable, gitEnabled, status?.isRepo]);
+  }, [workspace, isRepo]);
 
   useEffect(() => {
     if (!workspace || !gitAvailable || !gitEnabled || !status?.hasRemote) {
@@ -464,6 +468,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const value = useMemo<GitContextValue>(
     () => ({
       status,
+      repo,
       isLoading,
       isCommitting,
       isPushing,
@@ -488,6 +493,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
     }),
     [
       status,
+      repo,
       isLoading,
       isCommitting,
       isPushing,
