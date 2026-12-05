@@ -54,9 +54,11 @@ export function displayTitle(title: string): string {
 }
 
 export function generatePreview(content: string): string {
-  const lines = stripFrontmatter(content).split("\n").slice(1);
-  const preview = lines.map((line) => stripMarkdown(line.trim())).find(Boolean);
-  return (preview ?? "").slice(0, 100);
+  for (const line of stripFrontmatter(content).split("\n").slice(1)) {
+    const preview = stripMarkdown(line.trim());
+    if (preview) return preview.slice(0, 100);
+  }
+  return "";
 }
 
 export function sanitizeFilename(title: string): string {
