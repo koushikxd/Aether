@@ -1,8 +1,6 @@
 import { expect, test } from "./app";
 import plainTexts from "../fixtures/plain-text-round-trip.json" with { type: "json" };
 
-const PAGE = "Note";
-
 const CASES: Record<string, string> = {
   "bare url": "https://example.com/a?utm_source=x&utm_medium=email",
   "underscores in link text": "[report_final_v2.pdf](https://example.com/r)",
@@ -20,15 +18,24 @@ const CASES: Record<string, string> = {
   ...Object.fromEntries(plainTexts.map((text) => [text, text])),
 };
 
-for (const [name, block] of Object.entries(CASES)) {
-  test(`opening and saving keeps ${name} unchanged`, async ({ app }) => {
-    const markdown = `# Note\n\n${block}\n\nEnd`;
-    await app.seed({ [`${PAGE}.md`]: markdown });
-    await app.open(PAGE);
-    await expect(app.editor.locator("h1")).toHaveText("Note");
+test("opening and saving keeps every case unchanged", async ({ app }) => {
+  const cases = Object.entries(CASES).map(([name, block], i) => ({
+    name,
+    id: `Case ${i + 1}`,
+    markdown: `# Case ${i + 1}\n\n${block}\n\nEnd`,
+  }));
+  await app.page.clock.install();
+  await app.seed(
+    Object.fromEntries(cases.map(({ id, markdown }) => [`${id}.md`, markdown])),
+  );
+
+  for (const { name, id, markdown } of cases) {
+    await app.open(id);
+    await expect(app.editor.locator("h1")).toHaveText(id);
     await app.resave("End");
-    await expect.poll(() => app.savedMarkdown(PAGE)).toBeDefined();
-    await app.screenshot(`round-trip-${name.replace(/ /g, "-")}`);
-    expect(await app.savedMarkdown(PAGE)).toBe(markdown);
-  });
-}
+    await app.page.clock.runFor(1000);
+    await expect.poll(() => app.savedMarkdown(id)).toBeDefined();
+    await app.screenshot(`round-trip-${name.replace(/\W+/g, "-")}`);
+    expect.soft(await app.savedMarkdown(id), name).toBe(markdown);
+  }
+});
