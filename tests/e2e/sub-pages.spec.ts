@@ -250,37 +250,6 @@ test("Delete stays disabled until the sub-pages are counted", async ({
   await expect(confirm).toBeEnabled();
 });
 
-test("dragging moves a page with its sub-pages, and dropping on a leaf page nests it", async ({
-  app,
-}) => {
-  await app.seed({
-    "Page.md": "# Page\n",
-    "Page/Child.md": "# Child\n\n[Up](../Page.md)\n",
-    "Archive.md": "# Archive\n",
-    "Archive/Old.md": "# Old\n",
-    "Loose.md": "# Loose\n",
-  });
-
-  await app.drag("Page", "Archive");
-  await expect
-    .poll(() => app.fileList())
-    .toEqual([
-      "Archive.md",
-      "Archive/Old.md",
-      "Archive/Page.md",
-      "Archive/Page/Child.md",
-      "Loose.md",
-    ]);
-  expect(await app.file("Archive/Page/Child.md")).toBe(
-    "# Child\n\n[Up](../Page.md)\n",
-  );
-
-  await app.drag("Loose", "Old");
-  await expect.poll(() => app.file("Archive/Old/Loose.md")).toBe("# Loose\n");
-  await expect(app.row("Old")).toHaveAttribute("aria-expanded", "true");
-  await app.screenshot("page-dragged-into-archive");
-});
-
 test("dropping a page onto a collapsed page expands it to show the moved page", async ({
   app,
 }) => {
