@@ -388,10 +388,8 @@ fn through_symlink(root: &Path, rel: &str) -> bool {
 }
 
 fn page_files(root: &Path, ignored: &[String]) -> Vec<String> {
-    paths::walk(root, ignored, |_| true)
-        .flatten()
-        .filter_map(|e| paths::id_from_abs_path(root, e.path(), ignored))
-        .map(|id| page_file(&id))
+    paths::page_files(root, ignored)
+        .map(|(id, _)| page_file(&id))
         .collect()
 }
 
