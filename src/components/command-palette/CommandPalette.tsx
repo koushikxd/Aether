@@ -10,10 +10,9 @@ import {
 import * as DialogPrimitive from "@radix-ui/react-alert-dialog";
 import { usePages } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
-import * as pagesService from "../../services/pages";
+import { usePageSearch } from "../pages/usePageSearch";
 import type { PageMetadata } from "../../types/page";
 import { CommandItem } from "../ui";
-import { errorMessage } from "../../lib/errors";
 import { digitKeys, matchesShortcut, shortcutKeys } from "../../lib/shortcuts";
 import type { PageNavigation } from "../../context/usePageNavigation";
 import { SUB_VIEWS, type AppAction, type SubView } from "../actions/actions";
@@ -69,10 +68,7 @@ export function CommandPalette({
   const [view, setView] = useState<View>(initialView ?? "root");
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(startIndex);
-  const [searchResults, setSearchResults] = useState<
-    pagesService.SearchResult[]
-  >([]);
-  const [searchError, setSearchError] = useState<string | null>(null);
+  const search = usePageSearch(view === "search" ? query : "");
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -81,7 +77,6 @@ export function CommandPalette({
     setView(next);
     setQuery("");
     setSelectedIndex(0);
-    setSearchResults([]);
   }, []);
 
   const openPage = useCallback(
@@ -117,32 +112,6 @@ export function CommandPalette({
     [actions, view],
   );
 
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (view !== "search" || !trimmed) return undefined;
-
-    let current = true;
-    const timer = setTimeout(async () => {
-      try {
-        const results = await pagesService.searchPages(trimmed);
-        if (current) {
-          setSearchResults(results);
-          setSearchError(null);
-        }
-      } catch (error) {
-        if (current)
-          setSearchError(
-            errorMessage(error, "Could not search pages. Try again."),
-          );
-      }
-    }, 150);
-
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [query, view]);
-
   const visibleCommands = useMemo(() => {
     const lower = query.trim().toLowerCase();
     if (!lower) return viewActions;
@@ -161,11 +130,11 @@ export function CommandPalette({
       case "recent":
         return byTitle(recentPages);
       case "search":
-        return lower ? searchResults : recentPages.slice(0, 9);
+        return lower ? (search?.results ?? []) : recentPages.slice(0, 9);
       default:
         return [];
     }
-  }, [view, query, pages, recentPages, searchResults]);
+  }, [view, query, pages, recentPages, search]);
 
   const rowCount = visibleCommands.length + visiblePages.length;
 
@@ -291,7 +260,6 @@ export function CommandPalette({
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setSelectedIndex(0);
-                  if (!e.target.value.trim()) setSearchResults([]);
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder={
@@ -314,8 +282,8 @@ export function CommandPalette({
             <div ref={listRef} className="overflow-y-auto h-full p-2.5 flex-1">
               {rowCount === 0 ? (
                 <div className="text-sm font-medium opacity-50 text-text-muted p-2 [overflow-wrap:anywhere]">
-                  {view === "search" && searchError
-                    ? searchError
+                  {search?.error
+                    ? search.error
                     : query.trim()
                       ? `No results for "${query.trim()}".`
                       : "No recent pages yet."}

@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useMemo,
   useState,
   type Dispatch,
@@ -19,8 +18,7 @@ import {
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { useSettings } from "../../context/SettingsContext";
-import { searchPages, type SearchResult } from "../../services/pages";
-import { errorMessage } from "../../lib/errors";
+import { usePageSearch } from "../pages/usePageSearch";
 import { parentTrail } from "../../lib/pageIds";
 import {
   buildPageTree,
@@ -35,8 +33,6 @@ import { AppBarButton } from "./AppBarButton";
 import { PageRow } from "./PageRow";
 import { slideTo } from "./screenSlide";
 import { useKeyboardInset } from "./useKeyboardInset";
-
-const SEARCH_DELAY_MS = 200;
 
 const HOLD_MS = 250;
 const HOLD_TOLERANCE_PX = 8;
@@ -75,12 +71,6 @@ function nodesById(tree: PageNode[]): Map<string, PageNode> {
   return byId;
 }
 
-interface Search {
-  query: string;
-  results: SearchResult[];
-  error: string | null;
-}
-
 export function MobileHome({
   onOpenSettings,
   syncStatus,
@@ -110,31 +100,8 @@ export function MobileHome({
   const expanded = useMemo(() => new Set(expandedIds), [expandedIds]);
   const keyboard = useKeyboardInset();
   const [query, setQuery] = useState("");
-  const [search, setSearch] = useState<Search | null>(null);
+  const search = usePageSearch(query);
   const trimmed = query.trim();
-
-  useEffect(() => {
-    if (!trimmed) return undefined;
-    let current = true;
-    const timer = setTimeout(async () => {
-      try {
-        const results = await searchPages(trimmed);
-        if (current) setSearch({ query: trimmed, results, error: null });
-      } catch (error) {
-        if (current) {
-          const message = errorMessage(
-            error,
-            "Could not search pages. Try again.",
-          );
-          setSearch({ query: trimmed, results: [], error: message });
-        }
-      }
-    }, SEARCH_DELAY_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [trimmed]);
 
   const { pinned, topLevel, nodes } = useMemo(() => {
     const tree = buildPageTree(pages, pageOrder);
