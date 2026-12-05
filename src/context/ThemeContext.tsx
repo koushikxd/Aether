@@ -116,8 +116,6 @@ function applyFontCSSVariables(fonts: EditorFont) {
   root.style.setProperty("--editor-h4-size", `${baseSize * 1.25}px`);
   root.style.setProperty("--editor-h5-size", `${baseSize}px`);
   root.style.setProperty("--editor-h6-size", `${baseSize}px`);
-
-  root.style.setProperty("--editor-paragraph-spacing", "0.875em");
 }
 
 function applyEditorWidth(width: EditorWidth, customWidthPx: number) {
