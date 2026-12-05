@@ -81,6 +81,7 @@ test("with pending edits, a dialog asks which version to keep and autosave does 
 test("with pending edits, Keep my edits saves the editor over the external change", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await openPage(app);
   await typeThenWriteExternally(app);
 
