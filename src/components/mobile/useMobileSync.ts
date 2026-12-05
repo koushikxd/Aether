@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { editorSave } from "../../context/editorSave";
 import { useGit } from "../../context/GitContext";
 import { usePagesData } from "../../context/PagesContext";
 import { useTauriEvent } from "../../context/useTauriEvent";
@@ -44,6 +45,7 @@ export function useMobileSync(): MobileSync {
 
   const syncOnce = useLatest(async (): Promise<Outcome> => {
     try {
+      await editorSave.current?.flush();
       if ((await getConflicts()).length > 0) return "conflicts";
       const before = await getGitStatus();
       if (before.changedCount > 0) {

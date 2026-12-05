@@ -19,6 +19,7 @@ import type {
   ResolvedFile,
   SyncOutcome,
 } from "../services/git";
+import { editorSave } from "./editorSave";
 import { usePagesData } from "./PagesContext";
 import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
@@ -226,7 +227,10 @@ export function GitProvider({ children }: { children: ReactNode }) {
     (message: string) =>
       run(
         "Could not commit. Try again.",
-        () => gitService.gitCommit(message),
+        async () => {
+          await editorSave.current?.flush();
+          return gitService.gitCommit(message);
+        },
         setIsCommitting,
       ),
     [run],
@@ -288,6 +292,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const sync = useCallback(async (): Promise<SyncResult> => {
     setIsSyncing(true);
     try {
+      await editorSave.current?.flush();
       const outcome = await gitService.gitSync();
       if (outcome.kind === "conflicts") {
         await loadConflicts();

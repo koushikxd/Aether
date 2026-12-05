@@ -138,3 +138,27 @@ test("in source mode, switching pages right after typing saves the typing", asyn
   await expect.poll(() => app.file("Draft.md")).toMatch(/Body typed/);
   await app.screenshot("source-edit-saved-on-switch");
 });
+
+test("Quick commit saves the edit being typed before it commits", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.page.addInitScript(() => {
+    window.aetherFakeConflicts = { files: [], uncommitted: ["Notes.md"] };
+  });
+  await app.seed({
+    "Notes.md": "# Notes\n\nOld\n",
+    "Plan.md": "# Plan\n\nDraft\n",
+  });
+  await app.open("Plan");
+  await app.typeAtEnd("Draft", " two");
+  await app.page.getByRole("button", { name: "Quick commit" }).click();
+  await expect
+    .poll(async () =>
+      (await app.calls())
+        .map((call) => call.cmd)
+        .filter((cmd) => cmd === "save_page" || cmd === "git_commit"),
+    )
+    .toEqual(["save_page", "git_commit"]);
+  expect(await app.savedMarkdown("Plan")).toBe("# Plan\n\nDraft two");
+});

@@ -104,6 +104,22 @@ test("coming back to the app syncs again", async ({ app }) => {
   await expect(synced(app)).toBeVisible();
 });
 
+test("coming back to the app saves the edit being typed, then commits it", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await seedRepo(app);
+  await expect(synced(app)).toBeVisible();
+  await openInbox(app);
+
+  await app.typeAtEnd("To sort", " today");
+  await setVisibility(app, "visible");
+  await expect
+    .poll(() => gitRuns(app))
+    .toEqual(["git_sync", "git_commit", "git_sync"]);
+  expect(await app.file("Inbox.md")).toBe("# Inbox\n\nTo sort today");
+});
+
 test("a sync runs a few seconds after edits stop", async ({ app }) => {
   await app.page.clock.install();
   await seedRepo(app);
