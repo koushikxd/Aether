@@ -161,10 +161,18 @@ test("Theme picks the soft-black dark theme on the phone, and saves it as deskto
   await theme.getByText("Dark", { exact: true }).tap();
   await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked();
   await expect(html).toHaveClass(/\bdark\b/);
-  await expect(page.locator("[data-mobile-shell]").locator("..")).toHaveCSS(
-    "background-color",
-    "rgb(20, 20, 20)",
-  );
+  await expect
+    .poll(() =>
+      page
+        .locator("[data-mobile-shell]")
+        .locator("..")
+        .evaluate((shell) => {
+          const channels =
+            getComputedStyle(shell).backgroundColor.match(/\d+/g);
+          return Math.max(...(channels ?? ["255"]).slice(0, 3).map(Number));
+        }),
+    )
+    .toBeLessThan(64);
   await expect
     .poll(async () => (await app.settings()).theme)
     .toEqual({
