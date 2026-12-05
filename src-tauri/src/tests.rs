@@ -818,13 +818,7 @@ fn search_index_follows_page_renames_and_deletes() {
     let workspace = TestWorkspace::new();
     workspace.write("Page.md", "# Page\n\nzebra\n");
     workspace.write("Page/Child.md", "# Child\n\nzebra\n");
-    let index = crate::search::SearchIndex::new().expect("index");
-    index.rebuild_index(workspace.root(), &[]).expect("rebuild");
-    *workspace
-        .state()
-        .search_index
-        .write()
-        .expect("search index write lock") = Some(index);
+    index_workspace(&workspace);
     assert_eq!(search(&workspace, "zebra"), ["Page", "Page/Child"]);
 
     run(crate::commands::pages::save_page(
