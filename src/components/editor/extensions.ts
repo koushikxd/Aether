@@ -34,18 +34,11 @@ import {
   AetherBlockMath,
   AetherInlineMath,
   EscapedDollar,
+  KATEX_MACROS,
 } from "./MathExtensions";
 import { SearchHighlight } from "./findReplace";
 import { MarkdownLinkInputRule, PageLinkBlocks } from "./links";
 import { escapeMarkdownText, isAutolink } from "./markdown";
-
-const katexMacros: Record<string, string> = {
-  "\\R": "\\mathbb{R}",
-  "\\N": "\\mathbb{N}",
-  "\\Z": "\\mathbb{Z}",
-  "\\Q": "\\mathbb{Q}",
-  "\\C": "\\mathbb{C}",
-};
 
 function codeBlock(isLoading: () => boolean) {
   return CodeBlockLowlight.extend({
@@ -194,12 +187,12 @@ function editorExtensions({
       katexOptions: {
         throwOnError: false,
         displayMode: true,
-        macros: katexMacros,
+        macros: KATEX_MACROS,
       },
       onClick: (_node, pos) => onEditMath(pos),
     }),
     AetherInlineMath.configure({
-      katexOptions: { throwOnError: false, macros: katexMacros },
+      katexOptions: { throwOnError: false, macros: KATEX_MACROS },
       onClick: (_node, pos) => onEditMath(pos),
     }),
     EscapedDollar,

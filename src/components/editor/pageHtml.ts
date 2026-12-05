@@ -8,6 +8,7 @@ import {
 } from "../../lib/assetPaths";
 import { errorMessage } from "../../lib/errors";
 import { plural } from "../../lib/utils";
+import { KATEX_MACROS } from "./MathExtensions";
 import { readAssetBase64 } from "../../services/assets";
 import { saveTextFile } from "../../services/files";
 
@@ -97,6 +98,7 @@ async function pageHtml(
       displayMode: math.dataset.type === "block-math",
       output: "mathml",
       throwOnError: false,
+      macros: KATEX_MACROS,
     });
   }
   return { html, missing };
