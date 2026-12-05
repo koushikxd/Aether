@@ -140,11 +140,13 @@ fn strip_markdown(text: &str) -> String {
         .replace("- [X] ", "");
     result = LIST_MARKER_RE.replace(&result, "").to_string();
 
-    result = result
-        .replace("&nbsp;", " ")
+    plain_spaces(&result).trim().to_string()
+}
+
+pub(crate) fn plain_spaces(text: &str) -> String {
+    text.replace("&nbsp;", " ")
         .replace('\u{00A0}', " ")
-        .replace('\u{200B}', "");
-    result.trim().to_string()
+        .replace('\u{200B}', "")
 }
 
 #[cfg(test)]

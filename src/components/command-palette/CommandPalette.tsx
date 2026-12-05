@@ -359,10 +359,7 @@ export function CommandPalette({
                         const firstLetter = (
                           Array.from(title)[0] ?? ""
                         ).toUpperCase();
-                        const cleanSubtitle = page.preview
-                          ?.replace(/&nbsp;/g, " ")
-                          .replace(/\u00A0/g, " ")
-                          .trim();
+                        const cleanSubtitle = page.preview.trim();
                         const index = commandsCount + i;
                         return (
                           <div key={page.id} data-index={index}>

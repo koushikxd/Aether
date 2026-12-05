@@ -993,6 +993,20 @@ fn search_preview_is_the_line_holding_the_phrase() {
 }
 
 #[test]
+fn search_preview_shows_non_breaking_spaces_as_spaces() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Log.md", "# Log\n\nLunch&nbsp;meeting\u{00A0}notes\n");
+    index_workspace(&workspace);
+
+    let results = search_pages(&workspace, "meeting");
+    crate::test_support::save_text_artifact(
+        "search_preview_shows_non_breaking_spaces_as_spaces",
+        &format!("{results:#?}"),
+    );
+    assert_eq!(results[0].preview, "Lunch meeting notes");
+}
+
+#[test]
 fn search_expands_a_partial_word_past_fifty_completions() {
     let workspace = TestWorkspace::new();
     let words: Vec<String> = ('a'..='c')

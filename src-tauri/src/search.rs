@@ -1,4 +1,4 @@
-use crate::pages::text::{extract_title, generate_preview};
+use crate::pages::text::{extract_title, generate_preview, plain_spaces};
 use crate::paths;
 use crate::relink::Moved;
 use anyhow::Result;
@@ -193,7 +193,7 @@ impl SearchIndex {
             let preview = if snippet.is_empty() {
                 generate_preview(content)
             } else {
-                snippet.fragment().to_string()
+                plain_spaces(snippet.fragment())
             };
 
             results.push(SearchResult {
