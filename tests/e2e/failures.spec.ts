@@ -41,6 +41,7 @@ test("a failed private pages status read says why", async ({ app }) => {
 test("a page whose edits could not be saved is not moved, and keeps the edits", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await app.seed({
     "Projects.md": "# Projects\n",
     "Trip.md": "# Trip\n\nDay one\n",
