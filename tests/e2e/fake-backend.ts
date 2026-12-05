@@ -17,6 +17,13 @@ import type {
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
 import { pagePath, relativeLink } from "../../src/lib/assetPaths";
 import DEFAULT_IGNORED_DIRS from "../../src-tauri/src/default_ignored_dirs.json";
+import {
+  displayTitle,
+  extractTitle,
+  generatePreview,
+  sanitizeFilename,
+  stripFrontmatter,
+} from "./fake-text";
 import { integrationsHandlers } from "./fake-integrations";
 import { mergeHandlers } from "./fake-merge";
 import { vaultHandlers } from "./fake-vault";
@@ -142,75 +149,6 @@ function optStr(args: Args, key: string): string | null {
 function isPageFile(path: string): boolean {
   const dirs = path.split("/").slice(0, -1);
   return path.endsWith(".md") && !dirs.some(isHiddenDir);
-}
-
-function stripFrontmatter(content: string): string {
-  const match = /^\s*---[\s\S]*?\n---\r?\n?/.exec(content);
-  return match ? content.slice(match[0].length) : content;
-}
-
-function extractTitle(content: string): string {
-  for (const line of stripFrontmatter(content).split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("# ") && trimmed.slice(2).trim()) {
-      return trimmed.slice(2).trim();
-    }
-    if (trimmed) return trimmed.slice(0, 50);
-  }
-  return "Untitled";
-}
-
-function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
-  let result = text;
-  for (;;) {
-    const start = result.indexOf(marker);
-    const end = result.indexOf(marker, start + marker.length);
-    if (start < 0 || end < 0) return result;
-    if (nonEmpty && end === start + marker.length) return result;
-    result =
-      result.slice(0, start) +
-      result.slice(start + marker.length, end) +
-      result.slice(end + marker.length);
-  }
-}
-
-function displayTitle(title: string): string {
-  let result = title.trimStart().startsWith("#")
-    ? title.trimStart().replace(/^#+/, "").trimStart()
-    : title;
-  for (const marker of ["~~", "**", "__", "`"]) {
-    result = unwrapPairs(result, marker, false);
-  }
-  result = result
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  result = unwrapPairs(result, "*", true);
-  result = unwrapPairs(result, "_", true);
-  result = result
-    .replace(/- \[[ xX]\] /g, "")
-    .replace(/^(\s*[-+*]|\s*\d+\.)\s+/, "")
-    .replace(/&nbsp;|\u00A0/g, " ")
-    .replace(/\u200B/g, "")
-    .trim();
-  return result || "Untitled";
-}
-
-function generatePreview(content: string): string {
-  const lines = stripFrontmatter(content).split("\n").slice(1);
-  const line = lines.find((l) => l.trim()) ?? "";
-  return line
-    .trim()
-    .replace(/^#+\s*|[*_`~]/g, "")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .slice(0, 100);
-}
-
-function sanitizeFilename(title: string): string {
-  const cleaned = title
-    .replace(/[\u00A0\uFEFF]/g, "")
-    .replace(/[/\\:*?"<>|]/g, "-")
-    .trim();
-  return cleaned || "Untitled";
 }
 
 function isBarePage(id: string): boolean {
