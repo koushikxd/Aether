@@ -141,6 +141,20 @@ test("Make private on a page whose new title is not saved yet marks the renamed 
   ]);
 });
 
+test("after a workspace switch, the old workspace's private pages are not shown as private", async ({
+  app,
+}) => {
+  await app.seedVault({ key: KEY, unlocked: true, privateRoots: ["Finance"] });
+  await app.seed({ "Finance.md": "# Finance\n", "Ideas.md": "# Ideas\n" });
+  await expect(lockIcon(app, "Finance")).toBeVisible();
+
+  await app.fail("vault_status", "The vault state is damaged.");
+  await app.emit("set-workspace", "/Users/me/Other");
+  await expect.poll(() => app.calls("set_workspace")).toHaveLength(1);
+  await expect(app.page.getByText("The vault state is damaged.")).toBeVisible();
+  await expect(lockIcon(app, "Finance")).toHaveCount(0);
+});
+
 test("Make private without a key generates one first, then marks the page", async ({
   app,
 }) => {

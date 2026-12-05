@@ -50,6 +50,12 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [generating, setGenerating] = useState(false);
   const keyWaiterRef = useRef<((ready: boolean) => void) | null>(null);
 
+  const [prevWorkspace, setPrevWorkspace] = useState(workspace);
+  if (workspace !== prevWorkspace) {
+    setPrevWorkspace(workspace);
+    setStatus(null);
+  }
+
   useEffect(() => {
     if (!workspace) return undefined;
     let cancelled = false;
