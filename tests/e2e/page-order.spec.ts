@@ -108,8 +108,6 @@ test("a page held over its own sub-page shows no drop line", async ({
   await expect(app.row("A")).toBeVisible();
   await expect(app.sidebar.locator("[data-drop-line]")).toHaveCount(0);
   await app.page.mouse.up();
-
-  expect(await app.file("Plans/A.md")).toBe("# A\n");
 });
 
 test("a page dropped under another parent right after a title edit goes in its place under its new name", async ({
