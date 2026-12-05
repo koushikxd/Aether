@@ -141,6 +141,29 @@ test("Make private on a page whose new title is not saved yet marks the renamed 
   ]);
 });
 
+test("Make private whose key is generated while the new title saves marks the renamed page", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({ "Ideas.md": "# Ideas\n\nA garden\n" });
+  await app.open("Ideas");
+  await app.typeAtEnd("Ideas", " Two");
+  await app.rowMenu("Ideas", "Make private");
+  const dialog = app.page.getByRole("alertdialog");
+  await dialog.getByRole("button", { name: "Generate key" }).click();
+  await app.page.clock.runFor(1000);
+  await expect.poll(() => app.file("Ideas Two.md")).toBeDefined();
+  await dialog.getByLabel("I saved this key somewhere safe").check();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await expect(lockIcon(app, "Ideas Two")).toBeVisible();
+  expect(await app.calls("vault_set_private")).toEqual([
+    expect.objectContaining({
+      args: expect.objectContaining({ ids: ["Ideas Two"] }),
+    }),
+  ]);
+});
+
 test("after a workspace switch, the old workspace's private pages are not shown as private", async ({
   app,
 }) => {

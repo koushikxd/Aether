@@ -126,21 +126,31 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   );
 
   const setPrivate = useCallback(
-    (ids: string[], isPrivate: boolean): Promise<boolean> =>
-      changePages(
+    async (
+      ids: string[],
+      isPrivate: boolean,
+      keyReady: () => Promise<boolean> = async () => true,
+    ): Promise<boolean> => {
+      let marked = false;
+      const changed = await changePages(
         isPrivate
           ? "Could not make the page private. Try again."
           : "Could not make the page public. Try again.",
         async (current) => {
+          if (!(await keyReady())) return;
           setStatus(await vault.setPagesPrivate(ids.map(current), isPrivate));
+          marked = true;
         },
-      ),
+      );
+      return changed && marked;
+    },
     [changePages],
   );
 
   const makePrivate = useCallback(
-    async (ids: string[]): Promise<boolean> => {
-      if (!status?.hasVault || !status.unlocked) {
+    (ids: string[]): Promise<boolean> =>
+      setPrivate(ids, true, async () => {
+        if (status?.hasVault && status.unlocked) return true;
         const keyReady = new Promise<boolean>((resolve) => {
           keyWaiterRef.current?.(false);
           keyWaiterRef.current = resolve;
@@ -150,10 +160,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
             ? { kind: "enter" }
             : { kind: "generate", key: null },
         );
-        if (!(await keyReady)) return false;
-      }
-      return setPrivate(ids, true);
-    },
+        return keyReady;
+      }),
     [status, setPrivate],
   );
 
