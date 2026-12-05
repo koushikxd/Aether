@@ -644,6 +644,37 @@ fn workspace_export_leaves_private_pages_out_unless_asked() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn workspace_export_leaves_out_a_page_that_links_to_a_private_one() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    std::os::unix::fs::symlink(
+        workspace.root().join("Finance.md"),
+        workspace.root().join("Alias.md"),
+    )
+    .expect("link page");
+    let out = TempDir::new().expect("out");
+    let dest = out.path().join("export.zip");
+
+    block_on(crate::commands::transfer::export_workspace_zip(
+        dest.to_string_lossy().into_owned(),
+        false,
+        workspace.state(),
+    ))
+    .expect("export");
+
+    let archive = zip::ZipArchive::new(std::fs::File::open(dest).expect("zip")).expect("read zip");
+    let mut names: Vec<String> = archive
+        .file_names()
+        .map(|n| n.expect("name").into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Home.md", "assets/"]);
+}
+
 struct Clones {
     _remote: TempDir,
     remote: std::path::PathBuf,

@@ -89,6 +89,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - vault::PrivateSet defines what is private: marked pages, every file under their sub-page folders, and assets that only private pages use.
 - vault::PrivateSet tracks public pages that link to a private file (linked_from_public), because such a link would expose the private file's path to anyone who reads the public page.
 - PrivateSet::hides treats any path reached through a symlink as private, because a symlink could lead to a private page in this workspace or another one.
+- Zip export leaves out every path PrivateSet::hides, so a symlink to a private page never carries its text into an export, even one that includes private pages, since the link can lead outside the workspace.
 - PrivateSet::files walks every file under a private page's folder, hidden folders included, because the whole sub-page folder is private, not just the pages the sidebar shows.
 - vault::page_files, unlike paths::page_files, includes symlinked pages when collecting links and titles, so whatever a symlinked private page links to stays private.
 - In vault::private_set, an asset that has been encrypted stays private until a public page uses it, so it does not drop out of the private set just because no private page links it right now.

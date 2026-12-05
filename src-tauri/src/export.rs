@@ -90,7 +90,7 @@ fn add_pages_under(
             continue;
         }
         if paths::id_from_abs_path(root, entry.path(), ignored_dirs).is_none()
-            || private.contains(&path)
+            || private.hides(root, &path)
         {
             continue;
         }
@@ -121,7 +121,7 @@ pub fn export_page(
     let moves = paths::page_moves(id, name, true);
     let mut assets = BTreeSet::new();
     write_zip(dest, |zip| {
-        if !private.contains(&page_path) {
+        if !private.hides(root, &page_path) {
             assets.extend(used_assets(root, markdown, &page_path));
             let rewritten = relink::rewrite_links(root, markdown, &page_path, &moves[0].1, &moves);
             add_file(zip, &moves[0].1, rewritten.as_bytes())?;
@@ -164,7 +164,7 @@ pub fn export_workspace(
             if entry.file_type().is_dir() {
                 zip.add_directory(path, SimpleFileOptions::default())
                     .map_err(message)?;
-            } else if !private.contains(&path) {
+            } else if !private.hides(root, &path) {
                 add_asset(zip, root, &path)?;
             }
         }
