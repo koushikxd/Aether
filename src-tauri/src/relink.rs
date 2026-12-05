@@ -1,5 +1,7 @@
 use crate::paths::{after_moves, page_file, page_files, relocate, Move};
+use pulldown_cmark::{Event, Options, Parser, Tag};
 use regex::Regex;
+use std::ops::Range;
 use std::path::Path;
 use std::sync::LazyLock;
 
@@ -9,9 +11,6 @@ static IMG_SRC: LazyLock<Regex> = LazyLock::new(|| {
 
 static LINK_DEFINITION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^ {0,3}\[[^\]]+\]:[ \t]*").expect("valid regex"));
-
-static LIST_ITEM: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\s*(?:[-+*]|\d{1,9}[.)])(?:\s|$)").expect("valid regex"));
 
 pub struct Moved {
     pub old_path: String,
@@ -125,41 +124,6 @@ fn destinations(text: &str, line_start: bool) -> Vec<(usize, usize, bool)> {
     found
 }
 
-fn code_spans(line: &str) -> Vec<(bool, &str)> {
-    let bytes = line.as_bytes();
-    let mut ticks = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        let start = i;
-        while i < bytes.len() && bytes[i] == b'`' {
-            i += 1;
-        }
-        if i > start {
-            ticks.push((start, i - start));
-        } else {
-            i += 1;
-        }
-    }
-    let mut runs = Vec::new();
-    let mut text_start = 0;
-    let mut k = 0;
-    while k < ticks.len() {
-        let (open, len) = ticks[k];
-        match ticks[k + 1..].iter().position(|&(_, l)| l == len) {
-            Some(p) => {
-                let close = ticks[k + 1 + p].0 + len;
-                runs.push((false, &line[text_start..open]));
-                runs.push((true, &line[open..close]));
-                text_start = close;
-                k += p + 2;
-            }
-            None => k += 1,
-        }
-    }
-    runs.push((false, &line[text_start..]));
-    runs
-}
-
 #[derive(Default)]
 pub struct CodeFence {
     open: Option<(char, usize)>,
@@ -175,10 +139,6 @@ impl CodeFence {
 
     fn opens(line: &str) -> bool {
         Self::run(line).is_some_and(|(c, _, info)| !(c == '`' && info.contains('`')))
-    }
-
-    fn is_open(&self) -> bool {
-        self.open.is_some()
     }
 
     pub fn is_code(&mut self, line: &str) -> bool {
@@ -197,18 +157,6 @@ impl CodeFence {
             (None, _) => false,
         }
     }
-}
-
-fn indentation(line: &str) -> usize {
-    let mut columns = 0;
-    for c in line.chars() {
-        match c {
-            ' ' => columns += 1,
-            '\t' => columns += 4 - columns % 4,
-            _ => break,
-        }
-    }
-    columns
 }
 
 fn link_target<'a>(dir: &[&str], dest: &'a str) -> Option<(String, &'a str)> {
@@ -242,64 +190,67 @@ pub fn escape_attribute(value: &str) -> String {
         .replace('<', "&lt;")
 }
 
+fn code_ranges(markdown: &str) -> Vec<Range<usize>> {
+    let options =
+        Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
+    Parser::new_ext(markdown, options)
+        .into_offset_iter()
+        .filter_map(|(event, range)| match event {
+            Event::Start(Tag::CodeBlock(_)) | Event::Code(_) => Some(range),
+            _ => None,
+        })
+        .collect()
+}
+
+fn map_text(
+    out: &mut String,
+    text: &str,
+    line_start: bool,
+    f: &mut impl FnMut(&str) -> Option<String>,
+) {
+    let mut cursor = 0;
+    for (start, end, html) in destinations(text, line_start) {
+        if start < cursor {
+            continue;
+        }
+        let dest = &text[start..end];
+        let new_dest = if html {
+            f(&unescape_attribute(dest)).map(|d| escape_attribute(&d))
+        } else {
+            f(dest)
+        };
+        if let Some(new_dest) = new_dest {
+            out.push_str(&text[cursor..start]);
+            out.push_str(&new_dest);
+            cursor = end;
+        }
+    }
+    out.push_str(&text[cursor..]);
+}
+
 fn map_destinations(markdown: &str, mut f: impl FnMut(&str) -> Option<String>) -> String {
     let mut out = String::with_capacity(markdown.len());
-    let mut fence = CodeFence::default();
-    let mut after_blank = true;
-    let mut in_indented_code = false;
-    let mut in_list = false;
+    let code = code_ranges(markdown);
+    let mut next_code = 0;
+    let mut line_start = 0;
     for line in markdown.split_inclusive('\n') {
-        if fence.is_open() {
-            fence.is_code(line);
-            after_blank = !fence.is_open();
-            out.push_str(line);
-            continue;
-        }
-        if line.trim().is_empty() {
-            after_blank = true;
-            out.push_str(line);
-            continue;
-        }
-        let blank_before = std::mem::replace(&mut after_blank, false);
-        let indent = indentation(line);
-        in_indented_code = indent >= 4 && !in_list && (blank_before || in_indented_code);
-        if in_indented_code {
-            out.push_str(line);
-            continue;
-        }
-        if fence.is_code(line) {
-            out.push_str(line);
-            continue;
-        }
-        if LIST_ITEM.is_match(line) {
-            in_list = true;
-        } else if indent == 0 && blank_before {
-            in_list = false;
-        }
-        for (i, (is_code, text)) in code_spans(line).into_iter().enumerate() {
-            if is_code {
-                out.push_str(text);
-                continue;
+        let line_end = line_start + line.len();
+        let mut at = line_start;
+        while next_code < code.len() && code[next_code].start < line_end {
+            let range = &code[next_code];
+            let (start, end) = (range.start.max(at), range.end.min(line_end));
+            if start < end {
+                map_text(&mut out, &markdown[at..start], at == line_start, &mut f);
+                out.push_str(&markdown[start..end]);
+                at = end;
             }
-            let mut cursor = 0;
-            for (start, end, html) in destinations(text, i == 0) {
-                if start < cursor {
-                    continue;
-                }
-                let dest = &text[start..end];
-                let new_dest = if html {
-                    f(&unescape_attribute(dest)).map(|d| escape_attribute(&d))
-                } else {
-                    f(dest)
-                };
-                if let Some(new_dest) = new_dest {
-                    out.push_str(&text[cursor..start]);
-                    out.push_str(&new_dest);
-                    cursor = end;
-                }
+            if range.end > line_end {
+                break;
             }
-            out.push_str(&text[cursor..]);
+            next_code += 1;
         }
+        map_text(&mut out, &markdown[at..line_end], at == line_start, &mut f);
+        line_start = line_end;
     }
     out
 }

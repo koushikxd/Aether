@@ -2049,6 +2049,46 @@ fn moving_a_page_rewrites_only_links_to_files_and_leaves_urls_queries_and_code()
     );
 }
 
+const CODE: &str = "# Code
+
+- a
+
+  - b
+
+        [nested list code](Other.md)
+
+- c
+
+      [list code](Other.md)
+
+> ```
+> [quoted fence](Other.md)
+> ```
+
+>     [quoted indent](Other.md)
+
+`span
+[across lines](Other.md)`
+
+[real](Other.md)
+";
+
+#[test]
+fn moving_a_page_leaves_links_in_code_that_lists_quotes_and_line_breaks_hold() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Code.md", CODE);
+    workspace.write("Other.md", "# Other\n");
+
+    assert_eq!(move_page(&workspace, "Code", "a"), "a/Code");
+
+    workspace
+        .save_artifact("moving_a_page_leaves_links_in_code_that_lists_quotes_and_line_breaks_hold");
+    assert_eq!(
+        workspace.read("a/Code.md"),
+        CODE.replace("[real](Other.md)", "[real](../Other.md)")
+    );
+}
+
 #[test]
 fn notion_import_fences_code_and_inline_code_that_hold_backticks() {
     let workspace = TestWorkspace::new();
