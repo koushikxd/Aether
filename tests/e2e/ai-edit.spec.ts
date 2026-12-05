@@ -31,3 +31,20 @@ test("text typed just before Edit with AI is in the page the AI edits", async ({
   expect(await app.file("Plan.md")).toMatch(/First line typed\s+Added by AI/);
   await app.screenshot("ai-edit-keeps-typing");
 });
+
+test("Edit with AI right after a title edit edits the renamed page", async ({
+  app,
+}) => {
+  await app.page.addInitScript(() => {
+    window.aetherFakeIntegrations = { aiClis: ["claude"] };
+  });
+  await app.page.clock.install();
+  await app.seed({ "Plan.md": "# Plan\n\nFirst line\n" });
+  await app.open("Plan");
+  await app.typeAtEnd("Plan", " B");
+
+  await editWithClaude(app, "Add a line");
+
+  await expect(app.editor).toContainText("Added by AI");
+  expect(await app.file("Plan B.md")).toMatch(/Added by AI/);
+});

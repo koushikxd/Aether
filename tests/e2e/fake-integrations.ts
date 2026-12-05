@@ -47,6 +47,11 @@ export function integrationsHandlers(
     ai_check: (args) => aiClis.has(args.provider),
     ai_execute: (args) => {
       const file = `${String(args.pageId)}.md`;
+      if (!(file in context.files)) {
+        return Promise.reject(
+          "Could not find this page's file. Save the page, then try again.",
+        );
+      }
       context.writeFile(file, `${context.files[file]}\nAdded by AI\n`);
       return window.aetherFakeIntegrations?.aiOutput ?? "";
     },

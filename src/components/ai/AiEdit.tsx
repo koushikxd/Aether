@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { editorSave } from "../../context/editorSave";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { createHandle, useProvideHandle } from "../../lib/handle";
+import { followMoves } from "../../lib/pageEvents";
 import { errorMessage } from "../../lib/errors";
 import { runAiEdit, type AiProvider } from "../../services/ai";
 import { AiEditModal } from "./AiEditModal";
@@ -40,10 +41,15 @@ export function AiEdit({ onBack }: { onBack: () => void }) {
     }
     setEditing(true);
     try {
-      await editorSave.current?.settle(() => {});
+      const moves = followMoves();
+      try {
+        await editorSave.current?.settle(() => {});
+      } finally {
+        moves.stop();
+      }
       const output = await runAiEdit(
         provider,
-        currentPage.id,
+        moves.newIdOf(currentPage.id),
         prompt,
         model,
       ).finally(reloadCurrentPage);
