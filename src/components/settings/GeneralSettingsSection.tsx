@@ -20,6 +20,7 @@ import {
 } from "../../services/settings";
 import { openInFileManager } from "../../services/system";
 import { openInBrowser } from "../editor/links";
+import { useLatest } from "../editor/useLatest";
 import { errorMessage } from "../../lib/errors";
 import { fileName, plural, UNTITLED } from "../../lib/utils";
 import { pickNotionZips } from "../../services/export";
@@ -105,6 +106,12 @@ export function GeneralSettingsSection() {
       );
     }
   };
+
+  const saveTemplateOnLeave = useLatest(handleSaveTemplate);
+  useEffect(
+    () => () => void saveTemplateOnLeave.current(),
+    [saveTemplateOnLeave],
+  );
 
   const handleChangeFolder = useChooseWorkspace(workspace);
 

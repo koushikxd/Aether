@@ -29,13 +29,6 @@ interface SettingsDialogProps {
   onClose: () => void;
 }
 
-export function blurSettingsField() {
-  const focused = document.activeElement;
-  if (isTextField(focused) && focused.closest("[data-settings-content]")) {
-    focused.blur();
-  }
-}
-
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);

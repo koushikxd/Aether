@@ -14,10 +14,7 @@ import { editorHandle } from "./components/editor/editorHandle";
 import { Home } from "./components/layout/Home";
 import { WorkspacePicker } from "./components/layout/WorkspacePicker";
 import { CommandPalette } from "./components/command-palette/CommandPalette";
-import {
-  blurSettingsField,
-  SettingsDialog,
-} from "./components/settings/SettingsDialog";
+import { SettingsDialog } from "./components/settings/SettingsDialog";
 import { PanelLeftIcon } from "./components/icons";
 import { Initializing } from "./components/layout/Initializing";
 import { MobileApp } from "./components/mobile/MobileApp";
@@ -95,12 +92,10 @@ function AppContent() {
   }, [selectedPageId]);
 
   const toggleSettings = useCallback(() => {
-    blurSettingsField();
     setView((prev) => (prev === "settings" ? "main" : "settings"));
   }, []);
 
   const closeSettings = useCallback(() => {
-    blurSettingsField();
     setView("main");
   }, []);
 

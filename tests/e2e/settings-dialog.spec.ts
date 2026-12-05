@@ -118,6 +118,20 @@ test("a field typed in saves when Cmd+, or a click outside closes Settings", asy
   await expect(template).toHaveValue("Draft {counter}");
 });
 
+test("a field typed in saves when Cmd+2 switches the Settings tab", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const template = dialog(app).getByPlaceholder("Untitled");
+
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await template.fill("Note {date}");
+  await app.page.keyboard.press("ControlOrMeta+2");
+  await expect(template).toBeHidden();
+  await app.page.keyboard.press("ControlOrMeta+1");
+  await expect(template).toHaveValue("Note {date}");
+});
+
 test("a toast shown over Settings still takes clicks", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
   await app.fail("plugin:updater|check", "boom");

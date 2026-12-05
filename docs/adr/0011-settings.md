@@ -49,11 +49,11 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/settings/GeneralSettingsSection.tsx`
 
-- `handleSaveTemplate` in GeneralSettingsSection runs on every blur, so it returns early when the name is unchanged to avoid saving and toasting for nothing.
+- `handleSaveTemplate` in GeneralSettingsSection runs on every blur and when the section unmounts, so it returns early when the name is unchanged to avoid saving and toasting for nothing.
 
 ## `src/components/settings/SettingsDialog.tsx`
 
-- `blurSettingsField` in src/components/settings/SettingsDialog.tsx blurs a focused Settings field before Settings closes, because closing removes the field without a blur event and a field that saves on blur would drop what was typed.
+- The default name field also saves when GeneralSettingsSection unmounts, because closing Settings or switching its tab with Cmd+digit removes the field without a blur event. An earlier `blurSettingsField` blurred the field before close only, so a tab switch dropped what was typed.
 
 ## `src/context/GitContext.tsx`
 
