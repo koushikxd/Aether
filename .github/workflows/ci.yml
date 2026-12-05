@@ -118,6 +118,11 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+      - name: Check the generated TypeScript types match Rust
+        run: |
+          git add --intent-to-add src/types/generated
+          git diff --exit-code src/types/generated
+
   e2e:
     runs-on: ubuntu-22.04
     strategy:

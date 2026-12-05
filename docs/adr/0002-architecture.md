@@ -57,3 +57,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/lib/handle.ts`
 
 - src/lib/handle.ts provides `Handle`, a function one mounted component provides so code elsewhere can call it directly instead of dispatching a window event; `current` is null while no component provides it, so callers must handle that case.
+
+## `src/types/generated/`
+
+- The TypeScript types of command replies are generated from the Rust structs by ts-rs, so a field renamed in Rust fails `bun check` in the frontend and the fake backend instead of drifting. ts-rs is a dev-dependency and the derives sit behind `cfg_attr(test)`, so the app binary does not carry it. `cargo test` writes the files (`src-tauri/.cargo/config.toml` points it at `src/types/generated` and maps `i64` to `number`), and CI fails when they differ from the committed ones. Command arguments the frontend builds itself (`CloneRequest`, `ResolvedFile`) stay hand-written in `src/services/`.

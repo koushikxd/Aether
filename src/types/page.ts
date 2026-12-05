@@ -1,30 +1,10 @@
-export interface PageMetadata {
-  id: string;
-  title: string;
-  preview: string;
-  modified: number;
-}
+import type { BackendSettings } from "./generated/BackendSettings";
 
-export interface Page {
-  id: string;
-  title: string;
-  content: string;
-  path: string;
-  modified: number;
-}
-
-export interface PageInfo {
-  created: number | null;
-}
-
-export interface BackendSettings {
-  gitEnabled: boolean | null;
-  pinnedPageIds: string[] | null;
-  pageOrder: PageOrder | null;
-  defaultPageName: string | null;
-  ignoredPatterns: string[] | null;
-}
+export type { BackendSettings };
+export type { Page } from "./generated/Page";
+export type { PageInfo } from "./generated/PageInfo";
+export type { PageMetadata } from "./generated/PageMetadata";
 
 export type Settings = BackendSettings & Record<string, unknown>;
 
-export type PageOrder = Record<string, number>;
+export type PageOrder = NonNullable<BackendSettings["pageOrder"]>;

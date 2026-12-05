@@ -26,6 +26,7 @@ fn shown_title(content: &str) -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PageMetadata {
     pub id: String,
     pub title: String,
@@ -34,6 +35,7 @@ pub struct PageMetadata {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Page {
     pub id: String,
     pub title: String,
@@ -54,12 +56,14 @@ impl Page {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PageInfo {
     pub created: Option<i64>,
 }
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct SubPageCounts {
     pub sub_pages: usize,
     pub other_files: usize,

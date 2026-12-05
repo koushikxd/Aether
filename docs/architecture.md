@@ -83,7 +83,8 @@ src/
                     usePageNavigation.ts (recent pages, back and forward)
   services/         thin invoke() and dialog wrappers, one file per area (pages, settings, git,
                     vault, export, ai, ...). No toasts, DOM, or rendering.
-  types/page.ts     Page, PageMetadata, Settings, as the commands return them
+  types/generated/  command reply types, generated from the Rust structs by `cargo test` (ts-rs)
+  types/page.ts     Settings (the generated BackendSettings plus frontend fields)
   types/events.ts   the backend events and their payloads
   components/       actions/, editor/, layout/, pages/, settings/, command-palette/, git/, vault/,
                     mobile/ (the phone layout), ui/, icons/

@@ -8,6 +8,7 @@ pub const APP_PATH_FILE: &str = "aether-app.txt";
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum SkillStatus {
     Installed,
     UpdateAvailable,

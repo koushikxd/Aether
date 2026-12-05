@@ -56,6 +56,7 @@ const ROOTS: &str = "roots";
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct VaultStatus {
     pub has_vault: bool,
     pub unlocked: bool,

@@ -8,6 +8,7 @@ pub const MERGING: &str = "A sync is stopped on conflicts. Finish or cancel it, 
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum SyncOutcome {
     Synced { pulled: bool, pushed: bool },
     Conflicts,

@@ -1,20 +1,21 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { GitStatus } from "../types/generated/GitStatus";
+import type { GitResult } from "../types/generated/GitResult";
+import type { SyncOutcome } from "../types/generated/SyncOutcome";
+import type { ConflictChunk } from "../types/generated/ConflictChunk";
+import type { ConflictFile } from "../types/generated/ConflictFile";
+import type { ConflictResolution } from "../types/generated/ConflictResolution";
+import type { CommitAuthor } from "../types/generated/CommitAuthor";
 
-export interface GitStatus {
-  isRepo: boolean;
-  hasRemote: boolean;
-  hasUpstream: boolean;
-  remoteUrl: string | null;
-  changedCount: number;
-  aheadCount: number;
-  behindCount: number;
-  currentBranch: string | null;
-}
-
-export interface GitResult {
-  message: string | null;
-  error: string | null;
-}
+export type {
+  GitStatus,
+  GitResult,
+  SyncOutcome,
+  ConflictChunk,
+  ConflictFile,
+  ConflictResolution,
+  CommitAuthor,
+};
 
 export async function isGitAvailable(): Promise<boolean> {
   return invoke("git_is_available");
@@ -35,11 +36,6 @@ export async function gitCommit(message: string): Promise<GitResult> {
 export async function gitFetch(): Promise<GitResult> {
   return invoke("git_fetch");
 }
-
-export type SyncOutcome =
-  | { kind: "synced"; pulled: boolean; pushed: boolean }
-  | { kind: "conflicts" }
-  | { kind: "failed"; pulled: boolean; error: string };
 
 export async function gitSync(): Promise<SyncOutcome> {
   return invoke("git_sync");
@@ -65,24 +61,6 @@ export async function pushWithUpstream(): Promise<GitResult> {
   return invoke("git_push_with_upstream");
 }
 
-export type ConflictChunk =
-  | { kind: "same"; text: string }
-  | { kind: "conflict"; ours: string; theirs: string };
-
-export interface ConflictFile {
-  path: string;
-  isPrivate: boolean;
-  pickOnly: boolean;
-  oursDeleted: boolean;
-  theirsDeleted: boolean;
-  chunks: ConflictChunk[];
-}
-
-export type ConflictResolution =
-  | { kind: "text"; content: string }
-  | { kind: "ours" }
-  | { kind: "theirs" };
-
 export interface ResolvedFile {
   path: string;
   resolution: ConflictResolution;
@@ -105,11 +83,6 @@ export async function finishMerge(): Promise<SyncOutcome> {
 
 export async function abortMerge(): Promise<GitResult> {
   return invoke("git_abort_merge");
-}
-
-export interface CommitAuthor {
-  name: string;
-  email: string;
 }
 
 export interface CloneRequest {

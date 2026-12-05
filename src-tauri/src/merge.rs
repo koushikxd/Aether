@@ -7,6 +7,7 @@ use std::path::Path;
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum ConflictChunk {
     Same { text: String },
     Conflict { ours: String, theirs: String },
@@ -14,6 +15,7 @@ pub enum ConflictChunk {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ConflictFile {
     pub path: String,
     pub is_private: bool,
@@ -25,6 +27,7 @@ pub struct ConflictFile {
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum ConflictResolution {
     Text { content: String },
     Ours,

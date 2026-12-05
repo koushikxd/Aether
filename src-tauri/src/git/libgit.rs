@@ -456,6 +456,7 @@ pub const FOLDER_NOT_EMPTY: &str =
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, rename = "CommitAuthor"))]
 pub struct Author {
     pub name: String,
     pub email: String,

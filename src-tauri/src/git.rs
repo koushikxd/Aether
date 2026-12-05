@@ -73,6 +73,7 @@ fn run_text(path: &Path, args: &[&str]) -> Result<String, String> {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GitStatus {
     pub is_repo: bool,
     pub has_remote: bool,
@@ -86,6 +87,7 @@ pub struct GitStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GitResult {
     pub success: bool,
     pub message: Option<String>,

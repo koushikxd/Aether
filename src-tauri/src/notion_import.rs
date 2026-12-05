@@ -47,6 +47,7 @@ const BLOCK_TAGS: [&str; 22] = [
 ];
 
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, rename = "NotionSkippedPage"))]
 pub struct Skipped {
     pub page: String,
     pub reason: String,
@@ -54,6 +55,7 @@ pub struct Skipped {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, rename = "NotionImportSummary"))]
 pub struct Summary {
     pub ids: Vec<String>,
     pub pages: usize,

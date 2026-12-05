@@ -6,6 +6,7 @@ use std::sync::{Mutex, RwLock};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(default)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, rename = "BackendSettings"))]
 pub struct Settings {
     #[serde(rename = "gitEnabled")]
     pub git_enabled: Option<bool>,
@@ -18,6 +19,7 @@ pub struct Settings {
     #[serde(rename = "ignoredPatterns")]
     pub ignored_patterns: Option<Vec<String>>,
     #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
     pub other: serde_json::Map<String, serde_json::Value>,
 }
 

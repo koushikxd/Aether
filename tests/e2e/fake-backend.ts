@@ -861,6 +861,7 @@ const handlers: Record<string, Handler> = {
     currentBranch: null,
   }),
   git_fetch: (): GitResult => ({
+    success: true,
     message: "Fetched successfully",
     error: null,
   }),
