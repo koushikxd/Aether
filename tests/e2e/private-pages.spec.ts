@@ -164,9 +164,9 @@ test("Make private without a key generates one first, then marks the page", asyn
   const dialog = app.page.getByRole("alertdialog");
   await dialog.getByRole("button", { name: "Generate key" }).click();
   await expect(dialog.locator("[data-vault-key]")).toHaveText(/^aether-key-/);
-  await expect(lockIcon(app, "Ideas")).toHaveCount(0);
   await dialog.getByLabel("I saved this key somewhere safe").check();
   await app.screenshot("inline-generate-key");
+  expect(await app.calls("vault_set_private")).toEqual([]);
   await dialog.getByRole("button", { name: "Done" }).click();
 
   await expect(lockIcon(app, "Ideas")).toBeVisible();
