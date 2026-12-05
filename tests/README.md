@@ -16,6 +16,7 @@
 - Every call is recorded with its args. An unknown command throws `[fake-backend] unhandled command: <name>`, and the `app` fixture (`import { test, expect } from "./app"`) fails the test if any occurred.
 - `app.seed` and `app.reload` wait up to 20 s for the sidebar, since parallel workers can slow the first paint, and the `index.html` fetch retries once on ECONNRESET.
 - `app.bootWithoutWorkspace(files?)` boots on the welcome screen. Until `set_workspace` opens a folder, every command outside `WORKSPACE_FREE` in `fake-backend.ts` rejects with "Open a workspace first.", as `require_workspace` does. Any folder opened holds `files`.
+- `app.bootPreview(files, path)` boots the preview window on `path`, a file inside the fake workspace, which `read_file_direct` and `save_file_direct` read and write.
 
 ```ts
 await app.seedVault({ key: VAULT_KEY, unlocked: true, privateRoots: ["Bank"] }); // before seed

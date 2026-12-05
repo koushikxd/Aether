@@ -191,6 +191,22 @@ function metadata(id: string): PageMetadata {
   };
 }
 
+function directFile(path: string) {
+  const rel = path.slice(WORKSPACE_ROOT.length + 1);
+  if (!path.startsWith(`${WORKSPACE_ROOT}/`) || !(rel in files)) {
+    return Promise.reject(
+      `Could not find ${path}. It may have been moved or deleted.`,
+    );
+  }
+  const content = files[rel];
+  return {
+    path,
+    title: extractTitle(content),
+    content,
+    modified: modified.get(rel) ?? seededAt,
+  };
+}
+
 function page(id: string): Page {
   const path = `${id}.md`;
   return {
@@ -703,6 +719,12 @@ const handlers: Record<string, Handler> = {
     }
     return page(id);
   },
+  read_file_direct: (args) => directFile(str(args, "path")),
+  save_file_direct: (args) => {
+    const path = str(args, "path");
+    writeFile(path.slice(WORKSPACE_ROOT.length + 1), str(args, "content"));
+    return directFile(path);
+  },
   page_path: (args) => {
     const id = str(args, "id");
     if (`${id}.md` in files) return `${WORKSPACE_ROOT}/${id}.md`;
@@ -848,6 +870,8 @@ const WORKSPACE_FREE = new Set([
   "open_url_safe",
   "write_file",
   "ai_check",
+  "read_file_direct",
+  "save_file_direct",
 ]);
 
 mockWindows("main");
