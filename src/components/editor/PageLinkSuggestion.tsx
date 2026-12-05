@@ -1,22 +1,27 @@
-import { Extension } from "@tiptap/core";
+import { Extension, type JSONContent } from "@tiptap/core";
 import { PluginKey } from "@tiptap/pm/state";
 import { Suggestion } from "@tiptap/suggestion";
 import type { PageMetadata } from "../../types/page";
 import { suggestionPopup } from "./popups";
-import { WikilinkSuggestionList } from "./WikilinkSuggestionList";
+import { PageLinkSuggestionList } from "./PageLinkSuggestionList";
 import { inCodeBlock } from "./inCodeBlock";
 
-export interface WikilinkSuggestionOptions {
+export interface PageLinkSuggestionOptions {
   pages: () => PageMetadata[];
+  hrefTo: (id: string) => string | null;
 }
 
-const wikilinkSuggestionPluginKey = new PluginKey("wikilinkSuggestion");
+export function pageLink(text: string, href: string): JSONContent {
+  return { type: "text", text, marks: [{ type: "link", attrs: { href } }] };
+}
 
-export const WikilinkSuggestion = Extension.create<WikilinkSuggestionOptions>({
-  name: "wikilinkSuggestion",
+const pageLinkSuggestionPluginKey = new PluginKey("pageLinkSuggestion");
+
+export const PageLinkSuggestion = Extension.create<PageLinkSuggestionOptions>({
+  name: "pageLinkSuggestion",
 
   addOptions() {
-    return { pages: () => [] };
+    return { pages: () => [], hrefTo: () => null };
   },
 
   addProseMirrorPlugins() {
@@ -24,7 +29,7 @@ export const WikilinkSuggestion = Extension.create<WikilinkSuggestionOptions>({
       Suggestion<PageMetadata>({
         editor: this.editor,
         char: "[[",
-        pluginKey: wikilinkSuggestionPluginKey,
+        pluginKey: pageLinkSuggestionPluginKey,
         allowSpaces: true,
         startOfLine: false,
 
@@ -41,18 +46,18 @@ export const WikilinkSuggestion = Extension.create<WikilinkSuggestionOptions>({
         },
 
         command: ({ editor, range, props: page }) => {
+          const href = this.options.hrefTo(page.id);
+          if (!href) return;
           editor
             .chain()
             .focus()
             .deleteRange(range)
-            .insertContent({
-              type: "wikilink",
-              attrs: { pageTitle: page.title },
-            })
+            .insertContent(pageLink(page.title, href))
+            .unsetMark("link")
             .run();
         },
 
-        render: suggestionPopup(WikilinkSuggestionList),
+        render: suggestionPopup(PageLinkSuggestionList),
       }),
     ];
   },

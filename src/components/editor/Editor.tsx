@@ -88,6 +88,7 @@ import {
   ChevronRightIcon,
 } from "../icons";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
+import { pageLink } from "./PageLinkSuggestion";
 
 interface MobileSlots {
   headerStart: ReactNode;
@@ -366,11 +367,7 @@ export function Editor({
     editorRef.current
       ?.chain()
       .focus()
-      .insertContent({
-        type: "text",
-        text,
-        marks: [{ type: "link", attrs: { href: pageHref(fromId, id) } }],
-      })
+      .insertContent(pageLink(text, pageHref(fromId, id)))
       .unsetMark("link")
       .run();
   }, []);
@@ -396,6 +393,10 @@ export function Editor({
   const extensions = useEditorExtensions({
     slash,
     pages: () => pagesCtxRef.current?.pages ?? [],
+    hrefTo: (id) => {
+      const fromId = loadedPageIdRef.current;
+      return fromId ? pageHref(fromId, id) : null;
+    },
     onEditMath: popups.editMath,
     isLoading: () => isLoadingRef.current,
   });
