@@ -39,7 +39,6 @@ function highlight(text: string, query: string): ReactNode {
 }
 
 interface CommandPaletteProps {
-  open: boolean;
   initialView?: SubView;
   newTab?: boolean;
   navigation: PageNavigation;
@@ -50,7 +49,6 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({
-  open,
   initialView,
   newTab = false,
   navigation,
@@ -78,17 +76,6 @@ export function CommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
-
-  const [prevOpen, setPrevOpen] = useState(open);
-  if (open !== prevOpen) {
-    setPrevOpen(open);
-    setSearchResults([]);
-    if (open) {
-      setView(initialView ?? "root");
-      setQuery("");
-      setSelectedIndex(startIndex);
-    }
-  }
 
   const openView = useCallback((next: View) => {
     setView(next);
@@ -132,7 +119,7 @@ export function CommandPalette({
 
   useEffect(() => {
     const trimmed = query.trim();
-    if (!open || view !== "search" || !trimmed) return undefined;
+    if (view !== "search" || !trimmed) return undefined;
 
     let current = true;
     const timer = setTimeout(async () => {
@@ -154,7 +141,7 @@ export function CommandPalette({
       current = false;
       clearTimeout(timer);
     };
-  }, [query, open, view]);
+  }, [query, view]);
 
   const visibleCommands = useMemo(() => {
     const lower = query.trim().toLowerCase();
@@ -195,9 +182,9 @@ export function CommandPalette({
   );
 
   useEffect(() => {
-    if (open) inputRef.current?.focus();
+    inputRef.current?.focus();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- view is a deliberate refocus trigger
-  }, [open, view]);
+  }, [view]);
 
   useEffect(() => {
     if (listRef.current) {
@@ -249,8 +236,6 @@ export function CommandPalette({
     },
     [view, query, rowCount, selectedIndex, runRow, onClose, openView, newTab],
   );
-
-  if (!open) return null;
 
   const commandsCount = visibleCommands.length;
   const highlightQuery = view === "search" ? query.trim() : "";

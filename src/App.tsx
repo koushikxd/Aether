@@ -215,17 +215,18 @@ function AppContent() {
         onClose={() => setShortcutsOpen(false)}
       />
 
-      <CommandPalette
-        key={paletteKey}
-        open={paletteOpen}
-        initialView={paletteView}
-        newTab={paletteNewTab}
-        navigation={navigation}
-        actions={actions}
-        onClose={handleClosePalette}
-        onOpenPage={closeSettings}
-        onFocusAway={() => editorHandle.current?.focus()}
-      />
+      {paletteOpen && (
+        <CommandPalette
+          key={paletteKey}
+          initialView={paletteView}
+          newTab={paletteNewTab}
+          navigation={navigation}
+          actions={actions}
+          onClose={handleClosePalette}
+          onOpenPage={closeSettings}
+          onFocusAway={() => editorHandle.current?.focus()}
+        />
+      )}
       <AiEdit onBack={backToPalette} />
       {conflicts.length > 0 && (
         <MergeEditor
