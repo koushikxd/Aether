@@ -62,14 +62,7 @@ pub fn status(root: &Path) -> GitStatus {
             .ok()
             .and_then(|r| r.url().ok().map(str::to_string));
     }
-    let mut opts = StatusOptions::new();
-    opts.include_untracked(true)
-        .include_ignored(false)
-        .recurse_untracked_dirs(false)
-        .renames_head_to_index(true);
-    if let Ok(statuses) = repo.statuses(Some(&mut opts)) {
-        status.changed_count = statuses.len();
-    }
+    status.changed_count = count_changes(&repo).unwrap_or_default();
     let counts = status.current_branch.as_deref().and_then(|branch| {
         let local = repo.refname_to_id("HEAD").ok()?;
         repo.graph_ahead_behind(local, upstream(&repo, branch)?)
@@ -81,6 +74,21 @@ pub fn status(root: &Path) -> GitStatus {
         status.behind_count = behind.try_into().unwrap_or(i32::MAX);
     }
     status
+}
+
+fn count_changes(repo: &Repository) -> Result<usize, String> {
+    let mut opts = StatusOptions::new();
+    opts.include_untracked(true)
+        .include_ignored(false)
+        .recurse_untracked_dirs(false)
+        .renames_head_to_index(true);
+    repo.statuses(Some(&mut opts))
+        .map(|statuses| statuses.len())
+        .map_err(err)
+}
+
+pub fn changed_count(root: &Path) -> Result<usize, String> {
+    count_changes(&open(root)?)
 }
 
 pub fn commit_all(

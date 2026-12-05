@@ -2474,3 +2474,12 @@ fn the_app_folders_are_named_by_the_bundle_identifier() {
 
     assert_eq!(config["identifier"], crate::app_dirs::IDENTIFIER);
 }
+
+#[test]
+fn a_workspace_whose_git_index_is_damaged_is_not_removable() {
+    let c = clones();
+    c.b.write("Home.md", "# Home\n\nan unsaved thought\n");
+    std::fs::write(c.b.root().join(".git/index"), "not an index").expect("damage index");
+
+    assert!(removable(&c.b).is_err());
+}

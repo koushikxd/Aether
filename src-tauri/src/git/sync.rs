@@ -27,9 +27,16 @@ pub const UNSYNCED: &str =
     "This workspace has changes your repository does not have yet. Sync, then remove it.";
 
 pub fn check_removable(root: &Path, ignored: &[String]) -> Result<(), String> {
-    let status = status(root, ignored)?;
+    let status = git::get_status(root);
+    if !status.is_repo {
+        return Err(UNSYNCED.to_string());
+    }
+    let committed = git::changed_count(root).map_err(|e| {
+        format!("Could not read this workspace's changes, so it stays: {e}. Open the folder in a git tool to repair it.")
+    })?;
+    let changed = committed + vault::pending_count(root, ignored)?;
     let pushed = (status.has_upstream && status.ahead_count == 0) || !git::has_commits(root);
-    if status.is_repo && status.changed_count == 0 && pushed {
+    if changed == 0 && pushed {
         Ok(())
     } else {
         Err(UNSYNCED.to_string())

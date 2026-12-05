@@ -166,9 +166,7 @@ pub fn get_status(path: &Path) -> GitStatus {
     if status.has_remote {
         status.remote_url = run_text(path, &["remote", "get-url", "origin"]).ok();
     }
-    if let Ok(changes) = run(path, &["status", "--porcelain"]) {
-        status.changed_count = text(&changes).lines().filter(|l| !l.is_empty()).count();
-    }
+    status.changed_count = changed_count(path).unwrap_or_default();
     if status.has_remote && status.current_branch.is_some() {
         let counts = run_text(
             path,
@@ -183,6 +181,14 @@ pub fn get_status(path: &Path) -> GitStatus {
         }
     }
     status
+}
+
+pub fn changed_count(path: &Path) -> Result<usize, String> {
+    if libgit(path) {
+        return libgit::changed_count(path);
+    }
+    let changes = run(path, &["status", "--porcelain"])?;
+    Ok(text(&changes).lines().filter(|l| !l.is_empty()).count())
 }
 
 pub fn changed_paths(path: &Path) -> Result<Vec<String>, String> {
