@@ -77,6 +77,10 @@ interface PagesActionsContextValue {
   unpinPage: (id: string) => Promise<boolean>;
   movePage: (id: string, parentId: string) => Promise<boolean>;
   orderPages: (ids: string[]) => Promise<boolean>;
+  changePages: (
+    failure: string,
+    change: (current: (id: string) => string) => Promise<void>,
+  ) => Promise<boolean>;
 }
 
 const PagesDataContext = createContext<PagesDataContextValue | null>(null);
@@ -553,6 +557,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       unpinPage,
       movePage: movePageAction,
       orderPages,
+      changePages: mutate,
     }),
     [
       selectPage,
@@ -571,6 +576,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       unpinPage,
       movePageAction,
       orderPages,
+      mutate,
     ],
   );
 

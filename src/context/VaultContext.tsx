@@ -43,7 +43,7 @@ const VaultContext = createContext<VaultContextValue | null>(null);
 
 export function VaultProvider({ children }: { children: ReactNode }) {
   const { pages, workspace } = usePagesData();
-  const { refreshPages } = usePagesActions();
+  const { refreshPages, changePages } = usePagesActions();
   const { status: gitStatus } = useGit();
   const [status, setStatus] = useState<VaultStatus | null>(null);
   const [dialog, setDialog] = useState<VaultDialog | null>(null);
@@ -120,23 +120,16 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   );
 
   const setPrivate = useCallback(
-    async (ids: string[], isPrivate: boolean): Promise<boolean> => {
-      try {
-        setStatus(await vault.setPagesPrivate(ids, isPrivate));
-        return true;
-      } catch (error) {
-        toast.error(
-          errorMessage(
-            error,
-            isPrivate
-              ? "Could not make the page private. Try again."
-              : "Could not make the page public. Try again.",
-          ),
-        );
-        return false;
-      }
-    },
-    [],
+    (ids: string[], isPrivate: boolean): Promise<boolean> =>
+      changePages(
+        isPrivate
+          ? "Could not make the page private. Try again."
+          : "Could not make the page public. Try again.",
+        async (current) => {
+          setStatus(await vault.setPagesPrivate(ids.map(current), isPrivate));
+        },
+      ),
+    [changePages],
   );
 
   const makePrivate = useCallback(

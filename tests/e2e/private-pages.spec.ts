@@ -124,6 +124,23 @@ test("sidebar: lock icons, Make private, Make public only on roots with a confir
   await expect(lockIcon(app, "Ideas")).toBeVisible();
 });
 
+test("Make private on a page whose new title is not saved yet marks the renamed page", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seedVault({ key: KEY, unlocked: true });
+  await app.seed({ "Ideas.md": "# Ideas\n\nA garden\n" });
+  await app.open("Ideas");
+  await app.typeAtEnd("Ideas", " Two");
+  await app.rowMenu("Ideas", "Make private");
+  await expect(lockIcon(app, "Ideas Two")).toBeVisible();
+  expect(await app.calls("vault_set_private")).toEqual([
+    expect.objectContaining({
+      args: expect.objectContaining({ ids: ["Ideas Two"] }),
+    }),
+  ]);
+});
+
 test("Make private without a key generates one first, then marks the page", async ({
   app,
 }) => {
