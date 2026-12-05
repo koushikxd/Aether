@@ -13,6 +13,10 @@ export async function mainWindowReady(): Promise<string | null> {
   return invoke("main_window_ready");
 }
 
+export async function takeWorkspaceProblems(): Promise<string[]> {
+  return invoke("take_workspace_problems");
+}
+
 export async function setWorkspace(path: string): Promise<void> {
   return invoke("set_workspace", { path });
 }

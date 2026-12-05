@@ -112,18 +112,27 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     open(app, state, &root);
 }
 
-fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
+pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
     *state.workspace.write().expect("workspace write lock") = Some(root.to_path_buf());
     state.saw_settings(&settings::load(root));
     let ignored = state.ignored_dirs();
+    let mut problems = Vec::new();
     if let Err(e) = vault::decrypt(root, &ignored, state.key_store.as_ref()) {
-        eprintln!("Failed to decrypt private pages: {e}");
+        problems.push(format!("Private pages stayed encrypted. {e}"));
     }
     let _ = app.asset_protocol_scope().allow_directory(root, true);
     if let Err(e) = search::open(&state.search_index, root, &ignored) {
-        eprintln!("Failed to open the search index: {e}");
+        problems.push(format!(
+            "Search will find nothing: its index could not be built ({e}). Open the workspace again to retry."
+        ));
     }
     if let Err(e) = watcher::watch(app, state, root) {
-        eprintln!("{e}");
+        problems.push(format!(
+            "{e}. Edits made in other apps will show only after you open the workspace again."
+        ));
     }
+    *state
+        .workspace_problems
+        .lock()
+        .expect("workspace problems lock") = problems;
 }

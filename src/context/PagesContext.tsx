@@ -424,11 +424,13 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       setWorkspaceState(path);
       setSelectedPageId(null);
       setCurrentPage(null);
-      const [pagesList] = await Promise.all([
+      const [pagesList, , problems] = await Promise.all([
         pagesService.listPages(),
         reloadSettings(),
+        pagesService.takeWorkspaceProblems(),
       ]);
       setListed(pagesList);
+      for (const problem of problems) toast.error(problem, { id: problem });
     },
     [reloadSettings],
   );

@@ -2561,3 +2561,31 @@ fn a_key_store_that_cannot_be_read_is_reported_not_taken_for_a_missing_key() {
         Err("The keys folder cannot be read.".to_string())
     );
 }
+
+#[test]
+fn a_workspace_whose_private_pages_cannot_be_unlocked_says_so_without_naming_them() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    c.a.write("Finance.md", "# Finance\n\nedited on A\n");
+    commit(&c.a);
+    assert!(push(&c.a).success);
+    git(c.b.root(), &["pull", "-q"]);
+    std::fs::remove_file(c.b.root().join("Finance.md")).expect("remove");
+    std::fs::create_dir_all(c.b.root().join("Finance.md/blocked")).expect("block");
+
+    crate::workspace::open(c.b.handle(), &c.b.state(), c.b.root());
+    let problems = crate::commands::workspace::take_workspace_problems(c.b.state());
+    let again = crate::commands::workspace::take_workspace_problems(c.b.state());
+
+    artifact(
+        "a_workspace_whose_private_pages_cannot_be_unlocked_says_so_without_naming_them",
+        &[("b", &c.b)],
+    );
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("Private pages stayed encrypted."),
+        "{problems:?}"
+    );
+    assert_holds_none(&problems[0], &["Finance", "Bank", "card", "secret-balance"]);
+    assert!(again.is_empty());
+}

@@ -173,7 +173,7 @@ No module cycles. `paths` and `pages::text` import nothing from the crate; `reli
 
 ### Open a workspace
 
-`workspace::open` runs for `set_workspace`, for a folder on the command line, and at startup (`workspace::restore`). It loads `.aether/settings.json`, runs `vault::decrypt` (which calls `sync_plaintext` when this device has the key), allows the workspace in the asset protocol scope, builds the search index in memory, and starts the file watcher. The frontend then lists pages and reads the settings.
+`workspace::open` runs for `set_workspace`, for a folder on the command line, and at startup (`workspace::restore`). It loads `.aether/settings.json`, runs `vault::decrypt` (which calls `sync_plaintext` when this device has the key), allows the workspace in the asset protocol scope, builds the search index in memory, and starts the file watcher. The workspace opens even when decrypting, the index, or the watcher fails: each failure is kept as a sentence in `AppState::workspace_problems`. The frontend then lists pages, reads the settings, and takes those problems (`take_workspace_problems`, which empties them) to show as toasts. Vault errors name no page, so the toasts carry no private name.
 
 ### Save and rename
 

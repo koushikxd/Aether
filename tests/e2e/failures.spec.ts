@@ -64,3 +64,19 @@ test("a page whose edits could not be saved is not moved, and keeps the edits", 
   await expect(app.editor).toContainText("Day one and two");
   await app.screenshot("move-refused-after-failed-save");
 });
+
+test("problems from opening the workspace are shown once it loads", async ({
+  app,
+}) => {
+  const problems = [
+    "Private pages stayed encrypted. The disk is full.",
+    "Search will find nothing: its index could not be built (lock held). Open the workspace again to retry.",
+  ];
+  await app.answer({ take_workspace_problems: problems });
+  await app.seed({ "Home.md": "# Home\n" });
+
+  for (const problem of problems) {
+    await expect(app.page.getByText(problem)).toBeVisible();
+  }
+  await app.screenshot("workspace-open-problems");
+});

@@ -24,6 +24,16 @@ pub(crate) fn main_window_ready(state: State<AppState>) -> Option<String> {
 }
 
 #[tauri::command]
+pub(crate) fn take_workspace_problems(state: State<AppState>) -> Vec<String> {
+    std::mem::take(
+        &mut state
+            .workspace_problems
+            .lock()
+            .expect("workspace problems lock"),
+    )
+}
+
+#[tauri::command]
 pub(crate) fn set_workspace(
     app: AppHandle,
     path: String,

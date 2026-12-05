@@ -196,6 +196,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::workspace::get_workspace,
             commands::workspace::main_window_ready,
+            commands::workspace::take_workspace_problems,
             commands::workspace::set_workspace,
             commands::workspace::rebuild_search_index,
             commands::pages::list_pages,
