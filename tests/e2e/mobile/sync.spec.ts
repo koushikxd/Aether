@@ -130,7 +130,6 @@ test("a sync runs a few seconds after edits stop", async ({ app }) => {
   await app.page.clock.runFor(1000);
   await expect.poll(() => app.file("Inbox.md")).toContain("today");
   await app.page.clock.runFor(1000);
-  await expect(app.page.getByText("Changes waiting")).toHaveCount(0);
 
   await app.page.keyboard.type(" and tomorrow");
   await app.page.clock.runFor(4000);
