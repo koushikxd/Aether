@@ -564,7 +564,6 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 }
 
 fn status(workspace: &Workspace) -> Result<Report, Failure> {
-    std::env::set_var("GIT_OPTIONAL_LOCKS", "0");
     let status = agent_git::status(&workspace.root, &workspace.ignored).map_err(Failure::Other)?;
     let mut lines = vec![match (&status.branch, status.ahead, status.behind) {
         (Some(branch), Some(ahead), Some(behind)) => {

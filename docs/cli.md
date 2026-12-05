@@ -51,7 +51,7 @@ When the CLI's commands or output change, update `skills/aether/SKILL.md`: the a
 
 ### Status, commit, and sync
 
-- `status` runs in the CLI alone with `GIT_OPTIONAL_LOCKS=0`. Private changes come from `vault::pending_count` and the private set.
+- `status` runs in the CLI alone, and its `git status` calls pass `--no-optional-locks`. Private changes come from `vault::pending_count` and the private set.
 - `commit` and `sync` go through `agent_git::ask`, the client half of the mailbox. It writes a request (workspace, action, message) to `{APP_DATA}/agent/requests/<id>.json`, through a temp file and a rename, in folders with mode 0700 on Unix. Then it spawns the app with `--agent-request <id>`, polls for `responses/<id>.json` every 100 ms for up to 10 minutes (`AETHER_REPLY_TIMEOUT_MS` overrides that), and deletes both files.
 - The serve half is `agent_git::serve` plus `agent_git::answer`. The single-instance plugin forwards `--agent-request <id>` to the running app's `handle_cli_args`, and `commands::git::answer_agent_request` takes the request, deletes it, and runs it under `git_lock`. The app then emits `git-state-changed`, and on a hand-off it shows its window. At startup `agent_git::prune_mailbox` removes mailbox files older than one hour.
 - `agent_git::answer` refuses a workspace other than the open one, then refuses when git is off for it. Git counts as off for a request when the workspace's `gitEnabled` setting is false, or unset in a folder that is not a git repository, as the app's settings show it.

@@ -187,7 +187,7 @@ pub fn changed_count(path: &Path) -> Result<usize, String> {
     if libgit(path) {
         return libgit::changed_count(path);
     }
-    let changes = run(path, &["status", "--porcelain"])?;
+    let changes = run(path, &["--no-optional-locks", "status", "--porcelain"])?;
     Ok(text(&changes).lines().filter(|l| !l.is_empty()).count())
 }
 
