@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { usePagesActions } from "../../context/PagesContext";
 import { isInside, parentOf } from "../../lib/pageIds";
-import { onPageEvent } from "../../lib/pageEvents";
+import { followMoves } from "../../lib/pageEvents";
 import { placedOrder, type PageNode, type PlaceSide } from "../../lib/pageTree";
 
 export function usePlacePages(tree: PageNode[]) {
@@ -10,12 +10,8 @@ export function usePlacePages(tree: PageNode[]) {
     async (ids: string[], target: string, side: PlaceSide) => {
       if (ids.some((id) => isInside(target, id))) return false;
       const order = placedOrder(tree, ids, target, side);
-      let follow = (id: string) => id;
-      const stop = onPageEvent((event) => {
-        if (event.type !== "moved") return;
-        const before = follow;
-        follow = (id) => event.newIdOf(before(id));
-      });
+      const moves = followMoves();
+      const follow = moves.newIdOf;
       try {
         for (const id of ids) {
           const parent = follow(parentOf(target));
@@ -27,7 +23,7 @@ export function usePlacePages(tree: PageNode[]) {
           }
         }
       } finally {
-        stop();
+        moves.stop();
       }
       return orderPages(order.map(follow));
     },

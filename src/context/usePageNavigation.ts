@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { usePagesData } from "./PagesContext";
 import { useTabs } from "./TabsContext";
-import { usePersisted, savedStrings } from "./usePersisted";
-import { onPageEvent } from "../lib/pageEvents";
+import { usePersistedPageIds } from "./usePersisted";
 import { parentOf } from "../lib/pageIds";
 import type { PageMetadata } from "../types/page";
 
@@ -18,7 +17,7 @@ export interface PageNavigation {
 export function usePageNavigation(): PageNavigation {
   const { pages, selectedPageId } = usePagesData();
   const { goBack, goForward } = useTabs();
-  const [recentIds, setRecentIds] = usePersisted("recentPages", savedStrings);
+  const [recentIds, setRecentIds] = usePersistedPageIds("recentPages");
 
   const [prevSelectedId, setPrevSelectedId] = useState(selectedPageId);
   if (selectedPageId !== prevSelectedId) {
@@ -32,18 +31,6 @@ export function usePageNavigation(): PageNavigation {
       );
     }
   }
-
-  useEffect(
-    () =>
-      onPageEvent((event) => {
-        if (event.type === "moved") {
-          setRecentIds((ids) => [...new Set(ids.map(event.newIdOf))]);
-        } else if (event.type === "deleted") {
-          setRecentIds((ids) => ids.filter((id) => !event.isDeleted(id)));
-        }
-      }),
-    [setRecentIds],
-  );
 
   const pagesById = useMemo(
     () => new Map(pages.map((page) => [page.id, page])),

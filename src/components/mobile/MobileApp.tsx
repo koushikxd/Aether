@@ -7,6 +7,7 @@ import {
 } from "react";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { useGit } from "../../context/GitContext";
+import { usePersistedPageIds } from "../../context/usePersisted";
 import { isAndroid } from "../../lib/platform";
 import { parentOf } from "../../lib/pageIds";
 import { MergeEditor } from "../git/MergeEditor";
@@ -30,6 +31,7 @@ export function MobileApp() {
   const { selectPage, closePage } = usePagesActions();
   const { conflicts, abortMerge } = useGit();
   const [inSettings, setInSettings] = useState(false);
+  const [expandedIds, setExpandedIds] = usePersistedPageIds("mobile-expanded");
   const sync = useMobileSync();
   const [mergeOpen, setMergeOpen] = useState(false);
   if (mergeOpen && conflicts.length === 0) setMergeOpen(false);
@@ -108,6 +110,8 @@ export function MobileApp() {
               <SyncStatus sync={sync} onOpenConflicts={openConflicts} />
             }
             syncButton={<SyncNowButton sync={sync} />}
+            expandedIds={expandedIds}
+            setExpandedIds={setExpandedIds}
           />
         )}
       </div>

@@ -13,7 +13,7 @@ import { toast } from "sonner";
 import type { Page, PageMetadata } from "../types/page";
 import * as pagesService from "../services/pages";
 import { errorMessage } from "../lib/errors";
-import { emitPageEvent, onPageEvent } from "../lib/pageEvents";
+import { emitPageEvent, followMoves } from "../lib/pageEvents";
 import { isInside } from "../lib/pageIds";
 import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
@@ -175,19 +175,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       failure: string,
       change: (current: (id: string) => string) => Promise<void>,
     ): Promise<boolean> => {
-      let current = (id: string) => id;
-      const stop = onPageEvent((event) => {
-        if (event.type !== "moved") return;
-        const before = current;
-        current = (id) => event.newIdOf(before(id));
-      });
+      const moves = followMoves();
       try {
         try {
           await editorSave.current?.flush();
         } finally {
-          stop();
+          moves.stop();
         }
-        await change(current);
+        await change(moves.newIdOf);
         return true;
       } catch (err) {
         showFailure(err, failure);

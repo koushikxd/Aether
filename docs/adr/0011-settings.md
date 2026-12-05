@@ -72,6 +72,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/context/usePersisted.ts`
 
 - `usePersisted` in src/context/usePersisted.ts keeps device-only, per-workspace UI state in localStorage under `aether:<name>:<workspace>` and reloads it when another workspace opens. Its `parse` and `toSaved` arguments must be module-level functions, because a function that changes each render would re-run the save effect.
+- `usePersistedPageIds` in src/context/usePersisted.ts is the persisted list for page ids (recent pages, the desktop and phone expanded pages): it follows moves and drops deleted pages. It only hears page events while mounted, so it is called in components that stay mounted (App's `usePageNavigation`, the sidebar's `PageTree`, `MobileApp`), and `MobileApp` hands the phone's expanded list to `MobileHome`, which unmounts while a page is open.
 
 ## `src/lib/settings.ts`
 

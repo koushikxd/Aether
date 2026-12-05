@@ -85,6 +85,29 @@ test("at home a page's chevron shows its sub-pages under it, and they stay shown
   await expect(row("Aether")).toHaveCount(0);
 });
 
+test("a page whose sub-pages are shown at home keeps them shown after it is renamed", async ({
+  app,
+}) => {
+  await app.seed(FILES);
+  const pages = app.page.getByRole("list", { name: "Pages", exact: true });
+  const toggle = (name: string) =>
+    pages.getByRole("button", { name: `Sub-pages of ${name}`, exact: true });
+  await toggle("Projects").tap();
+  await expect(toggle("Projects")).toHaveAttribute("aria-expanded", "true");
+
+  await pages
+    .getByRole("button", { name: /^Projects/ })
+    .first()
+    .tap();
+  await expect(title(app)).toHaveText("Projects");
+  await app.typeAtEnd("Projects", " Two");
+  await expect.poll(() => app.fileList()).toContain("Projects Two.md");
+  await app.page.getByRole("button", { name: "Back" }).tap();
+
+  await expect(toggle("Projects Two")).toHaveAttribute("aria-expanded", "true");
+  await app.screenshot("home-expanded-after-rename");
+});
+
 test("the sub-pages scroll away with the page's text", async ({ app }) => {
   const body = Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join(
     "\n\n",

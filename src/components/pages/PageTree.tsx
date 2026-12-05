@@ -1,12 +1,4 @@
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  memo,
-} from "react";
+import { Fragment, useCallback, useMemo, useRef, useState, memo } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useDroppable, useDraggable, useDndMonitor } from "@dnd-kit/core";
 import { usePages } from "../../context/PagesContext";
@@ -18,11 +10,10 @@ import {
   type PageNode,
   type PlaceSide,
 } from "../../lib/pageTree";
-import { savedStrings, usePersisted } from "../../context/usePersisted";
+import { usePersistedPageIds } from "../../context/usePersisted";
 import { parentOf } from "../../lib/pageIds";
 import { placeTarget } from "./placeTarget";
 import { usePlacePages } from "./usePlacePages";
-import { onPageEvent } from "../../lib/pageEvents";
 import { shortcutHint } from "../../lib/shortcuts";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 import { useProvideHandle } from "../../lib/handle";
@@ -49,9 +40,6 @@ import { useVault } from "../../context/VaultContext";
 import { PrivacyMenuItem } from "../vault/PrivacyMenuItem";
 import { copyPagePath } from "./copyPagePath";
 import type { PageMetadata } from "../../types/page";
-
-const parseExpanded = (saved: unknown) => new Set(savedStrings(saved));
-const savedExpanded = (expanded: Set<string>) => [...expanded];
 
 interface FileItemProps {
   page: PageMetadata;
@@ -456,21 +444,9 @@ export function PageTree({
   const { privateIds } = useVault();
   const { pageOrder } = useSettings().settings;
 
-  const [expanded, setExpanded] = usePersisted(
-    "expandedPages",
-    parseExpanded,
-    savedExpanded,
-  );
+  const [expandedIds, setExpandedIds] = usePersistedPageIds("expandedPages");
+  const expanded = useMemo(() => new Set(expandedIds), [expandedIds]);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(
-    () =>
-      onPageEvent((event) => {
-        if (event.type !== "moved") return;
-        setExpanded((prev) => new Set([...prev].map(event.newIdOf)));
-      }),
-    [setExpanded],
-  );
 
   const built = useMemo(
     () => buildPageTree(pages, pageOrder),
@@ -500,23 +476,21 @@ export function PageTree({
 
   const handleToggleExpand = useCallback(
     (id: string) => {
-      setExpanded((prev) => {
-        const next = new Set(prev);
-        if (!next.delete(id)) next.add(id);
-        return next;
-      });
+      setExpandedIds((prev) =>
+        prev.includes(id) ? prev.filter((open) => open !== id) : [...prev, id],
+      );
     },
-    [setExpanded],
+    [setExpandedIds],
   );
 
   const expand = useCallback(
     (id: string) =>
-      setExpanded((prev) => {
+      setExpandedIds((prev) => {
         const next = new Set(prev);
         for (let page = id; page; page = parentOf(page)) next.add(page);
-        return next.size === prev.size ? prev : next;
+        return next.size === prev.length ? prev : [...next];
       }),
-    [setExpanded],
+    [setExpandedIds],
   );
 
   const handleNewSubPage = useCallback(

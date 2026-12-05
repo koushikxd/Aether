@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 import {
   DndContext,
   DragOverlay,
@@ -12,7 +19,6 @@ import {
 import { getEventCoordinates } from "@dnd-kit/utilities";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { useSettings } from "../../context/SettingsContext";
-import { savedStrings, usePersisted } from "../../context/usePersisted";
 import { searchPages, type SearchResult } from "../../services/pages";
 import { errorMessage } from "../../lib/errors";
 import { parentTrail } from "../../lib/pageIds";
@@ -57,9 +63,6 @@ const ABOVE_FINGER: Modifier = ({
 
 const placeAt = (event: DragMoveEvent) => placeTarget(event, 0.5);
 
-const parseExpanded = (saved: unknown) => new Set(savedStrings(saved));
-const savedExpanded = (expanded: Set<string>) => [...expanded];
-
 function nodesById(tree: PageNode[]): Map<string, PageNode> {
   const byId = new Map<string, PageNode>();
   const walk = (nodes: PageNode[]) => {
@@ -82,10 +85,14 @@ export function MobileHome({
   onOpenSettings,
   syncStatus,
   syncButton,
+  expandedIds,
+  setExpandedIds,
 }: {
   onOpenSettings: () => void;
   syncStatus: ReactNode;
   syncButton: ReactNode;
+  expandedIds: string[];
+  setExpandedIds: Dispatch<SetStateAction<string[]>>;
 }) {
   const { pages, pinnedIds } = usePagesData();
   const { pageOrder } = useSettings().settings;
@@ -100,11 +107,7 @@ export function MobileHome({
     id: string;
     side: PlaceSide;
   } | null>(null);
-  const [expanded, setExpanded] = usePersisted(
-    "mobile-expanded",
-    parseExpanded,
-    savedExpanded,
-  );
+  const expanded = useMemo(() => new Set(expandedIds), [expandedIds]);
   const keyboard = useKeyboardInset();
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search | null>(null);
@@ -150,11 +153,11 @@ export function MobileHome({
   };
 
   const toggle = (id: string) =>
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
+    setExpandedIds((current) =>
+      current.includes(id)
+        ? current.filter((open) => open !== id)
+        : [...current, id],
+    );
 
   const openPage = (id: string) => {
     slideTo(id);
