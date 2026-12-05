@@ -83,9 +83,14 @@ pub fn generate_preview(content: &str) -> String {
     after_title
         .lines()
         .map(|line| strip_markdown(line.trim()))
-        .find(|stripped| !stripped.is_empty())
+        .find(|stripped| has_text(stripped))
         .map(|stripped| stripped.chars().take(100).collect())
         .unwrap_or_default()
+}
+
+fn has_text(line: &str) -> bool {
+    line.chars()
+        .any(|c| !c.is_whitespace() && !matches!(c, '-' | '=' | '*' | '_'))
 }
 
 static IMAGE_RE: LazyLock<regex::Regex> =

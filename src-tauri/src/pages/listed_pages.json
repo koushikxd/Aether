@@ -7,6 +7,7 @@
     "No heading.md": "Just a sentence with [a link](Plan.md).\n",
     "Empty.md": "",
     "Setext.md": "Setext title\n============\n\nBody\n",
+    "Rule.md": "# Rule\n\n---\n\nAfter the rule\n",
     "assets/Not a page.md": "# Asset\n",
     "node_modules/pkg/Readme.md": "# Readme\n",
     ".hidden/Secret.md": "# Hidden\n",
@@ -55,9 +56,14 @@
       "preview": "Deep text"
     },
     {
+      "id": "Rule",
+      "title": "Rule",
+      "preview": "After the rule"
+    },
+    {
       "id": "Setext",
       "title": "Setext title",
-      "preview": "============"
+      "preview": "Body"
     }
   ]
 }

@@ -56,7 +56,7 @@ export function displayTitle(title: string): string {
 export function generatePreview(content: string): string {
   for (const line of stripFrontmatter(content).split("\n").slice(1)) {
     const preview = stripMarkdown(line.trim());
-    if (preview) return preview.slice(0, 100);
+    if (/[^\s\-=*_]/.test(preview)) return preview.slice(0, 100);
   }
   return "";
 }
