@@ -2843,3 +2843,37 @@ fn the_app_folders_are_named_by_the_bundle_identifier() {
 
     assert_eq!(config["identifier"], crate::app_dirs::IDENTIFIER);
 }
+
+#[test]
+fn page_writes_wait_for_running_git_work() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Secret.md", "# Secret\n");
+    workspace.write("Old.md", "# Old\n");
+    let state = workspace.state();
+
+    let held = state.git_lock.lock().expect("git lock");
+    let waited = std::thread::scope(|s| {
+        let save = s.spawn(|| {
+            tauri::async_runtime::block_on(crate::commands::pages::save_page(
+                "Secret".to_string(),
+                "# Diary\n".to_string(),
+                state.clone(),
+            ))
+        });
+        let delete = s.spawn(|| {
+            tauri::async_runtime::block_on(crate::commands::pages::delete_page(
+                "Old".to_string(),
+                state.clone(),
+            ))
+        });
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let waited = !save.is_finished() && !delete.is_finished();
+        drop(held);
+        save.join().expect("save thread").expect("save_page");
+        delete.join().expect("delete thread").expect("delete_page");
+        waited
+    });
+
+    assert!(waited, "a page write ran while git work held the lock");
+    assert_eq!(workspace.tree(), ["Diary.md"]);
+}

@@ -45,7 +45,7 @@ When a pull conflicts, a "Resolve conflicts" dialog lists the conflicting pages,
 | `src/components/mobile/useMobileSync.ts` | The phone's sync: commit, pull, push; its triggers and the one-at-a-time queue         |
 | `src/components/mobile/SyncStatus.tsx`   | The sync state in the phone header, and Sync now                                       |
 
-Every `git_*` command runs through `with_git`, which holds `AppState.git_lock`. With no workspace open, each one that needs it rejects with the error "Open a workspace first." Agent requests from the CLI take the same lock, so the app and the CLI never run git in one workspace at once. `GitContext` refreshes status 1000 ms after a `file-change` event, and on `git-state-changed` (after an agent request) it refreshes status and conflicts.
+Every `git_*` command runs through `with_git`, which holds `AppState.git_lock`. With no workspace open, each one that needs it rejects with the error "Open a workspace first." Agent requests from the CLI take the same lock, so the app and the CLI never run git in one workspace at once. The page commands that write pages hold it as well, so a save or rename never changes the private marks mid-commit. `GitContext` refreshes status 1000 ms after a `file-change` event, and on `git-state-changed` (after an agent request) it refreshes status and conflicts.
 
 ### Android: libgit2
 

@@ -86,7 +86,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/state.rs`
 
-- `AppState::git_lock` is held by all git work, including requests the `aether` CLI hands to the app through the mailbox, so the app's and the agent's git operations never interleave.
+- `AppState::git_lock` is held by all git work, including requests the `aether` CLI hands to the app through the mailbox, so the app's and the agent's git operations never interleave. The page commands that write (`create_page`, `save_page`, `move_page`, `duplicate_page`, `delete_page`) take it too, because their vault follow-ups (`follow_moves`, `prune_marks`, `page_saved`) load and save `.git/aether-vault.json` and the exclude block. A rename saved while `before_commit` was encrypting got its new mark overwritten by the commit's older copy, and the renamed private page was staged. A save now waits for a running fetch or sync. A rename by the CLI, a separate process, is not covered.
 
 ## `src-tauri/src/tests.rs`
 

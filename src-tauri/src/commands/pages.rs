@@ -1,4 +1,5 @@
 use super::blocking;
+use super::git::with_git;
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
@@ -50,7 +51,7 @@ pub(crate) async fn create_page(
         .expect("settings read lock")
         .default_page_name
         .clone();
-    let page = blocking(move || {
+    let page = with_git(&state, move || {
         let (parent, template) = (parent_id.as_deref(), template.as_deref());
         pages::create_from_template(&root, &ignored, parent, template)
     })
@@ -68,7 +69,7 @@ pub(crate) async fn save_page(
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     let workspace = root.clone();
-    let saved = blocking(move || {
+    let saved = with_git(&state, move || {
         pages::save(
             &workspace,
             &ignored,
@@ -95,7 +96,7 @@ pub(crate) async fn move_page(
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     let workspace = root.clone();
-    let (new_id, renamed) = blocking(move || {
+    let (new_id, renamed) = with_git(&state, move || {
         pages::move_page(
             &workspace,
             &ignored,
@@ -117,7 +118,10 @@ pub(crate) async fn duplicate_page(
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     let store = state.key_store.clone();
-    let page = blocking(move || pages::duplicate(&root, &ignored, store.as_ref(), &id)).await??;
+    let page = with_git(&state, move || {
+        pages::duplicate(&root, &ignored, store.as_ref(), &id)
+    })
+    .await??;
     state.index_page(&page);
     Ok(page.metadata())
 }
@@ -126,7 +130,7 @@ pub(crate) async fn duplicate_page(
 pub(crate) async fn delete_page(id: String, state: State<'_, AppState>) -> Result<(), String> {
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
-    let deleted = blocking(move || pages::delete(&root, &ignored, &id)).await??;
+    let deleted = with_git(&state, move || pages::delete(&root, &ignored, &id)).await??;
     state.unindex_pages(&deleted);
     Ok(())
 }
