@@ -136,13 +136,12 @@ test("find counts and replaces all 1,284 matches", async ({ app }) => {
   await app.page.keyboard.press("ControlOrMeta+f");
   await app.page.getByPlaceholder("Find in page...").fill("the");
   await app.page.getByRole("button", { name: "Show replace" }).click();
-  const toolbar = app.page.locator(".search-toolbar-container");
-  await expect(toolbar).toContainText("1/500+");
+  await expect(app.page.getByText("1/500+", { exact: true })).toBeVisible();
   await app.screenshot("find-many-matches");
 
   await app.page.getByPlaceholder("Replace with...").fill("a");
   await app.page.getByRole("button", { name: "Replace all" }).click();
-  await expect(toolbar).toContainText("0/0");
+  await expect(app.page.getByText("0/0", { exact: true })).toBeVisible();
   await expect
     .poll(() => app.savedMarkdown("Matches"))
     .toBe(`# Matches\n\n${repeated("a")}\n\nTail`);
