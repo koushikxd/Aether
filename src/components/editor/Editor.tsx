@@ -827,6 +827,7 @@ export function Editor({
                         className="min-w-35 bg-bg border border-border rounded-md shadow-lg py-1 z-50"
                         sideOffset={5}
                         align="end"
+                        updatePositionStrategy="always"
                         onCloseAutoFocus={(e) => {
                           e.preventDefault();
                         }}

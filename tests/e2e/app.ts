@@ -117,13 +117,6 @@ export class AetherApp {
     if ((await toggle.getAttribute("aria-expanded")) === "false") {
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      await this.page
-        .locator(".page-actions")
-        .evaluate((row) =>
-          Promise.allSettled(
-            row.getAnimations({ subtree: true }).map((a) => a.finished),
-          ),
-        );
     }
   }
 

@@ -72,6 +72,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - In src/components/editor/Editor.tsx, when a new or empty page loads the editor focuses it and selects all so the user can type, but skips this when the page list has focus, so arrow-key navigation through the list is not interrupted.
 - In src/components/editor/Editor.tsx, loading an existing non-empty page does not focus the editor; the user clicks where they want to type.
 - In src/components/editor/Editor.tsx, the page actions row is unfolded when either actionsOpen or copyMenuOpen is true, so opening the copy and export menu with its shortcut shows the row and anchors the menu even when the row is folded.
+- The copy and export menu (Editor.tsx) and the page info menu (PageInfoPanel.tsx) set `updatePositionStrategy="always"`, so they reposition every frame while open. Their buttons slide in with the row, and a menu opened mid-slide was placed where its button started, then jumped.
 - In src/components/editor/Editor.tsx, the copy and export menu stops ArrowUp and ArrowDown from bubbling, because a window-level handler uses those keys to navigate the page list.
 - In src/components/editor/Editor.tsx, EditorContent sets overflow-wrap: anywhere on links and code inside table cells. A long URL or code span may break anywhere so it cannot push other columns out of view, while ordinary words stay whole and a table with many columns scrolls.
 
