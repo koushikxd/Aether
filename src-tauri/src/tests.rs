@@ -1241,7 +1241,10 @@ fn zip_with(entries: &[(&str, &str)]) -> (tempfile::TempDir, std::path::PathBuf)
 
 #[test]
 fn import_zip_rejects_paths_that_leave_the_folder_and_writes_nothing() {
-    for bad in ["../evil.md", "a/../../evil.md", "/tmp/aether-evil.md"] {
+    let outside = tempfile::TempDir::new().expect("outside dir");
+    let absolute = outside.path().join("evil.md");
+    let absolute = absolute.to_str().expect("utf-8 path");
+    for bad in ["../evil.md", "a/../../evil.md", absolute] {
         let workspace = TestWorkspace::new();
         let (_out, zip) = zip_with(&[("ok.md", "# Ok\n"), (bad, "# Evil\n")]);
 
@@ -1259,7 +1262,7 @@ fn import_zip_rejects_paths_that_leave_the_folder_and_writes_nothing() {
             .join("evil.md")
             .exists());
     }
-    assert!(!std::path::Path::new("/tmp/aether-evil.md").exists());
+    assert!(!outside.path().join("evil.md").exists());
 }
 
 #[test]
@@ -1625,10 +1628,11 @@ fn notion_import_skips_zip_entries_that_leave_the_folder() {
     let out = tempfile::TempDir::new().expect("zip dir");
     let zip = out.path().join("export.zip");
     let body = r#"<figure class="image"><img src="../evil.png"/></figure>"#;
+    let absolute = out.path().join("evil.png");
     let bad = [
         "../evil.png",
         "a/../../evil.html",
-        "/tmp/aether-notion-evil.png",
+        absolute.to_str().expect("utf-8 path"),
     ];
     let mut entries = vec![(
         format!("Page {NOTION_PAGE_ID}.html"),
@@ -1646,7 +1650,7 @@ fn notion_import_skips_zip_entries_that_leave_the_folder() {
         .expect("parent")
         .join("evil.png")
         .exists());
-    assert!(!std::path::Path::new("/tmp/aether-notion-evil.png").exists());
+    assert!(!absolute.exists());
     for name in bad {
         assert!(
             summary
