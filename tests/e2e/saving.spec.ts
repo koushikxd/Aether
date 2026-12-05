@@ -162,3 +162,23 @@ test("Quick commit saves the edit being typed before it commits", async ({
     .toEqual(["save_page", "git_commit"]);
   expect(await app.savedMarkdown("Plan")).toBe("# Plan\n\nDraft two");
 });
+
+test("a failed save before Quick commit says so once", async ({ app }) => {
+  await app.page.clock.install();
+  await app.page.addInitScript(() => {
+    window.aetherFakeConflicts = { files: [], uncommitted: ["Notes.md"] };
+  });
+  await app.seed({
+    "Notes.md": "# Notes\n\nOld\n",
+    "Plan.md": "# Plan\n\nDraft\n",
+  });
+  await app.open("Plan");
+  await app.fail("save_page", "The disk is full.");
+  await app.typeAtEnd("Draft", " two");
+  await app.page.getByRole("button", { name: "Quick commit" }).click();
+  await expect(
+    app.page.getByRole("button", { name: "Quick commit" }),
+  ).toBeEnabled();
+  await expect(app.page.getByText("The disk is full.")).toHaveCount(1);
+  expect(await app.calls("git_commit")).toEqual([]);
+});

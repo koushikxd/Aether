@@ -24,7 +24,8 @@ const movedFrom = (from: string, to: string) => (id: string) =>
 
 function showFailure(error: unknown, fallback: string) {
   console.error(fallback, error);
-  toast.error(errorMessage(error, fallback));
+  const message = errorMessage(error, fallback);
+  toast.error(message, { id: message });
 }
 
 function keepUnchanged(

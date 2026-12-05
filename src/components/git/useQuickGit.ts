@@ -10,14 +10,14 @@ export function useQuickGit() {
   const quickCommit = useCallback(async () => {
     if (isCommitting) return;
     const error = await commit("Quick commit from Aether");
-    if (error) toast.error(error);
+    if (error) toast.error(error, { id: error });
     else toast.success("Changes committed");
   }, [commit, isCommitting]);
 
   const syncNow = useCallback(async () => {
     if (isSyncing) return;
     const result = await sync();
-    if (!result.ok) toast.error(result.error);
+    if (!result.ok) toast.error(result.error, { id: result.error });
     else if (result.conflicts) toast.info(result.message);
     else toast.success(result.message);
   }, [sync, isSyncing]);
