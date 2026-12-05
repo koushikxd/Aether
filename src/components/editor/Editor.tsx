@@ -84,7 +84,6 @@ import {
   SearchIcon,
   MarkdownIcon,
   MarkdownOffIcon,
-  FolderPlusIcon,
   ChevronRightIcon,
 } from "../icons";
 import { menuItemClass, menuSeparatorClass } from "../ui/menu";
@@ -100,8 +99,7 @@ interface EditorProps {
   sidebarVisible?: boolean;
   focusMode?: boolean;
   previewMode?: PreviewModeData;
-  onAddToWorkspace?: () => void;
-  addToWorkspaceDisabled?: boolean;
+  headerEnd?: ReactNode;
   mobile?: MobileSlots;
   onNewTab?: () => void;
 }
@@ -117,8 +115,7 @@ export function Editor({
   sidebarVisible,
   focusMode,
   previewMode,
-  onAddToWorkspace,
-  addToWorkspaceDisabled,
+  headerEnd,
   mobile,
   onNewTab,
 }: EditorProps) {
@@ -880,21 +877,7 @@ export function Editor({
             </>
           )}
           {mobile?.renderHeaderEnd({ sourceMode })}
-          {onAddToWorkspace && (
-            <Tooltip content="Add to workspace">
-              <IconButton
-                onClick={onAddToWorkspace}
-                aria-label="Add to workspace"
-                disabled={addToWorkspaceDisabled}
-              >
-                {addToWorkspaceDisabled ? (
-                  <SpinnerIcon className="w-4.25 h-4.25 animate-spin" />
-                ) : (
-                  <FolderPlusIcon className="w-4.25 h-4.25 stroke-[1.6]" />
-                )}
-              </IconButton>
-            </Tooltip>
-          )}
+          {headerEnd}
         </div>
       </div>
 

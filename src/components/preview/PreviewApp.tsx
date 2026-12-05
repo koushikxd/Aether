@@ -8,6 +8,8 @@ import { errorMessage } from "../../lib/errors";
 import type { AppAction } from "../actions/actions";
 import { editorActions } from "../actions/useAppActions";
 import { useShortcutKeys } from "../actions/useShortcutKeys";
+import { FolderPlusIcon, SpinnerIcon } from "../icons";
+import { IconButton, Tooltip } from "../ui";
 
 interface PreviewAppProps {
   filePath: string;
@@ -166,8 +168,21 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
       <Editor
         focusMode={focusMode}
         previewMode={previewData}
-        onAddToWorkspace={handleAddToWorkspace}
-        addToWorkspaceDisabled={isSaving}
+        headerEnd={
+          <Tooltip content="Add to workspace">
+            <IconButton
+              onClick={handleAddToWorkspace}
+              aria-label="Add to workspace"
+              disabled={isSaving}
+            >
+              {isSaving ? (
+                <SpinnerIcon className="w-4.25 h-4.25 animate-spin" />
+              ) : (
+                <FolderPlusIcon className="w-4.25 h-4.25 stroke-[1.6]" />
+              )}
+            </IconButton>
+          </Tooltip>
+        }
       />
     </div>
   );
