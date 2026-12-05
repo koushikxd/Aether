@@ -27,7 +27,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/notion_import.rs`
 
-- The `escape_leaves_text_that_reads_back_the_same` test in notion_import.rs uses the same strings that tests/e2e/round-trip.spec.ts proves the editor saves unchanged, so the importer's escaping is checked against what the editor actually round-trips.
+- The `escape_leaves_text_that_the_editor_saves_unchanged` test in notion_import.rs reads the same strings from tests/fixtures/plain-text-round-trip.json that tests/e2e/round-trip.spec.ts proves the editor saves unchanged, so the importer's escaping is checked against what the editor actually round-trips.
 
 ## `src-tauri/src/test_support.rs`
 
