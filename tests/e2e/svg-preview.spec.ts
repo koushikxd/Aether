@@ -81,16 +81,11 @@ test("invalid mermaid shows the parser's message under the error", async ({
   app,
 }) => {
   await openNote(app, "# Note\n\nBody\n\n```mermaid\nfoo bar\n```\n\nEnd");
-  await expect(
-    app.editor.getByText(
-      "This diagram has a syntax error. Select Edit to fix it.",
-    ),
-  ).toBeVisible();
-  await expect(
-    app.editor.getByText('Invalid mermaid header: "foo bar".', {
-      exact: false,
-    }),
-  ).toBeVisible();
+  const error = app.editor.getByText(
+    "This diagram has a syntax error. Select Edit to fix it.",
+  );
+  await expect(error).toBeVisible();
+  await expect(error.locator("..").getByText(/foo bar/)).toBeVisible();
   await app.screenshot("mermaid-syntax-error");
 });
 

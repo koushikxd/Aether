@@ -193,25 +193,17 @@ test("page info shows each date on one line", async ({ app }) => {
 });
 
 test("an RTL tab title shows its first words", async ({ app }) => {
-  await app.page.addInitScript(
-    ([key, value]) => localStorage.setItem(key, value),
-    [
-      "aether:tabs:/fake/workspace",
-      JSON.stringify({
-        tabs: [
-          { id: "a", pageId: TITLE },
-          { id: "b", pageId: RTL_ID },
-          { id: "c", pageId: "王秀英的季度工作总结" },
-          { id: "d", pageId: "🦊 Fox team retro notes" },
-        ],
-        activeTabId: "a",
-      }),
-    ] as const,
-  );
   await openWorst(app, DEFAULT);
-  const tab = app.page
-    .getByRole("tablist", { name: "Open pages" })
-    .getByRole("tab", { name: RTL_TITLE });
+  for (const title of [
+    RTL_TITLE,
+    "王秀英的季度工作总结",
+    "🦊 Fox team retro notes",
+  ]) {
+    await app.row(title).click({ modifiers: ["ControlOrMeta"] });
+  }
+  const tabs = app.page.getByRole("tablist", { name: "Open pages" });
+  await expect(tabs.getByRole("tab")).toHaveCount(4);
+  const tab = tabs.getByRole("tab", { name: RTL_TITLE });
   expect(await charShown(tab, "first")).toBe(true);
   await app.screenshot("tabs-rtl-title");
 });

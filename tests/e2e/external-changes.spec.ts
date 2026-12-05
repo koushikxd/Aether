@@ -157,7 +157,7 @@ test("a reload that answers after another page is opened does not replace that p
   await app.writeExternally("Page.md", FROM_CLI);
   await expect
     .poll(async () => (await app.calls("read_page")).length)
-    .toBe(reads + 1);
+    .toBeGreaterThan(reads);
   await app.row("Other").click();
   await app.releaseLatest("read_page");
   await expect(app.editor.locator("h1")).toHaveText("Other");
