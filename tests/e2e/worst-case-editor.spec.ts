@@ -223,8 +223,10 @@ test("an AI reply keeps the underscores in URLs and names", async ({ app }) => {
     .getByPlaceholder("Describe how to edit the current page...")
     .fill("Summarize the open questions");
   await app.page.keyboard.press("Enter");
-  const toast = app.page.getByText("AI edit complete").locator("+ div");
-  await expect(toast).toHaveText(reply.replace("_only_", "only"));
+  const toast = app.page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "AI edit complete" });
+  await expect(toast).toContainText(reply.replace("_only_", "only"));
   await expect(toast.locator("em")).toHaveText(["only"]);
   await expect
     .poll(() => app.page.evaluate(() => document.getAnimations().length))
