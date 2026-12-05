@@ -15,7 +15,11 @@ import type {
   Settings,
 } from "../../src/types/page";
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
-import { pagePath, relativeLink } from "../../src/lib/assetPaths";
+import {
+  IMAGE_EXTENSIONS,
+  pagePath,
+  relativeLink,
+} from "../../src/lib/assetPaths";
 import DEFAULT_IGNORED_DIRS from "../../src-tauri/src/default_ignored_dirs.json";
 import {
   displayTitle,
@@ -295,19 +299,7 @@ function setPageOrder(args: Args): Settings {
   });
 }
 
-const IMAGE_EXTENSIONS = new Set([
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "webp",
-  "svg",
-  "bmp",
-  "tiff",
-  "tif",
-  "ico",
-  "avif",
-]);
+const IMAGE_EXTENSION_SET = new Set(IMAGE_EXTENSIONS);
 const IMAGE_SIGNATURES: [string, string][] = [
   ["\x89PNG", "png"],
   ["\xff\xd8\xff", "jpg"],
@@ -327,7 +319,7 @@ function copyImageToAssets(args: Args): Promise<string> | string {
   const name = str(args, "sourcePath").split(/[\\/]/).pop() ?? "";
   const dot = name.lastIndexOf(".");
   const ext = name.slice(dot + 1);
-  if (dot <= 0 || !IMAGE_EXTENSIONS.has(ext.toLowerCase())) {
+  if (dot <= 0 || !IMAGE_EXTENSION_SET.has(ext.toLowerCase())) {
     return Promise.reject("Only image files can be copied to assets");
   }
   const path = freeAssetPath(sanitizeFilename(name.slice(0, dot)), ext);

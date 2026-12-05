@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { JSONContent } from "@tiptap/core";
+import IMAGE_EXTENSIONS from "../../src-tauri/src/image_extensions.json" with { type: "json" };
 
 export interface PageLocation {
   workspace: string;
@@ -112,19 +113,7 @@ export function pageHref(fromId: string, toId: string): string {
   return relativeLink(fromId, `${toId}.md`);
 }
 
-export const IMAGE_EXTENSIONS = [
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "webp",
-  "svg",
-  "bmp",
-  "tiff",
-  "tif",
-  "ico",
-  "avif",
-];
+export { IMAGE_EXTENSIONS };
 
 export function isImagePath(path: string): boolean {
   return IMAGE_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");
