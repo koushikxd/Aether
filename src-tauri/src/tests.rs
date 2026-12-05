@@ -2813,3 +2813,29 @@ fn a_pull_refused_by_a_fast_forward_only_setting_says_how_to_allow_it() {
         Err("Could not sync: your Git settings allow only fast-forward pulls. Run git config pull.ff true in the workspace folder, then sync again.".to_string())
     );
 }
+
+#[test]
+fn tampered_swapped_or_foreign_blobs_fail_to_open() {
+    let key = crate::vault::Key::generate();
+    let blob = crate::vault::seal(&key, "files/abc", b"secret");
+    let mut tampered = blob.clone();
+    let last = tampered.len() - 1;
+    tampered[last] ^= 1;
+
+    crate::test_support::save_text_artifact(
+        "tampered_swapped_or_foreign_blobs_fail_to_open",
+        &format!("blob {blob:02x?}\ntampered {tampered:02x?}"),
+    );
+    assert!(crate::vault::open(&key, "files/abc", &tampered).is_err());
+    assert!(crate::vault::open(&key, "files/xyz", &blob).is_err());
+    assert!(crate::vault::open(&crate::vault::Key::generate(), "files/abc", &blob).is_err());
+    assert!(crate::vault::open(&key, "files/abc", &blob[..10]).is_err());
+}
+
+#[test]
+fn the_app_folders_are_named_by_the_bundle_identifier() {
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+
+    assert_eq!(config["identifier"], crate::app_dirs::IDENTIFIER);
+}

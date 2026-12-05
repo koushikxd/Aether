@@ -246,24 +246,6 @@ fn finance_pages(workspace: &TestWorkspace) {
 }
 
 #[test]
-fn tampered_swapped_or_foreign_blobs_fail_to_open() {
-    let key = vault::Key::generate();
-    let blob = vault::seal(&key, "files/abc", b"secret");
-    let mut tampered = blob.clone();
-    let last = tampered.len() - 1;
-    tampered[last] ^= 1;
-
-    save_text_artifact(
-        "tampered_swapped_or_foreign_blobs_fail_to_open",
-        &format!("blob {blob:02x?}\ntampered {tampered:02x?}"),
-    );
-    assert!(vault::open(&key, "files/abc", &tampered).is_err());
-    assert!(vault::open(&key, "files/xyz", &blob).is_err());
-    assert!(vault::open(&vault::Key::generate(), "files/abc", &blob).is_err());
-    assert!(vault::open(&key, "files/abc", &blob[..10]).is_err());
-}
-
-#[test]
 fn wrong_or_malformed_key_is_rejected_by_key_check() {
     let workspace = repo();
     let key = generate(&workspace);
@@ -2471,14 +2453,6 @@ fn agent_status_names_no_page_reached_through_a_symlink() {
 
     assert_eq!(status.changed_pages, ["Home"]);
     assert_eq!(status.other_changes, 1);
-}
-
-#[test]
-fn the_app_folders_are_named_by_the_bundle_identifier() {
-    let config: serde_json::Value =
-        serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
-
-    assert_eq!(config["identifier"], crate::app_dirs::IDENTIFIER);
 }
 
 #[test]
