@@ -631,17 +631,17 @@ function movePage(args: Args): Promise<string> | string {
 }
 
 function savePage(args: Args): Page {
-  const id = optStr(args, "id");
+  const id = str(args, "id");
   const content = str(args, "content");
   const leaf = sanitizeFilename(extractTitle(content));
-  const prefix = id && parentOf(id) ? `${parentOf(id)}/` : "";
-  const subPages = id !== null && hasFolder(id);
+  const prefix = parentOf(id) ? `${parentOf(id)}/` : "";
+  const subPages = hasFolder(id);
   let newId = `${prefix}${leaf}`;
   for (let n = 1; newId !== id && nameTaken(newId); n += 1) {
     newId = `${prefix}${leaf}-${n}`;
   }
   writeFile(`${newId}.md`, content);
-  if (id && id !== newId) {
+  if (id !== newId) {
     delete files[`${id}.md`];
     const moves: Move[] = [[`${id}.md`, `${newId}.md`]];
     if (subPages) {

@@ -61,7 +61,7 @@ pub(crate) async fn create_page(
 
 #[tauri::command]
 pub(crate) async fn save_page(
-    id: Option<String>,
+    id: String,
     content: String,
     state: State<'_, AppState>,
 ) -> Result<Page, String> {
@@ -72,7 +72,7 @@ pub(crate) async fn save_page(
         pages::save(
             &workspace,
             &ignored,
-            id.as_deref(),
+            &id,
             &content,
             &pages::nothing_forbidden,
         )

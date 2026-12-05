@@ -29,10 +29,7 @@ export async function getPageInfo(id: string): Promise<PageInfo> {
   return invoke("get_page_info", { id });
 }
 
-export async function savePage(
-  id: string | null,
-  content: string,
-): Promise<Page> {
+export async function savePage(id: string, content: string): Promise<Page> {
   return invoke("save_page", { id, content });
 }
 

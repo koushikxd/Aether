@@ -448,14 +448,14 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     .expect("move");
     roots.push(status(&workspace).private_roots);
     block_on(crate::commands::pages::save_page(
-        Some("Archive/Finance".into()),
+        "Archive/Finance".into(),
         "# Money\n".into(),
         workspace.state(),
     ))
     .expect("retitle");
     roots.push(status(&workspace).private_roots);
     block_on(crate::commands::pages::save_page(
-        Some("Archive".into()),
+        "Archive".into(),
         "# Old\n".into(),
         workspace.state(),
     ))
@@ -1375,7 +1375,7 @@ fn saving_a_private_page_keeps_its_new_asset_out_of_git_at_once() {
     commit(&workspace);
     workspace.write_bytes("assets/new.png", b"new-image-bytes");
     block_on(crate::commands::pages::save_page(
-        Some("Finance/Bank".to_string()),
+        "Finance/Bank".to_string(),
         "# Bank\n\n![](../assets/new.png)\n".to_string(),
         workspace.state(),
     ))

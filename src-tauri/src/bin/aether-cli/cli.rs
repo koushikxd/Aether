@@ -251,7 +251,7 @@ impl Workspace {
 
     fn save(&self, id: &str, content: &str) -> Result<Report, Failure> {
         let forbids = |id: &str| self.forbids(id);
-        let saved = pages::save(&self.root, &self.ignored, Some(id), content, &forbids)?;
+        let saved = pages::save(&self.root, &self.ignored, id, content, &forbids)?;
         Ok(written(&saved.page))
     }
 

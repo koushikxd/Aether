@@ -54,7 +54,7 @@ Tests live in `#[cfg(test)]` modules inside the crate (`src-tauri/src/tests.rs`)
 ```rust
 let workspace = TestWorkspace::new();
 workspace.write("a/Note.md", "# Note\n");
-let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(None, "# Hi\n".into(), workspace.state())).unwrap();
-assert_eq!(workspace.tree(), ["Hi.md", "a/Note.md"]);
+let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page("a/Note".into(), "# Hi\n".into(), workspace.state())).unwrap();
+assert_eq!(workspace.tree(), ["a/Hi.md"]);
 workspace.save_artifact("my_test"); // writes target/test-artifacts/my_test.txt
 ```

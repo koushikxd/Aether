@@ -4,9 +4,10 @@ use crate::test_support::TestWorkspace;
 fn save_page_writes_markdown_file_named_after_title() {
     let workspace = TestWorkspace::new();
     workspace.write("Projects/Plan.md", "# Plan\n");
+    workspace.write("Untitled.md", "");
 
     let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(
-        None,
+        "Untitled".to_string(),
         "# Hello World\n\nFirst line.\n".to_string(),
         workspace.state(),
     ))
@@ -253,7 +254,7 @@ fn save_page_title_rename_rewrites_links_to_the_page() {
     );
 
     let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(
-        Some("a/Draft".to_string()),
+        "a/Draft".to_string(),
         "# Final Plan\n\n[Self](Draft.md)\n".to_string(),
         workspace.state(),
     ))
@@ -393,7 +394,7 @@ fn renaming_a_page_through_its_title_moves_its_sub_pages() {
     workspace.pin(&["Page", "Page/Deep/Leaf", "Index"]);
 
     let saved = run(crate::commands::pages::save_page(
-        Some("Page".to_string()),
+        "Page".to_string(),
         "# New Name\n\n[Child](Page/Child.md)\n".to_string(),
         workspace.state(),
     ))
@@ -441,7 +442,7 @@ fn renaming_a_page_skips_titles_whose_folder_is_taken() {
     workspace.write("Taken/Other.md", "# Other\n");
 
     let saved = run(crate::commands::pages::save_page(
-        Some("Page".to_string()),
+        "Page".to_string(),
         "# Taken\n".to_string(),
         workspace.state(),
     ))
@@ -460,7 +461,7 @@ fn renaming_a_page_skips_titles_that_are_reserved_folders() {
     workspace.write("Folder/Page.md", "# Page\n");
     workspace.write("Folder/Page/Child.md", "# Child\n");
 
-    let saved = save(&workspace, Some("Folder/Page"), "# Assets\n").expect("save_page");
+    let saved = save(&workspace, "Folder/Page", "# Assets\n").expect("save_page");
 
     assert_eq!(saved.id, "Folder/Assets-1");
     assert_eq!(
@@ -468,7 +469,7 @@ fn renaming_a_page_skips_titles_that_are_reserved_folders() {
         ["Folder/Assets-1.md", "Folder/Assets-1/Child.md"]
     );
 
-    let saved = save(&workspace, Some("Folder/Assets-1"), "# build\n").expect("save_page");
+    let saved = save(&workspace, "Folder/Assets-1", "# build\n").expect("save_page");
     assert_eq!(saved.id, "Folder/build-1");
 }
 
@@ -620,12 +621,12 @@ fn saving_a_bare_page_creates_its_file_and_a_new_title_moves_its_folder() {
     workspace.write("Work/a.md", "# a\n\n[Up](../Work.md)\n");
     workspace.write("Index.md", "# Index\n\n[a](Work/a.md)\n");
 
-    let saved = save(&workspace, Some("Work"), "# Work\n\nHello\n").expect("save_page");
+    let saved = save(&workspace, "Work", "# Work\n\nHello\n").expect("save_page");
     assert_eq!(saved.id, "Work");
     assert_eq!(workspace.read("Work.md"), "# Work\n\nHello\n");
 
     std::fs::remove_file(workspace.root().join("Work.md")).expect("make Work bare again");
-    let renamed = save(&workspace, Some("Work"), "# Job\n").expect("save_page");
+    let renamed = save(&workspace, "Work", "# Job\n").expect("save_page");
 
     workspace.save_artifact("saving_a_bare_page_creates_its_file_and_a_new_title_moves_its_folder");
     assert_eq!(renamed.id, "Job");
@@ -829,7 +830,7 @@ fn search_index_follows_page_renames_and_deletes() {
     assert_eq!(search(&workspace, "zebra"), ["Page", "Page/Child"]);
 
     run(crate::commands::pages::save_page(
-        Some("Page".to_string()),
+        "Page".to_string(),
         "# New\n\nzebra\n".to_string(),
         workspace.state(),
     ))
@@ -876,9 +877,10 @@ fn search_pages(workspace: &TestWorkspace, query: &str) -> Vec<crate::search::Se
 #[test]
 fn search_shows_the_title_the_page_list_shows_after_a_save() {
     let workspace = TestWorkspace::new();
+    workspace.write("Draft.md", "# Draft\n");
     index_workspace(&workspace);
     let saved = run(crate::commands::pages::save_page(
-        None,
+        "Draft".to_string(),
         "# 1. 2. Plan\n\nquarterly budget\n".to_string(),
         workspace.state(),
     ))
@@ -1763,13 +1765,9 @@ fn notion_import_suffixes_page_names_that_are_reserved_folders() {
     }
 }
 
-fn save(
-    workspace: &TestWorkspace,
-    id: Option<&str>,
-    content: &str,
-) -> Result<crate::pages::Page, String> {
+fn save(workspace: &TestWorkspace, id: &str, content: &str) -> Result<crate::pages::Page, String> {
     run(crate::commands::pages::save_page(
-        id.map(str::to_string),
+        id.to_string(),
         content.to_string(),
         workspace.state(),
     ))
@@ -1818,7 +1816,7 @@ fn retitling_or_moving_a_page_named_like_the_assets_folder_leaves_the_folder() {
     workspace.write("assets/img.png", "png");
     workspace.write("assets.md", "# assets\n");
 
-    let saved = save(&workspace, Some("assets"), "# Asset list\n").expect("save_page");
+    let saved = save(&workspace, "assets", "# Asset list\n").expect("save_page");
     assert_eq!(saved.id, "Asset list");
     assert_eq!(workspace.tree(), ["Asset list.md", "assets/img.png"]);
 
@@ -1865,8 +1863,12 @@ fn retitling_a_page_to_a_plain_folder_name_does_not_adopt_the_folder() {
     workspace.write("Loose.md", "# Loose\n");
     std::fs::create_dir(workspace.root().join("Untitled")).expect("plain folder");
 
-    let saved = save(&workspace, Some("Note"), "# Folder\n").expect("rename");
-    let created = save(&workspace, None, "# Folder\n").expect("new page");
+    let saved = save(&workspace, "Note", "# Folder\n").expect("rename");
+    let source = tempfile::tempdir().expect("source folder");
+    std::fs::write(source.path().join("Imported.md"), "# Folder\n").expect("source page");
+    let created =
+        crate::pages::import_file(workspace.root(), &[], &source.path().join("Imported.md"))
+            .expect("import");
     let untitled =
         run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
     let moved = run(crate::commands::pages::move_page(
@@ -1954,7 +1956,7 @@ fn a_page_rename_whose_folder_cannot_move_keeps_the_old_names_and_fails() {
     workspace.write("Page/Child.md", "# Child\n");
     let _locked = Immutable::new(workspace.root().join("Page"));
 
-    let result = save(&workspace, Some("Page"), "# New Name\n");
+    let result = save(&workspace, "Page", "# New Name\n");
 
     assert!(result.is_err(), "{result:?}");
     assert_eq!(workspace.tree(), ["Page.md", "Page/Child.md"]);
@@ -1996,7 +1998,7 @@ fn a_case_only_title_change_renames_the_page_and_its_folder() {
     workspace.write("page.md", "# page\n");
     workspace.write("page/Child.md", "# Child\n\n[Up](../page.md)\n");
 
-    let saved = save(&workspace, Some("page"), "# Page\n").expect("save_page");
+    let saved = save(&workspace, "page", "# Page\n").expect("save_page");
 
     workspace.save_artifact("a_case_only_title_change_renames_the_page_and_its_folder");
     assert_eq!(saved.id, "Page");
@@ -2330,7 +2332,7 @@ fn a_new_page_from_a_name_template_keeps_its_name_on_the_first_save() {
         .default_page_name = Some("{date}".to_string());
     let created =
         run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
-    let saved = save(&workspace, Some(&created.id), &created.content).expect("save_page");
+    let saved = save(&workspace, &created.id, &created.content).expect("save_page");
 
     workspace.save_artifact("a_new_page_from_a_name_template_keeps_its_name_on_the_first_save");
     assert_eq!(saved.id, created.id, "{}", created.content);
@@ -2480,7 +2482,7 @@ fn page_order_follows_renames_and_a_page_that_changes_parent_loses_its_rank() {
     set_order(&workspace, &["B", "A", "P"]);
     set_order(&workspace, &["P/y", "P/x"]);
 
-    save(&workspace, Some("B"), "# Bee\n").expect("rename");
+    save(&workspace, "B", "# Bee\n").expect("rename");
     move_page(&workspace, "P", "A");
 
     workspace
@@ -2571,12 +2573,8 @@ fn duplicating_a_page_copies_it_next_to_it_without_its_sub_pages() {
         workspace.read("a/Plan (Copy).md"),
         "---\ntags: x\n---\n# Plan (Copy)\n\nbody\n"
     );
-    let saved = save(
-        &workspace,
-        Some(&again.id),
-        &workspace.read("a/Plan (Copy)-1.md"),
-    )
-    .expect("save_page");
+    let saved =
+        save(&workspace, &again.id, &workspace.read("a/Plan (Copy)-1.md")).expect("save_page");
     assert_eq!(saved.id, again.id);
     assert!(!workspace.root().join("a/Plan (Copy)").exists());
 }

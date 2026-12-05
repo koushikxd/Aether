@@ -389,17 +389,10 @@ pub fn follows_title(
 pub fn save(
     root: &Path,
     ignored: &[String],
-    id: Option<&str>,
+    id: &str,
     content: &str,
     forbidden: Forbidden,
 ) -> Result<Saved, PageError> {
-    let Some(id) = id else {
-        let page = create_with_content(root, ignored, None, content, forbidden)?;
-        return Ok(Saved {
-            page,
-            renamed: Renamed::default(),
-        });
-    };
     let old_path = abs_path_from_id(root, id)?;
     let target = rename_target(root, ignored, id, content, forbidden)?
         .map(|new_id| abs_path_from_id(root, &new_id).map(|path| (new_id, path)))
