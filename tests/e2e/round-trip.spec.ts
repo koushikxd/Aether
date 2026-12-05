@@ -1,4 +1,5 @@
 import { expect, test } from "./app";
+import plainTexts from "../fixtures/plain-text-round-trip.json" with { type: "json" };
 
 const PAGE = "Note";
 
@@ -6,12 +7,8 @@ const CASES: Record<string, string> = {
   "bare url": "https://example.com/a?utm_source=x&utm_medium=email",
   "underscores in link text": "[report_final_v2.pdf](https://example.com/r)",
   "ampersand in link text": "[Q&A notes](https://example.com/qa)",
-  "underscores in a word": "Call snake_case_name here",
-  "ampersand in text": "Fish & chips",
   table:
     "| Name                   | Owner |\n| ---------------------- | ----- |\n| Quarterly planning doc | Ana   |",
-  "less than": "When a < b, swap them",
-  "windows path": "Saved to C:\\Users\\ana\\notes",
   "bullet list": "- one\n- two\n  - nested",
   "ordered list": "1. one\n2. two",
   "task list": "- [ ] todo\n- [x] done",
@@ -20,6 +17,7 @@ const CASES: Record<string, string> = {
   emphasis: "**bold** and *italic* and ~~gone~~",
   "escaped markup": "\\*not bold\\* and \\_not italic\\_",
   "hard break": "line one  \nline two",
+  ...Object.fromEntries(plainTexts.map((text) => [text, text])),
 };
 
 for (const [name, block] of Object.entries(CASES)) {

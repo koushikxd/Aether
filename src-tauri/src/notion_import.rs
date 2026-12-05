@@ -1217,16 +1217,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn escape_leaves_text_that_reads_back_the_same() {
-        for text in [
-            "Call snake_case_name here",
-            "Fish & chips",
-            "Q&A notes",
-            "When a < b, swap them",
-            "Saved to C:\\Users\\ana\\notes",
-            "utm_source=x&utm_medium=email",
-        ] {
-            assert_eq!(escape(text), text);
+    fn escape_leaves_text_that_the_editor_saves_unchanged() {
+        let texts: Vec<String> = serde_json::from_str(include_str!(
+            "../../tests/fixtures/plain-text-round-trip.json"
+        ))
+        .unwrap();
+        for text in texts {
+            assert_eq!(escape(&text), text);
         }
     }
 

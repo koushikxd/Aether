@@ -10,7 +10,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/notion_import.rs`
 
-- `notion_import::escape` escapes text the way the editor's markdown serializer does: only characters that would otherwise read as markup, plus a character at either end that may touch markup next to it. Matching the serializer keeps an imported page unchanged when it is first opened and saved.
+- `notion_import::escape` escapes text the way the editor's markdown serializer does: only characters that would otherwise read as markup, plus a character at either end that may touch markup next to it. Matching the serializer keeps an imported page unchanged when it is first opened and saved. The texts both must leave alone live in `tests/fixtures/plain-text-round-trip.json`, which the Rust escape test and `tests/e2e/round-trip.spec.ts` both run.
 - `notion_import::is_autolink` writes a link as a bare URL or email only when the editor would write it that way: the text is an http, https, or www URL equal to the href, or an email matching a `mailto:` href. Otherwise the link stays `[text](href)`, so the first save in the editor changes nothing.
 - `notion_import::join_blocks` separates blocks with blank lines and, when the last block is not a paragraph, appends an empty paragraph, because the editor always keeps a paragraph at the end of a page and writes it that way.
 - `notion_import::markdown_table` pads columns to their widest cell measured in UTF-16 code units, as JavaScript counts string length, so tables match what the editor's serializer writes and survive a first save unchanged.
