@@ -47,6 +47,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - `relink::rewrite_links` rewrites relative destinations in a page so they point at the same files after a move: links into a moved file or folder follow it, and a moved page's links to other existing files under the workspace keep pointing at them. URLs without a scheme, missing files, absolute paths, anchors, wikilinks, and code are left alone, and `?query#fragment` suffixes are kept as written.
 - `relink::relink_pages` skips `.md` files that are not valid UTF-8, because Aether cannot edit them as pages, so their links are left untouched.
+- `relink::relink_pages` returns the ids of pages it could not write, and the move still succeeds, because the files have already moved and failing would hide where the page went. The app emits them as `links-not-updated`; the CLI names only the public ones and counts the private ones, and nothing is printed to stderr, which an agent reads.
 
 ## `src-tauri/src/tests.rs`
 

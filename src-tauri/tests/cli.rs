@@ -957,6 +957,70 @@ fn move_follows_links_private_marks_and_pins() {
     assert!(workspace.path().join("Page.md").is_file());
 }
 
+fn set_readonly(root: &Path, rels: &[&str], readonly: bool) {
+    for rel in rels {
+        let path = root.join(rel);
+        let mut permissions = std::fs::metadata(&path).expect("metadata").permissions();
+        permissions.set_readonly(readonly);
+        std::fs::set_permissions(&path, permissions).expect("set permissions");
+    }
+}
+
+#[test]
+fn a_move_names_the_public_pages_whose_links_could_not_be_updated() {
+    let mut cli = Cli::new("a_move_names_the_public_pages_whose_links_could_not_be_updated");
+    let workspace = workspace_with(&[
+        ("Trip.md", "# Trip\n"),
+        ("Trip/Notes.md", "# Notes\n\n[Index](../Index.md)\n"),
+        ("Plan.md", "# Plan\n"),
+        ("Index.md", "# Index\n\n[Trip](Trip.md) [Plan](Plan.md)\n"),
+        ("Diary.md", "# Diary\n\n[Trip](Trip.md) [Plan](Plan.md)\n"),
+        ("Archive.md", "# Archive\n"),
+    ]);
+    mark_private(workspace.path(), &["Diary", "Trip/Notes"]);
+    let folder = workspace.path().to_str().expect("utf-8 path");
+    let unwritable = ["Index.md", "Diary.md", "Trip/Notes.md"];
+    let unwritable_after = ["Index.md", "Diary.md", "Archive/Trip/Notes.md"];
+
+    set_readonly(workspace.path(), &unwritable, true);
+    let moved = cli.run(&[
+        "--workspace",
+        folder,
+        "--json",
+        "move",
+        "Trip",
+        "--to",
+        "Archive",
+    ]);
+    let moved_back = cli.run(&["--workspace", folder, "move", "Plan", "--to", "Archive"]);
+    set_readonly(workspace.path(), &unwritable_after, false);
+
+    assert_eq!(moved.code, 0, "{}", moved.stderr);
+    assert_eq!(
+        json(&moved),
+        serde_json::json!({
+            "id": "Archive/Trip",
+            "stale_links": ["Index"],
+            "private_stale_links": 2,
+        })
+    );
+    assert_eq!(moved_back.code, 0, "{}", moved_back.stderr);
+    assert_eq!(
+        moved_back.stdout,
+        "Archive/Plan\nlinks not updated: Index\nlinks not updated in 1 private page: open Aether to fix them\n"
+    );
+    for out in [&moved, &moved_back] {
+        assert!(!out.stdout.contains("Diary"), "{}", out.stdout);
+        assert!(!out.stderr.contains("Diary"), "{}", out.stderr);
+        assert!(!out.stdout.contains("Notes"), "{}", out.stdout);
+        assert!(!out.stderr.contains("Notes"), "{}", out.stderr);
+    }
+    assert_eq!(
+        read(workspace.path(), "Index.md"),
+        "# Index\n\n[Trip](Trip.md) [Plan](Plan.md)\n"
+    );
+}
+
 #[test]
 fn move_of_into_or_onto_a_private_page_is_unavailable() {
     let mut cli = Cli::new("move_of_into_or_onto_a_private_page_is_unavailable");

@@ -252,7 +252,35 @@ impl Workspace {
     fn save(&self, id: &str, content: &str) -> Result<Report, Failure> {
         let forbids = |id: &str| self.forbids(id);
         let saved = pages::save(&self.root, &self.ignored, id, content, &forbids)?;
-        Ok(written(&saved.page))
+        Ok(self.with_stale_links(written(&saved.page), &saved.renamed.stale_links))
+    }
+
+    fn with_stale_links(&self, mut report: Report, stale: &[String]) -> Report {
+        if stale.is_empty() {
+            return report;
+        }
+        let private = vault::current_private_set(&self.root, &self.ignored).ok();
+        let (hidden, public): (Vec<&str>, Vec<&str>) =
+            stale.iter().map(String::as_str).partition(|id| {
+                private
+                    .as_ref()
+                    .is_none_or(|set| set.hides_page(&self.root, id))
+            });
+        if !public.is_empty() {
+            report
+                .text
+                .push_str(&format!("links not updated: {}\n", public.join(", ")));
+        }
+        if !hidden.is_empty() {
+            let pages = if hidden.len() == 1 { "page" } else { "pages" };
+            report.text.push_str(&format!(
+                "links not updated in {} private {pages}: open Aether to fix them\n",
+                hidden.len()
+            ));
+        }
+        report.json["stale_links"] = json!(public);
+        report.json["private_stale_links"] = json!(hidden.len());
+        report
     }
 
     fn pages(&self) -> Vec<pages::PageMetadata> {
@@ -492,11 +520,13 @@ fn move_page(workspace: &Workspace, id: &str, to: &str) -> Result<Report, Failur
         to
     };
     let forbids = |id: &str| workspace.forbids(id);
-    let (new_id, _) = pages::move_page(&workspace.root, &workspace.ignored, id, target, &forbids)?;
-    Ok(Report {
+    let (new_id, renamed) =
+        pages::move_page(&workspace.root, &workspace.ignored, id, target, &forbids)?;
+    let report = Report {
         text: format!("{new_id}\n"),
         json: json!({ "id": new_id }),
-    })
+    };
+    Ok(workspace.with_stale_links(report, &renamed.stale_links))
 }
 
 fn check(workspace: &Workspace) -> Result<Report, Failure> {

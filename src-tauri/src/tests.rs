@@ -7,6 +7,7 @@ fn save_page_writes_markdown_file_named_after_title() {
     workspace.write("Untitled.md", "");
 
     let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Untitled".to_string(),
         "# Hello World\n\nFirst line.\n".to_string(),
         workspace.state(),
@@ -146,6 +147,7 @@ fn get_asset_size_reads_files_in_assets_only() {
 
 fn move_page(workspace: &TestWorkspace, id: &str, target: &str) -> String {
     tauri::async_runtime::block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         id.to_string(),
         target.to_string(),
         workspace.state(),
@@ -252,6 +254,7 @@ fn save_page_title_rename_rewrites_links_to_the_page() {
     );
 
     let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "a/Draft".to_string(),
         "# Final Plan\n\n[Self](Draft.md)\n".to_string(),
         workspace.state(),
@@ -392,6 +395,7 @@ fn renaming_a_page_through_its_title_moves_its_sub_pages() {
     workspace.pin(&["Page", "Page/Deep/Leaf", "Index"]);
 
     let saved = run(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Page".to_string(),
         "# New Name\n\n[Child](Page/Child.md)\n".to_string(),
         workspace.state(),
@@ -440,6 +444,7 @@ fn renaming_a_page_skips_titles_whose_folder_is_taken() {
     workspace.write("Taken/Other.md", "# Other\n");
 
     let saved = run(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Page".to_string(),
         "# Taken\n".to_string(),
         workspace.state(),
@@ -789,6 +794,7 @@ fn a_page_cannot_move_into_its_own_sub_pages() {
 
     for target in ["Page", "Page/Child"] {
         let moved = run(crate::commands::pages::move_page(
+            workspace.handle().clone(),
             "Page".to_string(),
             target.to_string(),
             workspace.state(),
@@ -821,6 +827,7 @@ fn search_index_follows_page_renames_and_deletes() {
     assert_eq!(search(&workspace, "zebra"), ["Page", "Page/Child"]);
 
     run(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Page".to_string(),
         "# New\n\nzebra\n".to_string(),
         workspace.state(),
@@ -861,6 +868,7 @@ fn search_shows_the_title_the_page_list_shows_after_a_save() {
     workspace.write("Draft.md", "# Draft\n");
     index_workspace(&workspace);
     let saved = run(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Draft".to_string(),
         "# 1. 2. Plan\n\nquarterly budget\n".to_string(),
         workspace.state(),
@@ -1752,6 +1760,7 @@ fn notion_import_suffixes_page_names_that_are_reserved_folders() {
 
 fn save(workspace: &TestWorkspace, id: &str, content: &str) -> Result<crate::pages::Page, String> {
     run(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         id.to_string(),
         content.to_string(),
         workspace.state(),
@@ -1857,6 +1866,7 @@ fn retitling_a_page_to_a_plain_folder_name_does_not_adopt_the_folder() {
     let untitled =
         run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
     let moved = run(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Loose".to_string(),
         "Archive".to_string(),
         workspace.state(),
@@ -2855,11 +2865,13 @@ fn page_writes_wait_for_running_git_work() {
     workspace.write("Secret.md", "# Secret\n");
     workspace.write("Old.md", "# Old\n");
     let state = workspace.state();
+    let handle = workspace.handle().clone();
 
     let held = state.git_lock.lock().expect("git lock");
     let waited = std::thread::scope(|s| {
         let save = s.spawn(|| {
             tauri::async_runtime::block_on(crate::commands::pages::save_page(
+                handle.clone(),
                 "Secret".to_string(),
                 "# Diary\n".to_string(),
                 state.clone(),
@@ -2918,4 +2930,43 @@ fn a_folder_from_a_second_launch_reaches_the_window_only_once_it_listens() {
         workspace.state().require_workspace().expect("workspace"),
         workspace.root()
     );
+}
+
+#[test]
+fn a_move_reports_the_pages_whose_links_could_not_be_updated() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Listener;
+    let workspace = TestWorkspace::new();
+    workspace.write("Trip.md", "# Trip\n");
+    workspace.write("Index.md", "# Index\n\n[Trip](Trip.md)\n");
+    workspace.write("Other.md", "# Other\n\n[Trip](Trip.md)\n");
+    workspace.write("Archive.md", "# Archive\n");
+    let emitted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = emitted.clone();
+    workspace
+        .handle()
+        .listen_any("links-not-updated", move |event| {
+            sink.lock()
+                .expect("events")
+                .push(event.payload().to_string())
+        });
+    let index = workspace.root().join("Index.md");
+    let set_readonly = |readonly: bool| {
+        let mut permissions = std::fs::metadata(&index).expect("index").permissions();
+        permissions.set_readonly(readonly);
+        std::fs::set_permissions(&index, permissions).expect("set permissions");
+    };
+
+    set_readonly(true);
+    let moved = move_page(&workspace, "Trip", "Archive");
+    set_readonly(false);
+
+    workspace.save_artifact("a_move_reports_the_pages_whose_links_could_not_be_updated");
+    assert_eq!(moved, "Archive/Trip");
+    assert_eq!(workspace.read("Index.md"), "# Index\n\n[Trip](Trip.md)\n");
+    assert_eq!(
+        workspace.read("Other.md"),
+        "# Other\n\n[Trip](Archive/Trip.md)\n"
+    );
+    assert_eq!(*emitted.lock().expect("events"), [r#"["Index"]"#]);
 }

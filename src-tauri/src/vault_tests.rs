@@ -375,6 +375,7 @@ fn moving_a_page_in_makes_it_private_and_out_makes_it_public() {
     set_private(&workspace, &["Finance"], true).expect("mark");
 
     let moved_in = block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Home".into(),
         "Finance".into(),
         workspace.state(),
@@ -383,6 +384,7 @@ fn moving_a_page_in_makes_it_private_and_out_makes_it_public() {
     let inside = status(&workspace);
     let inside_ignored = git_out(workspace.root(), &["check-ignore", "-q", "Finance/Home.md"]);
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         moved_in.clone(),
         String::new(),
         workspace.state(),
@@ -413,6 +415,7 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     let mut roots = Vec::new();
 
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Finance".into(),
         "Archive".into(),
         workspace.state(),
@@ -420,6 +423,7 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     .expect("move");
     roots.push(status(&workspace).private_roots);
     block_on(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Archive/Finance".into(),
         "# Money\n".into(),
         workspace.state(),
@@ -427,6 +431,7 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     .expect("retitle");
     roots.push(status(&workspace).private_roots);
     block_on(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Archive".into(),
         "# Old\n".into(),
         workspace.state(),
@@ -435,6 +440,7 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     roots.push(status(&workspace).private_roots);
     std::fs::create_dir_all(workspace.root().join("Deep")).expect("deep");
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Old".into(),
         "Deep".into(),
         workspace.state(),
@@ -1443,6 +1449,7 @@ fn saving_a_private_page_keeps_its_new_asset_out_of_git_at_once() {
     commit(&workspace);
     workspace.write_bytes("assets/new.png", b"new-image-bytes");
     block_on(crate::commands::pages::save_page(
+        workspace.handle().clone(),
         "Finance/Bank".to_string(),
         "# Bank\n\n![](../assets/new.png)\n".to_string(),
         workspace.state(),
@@ -1489,6 +1496,7 @@ fn a_private_asset_stays_private_through_moves_and_lost_links() {
     commit(&workspace);
     workspace.write("Archive.md", "# Archive\n");
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Finance".to_string(),
         "Archive".to_string(),
         workspace.state(),

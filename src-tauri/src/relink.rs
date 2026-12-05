@@ -336,8 +336,13 @@ pub fn linked_paths(markdown: &str, page_path: &str) -> Vec<String> {
     paths
 }
 
-pub fn relink_pages(root: &Path, moves: &[Move], ignored_dirs: &[String]) -> Vec<Moved> {
+pub fn relink_pages(
+    root: &Path,
+    moves: &[Move],
+    ignored_dirs: &[String],
+) -> (Vec<Moved>, Vec<String>) {
     let mut moved = Vec::new();
+    let mut stale = Vec::new();
     for (id, entry) in page_files(root, ignored_dirs) {
         let Ok(markdown) = std::fs::read_to_string(entry.path()) else {
             continue;
@@ -353,8 +358,8 @@ pub fn relink_pages(root: &Path, moves: &[Move], ignored_dirs: &[String]) -> Vec
         } else {
             match std::fs::write(entry.path(), &rewritten) {
                 Ok(()) => rewritten,
-                Err(e) => {
-                    eprintln!("Failed to update links in {new_path}: {e}");
+                Err(_) => {
+                    stale.push(id);
                     markdown
                 }
             }
@@ -367,5 +372,5 @@ pub fn relink_pages(root: &Path, moves: &[Move], ignored_dirs: &[String]) -> Vec
             });
         }
     }
-    moved
+    (moved, stale)
 }

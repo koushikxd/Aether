@@ -503,6 +503,16 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     void selectPage(id);
   });
 
+  useTauriEvent("links-not-updated", (ids) => {
+    const last = ids[ids.length - 1];
+    const named =
+      ids.length === 1 ? last : `${ids.slice(0, -1).join(", ")} and ${last}`;
+    const files = ids.length === 1 ? "its file is" : "their files are";
+    toast.error(
+      `Links in ${named} could not be updated and still point to the old place. Check that ${files} not read-only, then fix the links.`,
+    );
+  });
+
   const ignoredPatterns = settings.ignoredPatterns;
   const listedIgnoredRef = useRef(ignoredPatterns);
   useEffect(() => {

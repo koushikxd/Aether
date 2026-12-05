@@ -3,7 +3,7 @@ use super::git::with_git;
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
-use tauri::State;
+use tauri::{AppHandle, Emitter, Runtime, State};
 
 #[tauri::command]
 pub(crate) async fn list_pages(state: State<'_, AppState>) -> Result<Vec<PageMetadata>, String> {
@@ -61,7 +61,8 @@ pub(crate) async fn create_page(
 }
 
 #[tauri::command]
-pub(crate) async fn save_page(
+pub(crate) async fn save_page<R: Runtime>(
+    app: AppHandle<R>,
     id: String,
     content: String,
     state: State<'_, AppState>,
@@ -84,11 +85,13 @@ pub(crate) async fn save_page(
     } else {
         state.reindex_moved(&root, &saved.renamed.moved);
     }
+    report_stale_links(&app, &saved.renamed);
     Ok(saved.page)
 }
 
 #[tauri::command]
-pub(crate) async fn move_page(
+pub(crate) async fn move_page<R: Runtime>(
+    app: AppHandle<R>,
     id: String,
     parent_id: String,
     state: State<'_, AppState>,
@@ -107,7 +110,14 @@ pub(crate) async fn move_page(
     })
     .await??;
     state.reindex_moved(&root, &renamed.moved);
+    report_stale_links(&app, &renamed);
     Ok(new_id)
+}
+
+fn report_stale_links<R: Runtime>(app: &AppHandle<R>, renamed: &pages::Renamed) {
+    if !renamed.stale_links.is_empty() {
+        let _ = app.emit("links-not-updated", &renamed.stale_links);
+    }
 }
 
 #[tauri::command]

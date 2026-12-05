@@ -27,7 +27,7 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 - Drag a page to the top or bottom edge of a tree row to put it above or below that row: a line shows where it goes. Dropping it next to a row under another parent moves it there too. The order is saved in `.aether/settings.json`, so git sync carries it to other devices; the order of private pages stays on this device, like their pins. A page cannot go among its own sub-pages.
 - "Move to..." opens a searchable list of pages plus "Top level". It is in the row menu, the selection bar, and the command menu. The list leaves out the moved pages and their sub-pages.
 - `Up` and `Down` outside the sidebar move through the rows the tree shows, in order.
-- Moving or renaming a page rewrites the relative links and image paths that point at it.
+- Moving or renaming a page rewrites the relative links and image paths that point at it. A page that cannot be written, such as a read-only file, keeps its old links, and a warning names it.
 
 ### Selection mode
 

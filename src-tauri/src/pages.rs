@@ -121,6 +121,7 @@ pub fn nothing_forbidden(_: &str) -> bool {
 pub struct Renamed {
     pub moves: Vec<Move>,
     pub moved: Vec<Moved>,
+    pub stale_links: Vec<String>,
 }
 
 pub struct Saved {
@@ -500,7 +501,7 @@ pub fn move_page(
 }
 
 fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Renamed, PageError> {
-    let moved = crate::relink::relink_pages(root, &moves, ignored);
+    let (moved, stale_links) = crate::relink::relink_pages(root, &moves, ignored);
     crate::vault::follow_moves(root, ignored, &moves).map_err(|e| {
         PageError::Failed(format!(
             "The page moved, but its private-page marks could not follow it: {}. If this page or its sub-pages were private, mark them private again before you commit.",
@@ -510,7 +511,11 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
     if let Err(e) = crate::settings::follow_moves(root, &moves) {
         eprintln!("Failed to update pinned pages and the sidebar order after a move: {e}");
     }
-    Ok(Renamed { moves, moved })
+    Ok(Renamed {
+        moves,
+        moved,
+        stale_links,
+    })
 }
 
 pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, PageError> {
