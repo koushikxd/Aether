@@ -28,10 +28,10 @@ function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
   }
 }
 
-export function displayTitle(title: string): string {
-  let result = title.trimStart().startsWith("#")
-    ? title.trimStart().replace(/^#+/, "").trimStart()
-    : title;
+function stripMarkdown(text: string): string {
+  let result = text.trimStart().startsWith("#")
+    ? text.trimStart().replace(/^#+/, "").trimStart()
+    : text;
   for (const marker of ["~~", "**", "__", "`"]) {
     result = unwrapPairs(result, marker, false);
   }
@@ -46,17 +46,17 @@ export function displayTitle(title: string): string {
     .replace(/&nbsp;|\u00A0/g, " ")
     .replace(/\u200B/g, "")
     .trim();
-  return result || "Untitled";
+  return result;
+}
+
+export function displayTitle(title: string): string {
+  return stripMarkdown(title) || "Untitled";
 }
 
 export function generatePreview(content: string): string {
   const lines = stripFrontmatter(content).split("\n").slice(1);
-  const line = lines.find((l) => l.trim()) ?? "";
-  return line
-    .trim()
-    .replace(/^#+\s*|[*_`~]/g, "")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .slice(0, 100);
+  const preview = lines.map((line) => stripMarkdown(line.trim())).find(Boolean);
+  return (preview ?? "").slice(0, 100);
 }
 
 export function sanitizeFilename(title: string): string {

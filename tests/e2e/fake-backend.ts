@@ -72,6 +72,7 @@ export interface FakeBackend {
   gitToken: string | null;
   gitAuthor: CommitAuthor | null;
   pressBack: () => boolean;
+  listPages: () => PageMetadata[];
 }
 
 declare global {
@@ -643,7 +644,10 @@ const heldMoveReplies: (() => void)[] = [];
 const failing = new Map<string, string>();
 let backHandler: Channel | null = null;
 
+const listPages = () => pageIds().map(metadata);
+
 const fake: FakeBackend = {
+  listPages,
   files,
   calls,
   unhandled,
@@ -720,7 +724,7 @@ const handlers: Record<string, Handler> = {
   set_workspace: (args) => {
     workspace = str(args, "path");
   },
-  list_pages: () => pageIds().map(metadata),
+  list_pages: listPages,
   read_page: (args) => {
     const id = str(args, "id");
     if (!(`${id}.md` in files) && !isBarePage(id)) {

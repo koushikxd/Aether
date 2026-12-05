@@ -3033,3 +3033,38 @@ fn app_git_work_holds_the_workspace_lock_the_cli_waits_on() {
 
     assert!(taken_by_another);
 }
+
+#[test]
+fn the_page_list_matches_the_shared_contract_the_fake_backend_checks() {
+    #[derive(serde::Deserialize)]
+    struct Listed {
+        id: String,
+        title: String,
+        preview: String,
+    }
+    #[derive(serde::Deserialize)]
+    struct Contract {
+        files: std::collections::BTreeMap<String, String>,
+        pages: Vec<Listed>,
+    }
+    let contract: Contract =
+        serde_json::from_str(include_str!("pages/listed_pages.json")).expect("contract");
+    let workspace = TestWorkspace::new();
+    for (rel, content) in &contract.files {
+        workspace.write(rel, content);
+    }
+
+    let ignored = crate::settings::ignored_dirs(workspace.root());
+    let mut listed: Vec<(String, String, String)> = crate::pages::list(workspace.root(), &ignored)
+        .into_iter()
+        .map(|page| (page.id, page.title, page.preview))
+        .collect();
+    listed.sort();
+
+    let expected: Vec<(String, String, String)> = contract
+        .pages
+        .into_iter()
+        .map(|page| (page.id, page.title, page.preview))
+        .collect();
+    assert_eq!(listed, expected);
+}
