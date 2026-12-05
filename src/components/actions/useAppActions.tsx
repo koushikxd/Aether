@@ -7,9 +7,9 @@ import { useVault } from "../../context/VaultContext";
 import type { PageNavigation } from "../../context/usePageNavigation";
 import { errorMessage } from "../../lib/errors";
 import { THEME_MODES, ZOOM, type ThemeMode } from "../../lib/settings";
-import type { AiProvider } from "../../services/ai";
 import { openInFileManager } from "../../services/system";
 import { AI_PROVIDERS, useAvailableAiProviders } from "../ai/providers";
+import { openAiEdit } from "../ai/AiEdit";
 import { editorHandle } from "../editor/editorHandle";
 import { PAGE_EXPORT_IDS, PAGE_EXPORTS } from "../editor/pageExport";
 import { useQuickGit } from "../git/useQuickGit";
@@ -58,7 +58,6 @@ export interface AppUi {
   focusMode: boolean;
   toggleFocusMode: () => void;
   openShortcuts: () => void;
-  openAiModal: (provider: AiProvider) => void;
 }
 
 export type AppActions = Record<string, AppAction>;
@@ -164,7 +163,10 @@ export function useAppActions(ui: AppUi): AppActions {
           label: name,
           icon: <Icon className="w-4.5 h-4.5 fill-text-muted" />,
           view: "ai",
-          run: () => ui.openAiModal(provider),
+          run: () => {
+            ui.closeSettings();
+            openAiEdit(provider);
+          },
         },
       ];
     }),

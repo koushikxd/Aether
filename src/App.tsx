@@ -22,7 +22,7 @@ import { PanelLeftIcon } from "./components/icons";
 import { Initializing } from "./components/layout/Initializing";
 import { MobileApp } from "./components/mobile/MobileApp";
 import { useMobileShell } from "./components/mobile/useMobileShell";
-import { AiEdit, openAiEdit } from "./components/ai/AiEdit";
+import { AiEdit } from "./components/ai/AiEdit";
 import { KeyboardShortcutsModal } from "./components/shortcuts/KeyboardShortcutsModal";
 import { MovePageDialog } from "./components/pages/MovePageDialog";
 import { DeletePagesDialog } from "./components/pages/DeletePagesDialog";
@@ -35,7 +35,6 @@ import { pageList } from "./components/pages/pageList";
 import { PreviewApp } from "./components/preview/PreviewApp";
 import { showUpdateToast } from "./components/settings/UpdateToast";
 import { showApkUpdateToast } from "./components/mobile/apkUpdate";
-import type { AiProvider } from "./services/ai";
 import { isAndroid, isMac, isWindows } from "./lib/platform";
 import { shortcutHint } from "./lib/shortcuts";
 import { usePageNavigation } from "./context/usePageNavigation";
@@ -106,10 +105,6 @@ function AppContent() {
   }, []);
 
   const openShortcuts = useCallback(() => setShortcutsOpen(true), []);
-  const openAiModal = useCallback((provider: AiProvider) => {
-    setView("main");
-    openAiEdit(provider);
-  }, []);
   const backToPalette = useCallback(() => setPaletteOpen(true), []);
   const actions = useAppActions({
     navigation,
@@ -123,7 +118,6 @@ function AppContent() {
     focusMode,
     toggleFocusMode,
     openShortcuts,
-    openAiModal,
   });
   useShortcutKeys(actions, {
     inSettings: view === "settings",
