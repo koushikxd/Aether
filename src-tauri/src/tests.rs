@@ -802,7 +802,6 @@ fn search(workspace: &TestWorkspace, query: &str) -> Vec<String> {
     let state = workspace.state();
     let guard = state.search_index.read().expect("search index read lock");
     let index = guard.as_ref().expect("search index");
-    index.reader.reload().expect("reload reader");
     let mut ids: Vec<String> = index
         .search(query, 10)
         .expect("search")
@@ -849,16 +848,6 @@ fn index_workspace(workspace: &TestWorkspace) {
 }
 
 fn search_pages(workspace: &TestWorkspace, query: &str) -> Vec<crate::search::SearchResult> {
-    let state = workspace.state();
-    state
-        .search_index
-        .write()
-        .expect("search index write lock")
-        .as_ref()
-        .expect("search index")
-        .reader
-        .reload()
-        .expect("reload reader");
     run(crate::commands::pages::search_pages(
         query.to_string(),
         workspace.state(),
