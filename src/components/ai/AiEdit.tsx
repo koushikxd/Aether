@@ -41,7 +41,12 @@ export function AiEdit({ onBack }: { onBack: () => void }) {
     setEditing(true);
     try {
       await editorSave.current?.settle(() => {});
-      const output = await runAiEdit(provider, currentPage.id, prompt, model);
+      const output = await runAiEdit(
+        provider,
+        currentPage.id,
+        prompt,
+        model,
+      ).finally(reloadCurrentPage);
       setOpen(false);
       toast(<AiResponseToast output={output} provider={provider} />, {
         duration: Infinity,
@@ -59,7 +64,6 @@ export function AiEdit({ onBack }: { onBack: () => void }) {
         { duration: Infinity, closeButton: true },
       );
     } finally {
-      await reloadCurrentPage();
       setEditing(false);
     }
   };

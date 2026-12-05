@@ -356,6 +356,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
           err,
           "Could not save the page. Check that the workspace folder still exists.",
         );
+        throw err;
       }
     },
     [scheduleRefresh, followSelectedPage],

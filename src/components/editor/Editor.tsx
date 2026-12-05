@@ -154,6 +154,7 @@ export function Editor({
   const pendingSaveRef = useRef<PendingSave | null>(null);
   const isLoadingRef = useRef(false);
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+  const lastSaveRef = useRef<Promise<void>>(Promise.resolve());
   const renamesRef = useRef<
     { from: string; to: string; changes: Map<string, string> }[]
   >([]);
@@ -290,6 +291,7 @@ export function Editor({
           setIsSaving(false);
         }
       });
+      lastSaveRef.current = save;
       saveChainRef.current = save.catch(() => undefined);
       return save;
     },
@@ -345,13 +347,17 @@ export function Editor({
 
   const save = useMemo(
     (): EditorSave => ({
-      flush: flushPendingSave,
+      flush: async () => {
+        await flushPendingSave();
+        await lastSaveRef.current;
+      },
       settle: async (onHeld) => {
         if (heldRef.current) {
           onHeld();
           await new Promise<void>((done) => heldWaitersRef.current.push(done));
         }
         await flushPendingSave();
+        await lastSaveRef.current;
       },
     }),
     [flushPendingSave],
