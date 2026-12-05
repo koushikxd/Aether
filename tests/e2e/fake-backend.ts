@@ -16,6 +16,7 @@ import type {
 } from "../../src/types/page";
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
 import { pagePath, relativeLink } from "../../src/lib/assetPaths";
+import DEFAULT_IGNORED_DIRS from "../../src-tauri/src/default_ignored_dirs.json";
 import { integrationsHandlers } from "./fake-integrations";
 import { mergeHandlers } from "./fake-merge";
 import { vaultHandlers } from "./fake-vault";
@@ -74,26 +75,6 @@ type Args = Record<string, unknown>;
 type Handler = (args: Args) => unknown;
 
 const SETTINGS_PATH = ".aether/settings.json";
-const DEFAULT_IGNORED_DIRS = [
-  "node_modules",
-  ".next",
-  ".nuxt",
-  "dist",
-  "build",
-  "out",
-  "target",
-  "vendor",
-  "__pycache__",
-  ".venv",
-  "venv",
-  ".cache",
-  "coverage",
-  ".svn",
-  ".hg",
-  "bower_components",
-  ".turbo",
-  ".parcel-cache",
-];
 const RESERVED_DIRS = new Set([
   ".git",
   ".aether",
