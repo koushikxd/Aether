@@ -231,8 +231,6 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
     "Parent.md": "# Parent\n\n[Child](Parent/Child.md)\n",
     "Parent/Child.md": "# Child\n\nChild body.\n",
   });
-  const scroller = app.sidebar.locator("[data-page-list]").locator("..");
-  const scrollTop = () => scroller.evaluate((el) => el.scrollTop);
   const rows = tree(app).getByRole("button");
   const first = (await rows.first().textContent()) ?? "";
   const last = (await rows.last().textContent()) ?? "";
@@ -246,13 +244,19 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
   await app.row(first).click();
   await app.row(last).click({ modifiers: ["ControlOrMeta"] });
   await expect(app.editor.locator("h1").first()).toHaveText(last);
-  await scroller.evaluate((el) => (el.scrollTop = 0));
+  await app.row(first).scrollIntoViewIfNeeded();
   const strip = app.page.getByRole("tablist", { name: "Open pages" });
   await strip.getByRole("tab", { name: first, exact: true }).click();
   await strip.getByRole("tab", { name: last, exact: true }).click();
   await expect(app.editor.locator("h1").first()).toHaveText(last);
-  await app.page.waitForTimeout(300);
-  expect(await scrollTop()).toBe(0);
+  await app.page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  await expect(app.row(first)).toBeInViewport();
+  await expect(app.row(last)).not.toBeInViewport();
   await app.screenshot("tree-ignores-open-page");
 });
 
