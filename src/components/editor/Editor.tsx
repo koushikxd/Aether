@@ -69,6 +69,8 @@ import {
   type PageExportId,
 } from "./pageExport";
 import { editorHandle, type EditorHandle } from "./editorHandle";
+import { editorSave, type EditorSave } from "../../context/editorSave";
+import { useProvideHandle } from "../../lib/handle";
 import { pageList } from "../pages/pageList";
 import { exportPageHtml } from "./pageHtml";
 import type { Page } from "../../types/page";
@@ -104,6 +106,11 @@ interface EditorProps {
 }
 
 const PAGE_ACTIONS_KEY = "aether:pageActionsOpen";
+const SAVE_DELAY_MS = 500;
+
+interface PendingSave {
+  sourceText: string | null;
+}
 
 export function Editor({
   sidebarVisible,
@@ -120,8 +127,6 @@ export function Editor({
   const savePage = source.save;
   const { hasExternalChanges, reloadVersion } = source;
   const reloadCurrentPage = source.reload;
-  const setPendingSaveFlush = pagesCtx?.setPendingSaveFlush;
-  const setEditsSettler = pagesCtx?.setEditsSettler;
   const consumePendingNewPage = pagesCtx?.consumePendingNewPage;
   const pinPage = pagesCtx?.pinPage;
   const unpinPage = pagesCtx?.unpinPage;
@@ -143,9 +148,9 @@ export function Editor({
   const isSidebarActive = sidebarVisible && !focusMode;
   const [sourceMode, setSourceMode] = useState(false);
   const [sourceContent, setSourceContent] = useState("");
-  const sourceTimeoutRef = useRef<number | null>(null);
   const sourceSwitchRef = useRef<{ anchors: Anchors; md: string } | null>(null);
   const saveTimeoutRef = useRef<number | null>(null);
+  const pendingSaveRef = useRef<PendingSave | null>(null);
   const isLoadingRef = useRef(false);
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
   const renamesRef = useRef<
@@ -155,7 +160,6 @@ export function Editor({
   const editorAreaRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<TiptapEditor | null>(null);
   const loadedPageIdRef = useRef<string | null>(null);
-  const needsSaveRef = useRef(false);
   const heldRef = useRef(false);
   const [held, setHeld] = useState(false);
   const heldWaitersRef = useRef<(() => void)[]>([]);
@@ -291,17 +295,26 @@ export function Editor({
     [savePage, followRename],
   );
 
-  const flushPendingSave = useCallback(() => {
+  const discardPendingSave = useCallback(() => {
     if (saveTimeoutRef.current) {
       clearTimeout(saveTimeoutRef.current);
       saveTimeoutRef.current = null;
     }
+    pendingSaveRef.current = null;
+  }, []);
+
+  const flushPendingSave = useCallback(() => {
+    const pending = pendingSaveRef.current;
+    discardPendingSave();
     const editorInstance = editorRef.current;
     const pageId = loadedPageIdRef.current;
-    if (heldRef.current) {
-      needsSaveRef.current = false;
-    } else if (needsSaveRef.current && editorInstance && pageId) {
-      needsSaveRef.current = false;
+    if (!pending || !pageId || heldRef.current) {
+      return saveChainRef.current;
+    }
+    if (pending.sourceText !== null) {
+      const { sourceText } = pending;
+      void queueSave(pageId, () => sourceText);
+    } else if (editorInstance) {
       const doc = editorInstance.getJSON();
       void queueSave(pageId, (id, changes) => {
         const workspace = workspaceRef.current;
@@ -313,37 +326,36 @@ export function Editor({
       });
     }
     return saveChainRef.current;
-  }, [queueSave, workspaceRef]);
+  }, [queueSave, workspaceRef, discardPendingSave]);
 
-  const scheduleSave = useCallback(() => {
-    if (saveTimeoutRef.current) {
-      clearTimeout(saveTimeoutRef.current);
-    }
-    if (!loadedPageIdRef.current) return;
-
-    needsSaveRef.current = true;
-    saveTimeoutRef.current = window.setTimeout(() => {
-      void flushPendingSave();
-    }, 500);
-  }, [flushPendingSave]);
-
-  useEffect(() => {
-    if (!setPendingSaveFlush) return undefined;
-    setPendingSaveFlush(flushPendingSave);
-    return () => setPendingSaveFlush(null);
-  }, [setPendingSaveFlush, flushPendingSave]);
-
-  useEffect(() => {
-    if (!setEditsSettler) return undefined;
-    setEditsSettler(async (onHeld) => {
-      if (heldRef.current) {
-        onHeld();
-        await new Promise<void>((done) => heldWaitersRef.current.push(done));
+  const scheduleSave = useCallback(
+    (sourceText: string | null) => {
+      if (!loadedPageIdRef.current) return;
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
       }
-      await flushPendingSave();
-    });
-    return () => setEditsSettler(null);
-  }, [setEditsSettler, flushPendingSave]);
+      pendingSaveRef.current = { sourceText };
+      saveTimeoutRef.current = window.setTimeout(() => {
+        void flushPendingSave();
+      }, SAVE_DELAY_MS);
+    },
+    [flushPendingSave],
+  );
+
+  const save = useMemo(
+    (): EditorSave => ({
+      flush: flushPendingSave,
+      settle: async (onHeld) => {
+        if (heldRef.current) {
+          onHeld();
+          await new Promise<void>((done) => heldWaitersRef.current.push(done));
+        }
+        await flushPendingSave();
+      },
+    }),
+    [flushPendingSave],
+  );
+  useProvideHandle(editorSave, save);
 
   const popups = useEditorPopups(editorRef);
   const assets = useAssets(editorRef, source.assetWorkspace);
@@ -418,7 +430,7 @@ export function Editor({
     },
     onUpdate: () => {
       if (isLoadingRef.current) return;
-      scheduleSave();
+      scheduleSave(null);
     },
     immediatelyRender: false,
   });
@@ -451,26 +463,17 @@ export function Editor({
 
     const isSamePage = currentPage.id === loadedPageIdRef.current;
 
-    if (!isSamePage && needsSaveRef.current) {
-      void flushPendingSave();
-    }
     if (!isSamePage) {
+      void flushPendingSave();
       hold(false);
       setSourceMode(false);
-      if (sourceTimeoutRef.current) {
-        clearTimeout(sourceTimeoutRef.current);
-        sourceTimeoutRef.current = null;
-      }
     }
 
     if (isSamePage) {
       if (reloadVersion !== lastReloadVersionRef.current) {
         lastReloadVersionRef.current = reloadVersion;
         hold(false);
-        if (sourceTimeoutRef.current) {
-          clearTimeout(sourceTimeoutRef.current);
-          sourceTimeoutRef.current = null;
-        }
+        discardPendingSave();
         setSourceContent(currentPage.content);
         isLoadingRef.current = true;
         const { from, to } = editor.state.selection;
@@ -531,6 +534,7 @@ export function Editor({
     showMarkdown,
     tabsRef,
     hold,
+    discardPendingSave,
   ]);
 
   useEffect(() => {
@@ -656,21 +660,14 @@ export function Editor({
   const handleSourceChange = useCallback(
     (value: string) => {
       setSourceContent(value);
-      if (sourceTimeoutRef.current) {
-        clearTimeout(sourceTimeoutRef.current);
-      }
-      sourceTimeoutRef.current = window.setTimeout(() => {
-        sourceTimeoutRef.current = null;
-        const pageId = loadedPageIdRef.current;
-        if (pageId && !heldRef.current) void queueSave(pageId, () => value);
-      }, 300);
+      scheduleSave(value);
     },
-    [queueSave],
+    [scheduleSave],
   );
 
   useEffect(() => {
     if (!hasExternalChanges) return;
-    if (needsSaveRef.current || sourceTimeoutRef.current !== null) {
+    if (pendingSaveRef.current) {
       hold(true);
     } else {
       void reloadCurrentPage();
@@ -679,14 +676,9 @@ export function Editor({
 
   const overwriteExternalChanges = useCallback(() => {
     hold(false);
-    const pageId = loadedPageIdRef.current;
-    if (sourceMode) {
-      if (pageId) void queueSave(pageId, () => sourceContent);
-    } else {
-      needsSaveRef.current = true;
-      void flushPendingSave();
-    }
-  }, [sourceMode, sourceContent, queueSave, flushPendingSave, hold]);
+    scheduleSave(sourceMode ? sourceContent : null);
+    void flushPendingSave();
+  }, [sourceMode, sourceContent, scheduleSave, flushPendingSave, hold]);
 
   if (!currentPage) {
     return (

@@ -17,6 +17,7 @@ import { emitPageEvent, onPageEvent } from "../lib/pageEvents";
 import { isInside } from "../lib/pageIds";
 import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
+import { editorSave } from "./editorSave";
 
 const movedFrom = (from: string, to: string) => (id: string) =>
   isInside(id, from) ? to + id.slice(from.length) : id;
@@ -54,8 +55,6 @@ interface PagesDataContextValue {
   reloadVersion: number;
 }
 
-type EditsSettler = (onHeld: () => void) => Promise<void>;
-
 interface PagesActionsContextValue {
   selectPage: (id: string) => Promise<void>;
   closePage: () => void;
@@ -70,9 +69,6 @@ interface PagesActionsContextValue {
     pageId?: string,
     onSaved?: (page: Page) => void,
   ) => Promise<void>;
-  setPendingSaveFlush: (flush: (() => Promise<void>) | null) => void;
-  setEditsSettler: (settle: EditsSettler | null) => void;
-  settleEdits: EditsSettler;
   deletePage: (id: string) => Promise<boolean>;
   duplicatePage: (id: string) => Promise<boolean>;
   refreshPages: () => Promise<void>;
@@ -131,8 +127,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   }, [selectedPageId, currentPage]);
   const selectRequestIdRef = useRef(0);
   const pendingNewPageIdRef = useRef<string | null>(null);
-  const flushPendingSaveRef = useRef<(() => Promise<void>) | null>(null);
-  const settleEditsRef = useRef<EditsSettler | null>(null);
 
   const markOwnWrite = useCallback((id: string) => {
     ownWritesRef.current.set(id, Date.now() + OWN_WRITE_MS);
@@ -197,7 +191,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       });
       try {
         try {
-          await flushPendingSaveRef.current?.();
+          await editorSave.current?.flush();
         } finally {
           stop();
         }
@@ -430,21 +424,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [mutate, setPageOrder],
   );
 
-  const setPendingSaveFlush = useCallback(
-    (flush: (() => Promise<void>) | null) => {
-      flushPendingSaveRef.current = flush;
-    },
-    [],
-  );
-
-  const setEditsSettler = useCallback((settle: EditsSettler | null) => {
-    settleEditsRef.current = settle;
-  }, []);
-
-  const settleEdits = useCallback<EditsSettler>(async (onHeld) => {
-    await settleEditsRef.current?.(onHeld);
-  }, []);
-
   const movePageAction = useCallback(
     (id: string, parentId: string) =>
       mutate("Could not move the page. Try again.", async (current) => {
@@ -577,9 +556,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       createSubPage,
       consumePendingNewPage,
       savePage,
-      setPendingSaveFlush,
-      setEditsSettler,
-      settleEdits,
       deletePage,
       duplicatePage,
       refreshPages,
@@ -598,9 +574,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       createSubPage,
       consumePendingNewPage,
       savePage,
-      setPendingSaveFlush,
-      setEditsSettler,
-      settleEdits,
       deletePage,
       duplicatePage,
       refreshPages,

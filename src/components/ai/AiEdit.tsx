@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
+import { editorSave } from "../../context/editorSave";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { createHandle, useProvideHandle } from "../../lib/handle";
 import { errorMessage } from "../../lib/errors";
@@ -16,7 +17,7 @@ export function openAiEdit(provider: AiProvider) {
 
 export function AiEdit({ onBack }: { onBack: () => void }) {
   const { currentPage } = usePagesData();
-  const { reloadCurrentPage, settleEdits } = usePagesActions();
+  const { reloadCurrentPage } = usePagesActions();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [provider, setProvider] = useState<AiProvider>("claude");
@@ -39,7 +40,7 @@ export function AiEdit({ onBack }: { onBack: () => void }) {
     }
     setEditing(true);
     try {
-      await settleEdits(() => {});
+      await editorSave.current?.settle(() => {});
       const output = await runAiEdit(provider, currentPage.id, prompt, model);
       setOpen(false);
       toast(<AiResponseToast output={output} provider={provider} />, {

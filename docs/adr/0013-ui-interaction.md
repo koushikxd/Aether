@@ -14,7 +14,6 @@ Each entry was a comment in the code. It names the file and the function, compon
 - openAiModal in src/App.tsx switches the view back to main before opening the AI edit modal, because the edit applies to the open page, which the Settings view would cover.
 - The sidebar toggle in src/App.tsx is position-fixed in the title bar (left-19 on macOS, left-2 on Windows) so it stays beside the window controls whether the sidebar is open or closed.
 - The AI modal backdrop in src/App.tsx appears without a fade, because it takes over from the command menu's own backdrop and a fade would flash.
-- In src/App.tsx the Sonner Toaster renders inside PagesProvider, because the update toast (UpdateToast in src/components/settings/UpdateToast.tsx) calls usePagesActions().settleEdits to save edits before installing and restarting.
 
 ## `src/components/actions/actions.ts`
 

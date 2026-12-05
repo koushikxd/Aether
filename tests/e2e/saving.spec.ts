@@ -119,3 +119,22 @@ test("moving a page whose sub-page the open page links to keeps what was just ty
     .toBe("# Index\n\n[Trip](Box/Plans/Trip.md)\n\nNotes soon");
   await app.screenshot("page-moved-after-typing");
 });
+
+test("in source mode, switching pages right after typing saves the typing", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({ "Draft.md": "# Draft\n\nBody\n", "Other.md": "# Other\n" });
+  await app.row("Draft").click();
+  await expect(app.editor.locator("h1")).toHaveText("Draft");
+  await app.page.keyboard.press("ControlOrMeta+Shift+m");
+  const source = app.page.locator("textarea");
+  await expect(source).toHaveValue(/Body/);
+  await source.fill("# Draft\n\nBody typed\n");
+
+  await app.row("Other").click();
+
+  await expect(app.editor.locator("h1")).toHaveText("Other");
+  await expect.poll(() => app.file("Draft.md")).toMatch(/Body typed/);
+  await app.screenshot("source-edit-saved-on-switch");
+});

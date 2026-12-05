@@ -94,7 +94,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `tests/e2e/external-changes.spec.ts`
 
 - Specs such as tests/e2e/external-changes.spec.ts advance the fake clock by 1000 ms to get past the editor's 500 ms autosave delay in Editor.tsx, so an assertion that the reload wrote nothing is meaningful.
-- The source-mode test in tests/e2e/external-changes.spec.ts pauses the fake clock before typing, so the source editor's 300 ms autosave in Editor.tsx is still pending when the external change arrives.
+- The source-mode test in tests/e2e/external-changes.spec.ts pauses the fake clock before typing, so the editor's 500 ms autosave in Editor.tsx is still pending when the external change arrives.
 - The stale reload test in tests/e2e/external-changes.spec.ts advances the fake clock 1000 ms, past the 500 ms autosave, because that is when a stale reload would save the old page's content over the newly opened page.
 
 ## `tests/e2e/failures.spec.ts`
