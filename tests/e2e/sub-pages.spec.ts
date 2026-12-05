@@ -98,6 +98,19 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
   await app.screenshot("sub-page-from-slash-command");
 });
 
+test("a line holding only a link that does not open a page stays a plain link", async ({
+  app,
+}) => {
+  await app.seed({
+    "Index.md": "# Index\n\n[Upper](Child.MD)\n\n[Query](Child.md?v=1)\n",
+    "Child.md": "# Child\n",
+  });
+  await app.open("Index");
+  await expect(app.editor.getByRole("link", { name: "Query" })).toBeVisible();
+
+  await expect(app.editor.locator("[data-page-link-block]")).toHaveCount(0);
+});
+
 test("a line holding only a link to a page shows as a page block that opens it", async ({
   app,
 }) => {

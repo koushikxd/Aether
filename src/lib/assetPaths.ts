@@ -66,8 +66,18 @@ export function pagePath(src: string, location: PageLocation): string | null {
   );
 }
 
+function pageFile(href: string): string | null {
+  const [path] = href.split("#");
+  return !NOT_RELATIVE.test(path) && path.endsWith(".md") ? path : null;
+}
+
+export function isPageHref(href: string): boolean {
+  return pageFile(href) !== null;
+}
+
 export function linkedPageId(href: string, pageId: string): string | null {
-  const path = fromRelative(href.split("#")[0], pageId)?.join("/");
+  const file = pageFile(href);
+  const path = file && fromRelative(file, pageId)?.join("/");
   return path?.endsWith(".md") ? path.slice(0, -3) : null;
 }
 
