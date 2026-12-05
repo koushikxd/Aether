@@ -18,25 +18,24 @@ pub(crate) async fn open_in_file_manager(path: String) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) async fn open_url_safe(url: String) -> Result<(), String> {
-    let parsed = url::Url::parse(&url).map_err(|e| {
-        format!("This link is not a valid web address: {e}. Edit the link, then try again.")
-    })?;
-
-    match parsed.scheme() {
-        "http" | "https" | "mailto" => {}
-        scheme => {
-            return Err(format!(
-                "URL scheme '{}' is not allowed. Only http, https, and mailto are permitted.",
-                scheme
-            ))
-        }
-    }
-
+    check_web_link(&url)?;
     tauri_plugin_opener::open_url(&url, None::<&str>).map_err(|e| {
         format!(
             "Could not open the link: {e}. Check that a default app is set for this kind of link."
         )
     })
+}
+
+fn check_web_link(url: &str) -> Result<(), String> {
+    let parsed = url::Url::parse(url).map_err(|e| {
+        format!("This link is not a valid web address: {e}. Edit the link, then try again.")
+    })?;
+    match parsed.scheme() {
+        "http" | "https" | "mailto" => Ok(()),
+        scheme => Err(format!(
+            "URL scheme '{scheme}' is not allowed. Only http, https, and mailto are permitted."
+        )),
+    }
 }
 
 #[cfg(target_os = "windows")]
@@ -130,4 +129,28 @@ pub(crate) fn set_title_bar_theme(
         let _ = (app, is_dark, r, g, b);
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_web_link;
+
+    #[test]
+    fn only_web_and_mail_links_open_in_the_browser() {
+        for allowed in [
+            "https://example.com",
+            "http://example.com/a?b=1",
+            "mailto:a@example.com",
+        ] {
+            assert_eq!(check_web_link(allowed), Ok(()), "{allowed}");
+        }
+        for refused in [
+            "javascript:alert(1)",
+            "file:///etc/passwd",
+            "ms-settings:",
+            "example.com",
+        ] {
+            assert!(check_web_link(refused).is_err(), "{refused}");
+        }
+    }
 }
