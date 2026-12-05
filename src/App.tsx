@@ -40,6 +40,7 @@ import { isAndroid, isMac, isWindows } from "./lib/platform";
 import { shortcutHint } from "./lib/shortcuts";
 import { usePageNavigation } from "./context/usePageNavigation";
 import { TabsProvider } from "./context/TabsContext";
+import { isTextField } from "./lib/utils";
 
 function getWindowMode(): {
   isPreview: boolean;
@@ -142,10 +143,8 @@ function AppContent() {
     const handleContextMenu = (e: MouseEvent) => {
       const target = e.target;
       if (!(target instanceof Element)) return;
-      const isInput =
-        target.tagName === "INPUT" || target.tagName === "TEXTAREA";
       if (
-        !isInput &&
+        !isTextField(target) &&
         !editorHandle.current?.contains(target) &&
         !pageList.current?.contains(target)
       ) {

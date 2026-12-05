@@ -3,6 +3,7 @@ import { matchesShortcut } from "../../lib/shortcuts";
 import { editorHandle } from "../editor/editorHandle";
 import { pageList } from "../pages/pageList";
 import { scopeAllows, type AppAction, type KeyTarget } from "./actions";
+import { isTextField } from "../../lib/utils";
 
 export interface KeyPlace {
   inSettings: boolean;
@@ -16,7 +17,7 @@ function keyTarget(target: Element, place: KeyPlace): KeyTarget {
   return {
     inEditor,
     inFindBar: !!editor?.inFindBar(target),
-    inInput: target.tagName === "INPUT" || target.tagName === "TEXTAREA",
+    inInput: isTextField(target),
     editorEmpty: inEditor && !!place.pageEmpty?.(),
     inPageList: !!pageList.current?.contains(target),
     inSidebar: !!place.sidebar?.current?.contains(target),
