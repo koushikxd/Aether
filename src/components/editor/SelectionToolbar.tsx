@@ -16,12 +16,14 @@ import {
   UnderlineIcon,
 } from "../icons";
 import { mod, shift, shortcut } from "../../lib/platform";
+import { shortcutHint } from "../../lib/shortcuts";
 import {
   currentBlockType,
   MENU_ITEM_CLASS,
   turnInto,
   TurnIntoItems,
 } from "./blocks";
+import { inCodeBlock } from "./inCodeBlock";
 
 export const MARKS: {
   name: string;
@@ -29,12 +31,12 @@ export const MARKS: {
   icon: ComponentType<{ className?: string }>;
   keys: string;
 }[] = [
-  { name: "bold", label: "Bold", icon: BoldIcon, keys: shortcut(mod, "B") },
+  { name: "bold", label: "Bold", icon: BoldIcon, keys: shortcutHint("bold") },
   {
     name: "italic",
     label: "Italic",
     icon: ItalicIcon,
-    keys: shortcut(mod, "I"),
+    keys: shortcutHint("italic"),
   },
   {
     name: "underline",
@@ -88,8 +90,7 @@ const shouldShow: BubbleMenuProps["shouldShow"] = ({
     editor.isEditable &&
     (selection instanceof TextSelection || selection instanceof AllSelection) &&
     state.doc.textBetween(from, to).length > 0 &&
-    !editor.isActive("codeBlock") &&
-    !editor.isActive("frontmatter")
+    !inCodeBlock(editor)
   );
 };
 
@@ -204,7 +205,7 @@ export const SelectionToolbar = memo(function SelectionToolbar({
       <div className="w-px h-4.5 bg-border mx-1" />
       <ToolbarButton
         title="Link"
-        shortcut={shortcut(mod, shift, "L")}
+        shortcut={shortcutHint("addLink")}
         isActive={active.link}
         onClick={onLink}
       >

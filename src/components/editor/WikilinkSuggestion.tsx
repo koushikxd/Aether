@@ -4,6 +4,7 @@ import { Suggestion } from "@tiptap/suggestion";
 import type { PageMetadata } from "../../types/page";
 import { suggestionPopup } from "./popups";
 import { WikilinkSuggestionList } from "./WikilinkSuggestionList";
+import { inCodeBlock } from "./inCodeBlock";
 
 export interface WikilinkSuggestionOptions {
   pages: () => PageMetadata[];
@@ -28,11 +29,7 @@ export const WikilinkSuggestion = Extension.create<WikilinkSuggestionOptions>({
         startOfLine: false,
 
         allow: ({ editor }) => {
-          return (
-            !editor.isActive("codeBlock") &&
-            !editor.isActive("frontmatter") &&
-            !editor.isActive("code")
-          );
+          return !inCodeBlock(editor) && !editor.isActive("code");
         },
 
         items: ({ query }) => {

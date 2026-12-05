@@ -17,6 +17,7 @@ import { isAndroid } from "../../lib/platform";
 import { BLOCK_TYPES } from "./blocks";
 import { suggestionPopup } from "./popups";
 import { SlashCommandList } from "./SlashCommandList";
+import { inCodeBlock } from "./inCodeBlock";
 
 export interface SlashCommandOptions {
   onBlockMath: () => void;
@@ -154,9 +155,7 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         startOfLine: true,
 
         allow: ({ editor }) => {
-          return (
-            !editor.isActive("codeBlock") && !editor.isActive("frontmatter")
-          );
+          return !inCodeBlock(editor);
         },
 
         items: ({ query }) => {
