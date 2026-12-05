@@ -33,7 +33,8 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/ai/AiEditModal.tsx`
 
-- AiEditModal in src/components/ai/AiEditModal.tsx treats a failed checkAiCli call as "not installed" and shows the install hint, the same as a missing CLI, so the user always gets an actionable next step.
+- AiEditModal focuses its prompt a frame after it opens, because the command menu can open it while closing Settings, and Settings' focus trap stays active until the end of that commit and would pull focus back.
+- AiEditModal does not check for the provider's CLI again: the command menu lists only providers whose CLI it found when it opened, and a CLI removed since then fails the edit with its own error.
 - AiEditModal listens for Escape on the window rather than on its input, because the input is disabled while an edit runs and a disabled input receives no key events, yet Escape must still go back.
 
 ## `src/components/ai/AiResponseToast.tsx`

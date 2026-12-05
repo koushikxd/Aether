@@ -8,7 +8,7 @@ export const AI_PROVIDER_ORDER = [
 ] as const;
 export type AiProvider = (typeof AI_PROVIDER_ORDER)[number];
 
-export function checkAiCli(provider: AiProvider): Promise<boolean> {
+function checkAiCli(provider: AiProvider): Promise<boolean> {
   return invoke("ai_check", { provider });
 }
 
