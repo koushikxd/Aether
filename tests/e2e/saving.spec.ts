@@ -182,3 +182,25 @@ test("a failed save before Quick commit says so once", async ({ app }) => {
   await expect(app.page.getByText("The disk is full.")).toHaveCount(1);
   expect(await app.calls("git_commit")).toEqual([]);
 });
+
+test("an edit made before the next frame after a page opens is saved", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({
+    "First.md": "# First\n\nOne",
+    "Second.md": "# Second\n\nTwo",
+  });
+  await app.open("First");
+  await expect(app.editor.locator("h1")).toHaveText("First");
+
+  const now = await app.page.evaluate(() => Date.now());
+  await app.page.clock.pauseAt(now + 1000);
+  await app.row("Second").click();
+  await expect(app.editor.locator("h1")).toHaveText("Second");
+  await app.typeAtEnd("Two", " more");
+
+  await app.page.clock.runFor(1000);
+  await expect.poll(() => app.file("Second.md")).toBe("# Second\n\nTwo more");
+  await app.screenshot("edit-before-first-frame");
+});

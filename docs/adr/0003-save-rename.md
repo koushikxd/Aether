@@ -59,6 +59,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/components/editor/Editor.tsx`
 
 - In src/components/editor/Editor.tsx, showMarkdown sets content with addToHistory false. Loading a page is not an edit, so Undo must not bring back the previous page or an empty page and then save that over the current file.
+- In src/components/editor/Editor.tsx, showMarkdown and relinkEditor tag their transactions with the `notAnEdit` meta, and onUpdate skips those instead of skipping everything until the next frame. Edits typed before that frame used to be dropped, and a load's follow-up transaction landing after it would have saved as an edit.
 - In src/components/editor/Editor.tsx, relinkEditor rewrites link hrefs and file path attributes in the current document with a non-history transaction instead of reloading the page. This keeps the user's selection and surrounding nodes intact when a rename rewrites link targets.
 - In src/components/editor/Editor.tsx, followRename handles a save that renamed the page because its title changed. The editing session moves to the new id, and the links the backend rewrote (such as links to the page's own sub-pages) are applied in place, without reloading the editor.
 - In src/components/editor/Editor.tsx, queueSave chains saves so they run one at a time. A save queued while an earlier save renamed the page is sent to the new id, and its content is built with the link changes that rename made.

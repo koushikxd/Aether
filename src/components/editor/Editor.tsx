@@ -106,6 +106,7 @@ interface EditorProps {
 
 const PAGE_ACTIONS_KEY = "aether:pageActionsOpen";
 const SAVE_DELAY_MS = 500;
+const NOT_AN_EDIT = "notAnEdit";
 
 interface PendingSave {
   sourceText: string | null;
@@ -201,12 +202,16 @@ export function Editor({
         editorInstance
           .chain()
           .setMeta("addToHistory", false)
+          .setMeta(NOT_AN_EDIT, true)
           .setContent(content)
           .run();
+      isLoadingRef.current = true;
       try {
         show(manager ? parseMarkdown(manager, markdown) : markdown);
       } catch {
         show(markdown);
+      } finally {
+        isLoadingRef.current = false;
       }
     },
     [parseMarkdown],
@@ -233,9 +238,9 @@ export function Editor({
         tr.setNodeMarkup(pos, undefined, { ...node.attrs, [attr]: target });
       }
     });
-    isLoadingRef.current = true;
-    editorInstance.view.dispatch(tr.setMeta("addToHistory", false));
-    isLoadingRef.current = false;
+    editorInstance.view.dispatch(
+      tr.setMeta("addToHistory", false).setMeta(NOT_AN_EDIT, true),
+    );
   }, []);
 
   const followRename = useCallback(
@@ -432,8 +437,8 @@ export function Editor({
     onCreate: ({ editor: editorInstance }) => {
       editorRef.current = editorInstance;
     },
-    onUpdate: () => {
-      if (isLoadingRef.current) return;
+    onUpdate: ({ transaction }) => {
+      if (transaction.getMeta(NOT_AN_EDIT)) return;
       scheduleSave(null);
     },
     immediatelyRender: false,
@@ -479,7 +484,6 @@ export function Editor({
         hold(false);
         discardPendingSave();
         setSourceContent(currentPage.content);
-        isLoadingRef.current = true;
         const { from, to } = editor.state.selection;
         showMarkdown(editor, currentPage.content);
         const size = editor.state.doc.content.size;
@@ -487,7 +491,6 @@ export function Editor({
           from: Math.min(from, size),
           to: Math.min(to, size),
         });
-        isLoadingRef.current = false;
       }
       return;
     }
@@ -497,8 +500,6 @@ export function Editor({
     const loadingPageId = currentPage.id;
 
     loadedPageIdRef.current = loadingPageId;
-
-    isLoadingRef.current = true;
 
     editor.commands.blur();
     showMarkdown(editor, currentPage.content);
@@ -512,8 +513,6 @@ export function Editor({
       }
 
       scrollContainerRef.current?.scrollTo(0, scrollTop);
-
-      isLoadingRef.current = false;
 
       if (consumePendingNewPage?.(loadingPageId)) {
         if (!focusAndSelectTitle(editor)) {
