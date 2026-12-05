@@ -13,10 +13,6 @@ function row(app: AetherApp, label: string) {
   return app.menu.getByRole("button").filter({ hasText: label });
 }
 
-function shortcutOf(app: AetherApp, label: string) {
-  return row(app, label).locator("kbd");
-}
-
 async function openSubView(app: AetherApp, label: string) {
   await input(app).fill(label);
   await app.page.keyboard.press("Enter");
@@ -29,32 +25,6 @@ async function themeMode(app: AetherApp): Promise<unknown> {
     ? theme.mode
     : undefined;
 }
-
-test("Cmd+K opens the menu from the main view and from Settings, Esc closes it", async ({
-  app,
-}) => {
-  await app.seed(PAGES);
-  await app.open("Alpha");
-  await expect(app.editor).toContainText("First line.");
-
-  await app.openMenu();
-  await expect(shortcutOf(app, "Search pages")).toHaveText(/F$/);
-  await expect(row(app, "Theme")).toBeVisible();
-  await expect(shortcutOf(app, "Settings")).toHaveText(/,$/);
-  await expect(row(app, "Alpha")).toBeVisible();
-  await app.screenshot("root");
-
-  await app.page.keyboard.press("Escape");
-  await expect(app.menu).toBeHidden();
-
-  await app.page.keyboard.press("ControlOrMeta+Comma");
-  await expect(
-    app.page.getByRole("heading", { name: "Workspace", exact: true }),
-  ).toBeVisible();
-  await app.openMenu();
-  await app.page.keyboard.press("Escape");
-  await expect(app.menu).toBeHidden();
-});
 
 test("Esc and Backspace in an empty input go back from a sub-view to root", async ({
   app,

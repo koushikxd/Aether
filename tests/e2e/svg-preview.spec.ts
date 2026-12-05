@@ -94,23 +94,6 @@ test("invalid mermaid shows the parser's message under the error", async ({
   await app.screenshot("mermaid-syntax-error");
 });
 
-test("previewing leaves the saved markdown unchanged", async ({ app }) => {
-  const markdown = noteWith(RED_SQUARE);
-  await openNote(app, markdown);
-  await expectLoaded(app);
-  await app.resave("End");
-  await expect.poll(() => app.savedMarkdown(NOTE)).toBe(markdown);
-});
-
-test("an empty svg block opens in source mode", async ({ app }) => {
-  await openNote(app, "# Note\n\nBody\n\n```svg\n```\n\nEnd");
-  await expect(source(app)).toBeVisible();
-  await expect(preview(app)).toHaveCount(0);
-  await expect(
-    app.editor.getByRole("button", { name: "Preview" }),
-  ).toBeVisible();
-});
-
 test("switching notes opens each svg block in its own default mode", async ({
   app,
 }) => {

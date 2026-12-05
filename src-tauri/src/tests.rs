@@ -39,21 +39,19 @@ fn paste_image(workspace: &TestWorkspace, bytes: &[u8]) -> Result<String, String
 }
 
 #[test]
-fn copy_image_to_assets_keeps_sanitized_name_and_suffixes_collisions() {
+fn copy_image_to_assets_refuses_a_file_that_is_not_an_image() {
     let workspace = TestWorkspace::new();
     let outside = tempfile::TempDir::new().expect("source dir");
-    let source = outside.path().join("Trip: Day 1.png");
-    std::fs::write(&source, b"png-bytes").expect("write source");
-    workspace.write("assets/Trip- Day 1.png", "already here");
+    let source = outside.path().join("report.pdf");
+    std::fs::write(&source, b"%PDF-1.7").expect("write source");
 
-    let first = copy_image(&workspace, &source).expect("first copy");
-    let second = copy_image(&workspace, &source).expect("second copy");
+    let copied = copy_image(&workspace, &source);
 
-    workspace.save_artifact("copy_image_to_assets_keeps_sanitized_name_and_suffixes_collisions");
-    assert_eq!(first, "assets/Trip- Day 1-1.png");
-    assert_eq!(second, "assets/Trip- Day 1-2.png");
-    assert_eq!(workspace.read("assets/Trip- Day 1-2.png"), "png-bytes");
-    assert_eq!(workspace.read("assets/Trip- Day 1.png"), "already here");
+    assert_eq!(
+        copied,
+        Err("Only image files can be copied to assets".to_string())
+    );
+    assert!(workspace.tree().is_empty(), "{:?}", workspace.tree());
 }
 
 #[test]

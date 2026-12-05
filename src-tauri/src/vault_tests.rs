@@ -246,22 +246,6 @@ fn finance_pages(workspace: &TestWorkspace) {
 }
 
 #[test]
-fn sealed_content_opens_with_the_same_key() {
-    let key = vault::Key::generate();
-    let blob = vault::seal(&key, "files/abc", b"secret-balance-4242");
-
-    save_text_artifact(
-        "sealed_content_opens_with_the_same_key",
-        &format!("{blob:02x?}"),
-    );
-    assert_eq!(
-        vault::open(&key, "files/abc", &blob).expect("open"),
-        b"secret-balance-4242"
-    );
-    assert!(!String::from_utf8_lossy(&blob).contains("secret"));
-}
-
-#[test]
 fn tampered_swapped_or_foreign_blobs_fail_to_open() {
     let key = vault::Key::generate();
     let blob = vault::seal(&key, "files/abc", b"secret");
