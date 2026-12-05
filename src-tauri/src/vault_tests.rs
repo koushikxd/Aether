@@ -2483,3 +2483,28 @@ fn a_workspace_whose_git_index_is_damaged_is_not_removable() {
 
     assert!(removable(&c.b).is_err());
 }
+
+#[test]
+fn a_key_store_that_cannot_be_read_is_reported_not_taken_for_a_missing_key() {
+    struct Unreadable;
+    impl crate::key_store::KeyStore for Unreadable {
+        fn get(&self, _: &str) -> Result<Option<String>, String> {
+            Err("The keys folder cannot be read.".to_string())
+        }
+        fn set(&self, _: &str, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn delete(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let workspace = repo();
+    generate(&workspace);
+
+    let status = vault::status(workspace.root(), &[], &Unreadable);
+
+    assert_eq!(
+        status.map(|_| ()),
+        Err("The keys folder cannot be read.".to_string())
+    );
+}

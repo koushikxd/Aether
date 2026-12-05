@@ -988,7 +988,7 @@ pub fn status(
     let Some(vault) = read_vault(root)? else {
         return Ok(VaultStatus::default());
     };
-    if store.get(&vault.vault_id).unwrap_or_default().is_none() {
+    if store.get(&vault.vault_id)?.is_none() {
         return Ok(VaultStatus {
             has_vault: true,
             locked_count: file_blobs(root)?.len(),
