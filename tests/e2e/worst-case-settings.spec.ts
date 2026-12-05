@@ -91,7 +91,7 @@ test("a long workspace path keeps its folder name, and every button stays in the
   app,
 }) => {
   await app.page.setViewportSize({ width: 641, height: 720 });
-  await app.answer({ main_window_ready: WORKSPACE });
+  await app.answer({ main_window_ready: { workspace: WORKSPACE, page: null } });
   await app.seed({
     "Plan.md": "# Plan\n",
     ".aether/settings.json": JSON.stringify({

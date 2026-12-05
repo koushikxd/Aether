@@ -2959,7 +2959,10 @@ fn a_folder_from_a_second_launch_reaches_the_window_only_once_it_listens() {
     );
 
     let shown = crate::commands::workspace::main_window_ready(workspace.state());
-    assert_eq!(shown, Some(workspace.root().to_string_lossy().into_owned()));
+    assert_eq!(
+        shown.workspace,
+        Some(workspace.root().to_string_lossy().into_owned())
+    );
     let other = tempfile::TempDir::new().expect("other folder");
     crate::workspace::open_from_launch(workspace.handle(), &workspace.state(), other.path());
     assert_eq!(
@@ -3067,4 +3070,36 @@ fn the_page_list_matches_the_shared_contract_the_fake_backend_checks() {
         .map(|page| (page.id, page.title, page.preview))
         .collect();
     assert_eq!(listed, expected);
+}
+
+#[test]
+fn a_page_opened_from_a_launch_reaches_the_window_only_once_it_listens() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Listener;
+    let workspace = TestWorkspace::new();
+    let emitted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = emitted.clone();
+    workspace.handle().listen_any("select-page", move |event| {
+        sink.lock()
+            .expect("events")
+            .push(event.payload().to_string())
+    });
+
+    crate::window::select_page(workspace.handle(), "Plan");
+    assert!(
+        emitted.lock().expect("events").is_empty(),
+        "the page was sent to a window that was not listening yet"
+    );
+
+    let ready = crate::commands::workspace::main_window_ready(workspace.state());
+    assert_eq!(
+        ready.workspace,
+        Some(workspace.root().to_string_lossy().into_owned())
+    );
+    assert_eq!(ready.page.as_deref(), Some("Plan"));
+
+    crate::window::select_page(workspace.handle(), "Diary");
+    assert_eq!(*emitted.lock().expect("events"), ["\"Diary\""]);
+    let again = crate::commands::workspace::main_window_ready(workspace.state());
+    assert_eq!(again.page, None);
 }

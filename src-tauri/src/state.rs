@@ -19,6 +19,7 @@ pub struct AppState {
     pub(crate) key_store: Arc<dyn KeyStore>,
     pub(crate) git_lock: Arc<Mutex<()>>,
     pub(crate) main_window_listening: Mutex<bool>,
+    pub(crate) launch_page: Mutex<Option<String>>,
     pub(crate) workspace_problems: Mutex<Vec<String>>,
 }
 
@@ -39,6 +40,7 @@ impl AppState {
             key_store,
             git_lock: Arc::default(),
             main_window_listening: Mutex::default(),
+            launch_page: Mutex::default(),
             workspace_problems: Mutex::default(),
         }
     }

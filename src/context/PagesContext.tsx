@@ -460,8 +460,9 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const openFirstWorkspace = async () => {
     try {
-      const folder = await pagesService.mainWindowReady();
-      if (folder) await loadWorkspace(folder);
+      const start = await pagesService.mainWindowReady();
+      if (start.workspace) await loadWorkspace(start.workspace);
+      if (start.page) await selectPage(start.page);
     } catch (err) {
       showFailure(
         err,

@@ -719,7 +719,7 @@ const context = {
 
 const handlers: Record<string, Handler> = {
   get_workspace: () => workspace,
-  main_window_ready: () => workspace,
+  main_window_ready: () => ({ workspace, page: null }),
   take_workspace_problems: () => [],
   set_workspace: (args) => {
     workspace = str(args, "path");

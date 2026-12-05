@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Page, PageInfo, PageMetadata } from "../types/page";
 import type { SubPageCounts } from "../types/generated/SubPageCounts";
 import type { SearchResult } from "../types/generated/SearchResult";
+import type { MainWindowStart } from "../types/generated/MainWindowStart";
 
 export type { SubPageCounts, SearchResult };
 
@@ -9,7 +10,7 @@ export async function getWorkspace(): Promise<string | null> {
   return invoke("get_workspace");
 }
 
-export async function mainWindowReady(): Promise<string | null> {
+export async function mainWindowReady(): Promise<MainWindowStart> {
   return invoke("main_window_ready");
 }
 

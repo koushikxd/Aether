@@ -1,5 +1,6 @@
 use crate::state::AppState;
 use crate::workspace;
+use serde::Serialize;
 use tauri::{AppHandle, State};
 
 #[tauri::command]
@@ -10,17 +11,27 @@ pub(crate) fn get_workspace(state: State<AppState>) -> Option<String> {
         .map(|root| root.to_string_lossy().into_owned())
 }
 
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct MainWindowStart {
+    pub workspace: Option<String>,
+    pub page: Option<String>,
+}
+
 #[tauri::command]
-pub(crate) fn main_window_ready(state: State<AppState>) -> Option<String> {
+pub(crate) fn main_window_ready(state: State<AppState>) -> MainWindowStart {
     let mut listening = state
         .main_window_listening
         .lock()
         .expect("main window lock");
     *listening = true;
-    state
-        .require_workspace()
-        .ok()
-        .map(|root| root.to_string_lossy().into_owned())
+    MainWindowStart {
+        workspace: state
+            .require_workspace()
+            .ok()
+            .map(|root| root.to_string_lossy().into_owned()),
+        page: state.launch_page.lock().expect("launch page lock").take(),
+    }
 }
 
 #[tauri::command]
