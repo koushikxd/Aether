@@ -81,9 +81,17 @@ test("Cmd+click opens a web link, a plain click does not, and a script link neve
   await app.editor
     .getByRole("link", { name: "Script" })
     .click({ modifiers: ["ControlOrMeta"] });
-  await expect.poll(opened).toHaveLength(2);
-  const [, script] = await opened();
-  expect(script).not.toMatch(/^javascript:/i);
+  await app.editor
+    .getByRole("link", { name: "Site" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect
+    .poll(async () =>
+      (await opened()).filter((url) => url === "https://example.com"),
+    )
+    .toHaveLength(2);
+  expect(await opened()).not.toContainEqual(
+    expect.stringMatching(/^javascript:/i),
+  );
   await app.screenshot("link-scheme-refused");
 });
 
