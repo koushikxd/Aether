@@ -2882,3 +2882,40 @@ fn page_writes_wait_for_running_git_work() {
     assert!(waited, "a page write ran while git work held the lock");
     assert_eq!(workspace.tree(), ["Diary.md"]);
 }
+
+#[test]
+fn a_folder_from_a_second_launch_reaches_the_window_only_once_it_listens() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Listener;
+    let workspace = TestWorkspace::new();
+    let emitted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = emitted.clone();
+    workspace
+        .handle()
+        .listen_any("set-workspace", move |event| {
+            sink.lock()
+                .expect("events")
+                .push(event.payload().to_string())
+        });
+    workspace.write("not-a-folder", "");
+    let unusable = workspace.root().join("not-a-folder/Other");
+
+    crate::workspace::open_from_launch(workspace.handle(), &workspace.state(), &unusable);
+    assert!(
+        emitted.lock().expect("events").is_empty(),
+        "the folder was sent to a window that was not listening yet"
+    );
+
+    let shown = crate::commands::workspace::main_window_ready(workspace.state());
+    assert_eq!(shown, Some(workspace.root().to_string_lossy().into_owned()));
+    let other = tempfile::TempDir::new().expect("other folder");
+    crate::workspace::open_from_launch(workspace.handle(), &workspace.state(), other.path());
+    assert_eq!(
+        *emitted.lock().expect("events"),
+        [serde_json::to_string(&other.path().to_string_lossy()).expect("json")]
+    );
+    assert_eq!(
+        workspace.state().require_workspace().expect("workspace"),
+        workspace.root()
+    );
+}

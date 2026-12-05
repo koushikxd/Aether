@@ -11,6 +11,19 @@ pub(crate) fn get_workspace(state: State<AppState>) -> Option<String> {
 }
 
 #[tauri::command]
+pub(crate) fn main_window_ready(state: State<AppState>) -> Option<String> {
+    let mut listening = state
+        .main_window_listening
+        .lock()
+        .expect("main window lock");
+    *listening = true;
+    state
+        .require_workspace()
+        .ok()
+        .map(|root| root.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
 pub(crate) fn set_workspace(
     app: AppHandle,
     path: String,

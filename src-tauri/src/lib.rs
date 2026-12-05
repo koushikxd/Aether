@@ -1,8 +1,6 @@
 use state::AppState;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-#[cfg(desktop)]
-use tauri::Emitter;
 use tauri::{AppHandle, Manager};
 use window::Opened;
 
@@ -124,7 +122,7 @@ pub fn run() {
     let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             handle_cli_args(app, &args, &cwd, |app, folder| {
-                let _ = app.emit("set-workspace", folder.to_string_lossy());
+                workspace::open_from_launch(app, &app.state(), folder)
             });
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -197,6 +195,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::workspace::get_workspace,
+            commands::workspace::main_window_ready,
             commands::workspace::set_workspace,
             commands::workspace::rebuild_search_index,
             commands::pages::list_pages,

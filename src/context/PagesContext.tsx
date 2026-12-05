@@ -456,24 +456,25 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [mutate, closePage],
   );
 
-  useEffect(() => {
-    async function init() {
-      try {
-        const folder = await pagesService.getWorkspace();
-        if (folder) await loadWorkspace(folder);
-      } catch (err) {
-        showFailure(
-          err,
-          "Could not open the workspace. Check that the folder still exists.",
-        );
-      } finally {
-        setIsLoading(false);
-      }
+  const openFirstWorkspace = async () => {
+    try {
+      const folder = await pagesService.mainWindowReady();
+      if (folder) await loadWorkspace(folder);
+    } catch (err) {
+      showFailure(
+        err,
+        "Could not open the workspace. Check that the folder still exists.",
+      );
+    } finally {
+      setIsLoading(false);
     }
-    void init();
-  }, [loadWorkspace]);
+  };
 
-  useTauriEvent("set-workspace", (path) => void setWorkspace(path));
+  useTauriEvent(
+    "set-workspace",
+    (path) => void setWorkspace(path),
+    () => void openFirstWorkspace(),
+  );
 
   const isOwnContent = (id: string, content: string) =>
     content === currentPageRef.current?.content ||

@@ -2,7 +2,7 @@ use crate::state::AppState;
 use crate::{paths, search, settings, vault, watcher};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AppConfig {
@@ -64,6 +64,18 @@ pub fn choose<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> 
     )?;
     open(app, state, root);
     Ok(())
+}
+
+pub fn open_from_launch<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
+    let listening = state
+        .main_window_listening
+        .lock()
+        .expect("main window lock");
+    if *listening {
+        let _ = app.emit("set-workspace", root.to_string_lossy());
+    } else if let Err(e) = choose(app, state, root) {
+        eprintln!("Failed to initialize workspace {root:?}: {e}");
+    }
 }
 
 pub fn cloned_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {

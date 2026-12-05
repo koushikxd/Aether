@@ -9,6 +9,10 @@ export async function getWorkspace(): Promise<string | null> {
   return invoke("get_workspace");
 }
 
+export async function mainWindowReady(): Promise<string | null> {
+  return invoke("main_window_ready");
+}
+
 export async function setWorkspace(path: string): Promise<void> {
   return invoke("set_workspace", { path });
 }

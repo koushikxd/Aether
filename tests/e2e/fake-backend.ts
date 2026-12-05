@@ -715,6 +715,7 @@ const context = {
 
 const handlers: Record<string, Handler> = {
   get_workspace: () => workspace,
+  main_window_ready: () => workspace,
   set_workspace: (args) => {
     workspace = str(args, "path");
   },
@@ -868,6 +869,7 @@ const handlers: Record<string, Handler> = {
 
 const WORKSPACE_FREE = new Set([
   "get_workspace",
+  "main_window_ready",
   "set_workspace",
   "git_clone_workspace",
   "get_settings",
