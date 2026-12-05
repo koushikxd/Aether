@@ -507,7 +507,16 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (listedIgnoredRef.current === ignoredPatterns) return;
     listedIgnoredRef.current = ignoredPatterns;
-    void settingsSettled().then(refreshPages);
+    void settingsSettled().then(async () => {
+      await refreshPages();
+      try {
+        await pagesService.rebuildSearchIndex();
+      } catch (error) {
+        toast.error(
+          `Search may miss pages until the next restart: ${errorMessage(error, "the search index could not be rebuilt")}`,
+        );
+      }
+    });
   }, [ignoredPatterns, settingsSettled, refreshPages]);
 
   const dataValue = useMemo<PagesDataContextValue>(

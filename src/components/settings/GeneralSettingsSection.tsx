@@ -18,7 +18,6 @@ import {
   getDefaultIgnoredPatterns,
   pageNamePreview,
 } from "../../services/settings";
-import { rebuildSearchIndex } from "../../services/pages";
 import { openInFileManager } from "../../services/system";
 import { openInBrowser } from "../editor/links";
 import { errorMessage } from "../../lib/errors";
@@ -783,13 +782,6 @@ function IgnoredFoldersEditor() {
     setIsSaving(true);
     try {
       await update({ ignoredPatterns: updated });
-      try {
-        await rebuildSearchIndex();
-      } catch (error) {
-        toast.error(
-          `Search may miss pages until the next restart: ${errorMessage(error, "the search index could not be rebuilt")}`,
-        );
-      }
     } catch (error) {
       toast.error(
         errorMessage(error, "Could not save the ignored folders. Try again."),

@@ -61,7 +61,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/context/PagesContext.tsx`
 
-- In src/context/PagesContext.tsx, when `ignoredPatterns` changes `PagesProvider` relists pages only after `settingsSettled` resolves, because the backend lists pages using the settings on disk and ignored folders change which pages exist.
+- In src/context/PagesContext.tsx, when `ignoredPatterns` changes `PagesProvider` relists pages only after `settingsSettled` resolves, because the backend lists pages using the settings on disk and ignored folders change which pages exist, and then rebuilds the search index for the same reason, whether the change came from Settings or from another device through git.
 
 ## `src/context/SettingsContext.tsx`
 
