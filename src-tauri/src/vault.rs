@@ -1,7 +1,7 @@
 use crate::git::{self, conflict_markers, GitResult};
 use crate::key_store::KeyStore;
 use crate::paths::{
-    self, abs_path, id_or_path, in_assets, page_file, page_id, Move, APP_DIR, ASSETS_DIR, GIT_DIR,
+    self, abs_path, id_or_path, in_assets, page_file, page_id, Move, ASSETS_DIR, GIT_DIR,
 };
 use crate::relink;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
@@ -52,6 +52,8 @@ exit 1
 const DAMAGED: &str = "A private page could not be decrypted: its encrypted copy in .aether/vault is damaged or was changed outside Aether.";
 
 const FILES: &str = "files";
+const VAULT_DIR: &str = ".aether/vault";
+pub const VAULT_FILE: &str = ".aether/vault/vault.json";
 const ROOTS: &str = "roots";
 
 #[derive(Debug, Default, Serialize)]
@@ -147,7 +149,7 @@ fn inside(path: &str, dir: &str) -> bool {
 }
 
 fn vault_dir(root: &Path) -> PathBuf {
-    root.join(APP_DIR).join("vault")
+    root.join(VAULT_DIR)
 }
 
 fn blob_name(kind: &str, id: &str) -> String {
@@ -155,12 +157,15 @@ fn blob_name(kind: &str, id: &str) -> String {
 }
 
 pub fn file_blob_path(id: &str) -> String {
-    format!(".aether/vault/{FILES}/{id}.enc")
+    format!("{VAULT_DIR}/{FILES}/{id}.enc")
 }
 
 pub fn file_blob_id(path: &str) -> Option<String> {
     let id = path
-        .strip_prefix(".aether/vault/files/")?
+        .strip_prefix(VAULT_DIR)?
+        .strip_prefix('/')?
+        .strip_prefix(FILES)?
+        .strip_prefix('/')?
         .strip_suffix(".enc")?;
     (!id.contains('/')).then(|| id.to_string())
 }
@@ -214,13 +219,15 @@ struct VaultFile {
     key_check: String,
 }
 
-const VAULT_FILE_DAMAGED: &str = "This workspace's private pages file, .aether/vault/vault.json, is damaged. Restore it from Git, then try again.";
+fn vault_file_damaged() -> String {
+    format!("This workspace's private pages file, {VAULT_FILE}, is damaged. Restore it from Git, then try again.")
+}
 
 fn read_vault(root: &Path) -> Result<Option<VaultFile>, String> {
-    match fs::read_to_string(vault_dir(root).join("vault.json")) {
+    match fs::read_to_string(root.join(VAULT_FILE)) {
         Ok(text) => serde_json::from_str(&text)
             .map(Some)
-            .map_err(|_| VAULT_FILE_DAMAGED.to_string()),
+            .map_err(|_| vault_file_damaged()),
         Err(_) => Ok(None),
     }
 }
@@ -954,7 +961,7 @@ pub(crate) fn commit_merge(
             .filter(|p| abs_path(root, p).is_file())
             .cloned()
             .collect();
-        let paths = [vec![".aether/vault".to_string()], public].concat();
+        let paths = [vec![VAULT_DIR.to_string()], public].concat();
         git::add(root, &paths)?;
         for path in &gone {
             local.files.remove(path);
@@ -1025,7 +1032,7 @@ pub fn generate_key(root: &Path, store: &dyn KeyStore) -> Result<String, String>
     let dir = vault_dir(root);
     fs::create_dir_all(&dir).map_err(io)?;
     let json = serde_json::to_string_pretty(&vault).map_err(|e| e.to_string())?;
-    fs::write(dir.join("vault.json"), json).map_err(io)?;
+    fs::write(root.join(VAULT_FILE), json).map_err(io)?;
     fs::write(dir.join(".gitattributes"), "*.enc binary\n").map_err(io)?;
     Ok(key.text())
 }
@@ -1043,7 +1050,7 @@ pub fn enter_key(
         .ok_or("That is not a valid key. Paste the whole key, starting with aether-key-.")?;
     let check = STANDARD
         .decode(&vault.key_check)
-        .map_err(|_| VAULT_FILE_DAMAGED)?;
+        .map_err(|_| vault_file_damaged())?;
     if open(&key, KEY_CHECK_AAD, &check).ok().as_deref() != Some(KEY_CHECK) {
         return Err(
             "That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again."
