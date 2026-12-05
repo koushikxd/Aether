@@ -69,9 +69,7 @@ test("a color written by hand in any CSS form keeps its opacity in the picker", 
     name: "Pick text color",
     exact: true,
   });
-  const opacity = app.page
-    .locator("div:has(> .react-colorful)")
-    .getByRole("spinbutton");
+  const opacity = app.page.getByRole("spinbutton", { name: "Opacity" });
 
   await background.click();
   await expect(opacity).toHaveValue("50");

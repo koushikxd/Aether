@@ -174,6 +174,7 @@ export function ColorPicker({
               </span>
               <input
                 type="text"
+                aria-label="Hex color"
                 value={hexDraft}
                 onChange={handleHexInput}
                 className="w-full h-8 rounded-md border border-border bg-bg pl-5 pr-2 text-sm text-text font-mono uppercase focus:outline-none focus:border-accent"
@@ -184,6 +185,7 @@ export function ColorPicker({
             <div className="relative w-16">
               <input
                 type="number"
+                aria-label="Opacity"
                 min="0"
                 max="100"
                 value={Math.round(parsed.a * 100)}
