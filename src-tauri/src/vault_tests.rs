@@ -1411,6 +1411,30 @@ fn commit_refuses_a_wikilink_to_a_private_page_by_its_shown_title() {
 }
 
 #[test]
+fn commit_refuses_a_wikilink_to_a_private_page_whose_title_has_brackets() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Finance/Plan.md", "# Plan [v2]\n\nsecret-v2-5555\n");
+    workspace.write("Home.md", "# Home\n\nsee [[Plan [v2]]]\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    let refused = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+
+    artifact(
+        "commit_refuses_a_wikilink_to_a_private_page_whose_title_has_brackets",
+        &[("workspace", &workspace)],
+    );
+    assert!(
+        !refused.success,
+        "a wikilink to a private page was committed"
+    );
+}
+
+#[test]
 fn saving_a_private_page_keeps_its_new_asset_out_of_git_at_once() {
     let workspace = repo();
     finance_pages(&workspace);

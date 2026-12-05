@@ -39,3 +39,19 @@ test("opening and saving keeps every case unchanged", async ({ app }) => {
     expect.soft(await app.savedMarkdown(id), name).toBe(markdown);
   }
 });
+
+test("a wikilink to a title with brackets reads and saves whole", async ({
+  app,
+}) => {
+  const markdown = "# Note\n\nSee [[Page [v2]]] and [[Plain]].\n\nEnd";
+  await app.page.clock.install();
+  await app.seed({ "Note.md": markdown });
+  await app.open("Note");
+
+  const links = app.editor.locator("[data-wikilink]");
+  await expect(links).toHaveText(["Page [v2]", "Plain"]);
+  await app.resave("End");
+  await app.page.clock.runFor(1000);
+  await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
+  await app.screenshot("wikilink-brackets");
+});

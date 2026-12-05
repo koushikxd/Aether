@@ -397,10 +397,13 @@ fn wikilinks(markdown: &str) -> Vec<String> {
     markdown
         .split("[[")
         .skip(1)
-        .filter_map(|rest| rest.split_once("]]"))
-        .map(|(title, _)| title)
-        .filter(|title| !title.is_empty() && !title.contains(']'))
-        .map(str::to_lowercase)
+        .filter_map(|rest| {
+            let line = rest.lines().next()?;
+            let end = line.char_indices().map(|(i, _)| i).find(|&i| {
+                i > 0 && line[i..].starts_with("]]") && !line[i + 2..].starts_with(']')
+            })?;
+            Some(line[..end].to_lowercase())
+        })
         .collect()
 }
 
