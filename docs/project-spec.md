@@ -99,7 +99,7 @@ Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or 
 
 ## Preview mode and CLI
 
-- Opening a `.md` file from outside the workspace (drag-and-drop or "Open With") shows it in a standalone preview window, whose Add to workspace button copies it into the workspace as a top-level page.
+- Opening a `.md` file from outside the workspace (drag-and-drop or "Open With") shows it in a standalone preview window, whose Add to workspace button copies it into the workspace as a top-level page. When the window regains focus it re-reads the file: a change made elsewhere offers a reload, and a file that can no longer be read (deleted, moved, or unreadable) shows the error once, keeping the last content on screen.
 - Settings, Integrations, Install CLI tool puts an `aether` command on PATH, and Install agent skill teaches AI agents to use it. The CLI reads and edits pages with the app closed, cannot see private pages, and hands commit and sync to the app. See [cli.md](cli.md).
 
 ## Settings

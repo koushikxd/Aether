@@ -53,7 +53,15 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
         ) {
           setHasExternalChanges(true);
         }
-      } catch {}
+      } catch (error) {
+        toast.error(
+          errorMessage(
+            error,
+            "Could not read the file. Check that it still exists.",
+          ),
+          { id: "preview-read" },
+        );
+      }
     };
 
     window.addEventListener("focus", handleFocus);
