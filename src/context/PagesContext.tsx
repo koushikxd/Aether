@@ -64,7 +64,7 @@ interface PagesActionsContextValue {
   consumePendingNewPage: (id: string) => boolean;
   savePage: (
     content: string,
-    pageId?: string,
+    pageId: string,
     onSaved?: (page: Page) => void,
   ) => Promise<void>;
   deletePage: (id: string) => Promise<boolean>;
@@ -311,43 +311,36 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   );
 
   const savePage = useCallback(
-    async (
-      content: string,
-      pageId?: string,
-      onSaved?: (page: Page) => void,
-    ) => {
-      const savingPageId = pageId || currentPageRef.current?.id;
-      if (!savingPageId) return;
-
-      writtenRef.current.set(savingPageId, content);
+    async (content: string, pageId: string, onSaved?: (page: Page) => void) => {
+      writtenRef.current.set(pageId, content);
       try {
-        const updated = await pagesService.savePage(savingPageId, content);
+        const updated = await pagesService.savePage(pageId, content);
         writtenRef.current.set(updated.id, updated.content);
         onSaved?.(updated);
 
-        if (updated.id !== savingPageId) {
+        if (updated.id !== pageId) {
           emitPageEvent({
             type: "moved",
-            newIdOf: movedFrom(savingPageId, updated.id),
+            newIdOf: movedFrom(pageId, updated.id),
           });
         }
 
         setHasExternalChanges(false);
 
         setSelectedPageId((prevId) => {
-          if (prevId === savingPageId) {
+          if (prevId === pageId) {
             setCurrentPage(updated);
             return updated.id;
           }
           return prevId;
         });
 
-        const prefix = `${savingPageId}/`;
+        const prefix = `${pageId}/`;
         if (
-          updated.id !== savingPageId &&
+          updated.id !== pageId &&
           selectedPageIdRef.current?.startsWith(prefix)
         ) {
-          await followSelectedPage(movedFrom(savingPageId, updated.id));
+          await followSelectedPage(movedFrom(pageId, updated.id));
         }
 
         scheduleRefresh();
