@@ -425,17 +425,21 @@ fn page_files(root: &Path, ignored: &[String]) -> Vec<String> {
 }
 
 fn wikilinks(markdown: &str) -> Vec<String> {
-    markdown
-        .split("[[")
-        .skip(1)
-        .filter_map(|rest| {
-            let line = rest.lines().next()?;
-            let end = line.char_indices().map(|(i, _)| i).find(|&i| {
-                i > 0 && line[i..].starts_with("]]") && !line[i + 2..].starts_with(']')
-            })?;
-            Some(line[..end].to_lowercase())
-        })
-        .collect()
+    let mut links = Vec::new();
+    let mut rest = markdown;
+    while let Some(start) = rest.find("[[") {
+        rest = &rest[start + 2..];
+        let line = rest.lines().next().unwrap_or_default();
+        let end = line
+            .char_indices()
+            .map(|(i, _)| i)
+            .find(|&i| i > 0 && line[i..].starts_with("]]") && !line[i + 2..].starts_with(']'));
+        if let Some(end) = end {
+            links.push(line[..end].to_lowercase());
+            rest = &rest[end + 2..];
+        }
+    }
+    links
 }
 
 fn private_set(root: &Path, local: &Local, ignored: &[String]) -> PrivateSet {
