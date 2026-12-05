@@ -203,6 +203,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       if (pendingNewPageIdRef.current !== id) {
         pendingNewPageIdRef.current = null;
       }
+      selectedPageIdRef.current = id;
       setSelectedPageId(id);
       setHasExternalChanges(false);
       const page = await pagesService.readPage(id);
