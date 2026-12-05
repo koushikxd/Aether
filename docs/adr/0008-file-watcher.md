@@ -27,14 +27,12 @@ Each entry was a comment in the code. It names the file and the function, compon
 - In src/components/editor/Editor.tsx, heldRef marks that the page's file changed on disk while the editor had unsaved edits. While held, saves are skipped until the user picks a version in ChangedElsewhereDialog or opens another page, so neither version is silently overwritten.
 - In src/components/editor/Editor.tsx, for the same page the load effect only replaces the editor content when reloadVersion changed (Load the new version, or Cmd+R). Any other update of currentPage is the editor's own save coming back and is already in the editor, so it is ignored.
 - In src/components/editor/Editor.tsx, an explicit reload clears sourceTimeoutRef because a pending source-mode save holds the draft the reload just discarded, and would otherwise write it back over the reloaded file.
-- In src/components/editor/Editor.tsx, when the open page's file changes on disk the editor reloads it, unless there are unsaved edits (a pending save or a pending source-mode save). Then it holds those edits and waits for the user to pick a version.
+- In src/components/editor/Editor.tsx, when the open page's file changes on disk the editor reloads it, unless there are unsaved edits (a pending save). Then it holds those edits and waits for the user to pick a version.
 
 ## `src/context/PagesContext.tsx`
 
-- In src/context/PagesContext.tsx, `OWN_WRITE_MS` is 1500 ms: a watcher `file-change` for a page the app wrote within that window counts as the app's own write. The watcher debounces 500 ms and polls every 125 ms, so it reports 500 to 625 ms after the last write, and the window leaves margin for slow phones.
+- In src/context/PagesContext.tsx, a `file-change` for the open page counts as the app's own write when the file holds what the app last loaded or saved (`currentPage.content`) or what the app last wrote to it (`writtenRef`, set before the save starts so a save in flight counts, and kept after it ends because the event can arrive before React shows the saved page). Content, not a time window, decides, because the watcher reports 500 to 625 ms after a write and an agent's edit inside any window would be missed, then overwritten by the next save.
 - In src/context/PagesContext.tsx, `reloadVersion` is bumped whenever the open page is read from disk again, and the editor uses it as the signal to replace its content instead of keeping its own state.
-- In src/context/PagesContext.tsx, `ownWritesRef` maps each page id the app just wrote to an expiry timestamp; until then, `file-change` events for that id are treated as the app's own write and ignored.
-- In src/context/PagesContext.tsx, `savePage` marks the page as an own write both before and after `pagesService.savePage`, so the 1500 ms window counts from the end of the write and a slow write cannot make its own watcher event look external.
 - In src/context/PagesContext.tsx, an external `file-change` for the open page only sets `hasExternalChanges`; the editor then reloads the page, or holds its unsaved edits and asks the user which version to keep.
 - In src/context/PagesContext.tsx, the `select-page` handler refreshes the page list before selecting, because the page may have just been written (an import) and the watcher has not reported it yet.
 

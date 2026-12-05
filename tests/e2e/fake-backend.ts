@@ -651,9 +651,7 @@ function savePage(args: Args): Page {
     followPins(moves);
     relink(moves);
   }
-  if (window.aetherFakeConflicts) {
-    void emit("file-change", { changedIds: [newId] });
-  }
+  void emit("file-change", { changedIds: [newId] });
   return page(newId);
 }
 

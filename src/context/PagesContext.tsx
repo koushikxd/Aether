@@ -22,8 +22,6 @@ import { editorSave } from "./editorSave";
 const movedFrom = (from: string, to: string) => (id: string) =>
   isInside(id, from) ? to + id.slice(from.length) : id;
 
-const OWN_WRITE_MS = 1500;
-
 function showFailure(error: unknown, fallback: string) {
   console.error(fallback, error);
   toast.error(errorMessage(error, fallback));
@@ -115,7 +113,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   const [hasExternalChanges, setHasExternalChanges] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
 
-  const ownWritesRef = useRef(new Map<string, number>());
+  const writtenRef = useRef(new Map<string, string>());
   const movesInFlightRef = useRef(0);
   const refreshDeferredRef = useRef(false);
   const refreshTimeoutRef = useRef<number | null>(null);
@@ -127,12 +125,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   }, [selectedPageId, currentPage]);
   const selectRequestIdRef = useRef(0);
   const pendingNewPageIdRef = useRef<string | null>(null);
-
-  const markOwnWrite = useCallback((id: string) => {
-    ownWritesRef.current.set(id, Date.now() + OWN_WRITE_MS);
-  }, []);
-  const isOwnWrite = (id: string) =>
-    (ownWritesRef.current.get(id) ?? 0) > Date.now();
 
   const refreshPages = useCallback(async () => {
     if (!workspace) return;
@@ -259,14 +251,13 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     ) => {
       selectRequestIdRef.current += 1;
       if (focusTitle) pendingNewPageIdRef.current = page.id;
-      markOwnWrite(page.id);
       await refreshPages();
       emitPageEvent({ type: "created", id: page.id });
       onCreated?.(page.id);
       setCurrentPage(page);
       setSelectedPageId(page.id);
     },
-    [markOwnWrite, refreshPages],
+    [refreshPages],
   );
 
   const createSubPage = useCallback(
@@ -312,7 +303,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       const loaded = currentPageRef.current?.content;
       const page = await pagesService.readPage(id);
       if (selectedPageIdRef.current !== oldId) return;
-      markOwnWrite(id);
       if (id !== oldId) {
         selectRequestIdRef.current += 1;
         setSelectedPageId(id);
@@ -322,7 +312,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         setReloadVersion((v) => v + 1);
       }
     },
-    [markOwnWrite],
+    [],
   );
 
   const savePage = useCallback(
@@ -333,14 +323,11 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     ) => {
       const savingPageId = pageId || currentPageRef.current?.id;
       if (!savingPageId) return;
-      let updatedId: string | null = null;
 
+      writtenRef.current.set(savingPageId, content);
       try {
-        markOwnWrite(savingPageId);
         const updated = await pagesService.savePage(savingPageId, content);
-        updatedId = updated.id;
-        markOwnWrite(savingPageId);
-        markOwnWrite(updated.id);
+        writtenRef.current.set(updated.id, updated.content);
         onSaved?.(updated);
 
         if (updated.id !== savingPageId) {
@@ -374,11 +361,9 @@ export function PagesProvider({ children }: { children: ReactNode }) {
           err,
           "Could not save the page. Check that the workspace folder still exists.",
         );
-        ownWritesRef.current.delete(savingPageId);
-        if (updatedId) ownWritesRef.current.delete(updatedId);
       }
     },
-    [markOwnWrite, scheduleRefresh, followSelectedPage],
+    [scheduleRefresh, followSelectedPage],
   );
 
   const deletePage = useCallback(
@@ -502,13 +487,24 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     );
   });
 
-  useTauriEvent("file-change", ({ changedIds }) => {
-    const externalChanges = changedIds.filter((id) => !isOwnWrite(id));
-    if (externalChanges.length === 0) return;
+  const isOwnContent = (id: string, content: string) =>
+    content === currentPageRef.current?.content ||
+    content === writtenRef.current.get(id);
+
+  const checkOpenPageChanged = async (id: string) => {
+    const requestId = selectRequestIdRef.current;
+    const page = await pagesService.readPage(id).catch(() => null);
+    if (requestId !== selectRequestIdRef.current) return;
+    if (page && isOwnContent(id, page.content)) return;
     void refreshPages();
+    setHasExternalChanges(true);
+  };
+
+  useTauriEvent("file-change", ({ changedIds }) => {
     const currentId = selectedPageIdRef.current;
-    if (currentId && externalChanges.includes(currentId)) {
-      setHasExternalChanges(true);
+    if (changedIds.some((id) => id !== currentId)) void refreshPages();
+    if (currentId && changedIds.includes(currentId)) {
+      void checkOpenPageChanged(currentId);
     }
   });
 
