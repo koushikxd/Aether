@@ -483,6 +483,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     const page = await pagesService.readPage(id).catch(() => null);
     if (requestId !== selectRequestIdRef.current) return;
     if (page && isOwnContent(id, page.content)) return;
+    writtenRef.current.delete(id);
     void refreshPages();
     setHasExternalChanges(true);
   };

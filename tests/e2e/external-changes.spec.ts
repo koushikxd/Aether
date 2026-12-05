@@ -52,6 +52,9 @@ test("an external change right after the app saves the open page still reloads i
   await expect(app.editor).toContainText("Added by the CLI");
   await expect(conflictDialog(app)).toHaveCount(0);
   await app.screenshot("external-change-after-own-save");
+
+  await app.writeExternally("Page.md", "# Page\n\nBody mine");
+  await expect(app.editor).not.toContainText("Added by the CLI");
 });
 
 test("with pending edits, a dialog asks which version to keep and autosave does not overwrite the external change", async ({
