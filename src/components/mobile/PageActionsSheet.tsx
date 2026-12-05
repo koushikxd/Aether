@@ -1,12 +1,11 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useState, type ComponentType } from "react";
 import { toast } from "sonner";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
-import { useVault } from "../../context/VaultContext";
-import { isInside, leafOf } from "../../lib/pageIds";
 import { cn } from "../../lib/utils";
 import { editorHandle } from "../editor/editorHandle";
 import { confirmDeletePages } from "../pages/DeletePagesDialog";
 import { openMovePicker } from "../pages/MovePageDialog";
+import { usePrivacyAction } from "../vault/privacyAction";
 import { AlertDialog, AlertDialogTitle, BottomSheetContent } from "../ui";
 import {
   AddPageIcon,
@@ -25,7 +24,7 @@ import { slideTo } from "./screenSlide";
 interface ItemProps {
   icon: ComponentType<{ className?: string }>;
   label: string;
-  detail?: ReactNode;
+  detail?: string | null;
   danger?: boolean;
   disabled?: boolean;
   onClick?: () => void;
@@ -80,44 +79,13 @@ export function PageActionsSheet({
   const [open, setOpen] = useState(false);
   const { pinnedIds } = usePagesData();
   const { pinPage, unpinPage, createSubPage } = usePagesActions();
-  const { privateRoots, isPrivate, makePrivate, makePublic } = useVault();
   const pinned = pinnedIds.has(pageId);
   const run = (action: () => void) => () => {
     setOpen(false);
     action();
   };
 
-  let privacy: ReactNode;
-  if (privateRoots.has(pageId)) {
-    privacy = (
-      <Item
-        icon={LockIcon}
-        label="Make public"
-        onClick={run(() => makePublic(pageId, title))}
-      />
-    );
-  } else if (isPrivate(pageId)) {
-    const root = [...privateRoots].find((r) => isInside(pageId, r));
-    privacy = (
-      <Item
-        icon={LockIcon}
-        label="Make public"
-        detail={
-          root &&
-          `${leafOf(root)} is private, so this page is too. Make ${leafOf(root)} public instead.`
-        }
-        disabled
-      />
-    );
-  } else {
-    privacy = (
-      <Item
-        icon={LockIcon}
-        label="Make private"
-        onClick={run(() => void makePrivate([pageId]))}
-      />
-    );
-  }
+  const privacy = usePrivacyAction(pageId, title);
 
   return (
     <>
@@ -170,7 +138,13 @@ export function PageActionsSheet({
                 void createSubPage(pageId);
               })}
             />
-            {privacy}
+            <Item
+              icon={LockIcon}
+              label={privacy.label}
+              detail={privacy.detail}
+              disabled={!privacy.run}
+              onClick={privacy.run ? run(privacy.run) : undefined}
+            />
             <Item
               icon={ArrowRightIcon}
               label="Move to..."
