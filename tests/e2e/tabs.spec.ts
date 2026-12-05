@@ -305,7 +305,9 @@ test.describe("tab strip", () => {
       ),
     );
     await app.openRow(names[0]);
-    for (const name of names.slice(1)) await newTabFromPalette(app, name);
+    for (const name of names.slice(1)) {
+      await app.row(name).click({ modifiers: ["ControlOrMeta"] });
+    }
     await expect(strip(app).getByRole("tab")).toHaveCount(12);
     await expect(tab(app, "Note 1")).not.toBeInViewport();
     await expect(tab(app, "Note 12")).toBeInViewport();

@@ -30,6 +30,7 @@ test("imported Notion pages save back unchanged from the editor", async ({
   app,
 }) => {
   const files = await expectedPages(app);
+  await app.page.clock.install();
   await app.seed({
     ...files,
     "assets/image.png": "png",
@@ -43,6 +44,7 @@ test("imported Notion pages save back unchanged from the editor", async ({
     const name = id.split("/").pop() ?? id;
     await expect(title).toHaveText(name.replace(/-1$/, ""));
     await app.resave(name.replace(/-1$/, ""));
+    await app.page.clock.runFor(1000);
     await expect
       .poll(() => app.savedMarkdown(id), { message: id })
       .toBe(files[`${id}.md`]);

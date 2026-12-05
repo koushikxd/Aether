@@ -19,12 +19,12 @@ async function restarts(app: AetherApp) {
 }
 
 test("Update now installs the update and restarts Aether", async ({ app }) => {
+  await app.page.clock.install();
   await app.answer({ "plugin:updater|check": UPDATE });
   await app.seed({ "Home.md": "# Home\n" });
+  await app.page.clock.runFor(3000);
 
-  await updateToast(app)
-    .getByRole("button", { name: "Update now" })
-    .click({ timeout: 10_000 });
+  await updateToast(app).getByRole("button", { name: "Update now" }).click();
 
   await expect.poll(() => restarts(app)).toBe(1);
   const order = (await app.calls())
@@ -41,13 +41,13 @@ test("Update now installs the update and restarts Aether", async ({ app }) => {
 test("an update downloaded while a page asks which version to keep installs and restarts only after the choice", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await app.answer({ "plugin:updater|check": UPDATE });
   await app.seed({ "Page.md": "# Page\n\nBody\n" });
   await app.openRow("Page");
   await app.hold("plugin:updater|download");
-  await updateToast(app)
-    .getByRole("button", { name: "Update now" })
-    .click({ timeout: 10_000 });
+  await app.page.clock.runFor(3000);
+  await updateToast(app).getByRole("button", { name: "Update now" }).click();
 
   await app.typeAtEnd("Body", " mine");
   await app.writeExternally("Page.md", "# Page\n\nBody\n\nFrom the CLI\n");

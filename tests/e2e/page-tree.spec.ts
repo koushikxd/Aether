@@ -14,11 +14,7 @@ function toggle(app: AetherApp, name: string) {
 
 async function touch(app: AetherApp, id: string) {
   const name = id.split("/").pop() ?? id;
-  await app.row(name).click();
-  await app.typeAtEnd(`${name} body.`, "!");
-  await expect
-    .poll(() => app.file(`${id}.md`))
-    .toBe(`# ${name}\n\n${name} body.!`);
+  await app.writeExternally(`${id}.md`, `# ${name}\n\n${name} body.!`);
 }
 
 function movePickerTitle(app: AetherApp) {
@@ -205,6 +201,8 @@ test("arrow keys outside the tree follow the tree order", async ({ app }) => {
   });
   await touch(app, "Zed");
   await touch(app, "Alpha");
+  await app.row("Alpha").click();
+  await expect(app.editor).toContainText("Alpha body.");
   await toggle(app, "Alpha").click();
   await expect(app.row("Child")).toBeVisible();
 
