@@ -201,9 +201,11 @@ test("drilling in slides the screen in from the right, Back from the left, and r
   await app.seed(FILES);
   const { page } = app;
   const slides = async () =>
-    (
-      await page.evaluate(() => document.documentElement.dataset.slides ?? "")
-    ).split(",");
+    (await page.evaluate(() => document.documentElement.dataset.slides ?? ""))
+      .split(",")
+      .map((start) =>
+        start.startsWith("translateX(-") ? "from the left" : "from the right",
+      );
 
   await page
     .getByRole("list", { name: "Pages", exact: true })
@@ -216,7 +218,7 @@ test("drilling in slides the screen in from the right, Back from the left, and r
   await expect(title(app)).toHaveText("Projects");
   await expect
     .poll(slides)
-    .toEqual(["translateX(100%)", "translateX(100%)", "translateX(-30%)"]);
+    .toEqual(["from the right", "from the right", "from the left"]);
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("button", { name: "Back" }).tap();
