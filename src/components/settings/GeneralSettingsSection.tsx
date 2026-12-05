@@ -77,6 +77,7 @@ export function GeneralSettingsSection() {
   const [isEditingRemote, setIsEditingRemote] = useState(false);
   const { settings, update } = useSettings();
   const [pageTemplate, setPageTemplate] = useState(settings.defaultPageName);
+  const [templateEdited, setTemplateEdited] = useState(false);
   const [previewPageName, setPreviewPageName] = useState(UNTITLED);
   const [notionImport, setNotionImport] = useState<string[] | null>(null);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -107,11 +108,10 @@ export function GeneralSettingsSection() {
     }
   };
 
-  const saveTemplateOnLeave = useLatest(handleSaveTemplate);
-  useEffect(
-    () => () => void saveTemplateOnLeave.current(),
-    [saveTemplateOnLeave],
-  );
+  const saveTemplateOnLeave = useLatest(() => {
+    if (templateEdited) void handleSaveTemplate();
+  });
+  useEffect(() => () => saveTemplateOnLeave.current(), [saveTemplateOnLeave]);
 
   const handleChangeFolder = useChooseWorkspace(workspace);
 
@@ -702,7 +702,10 @@ export function GeneralSettingsSection() {
             <Input
               type="text"
               value={pageTemplate}
-              onChange={(e) => setPageTemplate(e.target.value)}
+              onChange={(e) => {
+                setPageTemplate(e.target.value);
+                setTemplateEdited(true);
+              }}
               onBlur={handleSaveTemplate}
               placeholder={UNTITLED}
             />

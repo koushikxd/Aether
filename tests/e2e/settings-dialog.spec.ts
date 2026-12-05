@@ -132,6 +132,29 @@ test("a field typed in saves when Cmd+2 switches the Settings tab", async ({
   await expect(template).toHaveValue("Note {date}");
 });
 
+test("closing Settings leaves a default name changed elsewhere alone", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const template = dialog(app).getByPlaceholder("Untitled");
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(template).toHaveValue("Untitled");
+
+  const reads = (await app.calls("get_settings")).length;
+  await app.writeExternally(
+    ".aether/settings.json",
+    JSON.stringify({ defaultPageName: "Note {date}" }),
+  );
+  await expect
+    .poll(async () => (await app.calls("get_settings")).length)
+    .toBeGreaterThan(reads);
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(dialog(app)).toBeHidden();
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(template).toHaveValue("Note {date}");
+  expect(await app.calls("patch_settings")).toEqual([]);
+});
+
 test("a toast shown over Settings still takes clicks", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
   await app.fail("plugin:updater|check", "boom");
