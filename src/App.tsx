@@ -76,14 +76,6 @@ function AppContent() {
     },
     [openPalette],
   );
-  const openSearch = useCallback(
-    () => openPaletteIn("search"),
-    [openPaletteIn],
-  );
-  const openNewTab = useCallback(
-    () => openPaletteIn("search", true),
-    [openPaletteIn],
-  );
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -183,7 +175,10 @@ function AppContent() {
           }}
           className={`relative transition-all duration-500 ease-out overflow-hidden ${!sidebarVisible || focusMode ? "opacity-0 -translate-x-4 pointer-events-none" : "opacity-100 translate-x-0"}`}
         >
-          <Sidebar onOpenSettings={toggleSettings} onOpenSearch={openSearch} />
+          <Sidebar
+            onOpenSettings={toggleSettings}
+            onOpenSearch={actions.searchPages.run}
+          />
           {sidebarVisible && !focusMode && <SidebarResizeHandle />}
         </div>
         {!focusMode && (
@@ -200,10 +195,10 @@ function AppContent() {
           <Editor
             sidebarVisible={sidebarVisible}
             focusMode={focusMode}
-            onNewTab={openNewTab}
+            onNewTab={actions.newTab.run}
           />
         ) : (
-          <Home onOpenSearch={openSearch} />
+          <Home onOpenSearch={actions.searchPages.run} />
         )}
       </div>
       <SettingsDialog open={view === "settings"} onClose={closeSettings} />
