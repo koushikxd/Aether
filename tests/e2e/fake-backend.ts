@@ -66,7 +66,8 @@ export interface FakeBackend {
   recover: (cmd: string) => void;
   emit: (event: string, payload: unknown) => Promise<void>;
   pageCreated: number | null;
-  moveLag: number;
+  holdMoveReplies: boolean;
+  releaseMoveReplies: () => void;
   writeExternally: (path: string, content: string) => Promise<void>;
   gitToken: string | null;
   gitAuthor: CommitAuthor | null;
@@ -524,9 +525,12 @@ function movePage(args: Args): Promise<string> | string {
   moves.forEach(([from, to]) => moveFiles(from, to));
   followPins(moves);
   relink(moves);
-  if (!fake.moveLag) return newId;
+  if (!fake.holdMoveReplies) return newId;
   return emit("file-change", { changedIds: [id, newId] }).then(
-    () => new Promise((done) => setTimeout(() => done(newId), fake.moveLag)),
+    () =>
+      new Promise((done) => {
+        heldMoveReplies.push(() => done(newId));
+      }),
   );
 }
 
@@ -635,6 +639,7 @@ function searchPages(args: Args): SearchResult[] {
 }
 
 const held = new Map<string, (() => void)[]>();
+const heldMoveReplies: (() => void)[] = [];
 const failing = new Map<string, string>();
 let backHandler: Channel | null = null;
 
@@ -663,7 +668,11 @@ const fake: FakeBackend = {
   },
   emit: emitEvent,
   pageCreated: 1773576000,
-  moveLag: 0,
+  holdMoveReplies: false,
+  releaseMoveReplies: () => {
+    fake.holdMoveReplies = false;
+    heldMoveReplies.splice(0).forEach((reply) => reply());
+  },
   writeExternally: (path, content) => {
     writeFile(path, content);
     return path === SETTINGS_PATH

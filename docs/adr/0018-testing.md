@@ -218,7 +218,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `tests/e2e/tabs.spec.ts`
 
 - In tests/e2e/tabs.spec.ts, after closing the command menu the test waits for the editor to take focus before pressing Cmd+T again, because the menu hands focus back on close a moment later and would steal focus from a reopened menu.
-- In tests/e2e/tabs.spec.ts, the test sets the fake backend's moveLag so the page-list refresh the watcher starts after a move races the move, and checks it does not drop the inactive tab.
+- In tests/e2e/tabs.spec.ts, the test holds the fake backend's move reply (holdMoveReplies) while it presses Cmd+1, so the page-list refresh the watcher starts after a move always runs before the move resolves, and checks it does not drop the inactive tab.
 - In tests/e2e/tabs.spec.ts, the test switches tabs with Cmd+1 rather than a click right after a drag, because dnd-kit swallows clicks for 50ms after a drag ends.
 
 ## `tests/e2e/title.spec.ts`

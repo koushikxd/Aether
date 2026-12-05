@@ -38,4 +38,4 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `tests/e2e/fake-backend.ts`
 
-- movePage in tests/e2e/fake-backend.ts, when moveLag is set, emits file-change for the old and new ids before resolving. The real watcher reports a rename at once while relinking still runs, so the app must handle a file-change for a move it started.
+- movePage in tests/e2e/fake-backend.ts, when holdMoveReplies is set, emits file-change for the old and new ids and holds its reply until the test calls releaseMoveReplies. The real watcher reports a rename at once while relinking still runs, so the app must handle a file-change for a move it started.
