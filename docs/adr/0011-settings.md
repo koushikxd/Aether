@@ -86,3 +86,4 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/types/page.ts`
 
 - THEME_COLOR_KEYS in src/types/page.ts lists the theme colors a user can override, and ThemeContext sets each as the CSS variable --color-`<key>`. Renaming a key requires renaming the matching variable in App.css.
+- `DEFAULT_THEME_COLORS` in src/lib/settings.ts copies App.css's default `--color-*` values instead of reading them, because the color settings show both modes at once while the page only computes the active one, and inline custom colors would mask the defaults. The theme spec compares the copy with what each mode paints.
