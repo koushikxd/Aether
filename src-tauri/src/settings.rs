@@ -346,6 +346,27 @@ mod tests {
     }
 
     #[test]
+    fn a_settings_file_that_is_not_json_is_named_and_left_alone() {
+        let dir = tempfile::TempDir::new().expect("temp dir");
+        let root = dir.path();
+        std::fs::create_dir_all(root.join(".aether")).expect("settings folder");
+        std::fs::write(super::path(root), "{ not json").expect("write settings");
+
+        let pinned = super::set_pinned(root, "Home", true);
+
+        let error = pinned.expect_err("refused");
+        assert!(
+            error.starts_with("Aether cannot read .aether/settings.json (")
+                && error.ends_with("Fix or delete that file, then try again."),
+            "{error}"
+        );
+        assert_eq!(
+            std::fs::read_to_string(super::path(root)).expect("read"),
+            "{ not json"
+        );
+    }
+
+    #[test]
     fn a_file_missing_fields_keeps_the_ones_it_has() {
         let dir = tempfile::TempDir::new().expect("temp dir");
         let root = dir.path();

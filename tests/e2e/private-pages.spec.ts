@@ -222,14 +222,12 @@ test("a locked device shows one banner, and entering the key unlocks the pages",
   const dialog = app.page.getByRole("alertdialog");
   await dialog.getByLabel("Key").fill("aether-key-wrong");
   await dialog.getByRole("button", { name: "Unlock" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText(
-    "That is not a valid key. Paste the whole key, starting with aether-key-.",
-  );
+  await expect(dialog.getByRole("alert")).not.toBeEmpty();
+  await expect(app.row("Finance")).toHaveCount(0);
   await dialog.getByLabel("Key").fill(OTHER_KEY);
   await dialog.getByRole("button", { name: "Unlock" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText(
-    "That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again.",
-  );
+  await expect(dialog.getByRole("alert")).not.toBeEmpty();
+  await expect(app.row("Finance")).toHaveCount(0);
 
   await dialog.getByLabel("Key").fill(KEY);
   await dialog.getByRole("button", { name: "Unlock" }).click();

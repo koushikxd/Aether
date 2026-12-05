@@ -282,8 +282,14 @@ fn wrong_or_malformed_key_is_rejected_by_key_check() {
         "wrong_or_malformed_key_is_rejected_by_key_check",
         &[("other", &other)],
     );
-    assert!(wrong_result.is_err());
-    assert!(malformed.is_err());
+    assert_eq!(
+        wrong_result.map(|_| ()),
+        Err("That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again.".to_string())
+    );
+    assert_eq!(
+        malformed.map(|_| ()),
+        Err("That is not a valid key. Paste the whole key, starting with aether-key-.".to_string())
+    );
     assert!(right.expect("right key").unlocked);
 }
 
