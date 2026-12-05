@@ -474,16 +474,20 @@ fn escape_pattern(path: &str) -> String {
 
 fn write_exclude(root: &Path, set: &PrivateSet) -> Result<(), String> {
     let path = root.join(GIT_DIR).join("info").join("exclude");
-    let current = fs::read_to_string(&path).unwrap_or_default();
-    let mut text = String::new();
+    let current = match fs::read(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        read => read.map_err(io)?,
+    };
+    let mut text = Vec::new();
     let mut in_block = false;
-    for line in current.lines() {
-        match line {
-            BLOCK_BEGIN => in_block = true,
-            BLOCK_END => in_block = false,
-            _ if !in_block => {
-                text.push_str(line);
-                text.push('\n');
+    for line in current.split_inclusive(|&b| b == b'\n') {
+        let line = line.strip_suffix(b"\n").unwrap_or(line);
+        match line.strip_suffix(b"\r").unwrap_or(line) {
+            l if l == BLOCK_BEGIN.as_bytes() => in_block = true,
+            l if l == BLOCK_END.as_bytes() => in_block = false,
+            l if !in_block => {
+                text.extend_from_slice(l);
+                text.push(b'\n');
             }
             _ => {}
         }
@@ -496,10 +500,9 @@ fn write_exclude(root: &Path, set: &PrivateSet) -> Result<(), String> {
     patterns.extend(set.assets.iter().map(|a| format!("/{}", escape_pattern(a))));
     if !patterns.is_empty() {
         install_hook(root)?;
-        text.push_str(&format!(
-            "{BLOCK_BEGIN}\n{}\n{BLOCK_END}\n",
-            patterns.join("\n")
-        ));
+        text.extend_from_slice(
+            format!("{BLOCK_BEGIN}\n{}\n{BLOCK_END}\n", patterns.join("\n")).as_bytes(),
+        );
     }
     if text == current {
         return Ok(());

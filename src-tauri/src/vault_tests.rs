@@ -527,6 +527,22 @@ fn exclude_block_lists_exactly_the_private_set() {
 }
 
 #[test]
+fn exclude_lines_that_are_not_utf8_survive_a_mark() {
+    let workspace = repo();
+    let user_lines = b"# caf\xe9\n.env\n";
+    workspace.write_bytes(".git/info/exclude", user_lines);
+    workspace.write("Diary.md", "# Diary\n");
+    generate(&workspace);
+
+    set_private(&workspace, &["Diary"], true).expect("mark");
+
+    let exclude = std::fs::read(workspace.root().join(".git/info/exclude")).expect("exclude");
+    assert!(exclude.starts_with(user_lines), "{exclude:?}");
+    assert!(ignored(&workspace, ".env"));
+    assert!(ignored(&workspace, "Diary.md"));
+}
+
+#[test]
 fn making_a_bare_page_private_creates_its_file_first() {
     let workspace = repo();
     workspace.write("Work/a.md", "# a\n");
