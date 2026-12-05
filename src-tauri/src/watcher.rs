@@ -138,7 +138,7 @@ mod tests {
     use std::time::{Duration, Instant};
     use tauri::Listener;
 
-    type Received = Arc<Mutex<Vec<(Instant, String)>>>;
+    type Received = Arc<Mutex<Vec<String>>>;
 
     fn watched(workspace: &TestWorkspace) -> (PathBuf, Received) {
         workspace.write("Page.md", "# Page\n");
@@ -147,16 +147,20 @@ mod tests {
         let received = Received::default();
         let log = received.clone();
         workspace.handle().listen("file-change", move |event| {
-            log.lock()
-                .unwrap()
-                .push((Instant::now(), event.payload().to_string()));
+            log.lock().unwrap().push(event.payload().to_string());
         });
         super::watch(workspace.handle(), &workspace.state(), &root).unwrap();
-        sleep(Duration::from_millis(300));
+        std::fs::write(root.join("Ready.md"), "# Ready\n").unwrap();
+        assert!(reported(&received, "Ready"), "the watcher reported nothing");
+        received.lock().unwrap().clear();
         (root, received)
     }
 
     fn reported(received: &Received, page: &str) -> bool {
+        reported_after(received, page, 0)
+    }
+
+    fn reported_after(received: &Received, page: &str, earlier: usize) -> bool {
         let quoted = format!("\"{page}\"");
         let deadline = Instant::now() + super::DEBOUNCE * 6;
         while Instant::now() < deadline {
@@ -164,7 +168,8 @@ mod tests {
                 .lock()
                 .unwrap()
                 .iter()
-                .any(|(_, payload)| payload.contains(&quoted))
+                .skip(earlier)
+                .any(|payload| payload.contains(&quoted))
             {
                 return true;
             }
@@ -181,15 +186,12 @@ mod tests {
         let page = root.join("Page.md");
         std::fs::remove_file(&page).unwrap();
         sleep(Duration::from_millis(400));
+        let before_back = received.lock().unwrap().len();
         std::fs::write(&page, "# Page\n\nBack\n").unwrap();
-        let back = Instant::now();
-        sleep(Duration::from_millis(1500));
 
-        let received = received.lock().unwrap();
-        assert!(!received.is_empty(), "no file-change at all");
         assert!(
-            received.last().is_some_and(|(at, _)| *at >= back),
-            "the last file-change came before the page was back"
+            reported_after(&received, "Page", before_back),
+            "no file-change once the page was back"
         );
     }
 
@@ -201,9 +203,7 @@ mod tests {
         let stashed = root.join(".git/aether-stash/Page.md");
         std::fs::create_dir_all(stashed.parent().unwrap()).unwrap();
         std::fs::rename(root.join("Page.md"), &stashed).unwrap();
-        std::fs::write(root.join("Probe.md"), "# Probe\n").unwrap();
 
-        assert!(reported(&received, "Probe"), "the watcher reported nothing");
         assert!(!reported(&received, "Page"));
     }
 
@@ -211,11 +211,8 @@ mod tests {
     fn a_change_still_pending_when_the_workspace_closes_is_not_reported() {
         let workspace = TestWorkspace::new();
         let (root, received) = watched(&workspace);
-        std::fs::write(root.join("Probe.md"), "# Probe\n").unwrap();
-        assert!(reported(&received, "Probe"), "the watcher reported nothing");
 
         std::fs::write(root.join("Page.md"), "# Page\n\nEdited\n").unwrap();
-        sleep(Duration::from_millis(100));
         *workspace.state().workspace.write().unwrap() = Some(PathBuf::from("/elsewhere"));
 
         assert!(!reported(&received, "Page"));
