@@ -7,6 +7,21 @@ import {
 } from "../../lib/assetPaths";
 import { withoutEmptyTitle } from "./Title";
 
+function withoutTrailingEmptyLines(doc: JSONContent): JSONContent {
+  const content = doc.content ?? [];
+  let end = content.length;
+  while (
+    end > 0 &&
+    content[end - 1].type === "paragraph" &&
+    !content[end - 1].content?.length
+  ) {
+    end--;
+  }
+  return end === content.length
+    ? doc
+    : { ...doc, content: content.slice(0, end) };
+}
+
 export function editorMarkdown(
   editor: Editor,
   location: PageLocation | null,
@@ -15,7 +30,12 @@ export function editorMarkdown(
   const manager = editor.storage.markdown?.manager;
   if (!manager) return editor.getText();
   return manager
-    .serialize(withRelativeSrcs(withoutEmptyTitle(doc), location))
+    .serialize(
+      withRelativeSrcs(
+        withoutTrailingEmptyLines(withoutEmptyTitle(doc)),
+        location,
+      ),
+    )
     .replace(/(?:&nbsp;|&#160;)(?=[ \t]*(?:\||$))/gm, " ");
 }
 

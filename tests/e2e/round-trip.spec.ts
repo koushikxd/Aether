@@ -55,3 +55,38 @@ test("a wikilink to a title with brackets reads and saves whole", async ({
   await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
   await app.screenshot("wikilink-brackets");
 });
+
+test("a page ending in a block the editor pads with an empty line saves unchanged", async ({
+  app,
+}) => {
+  const endings: Record<string, [string, string]> = {
+    list: ["- one\n- two", "two"],
+    table: ["| A   | B   |\n| --- | --- |\n| one | two |", "two"],
+    heading: ["## Last", "Last"],
+  };
+  await app.page.clock.install();
+  await app.seed(
+    Object.fromEntries(
+      Object.entries(endings).map(([name, [block]]) => [
+        `${name}.md`,
+        `# ${name}\n\nStart\n\n${block}`,
+      ]),
+    ),
+  );
+  for (const [name, [block, last]] of Object.entries(endings)) {
+    await app.open(name);
+    await app.resave(last);
+    await app.page.clock.runFor(1000);
+    await expect
+      .poll(() => app.calls("save_page"))
+      .toContainEqual(
+        expect.objectContaining({
+          args: expect.objectContaining({ id: name }),
+        }),
+      );
+    expect
+      .soft(await app.savedMarkdown(name), name)
+      .toBe(`# ${name}\n\nStart\n\n${block}`);
+  }
+  await app.screenshot("trailing-blocks");
+});

@@ -398,7 +398,6 @@ fn place(nodes: &[Entry], root: &Path, ignored: &[String]) -> Vec<String> {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
-    Paragraph,
     List,
     Other,
 }
@@ -409,13 +408,6 @@ struct Block {
 }
 
 impl Block {
-    fn paragraph(markdown: String) -> Self {
-        Self {
-            markdown,
-            kind: Kind::Paragraph,
-        }
-    }
-
     fn other(markdown: String) -> Self {
         Self {
             markdown,
@@ -425,15 +417,11 @@ impl Block {
 }
 
 fn join_blocks(blocks: &[Block]) -> String {
-    let mut out = blocks
+    blocks
         .iter()
         .map(|b| b.markdown.as_str())
         .collect::<Vec<_>>()
-        .join("\n\n");
-    if !blocks.last().is_some_and(|b| b.kind == Kind::Paragraph) {
-        out.push_str("\n\n");
-    }
-    out
+        .join("\n\n")
 }
 
 fn prefix_lines(markdown: &str, first: &str, rest: &str) -> String {
@@ -596,7 +584,7 @@ impl Importer<'_> {
                 if has_class(el, "page-description") {
                     let description = self.inline(page, el);
                     if !description.trim().is_empty() {
-                        blocks.push(Block::paragraph(description.trim().to_string()));
+                        blocks.push(Block::other(description.trim().to_string()));
                     }
                 } else if has_class(el, "page-cover-image") {
                     self.skip(
@@ -696,7 +684,7 @@ impl Importer<'_> {
                 return if text.trim().is_empty() {
                     Vec::new()
                 } else {
-                    vec![Block::paragraph(text.trim().to_string())]
+                    vec![Block::other(text.trim().to_string())]
                 };
             }
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
@@ -754,7 +742,7 @@ impl Importer<'_> {
         if words.is_empty() {
             Vec::new()
         } else {
-            vec![Block::paragraph(escape(&words.join(" ")))]
+            vec![Block::other(escape(&words.join(" ")))]
         }
     }
 
@@ -843,7 +831,7 @@ impl Importer<'_> {
             vec![Block::other(format!("$$\n{latex}\n$$"))]
         } else if has_class(el, "link-to-page") {
             first(el, "a")
-                .map(|a| vec![Block::paragraph(self.link(page, a))])
+                .map(|a| vec![Block::other(self.link(page, a))])
                 .unwrap_or_default()
         } else if let Some(img) = first(el, "img") {
             vec![self.image(page, img)]
@@ -853,27 +841,18 @@ impl Importer<'_> {
                 .map(text)
                 .unwrap_or_default();
             let title = if title.is_empty() { href } else { &title };
-            vec![Block::paragraph(format!("[{}]({href})", escape(title)))]
+            vec![Block::other(format!("[{}]({href})", escape(title)))]
         } else if let Some(a) = first(el, "a[href]") {
-            let link = self.link(page, a);
-            let card = a
-                .attr("href")
-                .and_then(|href| resolve_link(page.dir, href))
-                .is_some_and(|path| self.assets.contains_key(&path));
-            vec![if card {
-                Block::other(link)
-            } else {
-                Block::paragraph(link)
-            }]
+            vec![Block::other(self.link(page, a))]
         } else if let Some(url) = embed_url(el) {
-            vec![Block::paragraph(url.to_string())]
+            vec![Block::other(url.to_string())]
         } else {
             return self.unsupported(page, el);
         };
         if let Some(caption) = first(el, "figcaption") {
             let text = self.inline(page, caption);
             if !text.trim().is_empty() {
-                blocks.push(Block::paragraph(text.trim().to_string()));
+                blocks.push(Block::other(text.trim().to_string()));
             }
         }
         blocks
@@ -887,7 +866,7 @@ impl Importer<'_> {
                 Ok(asset) => relink::link(&page.file, &asset),
                 Err(reason) => {
                     self.skip(page, reason);
-                    return Block::paragraph(escape(&path));
+                    return Block::other(escape(&path));
                 }
             },
         };
@@ -999,7 +978,7 @@ impl Importer<'_> {
         ]);
         self.pending.push((page_id.clone(), markdown));
         let link = relink::link(&page.file, &index.file);
-        vec![Block::paragraph(format!("[{}]({link})", escape(&title)))]
+        vec![Block::other(format!("[{}]({link})", escape(&title)))]
     }
 
     fn collection_table(&mut self, page: &Page, el: ElementRef) -> String {
@@ -1122,7 +1101,7 @@ fn join_blocks_tight(blocks: &[Block], separator: &str) -> String {
 fn flush(inline: &mut String, out: &mut Vec<Block>) {
     let text = inline.trim();
     if !text.is_empty() {
-        out.push(Block::paragraph(text.to_string()));
+        out.push(Block::other(text.to_string()));
     }
     inline.clear();
 }
