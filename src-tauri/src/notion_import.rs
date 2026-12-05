@@ -3,23 +3,23 @@ use crate::relink::resolve_link;
 use crate::{export, pages, paths, relink};
 use ego_tree::NodeRef;
 use scraper::{ElementRef, Html, Node, Selector};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use zip::ZipArchive;
 
-const COLORS: [(&str, &str); 9] = [
-    ("gray", "#787774"),
-    ("brown", "#9f6b53"),
-    ("orange", "#d9730d"),
-    ("yellow", "#cb912f"),
-    ("green", "#448361"),
-    ("blue", "#337ea9"),
-    ("purple", "#9065b0"),
-    ("pink", "#c14c8a"),
-    ("red", "#d44c47"),
-];
+#[derive(Deserialize)]
+struct TextColor {
+    label: String,
+    value: String,
+}
+
+static TEXT_COLORS: LazyLock<Vec<TextColor>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("text_colors.json"))
+        .expect("text_colors.json lists the editor's text colors")
+});
 
 const BLOCK_TAGS: [&str; 22] = [
     "p",
@@ -1083,7 +1083,11 @@ impl Importer<'_> {
                     || (name == "mark" && color.is_none())
                 {
                     wrap(inner, "<mark>", "</mark>")
-                } else if let Some((_, hex)) = COLORS.iter().find(|(c, _)| Some(*c) == color) {
+                } else if let Some(text_color) = TEXT_COLORS
+                    .iter()
+                    .find(|c| color.is_some_and(|name| c.label.eq_ignore_ascii_case(name)))
+                {
+                    let hex = &text_color.value;
                     wrap(inner, &format!(r#"<span style="color: {hex}">"#), "</span>")
                 } else {
                     inner

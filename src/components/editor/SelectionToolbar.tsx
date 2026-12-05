@@ -24,6 +24,7 @@ import {
   TurnIntoItems,
 } from "./blocks";
 import { inCodeBlock } from "./inCodeBlock";
+import COLORS from "../../../src-tauri/src/text_colors.json" with { type: "json" };
 
 export const MARKS: {
   name: string;
@@ -62,18 +63,6 @@ export const MARKS: {
     icon: HighlighterIcon,
     keys: shortcut(mod, shift, "H"),
   },
-];
-
-const COLORS = [
-  { label: "Gray", value: "#787774" },
-  { label: "Brown", value: "#9f6b53" },
-  { label: "Orange", value: "#d9730d" },
-  { label: "Yellow", value: "#cb912f" },
-  { label: "Green", value: "#448361" },
-  { label: "Blue", value: "#337ea9" },
-  { label: "Purple", value: "#9065b0" },
-  { label: "Pink", value: "#c14c8a" },
-  { label: "Red", value: "#d44c47" },
 ];
 
 const shouldShow: BubbleMenuProps["shouldShow"] = ({

@@ -1,0 +1,11 @@
+[
+  { "label": "Gray", "value": "#787774" },
+  { "label": "Brown", "value": "#9f6b53" },
+  { "label": "Orange", "value": "#d9730d" },
+  { "label": "Yellow", "value": "#cb912f" },
+  { "label": "Green", "value": "#448361" },
+  { "label": "Blue", "value": "#337ea9" },
+  { "label": "Purple", "value": "#9065b0" },
+  { "label": "Pink", "value": "#c14c8a" },
+  { "label": "Red", "value": "#d44c47" }
+]
