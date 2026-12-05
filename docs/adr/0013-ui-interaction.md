@@ -83,6 +83,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/editor/LinkEditor.tsx`
 
+- LinkEditor focuses its first input as it mounts, with `preventScroll`. Tippy has already put the popup in the document by then, but Popper places it a moment later, so a plain focus would scroll the page to where the popup was before it moved.
 - In src/components/editor/LinkEditor.tsx, handleKeyDown stops propagation of Tab so it moves focus between the link editor's inputs. The app registers a window-level Tab shortcut (tab in src/lib/shortcuts.ts) that would otherwise swallow it.
 
 ## `src/components/editor/MobileToolbar.tsx`
