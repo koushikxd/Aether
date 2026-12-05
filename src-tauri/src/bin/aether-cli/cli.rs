@@ -176,10 +176,11 @@ struct Workspace {
     root: PathBuf,
     ignored: Vec<String>,
     private: PrivateSet,
+    _lock: Option<std::fs::File>,
 }
 
 impl Workspace {
-    fn open(flag: Option<PathBuf>) -> Result<Self, Failure> {
+    fn open(flag: Option<PathBuf>, writes: bool) -> Result<Self, Failure> {
         let root = workspace_root(flag)?;
         let root = dunce::canonicalize(&root).unwrap_or(root);
         if let Some(outer) = root
@@ -193,12 +194,18 @@ impl Workspace {
                 outer.display()
             )));
         }
+        let lock = if writes {
+            vault::lock_state(&root).map_err(Failure::Other)?
+        } else {
+            None
+        };
         let ignored = settings::ignored_dirs(&root);
         let private = vault::current_private_set(&root, &ignored).map_err(Failure::Other)?;
         Ok(Workspace {
             root,
             ignored,
             private,
+            _lock: lock,
         })
     }
 
@@ -757,7 +764,14 @@ fn run(cli: Cli) -> Result<Report, Failure> {
         Some(Command::Path(args)) => return open_bare(&args),
         Some(Command::Page(command)) => command,
     };
-    let workspace = Workspace::open(cli.workspace)?;
+    let writes = matches!(
+        command,
+        PageCommand::Create { .. }
+            | PageCommand::Append { .. }
+            | PageCommand::Edit { .. }
+            | PageCommand::Move { .. }
+    );
+    let workspace = Workspace::open(cli.workspace, writes)?;
     let result = match command {
         PageCommand::List { under } => list(&workspace, under.as_deref()),
         PageCommand::Search { query, limit } => Ok(search(&workspace, &query.join(" "), limit)),

@@ -20,11 +20,16 @@ pub(crate) async fn with_git<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
     let lock = state.git_lock.clone();
+    let root = state.require_workspace().ok();
     super::blocking(move || {
         let _git = lock_git(&lock);
-        f()
+        let _state = match root {
+            Some(root) => crate::vault::lock_state(&root)?,
+            None => None,
+        };
+        Ok(f())
     })
-    .await
+    .await?
 }
 
 pub(crate) async fn with_vault<T: Send + 'static>(
@@ -44,6 +49,11 @@ pub(crate) fn run_agent_request(
 ) -> agent_git::Reply {
     let _git = lock_git(&state.git_lock);
     let root = state.require_workspace().ok();
+    let _state = match root.as_deref().map(crate::vault::lock_state) {
+        Some(Err(e)) => return agent_git::Reply::error(e),
+        Some(Ok(file)) => file,
+        None => None,
+    };
     let git_enabled = root.as_deref().is_some_and(|root| {
         state
             .settings

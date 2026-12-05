@@ -45,6 +45,7 @@ When the CLI's commands or output change, update `skills/aether/SKILL.md`: the a
 
 - `read` returns a SHA-256 hash of the markdown, and `edit --if-match` compares it before writing.
 - `list`, `read`, and `search` report `title` as the app shows it, without markdown syntax (`# **Bold** plan` gives `"title": "Bold plan"`, from `pages::text::display_title`). The heading in `markdown` stays as written, and the id follows it. `check`'s `title_mismatch` quotes the first heading as written (`pages::extract_title`).
+- `create`, `append`, `edit`, and `move` take the file lock on `.git/aether-lock` that the app holds during git work (`vault::lock_state`, ADR 0007), so they wait out an app commit instead of racing its private-page marks.
 - Renames and moves run through `pages::save` and `pages::move_page`, whose follow-ups rewrite links, private marks, and the pins in `.aether/settings.json`, as in the app.
 - A page whose links could not be rewritten (its file is read-only, say) keeps its old links, and the rename or move still succeeds. `edit` and `move` then add `stale_links`, the public pages among them, and `private_stale_links`, a count, so no private page is named.
 - `search` runs `pages::search` without an index, so it is the app's substring fallback over the `.md` files, and trims the query as the app does. It does not open the Tantivy index, which the running app holds.

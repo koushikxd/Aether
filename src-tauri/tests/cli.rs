@@ -1022,6 +1022,34 @@ fn a_move_names_the_public_pages_whose_links_could_not_be_updated() {
 }
 
 #[test]
+fn a_page_write_waits_while_the_app_holds_the_workspace_lock() {
+    let mut cli = Cli::new("a_page_write_waits_while_the_app_holds_the_workspace_lock");
+    let workspace = workspace_with(&[("Trip.md", "# Trip\n"), ("Archive.md", "# Archive\n")]);
+    let folder = workspace.path().to_str().expect("utf-8 path");
+    let lock = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(workspace.path().join(".git/aether-lock"))
+        .expect("open lock");
+    assert_eq!(cli.run(&["--workspace", folder, "list"]).code, 0);
+    lock.lock().expect("hold lock");
+
+    let (waited, out) = std::thread::scope(|s| {
+        let moving =
+            s.spawn(|| cli.run(&["--workspace", folder, "move", "Trip", "--to", "Archive"]));
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let waited = !moving.is_finished() && workspace.path().join("Trip.md").is_file();
+        lock.unlock().expect("release lock");
+        (waited, moving.join().expect("move thread"))
+    });
+
+    assert!(waited, "the move ran while the app held the lock");
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(workspace.path().join("Archive/Trip.md").is_file());
+}
+
+#[test]
 fn move_of_into_or_onto_a_private_page_is_unavailable() {
     let mut cli = Cli::new("move_of_into_or_onto_a_private_page_is_unavailable");
     let workspace = private_fixture();

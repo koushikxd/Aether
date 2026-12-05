@@ -259,6 +259,37 @@ pub fn state_file(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-vault.json")
 }
 
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+pub fn lock_state(root: &Path) -> Result<Option<fs::File>, String> {
+    let git_dir = root.join(GIT_DIR);
+    if !git_dir.is_dir() {
+        return Ok(None);
+    }
+    let unusable = |e: std::io::Error| {
+        format!("Could not lock .git/aether-lock: {e}. Check that you can write to the workspace's .git folder, then try again.")
+    };
+    let file = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(git_dir.join("aether-lock"))
+        .map_err(unusable)?;
+    let started = std::time::Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(fs::TryLockError::WouldBlock) if started.elapsed() < LOCK_WAIT => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(fs::TryLockError::WouldBlock) => {
+                return Err("Aether has been busy with git work in this workspace for a minute. Try again once it finishes.".to_string());
+            }
+            Err(fs::TryLockError::Error(e)) => return Err(unusable(e)),
+        }
+    }
+}
+
 fn load(root: &Path) -> Result<Local, String> {
     match fs::read_to_string(state_file(root)) {
         Ok(text) => serde_json::from_str(&text)

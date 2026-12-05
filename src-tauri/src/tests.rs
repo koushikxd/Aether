@@ -3010,3 +3010,26 @@ fn a_move_reports_the_pages_whose_links_could_not_be_updated() {
     );
     assert_eq!(*emitted.lock().expect("events"), [r#"["Index"]"#]);
 }
+
+#[test]
+fn app_git_work_holds_the_workspace_lock_the_cli_waits_on() {
+    let workspace = TestWorkspace::new();
+    std::fs::create_dir_all(workspace.root().join(".git")).expect("git dir");
+    let lock_path = workspace.root().join(".git/aether-lock");
+
+    let taken_by_another = tauri::async_runtime::block_on(crate::commands::git::with_git(
+        &workspace.state(),
+        move || {
+            let other = std::fs::File::options()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(&lock_path)
+                .expect("open lock");
+            other.try_lock().is_err()
+        },
+    ))
+    .expect("with_git");
+
+    assert!(taken_by_another);
+}
