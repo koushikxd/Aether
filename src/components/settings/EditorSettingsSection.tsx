@@ -2,22 +2,22 @@ import { useId } from "react";
 import { useTheme } from "../../context/ThemeContext";
 import { useSettings } from "../../context/SettingsContext";
 import {
+  clamp,
   DEFAULT_THEME_COLORS,
   EDITOR_WIDTH_PX,
   FONT_SIZE_PX,
   hasCustomAppearance,
   LINE_HEIGHT,
+  THEME_MODES,
   ZOOM,
+  type EditorWidth,
+  type FontFamily,
+  type TextDirection,
+  type ThemeColorKey,
 } from "../../lib/settings";
 import { Button, IconButton, Input, Select } from "../ui";
 import { CodeCopyButton } from "../editor/CodeCopyButton";
 import { ColorPicker } from "../ui/ColorPicker";
-import type {
-  FontFamily,
-  TextDirection,
-  EditorWidth,
-  ThemeColorKey,
-} from "../../types/page";
 import { ChevronRightIcon, EyeIcon, MinusIcon, PlusIcon } from "../icons";
 import { cn } from "../../lib/utils";
 
@@ -100,8 +100,7 @@ export function AppearanceSettingsSection() {
   ) => {
     const parsed = parseFloat(value);
     if (!Number.isFinite(parsed)) return;
-    const clamped = Math.min(Math.max(parsed, min), max);
-    setEditorFontSetting(field, clamped);
+    setEditorFontSetting(field, clamp(parsed, { min, max }));
   };
 
   const isMonospace = editorFontSettings.baseFontFamily === "monospace";
@@ -121,7 +120,7 @@ export function AppearanceSettingsSection() {
       <section className="pb-2">
         <h2 className="text-xl font-medium mb-3">Theme</h2>
         <div className="flex gap-2 p-1 rounded-[10px] border border-border">
-          {(["light", "dark", "system"] as const).map((mode) => (
+          {THEME_MODES.map((mode) => (
             <Button
               key={mode}
               onClick={() => setTheme(mode)}

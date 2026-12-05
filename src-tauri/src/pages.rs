@@ -9,6 +9,7 @@ pub use names::{
 use text::display_title;
 pub use text::{extract_title, generate_preview, new_page_markdown, UNTITLED};
 
+use crate::key_store::KeyStore;
 use crate::paths::{
     abs_path, abs_path_from_id, bare_page_dir, child_id, has_exact_name, id_from_abs_path,
     is_hidden_dir, leaf_of, modified_secs, page_files_under, page_moves, parent_of, sub_page_dir,
@@ -25,6 +26,7 @@ fn shown_title(content: &str) -> String {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PageMetadata {
     pub id: String,
     pub title: String,
@@ -33,6 +35,7 @@ pub struct PageMetadata {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct Page {
     pub id: String,
     pub title: String,
@@ -53,12 +56,14 @@ impl Page {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct PageInfo {
     pub created: Option<i64>,
 }
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct SubPageCounts {
     pub sub_pages: usize,
     pub other_files: usize,
@@ -116,6 +121,7 @@ pub fn nothing_forbidden(_: &str) -> bool {
 pub struct Renamed {
     pub moves: Vec<Move>,
     pub moved: Vec<Moved>,
+    pub stale_links: Vec<String>,
 }
 
 pub struct Saved {
@@ -315,7 +321,7 @@ pub fn create_from_template(
 pub fn duplicate(
     root: &Path,
     ignored: &[String],
-    store: &dyn crate::vault::KeyStore,
+    store: &dyn KeyStore,
     id: &str,
 ) -> Result<Page, PageError> {
     let original = read(root, ignored, id)?;
@@ -384,17 +390,10 @@ pub fn follows_title(
 pub fn save(
     root: &Path,
     ignored: &[String],
-    id: Option<&str>,
+    id: &str,
     content: &str,
     forbidden: Forbidden,
 ) -> Result<Saved, PageError> {
-    let Some(id) = id else {
-        let page = create_with_content(root, ignored, None, content, forbidden)?;
-        return Ok(Saved {
-            page,
-            renamed: Renamed::default(),
-        });
-    };
     let old_path = abs_path_from_id(root, id)?;
     let target = rename_target(root, ignored, id, content, forbidden)?
         .map(|new_id| abs_path_from_id(root, &new_id).map(|path| (new_id, path)))
@@ -502,7 +501,7 @@ pub fn move_page(
 }
 
 fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Renamed, PageError> {
-    let moved = crate::relink::relink_pages(root, &moves, ignored);
+    let (moved, stale_links) = crate::relink::relink_pages(root, &moves, ignored);
     crate::vault::follow_moves(root, ignored, &moves).map_err(|e| {
         PageError::Failed(format!(
             "The page moved, but its private-page marks could not follow it: {}. If this page or its sub-pages were private, mark them private again before you commit.",
@@ -512,7 +511,11 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
     if let Err(e) = crate::settings::follow_moves(root, &moves) {
         eprintln!("Failed to update pinned pages and the sidebar order after a move: {e}");
     }
-    Ok(Renamed { moves, moved })
+    Ok(Renamed {
+        moves,
+        moved,
+        stale_links,
+    })
 }
 
 pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, PageError> {
@@ -540,7 +543,7 @@ pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, 
 pub fn set_private(
     root: &Path,
     ignored: &[String],
-    store: &dyn crate::vault::KeyStore,
+    store: &dyn KeyStore,
     ids: &[String],
     private: bool,
 ) -> Result<(), PageError> {

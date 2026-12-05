@@ -27,25 +27,18 @@ import { ResizableImage } from "./ResizableImage";
 import { ColorTextStyle, MarkHighlight } from "./marks";
 import { Wikilink } from "./Wikilink";
 import {
-  WikilinkSuggestion,
-  type WikilinkSuggestionOptions,
-} from "./WikilinkSuggestion";
+  PageLinkSuggestion,
+  type PageLinkSuggestionOptions,
+} from "./PageLinkSuggestion";
 import {
   AetherBlockMath,
   AetherInlineMath,
   EscapedDollar,
+  KATEX_MACROS,
 } from "./MathExtensions";
 import { SearchHighlight } from "./findReplace";
 import { MarkdownLinkInputRule, PageLinkBlocks } from "./links";
 import { escapeMarkdownText, isAutolink } from "./markdown";
-
-const katexMacros: Record<string, string> = {
-  "\\R": "\\mathbb{R}",
-  "\\N": "\\mathbb{N}",
-  "\\Z": "\\mathbb{Z}",
-  "\\Q": "\\mathbb{Q}",
-  "\\C": "\\mathbb{C}",
-};
 
 function codeBlock(isLoading: () => boolean) {
   return CodeBlockLowlight.extend({
@@ -136,7 +129,8 @@ const AetherTable = Table.extend({
 
 export interface EditorExtensionOptions {
   slash: SlashCommandOptions;
-  pages: WikilinkSuggestionOptions["pages"];
+  pages: PageLinkSuggestionOptions["pages"];
+  hrefTo: PageLinkSuggestionOptions["hrefTo"];
   onEditMath: (pos: number) => void;
   isLoading: () => boolean;
 }
@@ -149,6 +143,7 @@ export function useEditorExtensions(options: EditorExtensionOptions) {
 function editorExtensions({
   slash,
   pages,
+  hrefTo,
   onEditMath,
   isLoading,
 }: EditorExtensionOptions): Extensions {
@@ -189,17 +184,17 @@ function editorExtensions({
     SlashCommand.configure(slash),
     BlockShortcuts,
     Wikilink,
-    WikilinkSuggestion.configure({ pages }),
+    PageLinkSuggestion.configure({ pages, hrefTo }),
     AetherBlockMath.configure({
       katexOptions: {
         throwOnError: false,
         displayMode: true,
-        macros: katexMacros,
+        macros: KATEX_MACROS,
       },
       onClick: (_node, pos) => onEditMath(pos),
     }),
     AetherInlineMath.configure({
-      katexOptions: { throwOnError: false, macros: katexMacros },
+      katexOptions: { throwOnError: false, macros: KATEX_MACROS },
       onClick: (_node, pos) => onEditMath(pos),
     }),
     EscapedDollar,

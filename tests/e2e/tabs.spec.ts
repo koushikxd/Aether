@@ -148,11 +148,12 @@ test.describe("tab state", () => {
     await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
     await app.page.evaluate(() => {
-      if (window.aetherFake) window.aetherFake.moveLag = 200;
+      if (window.aetherFake) window.aetherFake.holdMoveReplies = true;
     });
     await app.drag("Alpha", "Box");
     await expect.poll(() => app.file("Box/Alpha.md")).toBeDefined();
     await app.page.keyboard.press("ControlOrMeta+1");
+    await app.page.evaluate(() => window.aetherFake?.releaseMoveReplies());
     await expectTabs(app, ["Alpha", "Beta"], "Alpha");
   });
 
@@ -305,7 +306,9 @@ test.describe("tab strip", () => {
       ),
     );
     await app.openRow(names[0]);
-    for (const name of names.slice(1)) await newTabFromPalette(app, name);
+    for (const name of names.slice(1)) {
+      await app.row(name).click({ modifiers: ["ControlOrMeta"] });
+    }
     await expect(strip(app).getByRole("tab")).toHaveCount(12);
     await expect(tab(app, "Note 1")).not.toBeInViewport();
     await expect(tab(app, "Note 12")).toBeInViewport();

@@ -37,3 +37,46 @@ test("a failed private pages status read says why", async ({ app }) => {
   ).toBeVisible();
   await app.screenshot("vault-status-failed");
 });
+
+test("a page whose edits could not be saved is not moved, and keeps the edits", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({
+    "Projects.md": "# Projects\n",
+    "Trip.md": "# Trip\n\nDay one\n",
+  });
+  await app.open("Trip");
+  await app.fail("save_page", "The disk is full.");
+  await app.typeAtEnd("Day one", " and two");
+
+  await app.openMenu();
+  await app.menu.getByRole("textbox").fill("Move to");
+  await app.page.keyboard.press("Enter");
+  await app.page
+    .locator("[data-move-picker]")
+    .getByRole("textbox")
+    .fill("proj");
+  await app.page.keyboard.press("Enter");
+
+  await expect(app.page.getByText(/The disk is full/).first()).toBeVisible();
+  expect(await app.calls("move_page")).toEqual([]);
+  await expect(app.editor).toContainText("Day one and two");
+  await app.screenshot("move-refused-after-failed-save");
+});
+
+test("problems from opening the workspace are shown once it loads", async ({
+  app,
+}) => {
+  const problems = [
+    "Private pages stayed encrypted. The disk is full.",
+    "Search will find nothing: its index could not be built (lock held). Open the workspace again to retry.",
+  ];
+  await app.answer({ take_workspace_problems: problems });
+  await app.seed({ "Home.md": "# Home\n" });
+
+  for (const problem of problems) {
+    await expect(app.page.getByText(problem)).toBeVisible();
+  }
+  await app.screenshot("workspace-open-problems");
+});

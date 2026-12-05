@@ -37,3 +37,24 @@ test("Change workspace in Settings starts the picker in the current workspace", 
     ]);
   await app.screenshot("settings-change-workspace");
 });
+
+test("a folder opened from the command line first saves the edit being typed, then switches", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({ "Page.md": "# Page\n\nBody\n" });
+  await app.open("Page");
+  await app.typeAtEnd("Body", " edited");
+  await app.emit("set-workspace", "/Users/me/Other");
+  await expect
+    .poll(async () =>
+      (await app.calls())
+        .map((call) => call.cmd)
+        .filter((cmd) => cmd === "save_page" || cmd === "set_workspace"),
+    )
+    .toEqual(["save_page", "set_workspace"]);
+  expect(await app.savedMarkdown("Page")).toBe("# Page\n\nBody edited");
+  expect(await app.calls("set_workspace")).toEqual([
+    expect.objectContaining({ args: { path: "/Users/me/Other" } }),
+  ]);
+});

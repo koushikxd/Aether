@@ -246,40 +246,6 @@ fn finance_pages(workspace: &TestWorkspace) {
 }
 
 #[test]
-fn sealed_content_opens_with_the_same_key() {
-    let key = vault::Key::generate();
-    let blob = vault::seal(&key, "files/abc", b"secret-balance-4242");
-
-    save_text_artifact(
-        "sealed_content_opens_with_the_same_key",
-        &format!("{blob:02x?}"),
-    );
-    assert_eq!(
-        vault::open(&key, "files/abc", &blob).expect("open"),
-        b"secret-balance-4242"
-    );
-    assert!(!String::from_utf8_lossy(&blob).contains("secret"));
-}
-
-#[test]
-fn tampered_swapped_or_foreign_blobs_fail_to_open() {
-    let key = vault::Key::generate();
-    let blob = vault::seal(&key, "files/abc", b"secret");
-    let mut tampered = blob.clone();
-    let last = tampered.len() - 1;
-    tampered[last] ^= 1;
-
-    save_text_artifact(
-        "tampered_swapped_or_foreign_blobs_fail_to_open",
-        &format!("blob {blob:02x?}\ntampered {tampered:02x?}"),
-    );
-    assert!(vault::open(&key, "files/abc", &tampered).is_err());
-    assert!(vault::open(&key, "files/xyz", &blob).is_err());
-    assert!(vault::open(&vault::Key::generate(), "files/abc", &blob).is_err());
-    assert!(vault::open(&key, "files/abc", &blob[..10]).is_err());
-}
-
-#[test]
 fn wrong_or_malformed_key_is_rejected_by_key_check() {
     let workspace = repo();
     let key = generate(&workspace);
@@ -298,8 +264,14 @@ fn wrong_or_malformed_key_is_rejected_by_key_check() {
         "wrong_or_malformed_key_is_rejected_by_key_check",
         &[("other", &other)],
     );
-    assert!(wrong_result.is_err());
-    assert!(malformed.is_err());
+    assert_eq!(
+        wrong_result.map(|_| ()),
+        Err("That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again.".to_string())
+    );
+    assert_eq!(
+        malformed.map(|_| ()),
+        Err("That is not a valid key. Paste the whole key, starting with aether-key-.".to_string())
+    );
     assert!(right.expect("right key").unlocked);
 }
 
@@ -403,6 +375,7 @@ fn moving_a_page_in_makes_it_private_and_out_makes_it_public() {
     set_private(&workspace, &["Finance"], true).expect("mark");
 
     let moved_in = block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Home".into(),
         "Finance".into(),
         workspace.state(),
@@ -411,6 +384,7 @@ fn moving_a_page_in_makes_it_private_and_out_makes_it_public() {
     let inside = status(&workspace);
     let inside_ignored = git_out(workspace.root(), &["check-ignore", "-q", "Finance/Home.md"]);
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         moved_in.clone(),
         String::new(),
         workspace.state(),
@@ -441,6 +415,7 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     let mut roots = Vec::new();
 
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Finance".into(),
         "Archive".into(),
         workspace.state(),
@@ -448,14 +423,16 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     .expect("move");
     roots.push(status(&workspace).private_roots);
     block_on(crate::commands::pages::save_page(
-        Some("Archive/Finance".into()),
+        workspace.handle().clone(),
+        "Archive/Finance".into(),
         "# Money\n".into(),
         workspace.state(),
     ))
     .expect("retitle");
     roots.push(status(&workspace).private_roots);
     block_on(crate::commands::pages::save_page(
-        Some("Archive".into()),
+        workspace.handle().clone(),
+        "Archive".into(),
         "# Old\n".into(),
         workspace.state(),
     ))
@@ -463,6 +440,7 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
     roots.push(status(&workspace).private_roots);
     std::fs::create_dir_all(workspace.root().join("Deep")).expect("deep");
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Old".into(),
         "Deep".into(),
         workspace.state(),
@@ -552,6 +530,47 @@ fn exclude_block_lists_exactly_the_private_set() {
 
     set_private(&workspace, &["Q1 [draft]"], false).expect("unmark");
     assert_eq!(workspace.read(".git/info/exclude"), "# user line\n*.tmp\n");
+}
+
+#[test]
+fn exclude_lines_that_are_not_utf8_survive_a_mark() {
+    let workspace = repo();
+    let user_lines = b"# caf\xe9\n.env\n";
+    workspace.write_bytes(".git/info/exclude", user_lines);
+    workspace.write("Diary.md", "# Diary\n");
+    generate(&workspace);
+
+    set_private(&workspace, &["Diary"], true).expect("mark");
+
+    let exclude = std::fs::read(workspace.root().join(".git/info/exclude")).expect("exclude");
+    assert!(exclude.starts_with(user_lines), "{exclude:?}");
+    assert!(ignored(&workspace, ".env"));
+    assert!(ignored(&workspace, "Diary.md"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_blob_that_cannot_be_removed_fails_the_commit() {
+    use std::os::unix::fs::PermissionsExt;
+    let workspace = repo();
+    workspace.write("Diary.md", "# Diary\n");
+    workspace.write("Diary/Monday.md", "# Monday\n");
+    generate(&workspace);
+    set_private(&workspace, &["Diary"], true).expect("mark");
+    commit(&workspace);
+    std::fs::remove_file(workspace.root().join("Diary/Monday.md")).expect("delete");
+    let blobs = workspace.root().join(".aether/vault/files");
+    let mode = |m| std::fs::set_permissions(&blobs, std::fs::Permissions::from_mode(m));
+    mode(0o555).expect("read-only blobs");
+
+    let result = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+
+    mode(0o755).expect("writable blobs");
+    assert!(!result.success, "the commit kept a deleted page's blob");
 }
 
 #[test]
@@ -658,6 +677,37 @@ fn workspace_export_leaves_private_pages_out_unless_asked() {
             "assets/card.png"
         ]
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn workspace_export_leaves_out_a_page_that_links_to_a_private_one() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    std::os::unix::fs::symlink(
+        workspace.root().join("Finance.md"),
+        workspace.root().join("Alias.md"),
+    )
+    .expect("link page");
+    let out = TempDir::new().expect("out");
+    let dest = out.path().join("export.zip");
+
+    block_on(crate::commands::transfer::export_workspace_zip(
+        dest.to_string_lossy().into_owned(),
+        false,
+        workspace.state(),
+    ))
+    .expect("export");
+
+    let archive = zip::ZipArchive::new(std::fs::File::open(dest).expect("zip")).expect("read zip");
+    let mut names: Vec<String> = archive
+        .file_names()
+        .map(|n| n.expect("name").into_owned())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["Home.md", "assets/"]);
 }
 
 struct Clones {
@@ -1174,6 +1224,18 @@ fn a_workspace_is_removable_only_when_the_remote_has_everything() {
 }
 
 #[test]
+fn a_workspace_whose_private_state_is_damaged_is_not_removable() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    c.b.write("Finance.md", "# Finance\n\nsecret-balance-5555\n");
+    std::fs::write(vault::state_file(c.b.root()), "{").expect("damage state");
+
+    let refused = removable(&c.b).expect_err("refused");
+
+    assert!(refused.contains(".git/aether-vault.json"), "{refused}");
+}
+
+#[test]
 fn a_workspace_with_commits_and_no_upstream_is_not_removable() {
     let workspace = repo();
     workspace.write("Home.md", "# Home\n");
@@ -1355,6 +1417,54 @@ fn commit_refuses_a_wikilink_to_a_private_page_by_its_shown_title() {
 }
 
 #[test]
+fn commit_refuses_a_wikilink_to_a_private_page_whose_title_has_brackets() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Finance/Plan.md", "# Plan [v2]\n\nsecret-v2-5555\n");
+    workspace.write("Home.md", "# Home\n\nsee [[Plan [v2]]]\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    let refused = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+
+    artifact(
+        "commit_refuses_a_wikilink_to_a_private_page_whose_title_has_brackets",
+        &[("workspace", &workspace)],
+    );
+    assert!(
+        !refused.success,
+        "a wikilink to a private page was committed"
+    );
+}
+
+#[test]
+fn commit_refuses_a_wikilink_to_a_private_page_whose_title_has_double_brackets() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Finance/Plan.md", "# Plan [[v2]\n\nsecret-v2-5555\n");
+    workspace.write("Home.md", "# Home\n\nsee [[Plan [[v2]]]\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    let refused = block_on(crate::commands::git::git_commit(
+        "Update".to_string(),
+        workspace.state(),
+    ))
+    .expect("git_commit");
+
+    artifact(
+        "commit_refuses_a_wikilink_to_a_private_page_whose_title_has_double_brackets",
+        &[("workspace", &workspace)],
+    );
+    assert!(
+        !refused.success,
+        "a wikilink to a private page was committed"
+    );
+}
+
+#[test]
 fn saving_a_private_page_keeps_its_new_asset_out_of_git_at_once() {
     let workspace = repo();
     finance_pages(&workspace);
@@ -1363,7 +1473,8 @@ fn saving_a_private_page_keeps_its_new_asset_out_of_git_at_once() {
     commit(&workspace);
     workspace.write_bytes("assets/new.png", b"new-image-bytes");
     block_on(crate::commands::pages::save_page(
-        Some("Finance/Bank".to_string()),
+        workspace.handle().clone(),
+        "Finance/Bank".to_string(),
         "# Bank\n\n![](../assets/new.png)\n".to_string(),
         workspace.state(),
     ))
@@ -1409,6 +1520,7 @@ fn a_private_asset_stays_private_through_moves_and_lost_links() {
     commit(&workspace);
     workspace.write("Archive.md", "# Archive\n");
     block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Finance".to_string(),
         "Archive".to_string(),
         workspace.state(),
@@ -2441,9 +2553,63 @@ fn agent_status_names_no_page_reached_through_a_symlink() {
 }
 
 #[test]
-fn the_mailbox_folder_is_named_by_the_bundle_identifier() {
-    let config: serde_json::Value =
-        serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+fn a_workspace_whose_git_index_is_damaged_is_not_removable() {
+    let c = clones();
+    c.b.write("Home.md", "# Home\n\nan unsaved thought\n");
+    std::fs::write(c.b.root().join(".git/index"), "not an index").expect("damage index");
 
-    assert_eq!(config["identifier"], agent_git::APP_IDENTIFIER);
+    assert!(removable(&c.b).is_err());
+}
+
+#[test]
+fn a_key_store_that_cannot_be_read_is_reported_not_taken_for_a_missing_key() {
+    struct Unreadable;
+    impl crate::key_store::KeyStore for Unreadable {
+        fn get(&self, _: &str) -> Result<Option<String>, String> {
+            Err("The keys folder cannot be read.".to_string())
+        }
+        fn set(&self, _: &str, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+        fn delete(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+    }
+    let workspace = repo();
+    generate(&workspace);
+
+    let status = vault::status(workspace.root(), &[], &Unreadable);
+
+    assert_eq!(
+        status.map(|_| ()),
+        Err("The keys folder cannot be read.".to_string())
+    );
+}
+
+#[test]
+fn a_workspace_whose_private_pages_cannot_be_unlocked_says_so_without_naming_them() {
+    let c = clones();
+    enter(&c.b, &c.key).expect("enter key");
+    c.a.write("Finance.md", "# Finance\n\nedited on A\n");
+    commit(&c.a);
+    assert!(push(&c.a).success);
+    git(c.b.root(), &["pull", "-q"]);
+    std::fs::remove_file(c.b.root().join("Finance.md")).expect("remove");
+    std::fs::create_dir_all(c.b.root().join("Finance.md/blocked")).expect("block");
+
+    crate::workspace::open(c.b.handle(), &c.b.state(), c.b.root());
+    let problems = crate::commands::workspace::take_workspace_problems(c.b.state());
+    let again = crate::commands::workspace::take_workspace_problems(c.b.state());
+
+    artifact(
+        "a_workspace_whose_private_pages_cannot_be_unlocked_says_so_without_naming_them",
+        &[("b", &c.b)],
+    );
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with("Private pages stayed encrypted."),
+        "{problems:?}"
+    );
+    assert_holds_none(&problems[0], &["Finance", "Bank", "card", "secret-balance"]);
+    assert!(again.is_empty());
 }

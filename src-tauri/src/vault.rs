@@ -1,6 +1,7 @@
 use crate::git::{self, conflict_markers, GitResult};
+use crate::key_store::KeyStore;
 use crate::paths::{
-    self, abs_path, id_or_path, in_assets, page_file, page_id, Move, APP_DIR, ASSETS_DIR, GIT_DIR,
+    self, abs_path, id_or_path, in_assets, page_file, page_id, Move, ASSETS_DIR, GIT_DIR,
 };
 use crate::relink;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
@@ -13,11 +14,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
-
-#[cfg(target_os = "android")]
-pub mod android_store;
-#[cfg(not(target_os = "android"))]
-pub mod key_file;
 
 const KEY_PREFIX: &str = "aether-key-";
 const KEY_CHECK: &[u8] = b"aether-key-check";
@@ -56,50 +52,13 @@ exit 1
 const DAMAGED: &str = "A private page could not be decrypted: its encrypted copy in .aether/vault is damaged or was changed outside Aether.";
 
 const FILES: &str = "files";
+const VAULT_DIR: &str = ".aether/vault";
+pub const VAULT_FILE: &str = ".aether/vault/vault.json";
 const ROOTS: &str = "roots";
-
-pub trait KeyStore: Send + Sync {
-    fn get(&self, vault_id: &str) -> Result<Option<String>, String>;
-    fn set(&self, vault_id: &str, key: &str) -> Result<(), String>;
-    fn delete(&self, id: &str) -> Result<(), String>;
-}
-
-#[cfg(test)]
-#[derive(Default)]
-pub struct MemoryKeyStore(std::sync::Mutex<std::collections::HashMap<String, String>>);
-
-#[cfg(test)]
-impl KeyStore for MemoryKeyStore {
-    fn get(&self, vault_id: &str) -> Result<Option<String>, String> {
-        Ok(self
-            .0
-            .lock()
-            .expect("key store lock")
-            .get(vault_id)
-            .cloned())
-    }
-
-    fn set(&self, vault_id: &str, key: &str) -> Result<(), String> {
-        self.0
-            .lock()
-            .expect("key store lock")
-            .insert(vault_id.to_string(), key.to_string());
-        Ok(())
-    }
-
-    fn delete(&self, id: &str) -> Result<(), String> {
-        self.0.lock().expect("key store lock").remove(id);
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-pub fn default_store() -> std::sync::Arc<dyn KeyStore> {
-    std::sync::Arc::new(MemoryKeyStore::default())
-}
 
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct VaultStatus {
     pub has_vault: bool,
     pub unlocked: bool,
@@ -190,7 +149,7 @@ fn inside(path: &str, dir: &str) -> bool {
 }
 
 fn vault_dir(root: &Path) -> PathBuf {
-    root.join(APP_DIR).join("vault")
+    root.join(VAULT_DIR)
 }
 
 fn blob_name(kind: &str, id: &str) -> String {
@@ -198,12 +157,15 @@ fn blob_name(kind: &str, id: &str) -> String {
 }
 
 pub fn file_blob_path(id: &str) -> String {
-    format!(".aether/vault/{FILES}/{id}.enc")
+    format!("{VAULT_DIR}/{FILES}/{id}.enc")
 }
 
 pub fn file_blob_id(path: &str) -> Option<String> {
     let id = path
-        .strip_prefix(".aether/vault/files/")?
+        .strip_prefix(VAULT_DIR)?
+        .strip_prefix('/')?
+        .strip_prefix(FILES)?
+        .strip_prefix('/')?
         .strip_suffix(".enc")?;
     (!id.contains('/')).then(|| id.to_string())
 }
@@ -257,13 +219,15 @@ struct VaultFile {
     key_check: String,
 }
 
-const VAULT_FILE_DAMAGED: &str = "This workspace's private pages file, .aether/vault/vault.json, is damaged. Restore it from Git, then try again.";
+fn vault_file_damaged() -> String {
+    format!("This workspace's private pages file, {VAULT_FILE}, is damaged. Restore it from Git, then try again.")
+}
 
 fn read_vault(root: &Path) -> Result<Option<VaultFile>, String> {
-    match fs::read_to_string(vault_dir(root).join("vault.json")) {
+    match fs::read_to_string(root.join(VAULT_FILE)) {
         Ok(text) => serde_json::from_str(&text)
             .map(Some)
-            .map_err(|_| VAULT_FILE_DAMAGED.to_string()),
+            .map_err(|_| vault_file_damaged()),
         Err(_) => Ok(None),
     }
 }
@@ -293,6 +257,37 @@ struct CachedFile {
 
 pub fn state_file(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-vault.json")
+}
+
+const LOCK_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+pub fn lock_state(root: &Path) -> Result<Option<fs::File>, String> {
+    let git_dir = root.join(GIT_DIR);
+    if !git_dir.is_dir() {
+        return Ok(None);
+    }
+    let unusable = |e: std::io::Error| {
+        format!("Could not lock .git/aether-lock: {e}. Check that you can write to the workspace's .git folder, then try again.")
+    };
+    let file = fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(git_dir.join("aether-lock"))
+        .map_err(unusable)?;
+    let started = std::time::Instant::now();
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(Some(file)),
+            Err(fs::TryLockError::WouldBlock) if started.elapsed() < LOCK_WAIT => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(fs::TryLockError::WouldBlock) => {
+                return Err("Aether has been busy with git work in this workspace for a minute. Try again once it finishes.".to_string());
+            }
+            Err(fs::TryLockError::Error(e)) => return Err(unusable(e)),
+        }
+    }
 }
 
 fn load(root: &Path) -> Result<Local, String> {
@@ -424,22 +419,27 @@ fn through_symlink(root: &Path, rel: &str) -> bool {
 }
 
 fn page_files(root: &Path, ignored: &[String]) -> Vec<String> {
-    paths::walk(root, ignored, |_| true)
-        .flatten()
-        .filter_map(|e| paths::id_from_abs_path(root, e.path(), ignored))
-        .map(|id| page_file(&id))
+    paths::page_files(root, ignored)
+        .map(|(id, _)| page_file(&id))
         .collect()
 }
 
 fn wikilinks(markdown: &str) -> Vec<String> {
-    markdown
-        .split("[[")
-        .skip(1)
-        .filter_map(|rest| rest.split_once("]]"))
-        .map(|(title, _)| title)
-        .filter(|title| !title.is_empty() && !title.contains(']'))
-        .map(str::to_lowercase)
-        .collect()
+    let mut links = Vec::new();
+    let mut rest = markdown;
+    while let Some(start) = rest.find("[[") {
+        rest = &rest[start + 2..];
+        let line = rest.lines().next().unwrap_or_default();
+        let end = line
+            .char_indices()
+            .map(|(i, _)| i)
+            .find(|&i| i > 0 && line[i..].starts_with("]]") && !line[i + 2..].starts_with(']'));
+        if let Some(end) = end {
+            links.push(line[..end].to_lowercase());
+            rest = &rest[end + 2..];
+        }
+    }
+    links
 }
 
 fn private_set(root: &Path, local: &Local, ignored: &[String]) -> PrivateSet {
@@ -510,16 +510,20 @@ fn escape_pattern(path: &str) -> String {
 
 fn write_exclude(root: &Path, set: &PrivateSet) -> Result<(), String> {
     let path = root.join(GIT_DIR).join("info").join("exclude");
-    let current = fs::read_to_string(&path).unwrap_or_default();
-    let mut text = String::new();
+    let current = match fs::read(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        read => read.map_err(io)?,
+    };
+    let mut text = Vec::new();
     let mut in_block = false;
-    for line in current.lines() {
-        match line {
-            BLOCK_BEGIN => in_block = true,
-            BLOCK_END => in_block = false,
-            _ if !in_block => {
-                text.push_str(line);
-                text.push('\n');
+    for line in current.split_inclusive(|&b| b == b'\n') {
+        let line = line.strip_suffix(b"\n").unwrap_or(line);
+        match line.strip_suffix(b"\r").unwrap_or(line) {
+            l if l == BLOCK_BEGIN.as_bytes() => in_block = true,
+            l if l == BLOCK_END.as_bytes() => in_block = false,
+            l if !in_block => {
+                text.extend_from_slice(l);
+                text.push(b'\n');
             }
             _ => {}
         }
@@ -532,10 +536,9 @@ fn write_exclude(root: &Path, set: &PrivateSet) -> Result<(), String> {
     patterns.extend(set.assets.iter().map(|a| format!("/{}", escape_pattern(a))));
     if !patterns.is_empty() {
         install_hook(root)?;
-        text.push_str(&format!(
-            "{BLOCK_BEGIN}\n{}\n{BLOCK_END}\n",
-            patterns.join("\n")
-        ));
+        text.extend_from_slice(
+            format!("{BLOCK_BEGIN}\n{}\n{BLOCK_END}\n", patterns.join("\n")).as_bytes(),
+        );
     }
     if text == current {
         return Ok(());
@@ -743,19 +746,20 @@ fn update_blobs(
         .collect();
     for path in &gone {
         if let Some(c) = local.files.get(path) {
-            let _ = fs::remove_file(blob_file(root, FILES, &c.blob));
+            remove_blob(&blob_file(root, FILES, &c.blob))?;
         }
     }
-    let mut rooted = BTreeSet::new();
-    local.roots.retain(|id, r| {
-        let keep = local.marks.contains(&r.path);
-        if keep {
-            rooted.insert(r.path.clone());
-        } else {
-            let _ = fs::remove_file(blob_file(root, ROOTS, id));
-        }
-        keep
-    });
+    let unmarked: Vec<String> = local
+        .roots
+        .iter()
+        .filter(|(_, r)| !local.marks.contains(&r.path))
+        .map(|(id, _)| id.clone())
+        .collect();
+    for id in unmarked {
+        remove_blob(&blob_file(root, ROOTS, &id))?;
+        local.roots.remove(&id);
+    }
+    let rooted: BTreeSet<String> = local.roots.values().map(|r| r.path.clone()).collect();
     for mark in local.marks.difference(&rooted) {
         let id = new_id();
         let blob = seal(key, &blob_name(ROOTS, &id), mark.as_bytes());
@@ -773,12 +777,17 @@ fn update_blobs(
     Ok(gone)
 }
 
-pub fn pending_count(root: &Path, ignored: &[String]) -> usize {
-    let Ok(local) = load(root) else {
-        return 0;
-    };
+fn remove_blob(file: &Path) -> Result<(), String> {
+    match fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(e)),
+        _ => Ok(()),
+    }
+}
+
+pub fn pending_count(root: &Path, ignored: &[String]) -> Result<usize, String> {
+    let local = load(root)?;
     if local.marks.is_empty() && local.files.is_empty() && local.roots.is_empty() {
-        return 0;
+        return Ok(0);
     }
     let files = private_set(root, &local, ignored).files(root);
     let edited = files
@@ -793,7 +802,7 @@ pub fn pending_count(root: &Path, ignored: &[String]) -> usize {
     let removed = local.files.keys().filter(|p| !files.contains(*p)).count();
     let rooted: BTreeSet<&String> = local.roots.values().map(|r| &r.path).collect();
     let marks: BTreeSet<&String> = local.marks.iter().collect();
-    edited + removed + rooted.symmetric_difference(&marks).count()
+    Ok(edited + removed + rooted.symmetric_difference(&marks).count())
 }
 
 fn remove_empty_parents(root: &Path, file: &Path) {
@@ -999,7 +1008,7 @@ pub(crate) fn commit_merge(
             .filter(|p| abs_path(root, p).is_file())
             .cloned()
             .collect();
-        let paths = [vec![".aether/vault".to_string()], public].concat();
+        let paths = [vec![VAULT_DIR.to_string()], public].concat();
         git::add(root, &paths)?;
         for path in &gone {
             local.files.remove(path);
@@ -1026,7 +1035,7 @@ pub fn status(
     let Some(vault) = read_vault(root)? else {
         return Ok(VaultStatus::default());
     };
-    if store.get(&vault.vault_id).unwrap_or_default().is_none() {
+    if store.get(&vault.vault_id)?.is_none() {
         return Ok(VaultStatus {
             has_vault: true,
             locked_count: file_blobs(root)?.len(),
@@ -1070,7 +1079,7 @@ pub fn generate_key(root: &Path, store: &dyn KeyStore) -> Result<String, String>
     let dir = vault_dir(root);
     fs::create_dir_all(&dir).map_err(io)?;
     let json = serde_json::to_string_pretty(&vault).map_err(|e| e.to_string())?;
-    fs::write(dir.join("vault.json"), json).map_err(io)?;
+    fs::write(root.join(VAULT_FILE), json).map_err(io)?;
     fs::write(dir.join(".gitattributes"), "*.enc binary\n").map_err(io)?;
     Ok(key.text())
 }
@@ -1088,7 +1097,7 @@ pub fn enter_key(
         .ok_or("That is not a valid key. Paste the whole key, starting with aether-key-.")?;
     let check = STANDARD
         .decode(&vault.key_check)
-        .map_err(|_| VAULT_FILE_DAMAGED)?;
+        .map_err(|_| vault_file_damaged())?;
     if open(&key, KEY_CHECK_AAD, &check).ok().as_deref() != Some(KEY_CHECK) {
         return Err(
             "That key does not match this workspace's private pages. Copy the key from a device that has them, then paste it again."

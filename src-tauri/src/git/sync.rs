@@ -1,34 +1,42 @@
 use super::{GitResult, GitStatus};
+use crate::key_store::KeyStore;
 use crate::{git, merge, settings, vault};
 use serde::Serialize;
 use std::path::Path;
-use vault::KeyStore;
 
 pub const MERGING: &str = "A sync is stopped on conflicts. Finish or cancel it, then commit.";
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum SyncOutcome {
     Synced { pulled: bool, pushed: bool },
     Conflicts,
     Failed { pulled: bool, error: String },
 }
 
-pub fn status(root: &Path, ignored: &[String]) -> GitStatus {
+pub fn status(root: &Path, ignored: &[String]) -> Result<GitStatus, String> {
     let mut status = git::get_status(root);
     if status.is_repo {
-        status.changed_count += vault::pending_count(root, ignored);
+        status.changed_count += vault::pending_count(root, ignored)?;
     }
-    status
+    Ok(status)
 }
 
 pub const UNSYNCED: &str =
     "This workspace has changes your repository does not have yet. Sync, then remove it.";
 
 pub fn check_removable(root: &Path, ignored: &[String]) -> Result<(), String> {
-    let status = status(root, ignored);
+    let status = git::get_status(root);
+    if !status.is_repo {
+        return Err(UNSYNCED.to_string());
+    }
+    let committed = git::changed_count(root).map_err(|e| {
+        format!("Could not read this workspace's changes, so it stays: {e}. Open the folder in a git tool to repair it.")
+    })?;
+    let changed = committed + vault::pending_count(root, ignored)?;
     let pushed = (status.has_upstream && status.ahead_count == 0) || !git::has_commits(root);
-    if status.is_repo && status.changed_count == 0 && pushed {
+    if changed == 0 && pushed {
         Ok(())
     } else {
         Err(UNSYNCED.to_string())
@@ -49,7 +57,7 @@ pub fn pull(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<boo
     let Some(key) = vault::key_for(root, store)? else {
         return git::pull(root, false, store);
     };
-    if vault::pending_count(root, ignored) > 0 {
+    if vault::pending_count(root, ignored)? > 0 {
         return Err(git::UNCOMMITTED.to_string());
     }
     let stashed = || {

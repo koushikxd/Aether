@@ -27,7 +27,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/notion_import.rs`
 
-- The `escape_leaves_text_that_reads_back_the_same` test in notion_import.rs uses the same strings that tests/e2e/round-trip.spec.ts proves the editor saves unchanged, so the importer's escaping is checked against what the editor actually round-trips.
+- The `escape_leaves_text_that_the_editor_saves_unchanged` test in notion_import.rs reads the same strings from tests/fixtures/plain-text-round-trip.json that tests/e2e/round-trip.spec.ts proves the editor saves unchanged, so the importer's escaping is checked against what the editor actually round-trips.
 
 ## `src-tauri/src/test_support.rs`
 
@@ -94,7 +94,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `tests/e2e/external-changes.spec.ts`
 
 - Specs such as tests/e2e/external-changes.spec.ts advance the fake clock by 1000 ms to get past the editor's 500 ms autosave delay in Editor.tsx, so an assertion that the reload wrote nothing is meaningful.
-- The source-mode test in tests/e2e/external-changes.spec.ts pauses the fake clock before typing, so the source editor's 300 ms autosave in Editor.tsx is still pending when the external change arrives.
+- The source-mode test in tests/e2e/external-changes.spec.ts pauses the fake clock before typing, so the editor's 500 ms autosave in Editor.tsx is still pending when the external change arrives.
 - The stale reload test in tests/e2e/external-changes.spec.ts advances the fake clock 1000 ms, past the 500 ms autosave, because that is when a stale reload would save the old page's content over the newly opened page.
 
 ## `tests/e2e/failures.spec.ts`
@@ -144,7 +144,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `tests/e2e/integrations.spec.ts`
 
-- In tests/e2e/integrations.spec.ts, the Integrations layout test holds ai_check_claude_cli because each real CLI check runs `which` (or `where` on Windows), which can be slow, and the test asserts the layout does not shift when the slow result arrives.
+- In tests/e2e/integrations.spec.ts, the Integrations layout test holds ai_check because each real CLI check runs `which` (or `where` on Windows), which can be slow, and the test asserts the layout does not shift when the slow result arrives.
 
 ## `tests/e2e/large-workspace.spec.ts`
 
@@ -218,7 +218,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `tests/e2e/tabs.spec.ts`
 
 - In tests/e2e/tabs.spec.ts, after closing the command menu the test waits for the editor to take focus before pressing Cmd+T again, because the menu hands focus back on close a moment later and would steal focus from a reopened menu.
-- In tests/e2e/tabs.spec.ts, the test sets the fake backend's moveLag so the page-list refresh the watcher starts after a move races the move, and checks it does not drop the inactive tab.
+- In tests/e2e/tabs.spec.ts, the test holds the fake backend's move reply (holdMoveReplies) while it presses Cmd+1, so the page-list refresh the watcher starts after a move always runs before the move resolves, and checks it does not drop the inactive tab.
 - In tests/e2e/tabs.spec.ts, the test switches tabs with Cmd+1 rather than a click right after a drag, because dnd-kit swallows clicks for 50ms after a drag ends.
 
 ## `tests/e2e/title.spec.ts`

@@ -137,6 +137,21 @@ test("self-contained HTML embeds every image and opens on its own", async ({
   await page.close();
 });
 
+test("HTML export draws the math shorthands the editor draws", async ({
+  app,
+}) => {
+  await app.seed({ [`${PAGE}.md`]: "# Plan\n\nRational numbers $\\Q$ here\n" });
+  await app.open(PAGE);
+  await expect(app.editor.locator(".katex")).toBeVisible();
+  await expect(app.editor.locator(".katex-error")).toHaveCount(0);
+
+  await exportMenu(app, "Export HTML");
+
+  const html = await writtenHtml(app);
+  expect(html).toContain('<mi mathvariant="double-struck">Q</mi>');
+  expect(html).not.toContain('mathcolor="#cc0000"');
+});
+
 test("HTML export keeps going when an image is missing, and says how many", async ({
   app,
 }) => {

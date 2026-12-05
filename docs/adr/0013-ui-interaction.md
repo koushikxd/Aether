@@ -14,7 +14,6 @@ Each entry was a comment in the code. It names the file and the function, compon
 - openAiModal in src/App.tsx switches the view back to main before opening the AI edit modal, because the edit applies to the open page, which the Settings view would cover.
 - The sidebar toggle in src/App.tsx is position-fixed in the title bar (left-19 on macOS, left-2 on Windows) so it stays beside the window controls whether the sidebar is open or closed.
 - The AI modal backdrop in src/App.tsx appears without a fade, because it takes over from the command menu's own backdrop and a fade would flash.
-- In src/App.tsx the Sonner Toaster renders inside PagesProvider, because the update toast (UpdateToast in src/components/settings/UpdateToast.tsx) calls usePagesActions().settleEdits to save edits before installing and restarting.
 
 ## `src/components/actions/actions.ts`
 
@@ -34,7 +33,8 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/ai/AiEditModal.tsx`
 
-- AiEditModal in src/components/ai/AiEditModal.tsx treats a failed checkAiCli call as "not installed" and shows the install hint, the same as a missing CLI, so the user always gets an actionable next step.
+- AiEditModal focuses its prompt a frame after it opens, because the command menu can open it while closing Settings, and Settings' focus trap stays active until the end of that commit and would pull focus back.
+- AiEditModal does not check for the provider's CLI again: the command menu lists only providers whose CLI it found when it opened, and a CLI removed since then fails the edit with its own error.
 - AiEditModal listens for Escape on the window rather than on its input, because the input is disabled while an edit runs and a disabled input receives no key events, yet Escape must still go back.
 
 ## `src/components/ai/AiResponseToast.tsx`
@@ -72,6 +72,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - In src/components/editor/Editor.tsx, when a new or empty page loads the editor focuses it and selects all so the user can type, but skips this when the page list has focus, so arrow-key navigation through the list is not interrupted.
 - In src/components/editor/Editor.tsx, loading an existing non-empty page does not focus the editor; the user clicks where they want to type.
 - In src/components/editor/Editor.tsx, the page actions row is unfolded when either actionsOpen or copyMenuOpen is true, so opening the copy and export menu with its shortcut shows the row and anchors the menu even when the row is folded.
+- The copy and export menu (Editor.tsx) and the page info menu (PageInfoPanel.tsx) set `updatePositionStrategy="always"`, so they reposition every frame while open. Their buttons slide in with the row, and a menu opened mid-slide was placed where its button started, then jumped.
 - In src/components/editor/Editor.tsx, the copy and export menu stops ArrowUp and ArrowDown from bubbling, because a window-level handler uses those keys to navigate the page list.
 - In src/components/editor/Editor.tsx, EditorContent sets overflow-wrap: anywhere on links and code inside table cells. A long URL or code span may break anywhere so it cannot push other columns out of view, while ordinary words stay whole and a table with many columns scrolls.
 
@@ -83,6 +84,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/editor/LinkEditor.tsx`
 
+- LinkEditor focuses its first input as it mounts, with `preventScroll`. Tippy has already put the popup in the document by then, but Popper places it a moment later, so a plain focus would scroll the page to where the popup was before it moved.
 - In src/components/editor/LinkEditor.tsx, handleKeyDown stops propagation of Tab so it moves focus between the link editor's inputs. The app registers a window-level Tab shortcut (tab in src/lib/shortcuts.ts) that would otherwise swallow it.
 
 ## `src/components/editor/MobileToolbar.tsx`

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { editorSave } from "../../context/editorSave";
 import { useGit } from "../../context/GitContext";
 import { usePagesData } from "../../context/PagesContext";
 import { useTauriEvent } from "../../context/useTauriEvent";
@@ -29,13 +30,12 @@ export interface MobileSync {
 export function useMobileSync(): MobileSync {
   const { workspace } = usePagesData();
   const git = useGit();
-  const { status, finishMerge: finishGitMerge } = git;
+  const { status, repo, finishMerge: finishGitMerge } = git;
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [syncedAt, setSyncedAt] = useState<Date | null>(null);
 
-  const ready =
-    git.gitEnabled && git.gitAvailable && !!status?.isRepo && status.hasRemote;
+  const ready = !!repo?.hasRemote;
   const waiting =
     !!status && (status.changedCount > 0 || status.aheadCount > 0);
   const auto = isAndroid && ready;
@@ -45,6 +45,7 @@ export function useMobileSync(): MobileSync {
 
   const syncOnce = useLatest(async (): Promise<Outcome> => {
     try {
+      await editorSave.current?.flush();
       if ((await getConflicts()).length > 0) return "conflicts";
       const before = await getGitStatus();
       if (before.changedCount > 0) {

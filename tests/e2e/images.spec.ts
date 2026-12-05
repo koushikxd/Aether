@@ -42,7 +42,7 @@ test("file picker image in a nested page saves a path relative to the page", asy
   await app.screenshot("picked-image-after-reload");
 });
 
-test("pasted image keeps its type and saves a relative path", async ({
+test("a pasted image is saved to assets and linked by a relative path", async ({
   app,
 }) => {
   await openNestedPage(app);
@@ -67,7 +67,7 @@ test("pasted image keeps its type and saves a relative path", async ({
     (await app.fileList()).filter((p) => p.startsWith("assets/"));
   await expect
     .poll(assets)
-    .toEqual([expect.stringMatching(/^assets\/screenshot-\d+\.jpg$/)]);
+    .toEqual([expect.stringMatching(/^assets\/screenshot-\d+\.\w+$/)]);
   const [pasted] = await assets();
   await expect(app.editor.locator("img")).toHaveAttribute(
     "src",

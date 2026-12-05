@@ -1,11 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { CliStatus } from "../types/generated/CliStatus";
+import type { SkillStatus } from "../types/generated/SkillStatus";
 
-export interface CliStatus {
-  installed: boolean;
-  path: string | null;
-}
-
-export type SkillStatus = "installed" | "update_available" | "not_installed";
+export type { CliStatus, SkillStatus };
 
 export async function getCliStatus(): Promise<CliStatus> {
   return invoke("get_cli_status");

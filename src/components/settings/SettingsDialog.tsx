@@ -22,21 +22,11 @@ import {
 } from "./tabs";
 import { searchSettings, type SettingsSection } from "./search";
 import { useProvideHandle } from "../../lib/handle";
+import { isTextField } from "../../lib/utils";
 
 interface SettingsDialogProps {
   open: boolean;
   onClose: () => void;
-}
-
-const isField = (target: EventTarget | null): target is HTMLElement =>
-  target instanceof HTMLElement &&
-  (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
-
-export function blurSettingsField() {
-  const focused = document.activeElement;
-  if (isField(focused) && focused.closest("[data-settings-content]")) {
-    focused.blur();
-  }
 }
 
 export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
@@ -68,7 +58,7 @@ export function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             e.preventDefault();
             return;
           }
-          if (isField(e.target)) {
+          if (isTextField(e.target)) {
             e.preventDefault();
             contentRef.current?.focus();
           }

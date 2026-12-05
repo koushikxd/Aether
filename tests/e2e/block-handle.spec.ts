@@ -40,9 +40,7 @@ function label(name: string) {
 
 async function expectSaved(app: AetherApp, body: string) {
   await expect
-    .poll(async () =>
-      (await app.savedMarkdown("Note"))?.replace(/\n{3,}/g, "\n\n").trimEnd(),
-    )
+    .poll(async () => app.savedMarkdown("Note"))
     .toBe(`# Note\n\n${body}`);
 }
 

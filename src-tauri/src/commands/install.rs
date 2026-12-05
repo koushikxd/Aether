@@ -2,6 +2,7 @@ use crate::install;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct CliStatus {
     pub installed: bool,
     pub path: Option<String>,

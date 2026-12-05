@@ -66,11 +66,20 @@ test("typing through an autosave in a 1,320-page workspace does not stall", asyn
   await expect(app.editor.locator("h1")).toHaveText("Task 1.1");
   await app.caretAtEnd("Body");
   await watchLongTasks(app);
+  const listed = (await app.calls("list_pages")).length;
   await app.page.keyboard.type(" more words", { delay: 50 });
   await expect
     .poll(() => app.savedMarkdown("Project 1/Task 1.1"))
     .toContain("more words");
-  await app.page.waitForTimeout(1500);
+  await expect
+    .poll(async () => (await app.calls("list_pages")).length)
+    .toBeGreaterThan(listed);
+  await app.page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
   const longest = await longestTask(app);
   console.log(`typing: longest task ${longest.toFixed(0)}ms`);
   await app.screenshot("large-workspace-typed");

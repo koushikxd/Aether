@@ -40,7 +40,7 @@ export const Wikilink = Node.create({
     level: "inline" as const,
     start: "[[",
     tokenize(src: string, _tokens: MarkdownToken[]) {
-      const match = src.match(/^\[\[([^\]]+?)\]\]/);
+      const match = src.match(/^\[\[([^\n]+?)\]\](?!\])/);
       if (!match) return undefined;
       return {
         type: "wikilink",

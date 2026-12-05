@@ -88,7 +88,7 @@ export function SearchToolbar({
   };
 
   return (
-    <div className="flex flex-col gap-1.5 bg-bg border border-border rounded-lg shadow-lg p-1.5 w-85 text-text search-toolbar-container">
+    <div className="flex flex-col gap-1.5 bg-bg border border-border rounded-lg shadow-lg p-1.5 w-85 text-text">
       <div className="flex items-center gap-1.5">
         <IconButton
           onClick={onToggleReplace}

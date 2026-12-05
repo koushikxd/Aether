@@ -83,9 +83,14 @@ pub fn generate_preview(content: &str) -> String {
     after_title
         .lines()
         .map(|line| strip_markdown(line.trim()))
-        .find(|stripped| !stripped.is_empty())
+        .find(|stripped| has_text(stripped))
         .map(|stripped| stripped.chars().take(100).collect())
         .unwrap_or_default()
+}
+
+fn has_text(line: &str) -> bool {
+    line.chars()
+        .any(|c| !c.is_whitespace() && !matches!(c, '-' | '=' | '*' | '_'))
 }
 
 static IMAGE_RE: LazyLock<regex::Regex> =
@@ -140,11 +145,13 @@ fn strip_markdown(text: &str) -> String {
         .replace("- [X] ", "");
     result = LIST_MARKER_RE.replace(&result, "").to_string();
 
-    result = result
-        .replace("&nbsp;", " ")
+    plain_spaces(&result).trim().to_string()
+}
+
+pub(crate) fn plain_spaces(text: &str) -> String {
+    text.replace("&nbsp;", " ")
         .replace('\u{00A0}', " ")
-        .replace('\u{200B}', "");
-    result.trim().to_string()
+        .replace('\u{200B}', "")
 }
 
 #[cfg(test)]

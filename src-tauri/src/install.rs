@@ -8,6 +8,7 @@ pub const APP_PATH_FILE: &str = "aether-app.txt";
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum SkillStatus {
     Installed,
     UpdateAvailable,
@@ -186,10 +187,6 @@ pub use windows::*;
 #[cfg(windows)]
 mod windows {
     use super::*;
-    use std::os::windows::process::CommandExt;
-    use std::process::Command;
-
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
     const PATH_SCRIPT: &str = r#"
 $ErrorActionPreference = 'Stop'
@@ -202,12 +199,8 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
 "#;
 
     pub fn cli_target() -> Result<PathBuf, String> {
-        dirs::data_local_dir()
-            .map(|dir| {
-                dir.join(crate::agent_git::APP_IDENTIFIER)
-                    .join("bin")
-                    .join("aether.exe")
-            })
+        crate::app_dirs::local_data()
+            .map(|dir| dir.join("bin").join("aether.exe"))
             .ok_or_else(|| "Could not find the local app data folder.".to_string())
     }
 
@@ -247,11 +240,10 @@ New-ItemProperty -LiteralPath 'HKCU:\Environment' -Name Path -Value ($parts -joi
                 )
             }
         };
-        let out = Command::new("powershell")
+        let out = crate::process::command("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command", PATH_SCRIPT])
             .env("AETHER_BIN", dir)
             .env("AETHER_ADD", if add { "1" } else { "0" })
-            .creation_flags(CREATE_NO_WINDOW)
             .output()
             .map_err(|e| failed(&e))?;
         if out.status.success() {

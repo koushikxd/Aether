@@ -308,10 +308,10 @@ test("a long-press keeps the word it selected", async ({ app }) => {
   await openInbox(app);
   await tapInto(app, "one two three four five six seven");
   await app.select("three");
-  await app.page.evaluate(() => {
+  const nativeMenuAllowed = await app.page.evaluate(() => {
     const word = getSelection()!.getRangeAt(0).getBoundingClientRect();
     const at = { clientX: word.x + word.width / 2, clientY: word.y + 2 };
-    document.elementFromPoint(at.clientX, at.clientY)!.dispatchEvent(
+    return document.elementFromPoint(at.clientX, at.clientY)!.dispatchEvent(
       new MouseEvent("contextmenu", {
         ...at,
         bubbles: true,
@@ -319,7 +319,8 @@ test("a long-press keeps the word it selected", async ({ app }) => {
       }),
     );
   });
-  await app.page.waitForTimeout(100);
+
+  expect(nativeMenuAllowed).toBe(true);
   expect((await app.editorSelection()).text).toBe("three");
   await app.screenshot("long-press-selection");
 });

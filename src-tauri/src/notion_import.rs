@@ -3,23 +3,23 @@ use crate::relink::resolve_link;
 use crate::{export, pages, paths, relink};
 use ego_tree::NodeRef;
 use scraper::{ElementRef, Html, Node, Selector};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use zip::ZipArchive;
 
-const COLORS: [(&str, &str); 9] = [
-    ("gray", "#787774"),
-    ("brown", "#9f6b53"),
-    ("orange", "#d9730d"),
-    ("yellow", "#cb912f"),
-    ("green", "#448361"),
-    ("blue", "#337ea9"),
-    ("purple", "#9065b0"),
-    ("pink", "#c14c8a"),
-    ("red", "#d44c47"),
-];
+#[derive(Deserialize)]
+struct TextColor {
+    label: String,
+    value: String,
+}
+
+static TEXT_COLORS: LazyLock<Vec<TextColor>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("text_colors.json"))
+        .expect("text_colors.json lists the editor's text colors")
+});
 
 const BLOCK_TAGS: [&str; 22] = [
     "p",
@@ -47,6 +47,7 @@ const BLOCK_TAGS: [&str; 22] = [
 ];
 
 #[derive(Debug, PartialEq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, rename = "NotionSkippedPage"))]
 pub struct Skipped {
     pub page: String,
     pub reason: String,
@@ -54,6 +55,7 @@ pub struct Skipped {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, rename = "NotionImportSummary"))]
 pub struct Summary {
     pub ids: Vec<String>,
     pub pages: usize,
@@ -396,7 +398,6 @@ fn place(nodes: &[Entry], root: &Path, ignored: &[String]) -> Vec<String> {
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
-    Paragraph,
     List,
     Other,
 }
@@ -407,13 +408,6 @@ struct Block {
 }
 
 impl Block {
-    fn paragraph(markdown: String) -> Self {
-        Self {
-            markdown,
-            kind: Kind::Paragraph,
-        }
-    }
-
     fn other(markdown: String) -> Self {
         Self {
             markdown,
@@ -423,15 +417,11 @@ impl Block {
 }
 
 fn join_blocks(blocks: &[Block]) -> String {
-    let mut out = blocks
+    blocks
         .iter()
         .map(|b| b.markdown.as_str())
         .collect::<Vec<_>>()
-        .join("\n\n");
-    if !blocks.last().is_some_and(|b| b.kind == Kind::Paragraph) {
-        out.push_str("\n\n");
-    }
-    out
+        .join("\n\n")
 }
 
 fn prefix_lines(markdown: &str, first: &str, rest: &str) -> String {
@@ -594,7 +584,7 @@ impl Importer<'_> {
                 if has_class(el, "page-description") {
                     let description = self.inline(page, el);
                     if !description.trim().is_empty() {
-                        blocks.push(Block::paragraph(description.trim().to_string()));
+                        blocks.push(Block::other(description.trim().to_string()));
                     }
                 } else if has_class(el, "page-cover-image") {
                     self.skip(
@@ -694,7 +684,7 @@ impl Importer<'_> {
                 return if text.trim().is_empty() {
                     Vec::new()
                 } else {
-                    vec![Block::paragraph(text.trim().to_string())]
+                    vec![Block::other(text.trim().to_string())]
                 };
             }
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
@@ -752,7 +742,7 @@ impl Importer<'_> {
         if words.is_empty() {
             Vec::new()
         } else {
-            vec![Block::paragraph(escape(&words.join(" ")))]
+            vec![Block::other(escape(&words.join(" ")))]
         }
     }
 
@@ -841,7 +831,7 @@ impl Importer<'_> {
             vec![Block::other(format!("$$\n{latex}\n$$"))]
         } else if has_class(el, "link-to-page") {
             first(el, "a")
-                .map(|a| vec![Block::paragraph(self.link(page, a))])
+                .map(|a| vec![Block::other(self.link(page, a))])
                 .unwrap_or_default()
         } else if let Some(img) = first(el, "img") {
             vec![self.image(page, img)]
@@ -851,27 +841,18 @@ impl Importer<'_> {
                 .map(text)
                 .unwrap_or_default();
             let title = if title.is_empty() { href } else { &title };
-            vec![Block::paragraph(format!("[{}]({href})", escape(title)))]
+            vec![Block::other(format!("[{}]({href})", escape(title)))]
         } else if let Some(a) = first(el, "a[href]") {
-            let link = self.link(page, a);
-            let card = a
-                .attr("href")
-                .and_then(|href| resolve_link(page.dir, href))
-                .is_some_and(|path| self.assets.contains_key(&path));
-            vec![if card {
-                Block::other(link)
-            } else {
-                Block::paragraph(link)
-            }]
+            vec![Block::other(self.link(page, a))]
         } else if let Some(url) = embed_url(el) {
-            vec![Block::paragraph(url.to_string())]
+            vec![Block::other(url.to_string())]
         } else {
             return self.unsupported(page, el);
         };
         if let Some(caption) = first(el, "figcaption") {
             let text = self.inline(page, caption);
             if !text.trim().is_empty() {
-                blocks.push(Block::paragraph(text.trim().to_string()));
+                blocks.push(Block::other(text.trim().to_string()));
             }
         }
         blocks
@@ -885,7 +866,7 @@ impl Importer<'_> {
                 Ok(asset) => relink::link(&page.file, &asset),
                 Err(reason) => {
                     self.skip(page, reason);
-                    return Block::paragraph(escape(&path));
+                    return Block::other(escape(&path));
                 }
             },
         };
@@ -997,7 +978,7 @@ impl Importer<'_> {
         ]);
         self.pending.push((page_id.clone(), markdown));
         let link = relink::link(&page.file, &index.file);
-        vec![Block::paragraph(format!("[{}]({link})", escape(&title)))]
+        vec![Block::other(format!("[{}]({link})", escape(&title)))]
     }
 
     fn collection_table(&mut self, page: &Page, el: ElementRef) -> String {
@@ -1081,7 +1062,11 @@ impl Importer<'_> {
                     || (name == "mark" && color.is_none())
                 {
                     wrap(inner, "<mark>", "</mark>")
-                } else if let Some((_, hex)) = COLORS.iter().find(|(c, _)| Some(*c) == color) {
+                } else if let Some(text_color) = TEXT_COLORS
+                    .iter()
+                    .find(|c| color.is_some_and(|name| c.label.eq_ignore_ascii_case(name)))
+                {
+                    let hex = &text_color.value;
                     wrap(inner, &format!(r#"<span style="color: {hex}">"#), "</span>")
                 } else {
                     inner
@@ -1116,7 +1101,7 @@ fn join_blocks_tight(blocks: &[Block], separator: &str) -> String {
 fn flush(inline: &mut String, out: &mut Vec<Block>) {
     let text = inline.trim();
     if !text.is_empty() {
-        out.push(Block::paragraph(text.to_string()));
+        out.push(Block::other(text.to_string()));
     }
     inline.clear();
 }
@@ -1215,16 +1200,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn escape_leaves_text_that_reads_back_the_same() {
-        for text in [
-            "Call snake_case_name here",
-            "Fish & chips",
-            "Q&A notes",
-            "When a < b, swap them",
-            "Saved to C:\\Users\\ana\\notes",
-            "utm_source=x&utm_medium=email",
-        ] {
-            assert_eq!(escape(text), text);
+    fn escape_leaves_text_that_the_editor_saves_unchanged() {
+        let texts: Vec<String> = serde_json::from_str(include_str!(
+            "../../tests/fixtures/plain-text-round-trip.json"
+        ))
+        .unwrap();
+        for text in texts {
+            assert_eq!(escape(&text), text);
         }
     }
 

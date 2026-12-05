@@ -87,5 +87,10 @@
     "unicorn/prefer-string-replace-all": "off",
     "unicorn/prefer-type-error": "off"
   },
-  "ignorePatterns": ["dist", "src-tauri/target", "src-tauri/gen"]
+  "ignorePatterns": [
+    "dist",
+    "src-tauri/target",
+    "src-tauri/gen",
+    "src/types/generated"
+  ]
 }

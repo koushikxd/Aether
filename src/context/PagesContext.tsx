@@ -13,19 +13,19 @@ import { toast } from "sonner";
 import type { Page, PageMetadata } from "../types/page";
 import * as pagesService from "../services/pages";
 import { errorMessage } from "../lib/errors";
-import { emitPageEvent, onPageEvent } from "../lib/pageEvents";
+import { emitPageEvent, followMoves } from "../lib/pageEvents";
 import { isInside } from "../lib/pageIds";
 import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
+import { editorSave } from "./editorSave";
 
 const movedFrom = (from: string, to: string) => (id: string) =>
   isInside(id, from) ? to + id.slice(from.length) : id;
 
-const OWN_WRITE_MS = 1500;
-
 function showFailure(error: unknown, fallback: string) {
   console.error(fallback, error);
-  toast.error(errorMessage(error, fallback));
+  const message = errorMessage(error, fallback);
+  toast.error(message, { id: message });
 }
 
 function keepUnchanged(
@@ -54,8 +54,6 @@ interface PagesDataContextValue {
   reloadVersion: number;
 }
 
-type EditsSettler = (onHeld: () => void) => Promise<void>;
-
 interface PagesActionsContextValue {
   selectPage: (id: string) => Promise<void>;
   closePage: () => void;
@@ -67,12 +65,9 @@ interface PagesActionsContextValue {
   consumePendingNewPage: (id: string) => boolean;
   savePage: (
     content: string,
-    pageId?: string,
+    pageId: string,
     onSaved?: (page: Page) => void,
   ) => Promise<void>;
-  setPendingSaveFlush: (flush: (() => Promise<void>) | null) => void;
-  setEditsSettler: (settle: EditsSettler | null) => void;
-  settleEdits: EditsSettler;
   deletePage: (id: string) => Promise<boolean>;
   duplicatePage: (id: string) => Promise<boolean>;
   refreshPages: () => Promise<void>;
@@ -83,6 +78,10 @@ interface PagesActionsContextValue {
   unpinPage: (id: string) => Promise<boolean>;
   movePage: (id: string, parentId: string) => Promise<boolean>;
   orderPages: (ids: string[]) => Promise<boolean>;
+  changePages: (
+    failure: string,
+    change: (current: (id: string) => string) => Promise<void>,
+  ) => Promise<boolean>;
 }
 
 const PagesDataContext = createContext<PagesDataContextValue | null>(null);
@@ -119,7 +118,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   const [hasExternalChanges, setHasExternalChanges] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
 
-  const ownWritesRef = useRef(new Map<string, number>());
+  const writtenRef = useRef(new Map<string, string>());
   const movesInFlightRef = useRef(0);
   const refreshDeferredRef = useRef(false);
   const refreshTimeoutRef = useRef<number | null>(null);
@@ -131,14 +130,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   }, [selectedPageId, currentPage]);
   const selectRequestIdRef = useRef(0);
   const pendingNewPageIdRef = useRef<string | null>(null);
-  const flushPendingSaveRef = useRef<(() => Promise<void>) | null>(null);
-  const settleEditsRef = useRef<EditsSettler | null>(null);
-
-  const markOwnWrite = useCallback((id: string) => {
-    ownWritesRef.current.set(id, Date.now() + OWN_WRITE_MS);
-  }, []);
-  const isOwnWrite = (id: string) =>
-    (ownWritesRef.current.get(id) ?? 0) > Date.now();
 
   const refreshPages = useCallback(async () => {
     if (!workspace) return;
@@ -189,19 +180,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       failure: string,
       change: (current: (id: string) => string) => Promise<void>,
     ): Promise<boolean> => {
-      let current = (id: string) => id;
-      const stop = onPageEvent((event) => {
-        if (event.type !== "moved") return;
-        const before = current;
-        current = (id) => event.newIdOf(before(id));
-      });
+      const moves = followMoves();
       try {
         try {
-          await flushPendingSaveRef.current?.();
+          await editorSave.current?.flush();
         } finally {
-          stop();
+          moves.stop();
         }
-        await change(current);
+        await change(moves.newIdOf);
         return true;
       } catch (err) {
         showFailure(err, failure);
@@ -217,6 +203,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       if (pendingNewPageIdRef.current !== id) {
         pendingNewPageIdRef.current = null;
       }
+      selectedPageIdRef.current = id;
       setSelectedPageId(id);
       setHasExternalChanges(false);
       const page = await pagesService.readPage(id);
@@ -265,14 +252,13 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     ) => {
       selectRequestIdRef.current += 1;
       if (focusTitle) pendingNewPageIdRef.current = page.id;
-      markOwnWrite(page.id);
       await refreshPages();
       emitPageEvent({ type: "created", id: page.id });
       onCreated?.(page.id);
       setCurrentPage(page);
       setSelectedPageId(page.id);
     },
-    [markOwnWrite, refreshPages],
+    [refreshPages],
   );
 
   const createSubPage = useCallback(
@@ -318,7 +304,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       const loaded = currentPageRef.current?.content;
       const page = await pagesService.readPage(id);
       if (selectedPageIdRef.current !== oldId) return;
-      markOwnWrite(id);
       if (id !== oldId) {
         selectRequestIdRef.current += 1;
         setSelectedPageId(id);
@@ -328,50 +313,40 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         setReloadVersion((v) => v + 1);
       }
     },
-    [markOwnWrite],
+    [],
   );
 
   const savePage = useCallback(
-    async (
-      content: string,
-      pageId?: string,
-      onSaved?: (page: Page) => void,
-    ) => {
-      const savingPageId = pageId || currentPageRef.current?.id;
-      if (!savingPageId) return;
-      let updatedId: string | null = null;
-
+    async (content: string, pageId: string, onSaved?: (page: Page) => void) => {
+      writtenRef.current.set(pageId, content);
       try {
-        markOwnWrite(savingPageId);
-        const updated = await pagesService.savePage(savingPageId, content);
-        updatedId = updated.id;
-        markOwnWrite(savingPageId);
-        markOwnWrite(updated.id);
+        const updated = await pagesService.savePage(pageId, content);
+        writtenRef.current.set(updated.id, updated.content);
         onSaved?.(updated);
 
-        if (updated.id !== savingPageId) {
+        if (updated.id !== pageId) {
           emitPageEvent({
             type: "moved",
-            newIdOf: movedFrom(savingPageId, updated.id),
+            newIdOf: movedFrom(pageId, updated.id),
           });
         }
 
         setHasExternalChanges(false);
 
         setSelectedPageId((prevId) => {
-          if (prevId === savingPageId) {
+          if (prevId === pageId) {
             setCurrentPage(updated);
             return updated.id;
           }
           return prevId;
         });
 
-        const prefix = `${savingPageId}/`;
+        const prefix = `${pageId}/`;
         if (
-          updated.id !== savingPageId &&
+          updated.id !== pageId &&
           selectedPageIdRef.current?.startsWith(prefix)
         ) {
-          await followSelectedPage(movedFrom(savingPageId, updated.id));
+          await followSelectedPage(movedFrom(pageId, updated.id));
         }
 
         scheduleRefresh();
@@ -380,11 +355,10 @@ export function PagesProvider({ children }: { children: ReactNode }) {
           err,
           "Could not save the page. Check that the workspace folder still exists.",
         );
-        ownWritesRef.current.delete(savingPageId);
-        if (updatedId) ownWritesRef.current.delete(updatedId);
+        throw err;
       }
     },
-    [markOwnWrite, scheduleRefresh, followSelectedPage],
+    [scheduleRefresh, followSelectedPage],
   );
 
   const deletePage = useCallback(
@@ -430,21 +404,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [mutate, setPageOrder],
   );
 
-  const setPendingSaveFlush = useCallback(
-    (flush: (() => Promise<void>) | null) => {
-      flushPendingSaveRef.current = flush;
-    },
-    [],
-  );
-
-  const setEditsSettler = useCallback((settle: EditsSettler | null) => {
-    settleEditsRef.current = settle;
-  }, []);
-
-  const settleEdits = useCallback<EditsSettler>(async (onHeld) => {
-    await settleEditsRef.current?.(onHeld);
-  }, []);
-
   const movePageAction = useCallback(
     (id: string, parentId: string) =>
       mutate("Could not move the page. Try again.", async (current) => {
@@ -465,11 +424,13 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       setWorkspaceState(path);
       setSelectedPageId(null);
       setCurrentPage(null);
-      const [pagesList] = await Promise.all([
+      const [pagesList, , problems] = await Promise.all([
         pagesService.listPages(),
         reloadSettings(),
+        pagesService.takeWorkspaceProblems(),
       ]);
       setListed(pagesList);
+      for (const problem of problems) toast.error(problem, { id: problem });
     },
     [reloadSettings],
   );
@@ -497,39 +458,46 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [mutate, closePage],
   );
 
-  useEffect(() => {
-    async function init() {
-      try {
-        const folder = await pagesService.getWorkspace();
-        if (folder) await loadWorkspace(folder);
-      } catch (err) {
-        showFailure(
-          err,
-          "Could not open the workspace. Check that the folder still exists.",
-        );
-      } finally {
-        setIsLoading(false);
-      }
-    }
-    void init();
-  }, [loadWorkspace]);
-
-  useTauriEvent("set-workspace", (path) => {
-    loadWorkspace(path).catch((err: unknown) =>
+  const openFirstWorkspace = async () => {
+    try {
+      const start = await pagesService.mainWindowReady();
+      if (start.workspace) await loadWorkspace(start.workspace);
+      if (start.page) await selectPage(start.page);
+    } catch (err) {
       showFailure(
         err,
         "Could not open the workspace. Check that the folder still exists.",
-      ),
-    );
-  });
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useTauriEvent(
+    "set-workspace",
+    (path) => void setWorkspace(path),
+    () => void openFirstWorkspace(),
+  );
+
+  const isOwnContent = (id: string, content: string) =>
+    content === currentPageRef.current?.content ||
+    content === writtenRef.current.get(id);
+
+  const checkOpenPageChanged = async (id: string) => {
+    const requestId = selectRequestIdRef.current;
+    const page = await pagesService.readPage(id).catch(() => null);
+    if (requestId !== selectRequestIdRef.current) return;
+    if (page && isOwnContent(id, page.content)) return;
+    writtenRef.current.delete(id);
+    void refreshPages();
+    setHasExternalChanges(true);
+  };
 
   useTauriEvent("file-change", ({ changedIds }) => {
-    const externalChanges = changedIds.filter((id) => !isOwnWrite(id));
-    if (externalChanges.length === 0) return;
-    void refreshPages();
     const currentId = selectedPageIdRef.current;
-    if (currentId && externalChanges.includes(currentId)) {
-      setHasExternalChanges(true);
+    if (changedIds.some((id) => id !== currentId)) void refreshPages();
+    if (currentId && changedIds.includes(currentId)) {
+      void checkOpenPageChanged(currentId);
     }
   });
 
@@ -538,12 +506,31 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     void selectPage(id);
   });
 
+  useTauriEvent("links-not-updated", (ids) => {
+    const last = ids[ids.length - 1];
+    const named =
+      ids.length === 1 ? last : `${ids.slice(0, -1).join(", ")} and ${last}`;
+    const files = ids.length === 1 ? "its file is" : "their files are";
+    toast.error(
+      `Links in ${named} could not be updated and still point to the old place. Check that ${files} not read-only, then fix the links.`,
+    );
+  });
+
   const ignoredPatterns = settings.ignoredPatterns;
   const listedIgnoredRef = useRef(ignoredPatterns);
   useEffect(() => {
     if (listedIgnoredRef.current === ignoredPatterns) return;
     listedIgnoredRef.current = ignoredPatterns;
-    void settingsSettled().then(refreshPages);
+    void settingsSettled().then(async () => {
+      await refreshPages();
+      try {
+        await pagesService.rebuildSearchIndex();
+      } catch (error) {
+        toast.error(
+          `Search may miss pages until the next restart: ${errorMessage(error, "the search index could not be rebuilt")}`,
+        );
+      }
+    });
   }, [ignoredPatterns, settingsSettled, refreshPages]);
 
   const dataValue = useMemo<PagesDataContextValue>(
@@ -577,9 +564,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       createSubPage,
       consumePendingNewPage,
       savePage,
-      setPendingSaveFlush,
-      setEditsSettler,
-      settleEdits,
       deletePage,
       duplicatePage,
       refreshPages,
@@ -590,6 +574,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       unpinPage,
       movePage: movePageAction,
       orderPages,
+      changePages: mutate,
     }),
     [
       selectPage,
@@ -598,9 +583,6 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       createSubPage,
       consumePendingNewPage,
       savePage,
-      setPendingSaveFlush,
-      setEditsSettler,
-      settleEdits,
       deletePage,
       duplicatePage,
       refreshPages,
@@ -611,6 +593,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       unpinPage,
       movePageAction,
       orderPages,
+      mutate,
     ],
   );
 

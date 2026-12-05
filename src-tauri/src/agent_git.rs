@@ -1,14 +1,13 @@
 use crate::git::sync::{self, SyncOutcome};
 use crate::git::{self, conflict_markers, GitResult};
+use crate::key_store::KeyStore;
 use crate::merge::{self, ConflictFile};
 use crate::paths;
-use crate::vault::{self, KeyStore};
+use crate::vault;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-
-pub const APP_IDENTIFIER: &str = "com.aether.app";
 
 const REQUEST_FLAG: &str = "--agent-request";
 
@@ -69,12 +68,8 @@ pub struct Reply {
     pub private_conflicts: usize,
 }
 
-pub fn app_data_dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|dir| dir.join(APP_IDENTIFIER))
-}
-
 pub(crate) fn mailbox() -> Result<PathBuf, String> {
-    app_data_dir()
+    crate::app_dirs::data()
         .map(|dir| dir.join("agent"))
         .ok_or_else(|| "could not find the app data folder".to_string())
 }
@@ -246,7 +241,7 @@ pub fn status(root: &Path, ignored: &[String]) -> Result<Status, String> {
     }
     changed_pages.sort();
     changed_pages.dedup();
-    let private_changes = vault::pending_count(root, ignored);
+    let private_changes = vault::pending_count(root, ignored)?;
     let upstream = |count: i32| git.has_upstream.then_some(count);
     Ok(Status {
         branch: git.current_branch,

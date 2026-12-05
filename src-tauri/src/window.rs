@@ -14,7 +14,17 @@ pub(crate) fn show_main<R: Runtime>(app: &AppHandle<R>) {
 }
 
 pub(crate) fn select_page<R: Runtime>(app: &AppHandle<R>, id: &str) {
-    let _ = app.emit_to("main", "select-page", id);
+    let state = app.state::<AppState>();
+    let listening = state
+        .main_window_listening
+        .lock()
+        .expect("main window lock");
+    if *listening {
+        let _ = app.emit_to("main", "select-page", id);
+    } else {
+        *state.launch_page.lock().expect("launch page lock") = Some(id.to_string());
+    }
+    drop(listening);
     show_main(app);
 }
 

@@ -28,7 +28,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/commands/ai.rs`
 
-- commands/ai.rs workspace_markdown_file refuses AI edits of private pages, because the AI tools send the page to a model and private text must never leave the device.
+- commands/ai.rs page_file refuses AI edits of private pages, because the AI tools send the page to a model and private text must never leave the device.
 
 ## `src-tauri/src/commands/files.rs`
 
@@ -45,6 +45,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src-tauri/src/git/sync.rs`
 
 - git/sync.rs status adds vault::pending_count to git's changed count, because private changes are excluded from git and would otherwise look like no changes.
+- vault::pending_count fails when the vault state file cannot be read, instead of counting 0: removing a workspace trusts that count before deleting it, and 0 let a damaged state delete uncommitted private edits.
 - git/sync.rs commit runs settings::resplit_private before vault::commit, so private pages are encrypted and their pins and ranks are kept out of the committed settings file, whatever changed the marks since the last commit.
 - git/sync.rs pull refuses while private changes are uncommitted, decrypts what the pull brought, and stops a merge that gave two blobs the same private path before its commit, reporting it as a conflict.
 - git/sync.rs pull runs vault::sync_plaintext before the merge commit, so the commit sees the plaintext and the marks the pull brought.
@@ -88,10 +89,11 @@ Each entry was a comment in the code. It names the file and the function, compon
 - vault::PrivateSet defines what is private: marked pages, every file under their sub-page folders, and assets that only private pages use.
 - vault::PrivateSet tracks public pages that link to a private file (linked_from_public), because such a link would expose the private file's path to anyone who reads the public page.
 - PrivateSet::hides treats any path reached through a symlink as private, because a symlink could lead to a private page in this workspace or another one.
+- Zip export leaves out every path PrivateSet::hides, so a symlink to a private page never carries its text into an export, even one that includes private pages, since the link can lead outside the workspace.
 - PrivateSet::files walks every file under a private page's folder, hidden folders included, because the whole sub-page folder is private, not just the pages the sidebar shows.
 - vault::page_files, unlike paths::page_files, includes symlinked pages when collecting links and titles, so whatever a symlinked private page links to stays private.
 - In vault::private_set, an asset that has been encrypted stays private until a public page uses it, so it does not drop out of the private set just because no private page links it right now.
-- vault::private_set records both the displayed title and the raw heading of each private page, lowercased, because the editor inserts wikilinks by shown title while people may type the heading as written, and either must count as a link to a private page.
+- vault::private_set records both the displayed title and the raw heading of each private page, lowercased, because older pages and other apps write wikilinks by shown title while people may type the heading as written, and either must count as a link to a private page.
 - vault::install_hook writes Aether's hook as both pre-commit and pre-merge-commit, leaves any existing hook that lacks Aether's marker alone, and installs nothing when `core.hooksPath` is set, since git would then ignore `.git/hooks`.
 - vault::install_hook installs the refusal hook as pre-merge-commit too, because a terminal `git merge` that commits runs pre-merge-commit and not pre-commit.
 - vault::save_and_exclude untracks private files after writing the exclude block, because git still stages excluded files it already tracks. During a merge it skips this so the conflicts stay for the editor; vault::commit_merge untracks them when the merge is committed.
@@ -108,12 +110,12 @@ Each entry was a comment in the code. It names the file and the function, compon
 - vault::sync_plaintext re-marks any page that has a file blob but lost its mark, because a merge can drop a page's mark while keeping its file blob, and the page must stay private.
 - vault::prune_marks keeps a mark whose page file is gone as long as its folder exists, because a bare page is its folder and its sub-pages must stay private without the page file.
 
-## `src-tauri/src/vault/key_file.rs`
+## `src-tauri/src/key_store/file.rs`
 
-- On desktop the vault key lives in src-tauri/src/vault/key_file.rs's FileKeyStore: one file per vault id in the app's data folder, readable only by the user, instead of the OS keychain. Private pages are already plaintext on that disk, so the keychain guarded little more, and macOS asked for the login password on every read after each app update.
+- On desktop the vault key lives in src-tauri/src/key_store/file.rs's FileKeyStore: one file per vault id in the app's data folder, readable only by the user, instead of the OS keychain. Private pages are already plaintext on that disk, so the keychain guarded little more, and macOS asked for the login password on every read after each app update.
 - FileKeyStore::path accepts only ids made of ASCII letters, digits and dashes (hex vault ids or `git-token`), because the vault id is read from the committed `.aether/vault.json` and anyone with push access could otherwise point it at a path outside the key folder.
 - FileKeyStore::set writes the key to a temporary file with mode 0600, syncs it, then renames it over the key file, so a crash never leaves half a key and lock the user out of their private pages.
-- The key_file test an_id_that_is_not_a_plain_name_is_refused_and_writes_nothing exists because `.aether/vault.json` is committed, so its vault id may come from anyone with push access and must never name a path outside the key folder.
+- The key_store::file test an_id_that_is_not_a_plain_name_is_refused_and_writes_nothing exists because `.aether/vault.json` is committed, so its vault id may come from anyone with push access and must never name a path outside the key folder.
 
 ## `src-tauri/src/vault_tests.rs`
 

@@ -46,13 +46,13 @@ export const AI_PROVIDERS: Record<AiProvider, AiProviderInfo> = {
   },
 };
 
-export function useAvailableAiProviders(active: boolean): AiProvider[] {
-  const [available, setAvailable] = useState<AiProvider[]>([]);
+export function useAvailableAiProviders(active: boolean): AiProvider[] | null {
+  const [available, setAvailable] = useState<AiProvider[] | null>(null);
 
   const [prevActive, setPrevActive] = useState(active);
   if (active !== prevActive) {
     setPrevActive(active);
-    if (!active) setAvailable([]);
+    if (!active) setAvailable(null);
   }
 
   useEffect(() => {

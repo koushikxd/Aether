@@ -16,7 +16,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/lib.rs`
 
-- In `lib.rs` `handle_cli_args`, opening a folder calls `workspace::choose` and also emits `set-workspace`, because when the app is already running (the single-instance plugin forwards a later launch's args) the frontend must be told to switch workspace.
+- In `lib.rs` `handle_cli_args`, each caller says how a folder opens. At startup no page is open, so it calls `workspace::choose`. When the app is already running (the single-instance plugin forwards a later launch's args), it only emits `set-workspace`, and the frontend switches through `setWorkspace`, which saves the page being typed first. Switching in Rust first would let that save land in the new workspace. A later launch calls `workspace::open_from_launch`, which emits `set-workspace` only once the main window has called `main_window_ready`, after its listener is registered; before that it switches in Rust with `workspace::choose`, since no page can be open yet, and Tauri drops events no listener hears. `AppState::main_window_listening` is held across the check and the switch, so `main_window_ready` returns either the old workspace before a later launch emits, or the new one.
 - In `lib.rs` `run`, `AppState` is registered with `.manage` before any plugin, so every handler, including the single-instance plugin's callback, can find it.
 - The main window starts hidden (`visible: false` in tauri.conf.json). In `lib.rs` setup, a file opened from outside the workspace shows only its preview window, unless no workspace is set yet: then the main window shows too, so a new user can pick one in the WorkspacePicker.
 
@@ -57,3 +57,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/lib/handle.ts`
 
 - src/lib/handle.ts provides `Handle`, a function one mounted component provides so code elsewhere can call it directly instead of dispatching a window event; `current` is null while no component provides it, so callers must handle that case.
+
+## `src/types/generated/`
+
+- The TypeScript types of command replies are generated from the Rust structs by ts-rs, so a field renamed in Rust fails `bun check` in the frontend and the fake backend instead of drifting. ts-rs is a dev-dependency and the derives sit behind `cfg_attr(test)`, so the app binary does not carry it. `cargo test` writes the files (`src-tauri/.cargo/config.toml` points it at `src/types/generated` and maps `i64` to `number`), and CI fails when they differ from the committed ones. Command arguments the frontend builds itself (`CloneRequest`, `ResolvedFile`) stay hand-written in `src/services/`.

@@ -22,9 +22,7 @@ test("a new page starts with an empty title showing Untitled", async ({
   await app.page.keyboard.type("Groceries");
   await app.page.keyboard.press("Enter");
   await app.page.keyboard.type("Milk");
-  await expect
-    .poll(() => app.file("Groceries.md"))
-    .toBe("# Groceries\n\nMilk\n\n");
+  await expect.poll(() => app.file("Groceries.md")).toBe("# Groceries\n\nMilk");
 });
 
 test("Backspace in the title keeps it a title", async ({ app }) => {
@@ -32,7 +30,7 @@ test("Backspace in the title keeps it a title", async ({ app }) => {
   await app.page.keyboard.press("ControlOrMeta+n");
   await expect.poll(() => app.file("Untitled.md")).toBe("");
   await app.page.keyboard.type("ab");
-  await expect.poll(() => app.file("ab.md")).toBe("# ab\n\n");
+  await expect.poll(() => app.file("ab.md")).toBe("# ab");
   const caret = async () => (await app.editorSelection()).offset;
   for (let i = 0; i < 2; i++) await app.page.keyboard.press("ArrowLeft");
   await expect.poll(caret).toBe(0);

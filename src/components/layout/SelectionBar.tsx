@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { confirmDeletePages } from "../pages/DeletePagesDialog";
 import { openMovePicker } from "../pages/MovePageDialog";
 import { Button } from "../ui";
+import { isTextField } from "../../lib/utils";
 
 function isEditable(target: EventTarget | null): boolean {
   return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLTextAreaElement)
+    isTextField(target) ||
+    (target instanceof HTMLElement && target.isContentEditable)
   );
 }
 

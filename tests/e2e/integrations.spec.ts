@@ -63,25 +63,18 @@ test("a skill that differs from this version offers Update agent skill", async (
   await expect(skill).toContainText("Installed");
 });
 
-test("AI Providers names the command menu shortcut", async ({ app }) => {
-  await openIntegrations(app, {});
-  await expect(section(app.page, "AI Providers")).toContainText(
-    /command menu \((⌘K|Ctrl\+K) while editing a page\)/,
-  );
-});
-
 test("the CLI Tool section stays put while AI providers are detected", async ({
   app,
 }) => {
   await app.seed({ "Plan.md": "# Plan\n" });
   await app.openSettings();
-  await app.hold("ai_check_claude_cli");
+  await app.hold("ai_check");
   await app.page.getByRole("button", { name: /^Integrations/ }).click();
   const heading = app.page.getByRole("heading", { name: "CLI Tool" });
   await expect(heading).toBeVisible();
   const before = await heading.boundingBox();
 
-  await app.release("ai_check_claude_cli");
+  await app.release("ai_check");
   await expect(
     section(app.page, "AI Providers").getByRole("link", {
       name: "Install Claude Code",

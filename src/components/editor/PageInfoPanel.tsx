@@ -74,6 +74,7 @@ export function PageInfoPanel({
           className="w-88 bg-bg border border-border rounded-md shadow-lg py-1 z-50 text-sm"
           sideOffset={5}
           align="end"
+          updatePositionStrategy="always"
           onCloseAutoFocus={(e) => e.preventDefault()}
         >
           <dl className="px-3 py-1.5 flex flex-col gap-1.5">

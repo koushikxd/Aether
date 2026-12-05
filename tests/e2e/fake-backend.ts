@@ -8,12 +8,26 @@ import type {
 import type { SearchResult, SubPageCounts } from "../../src/services/pages";
 import type { BackendEvents } from "../../src/types/events";
 import type {
+  BackendSettings,
   Page,
   PageInfo,
   PageMetadata,
   Settings,
 } from "../../src/types/page";
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
+import {
+  IMAGE_EXTENSIONS,
+  pagePath,
+  relativeLink,
+} from "../../src/lib/assetPaths";
+import DEFAULT_IGNORED_DIRS from "../../src-tauri/src/default_ignored_dirs.json";
+import {
+  displayTitle,
+  extractTitle,
+  generatePreview,
+  sanitizeFilename,
+  stripFrontmatter,
+} from "./fake-text";
 import { integrationsHandlers } from "./fake-integrations";
 import { mergeHandlers } from "./fake-merge";
 import { vaultHandlers } from "./fake-vault";
@@ -52,11 +66,13 @@ export interface FakeBackend {
   recover: (cmd: string) => void;
   emit: (event: string, payload: unknown) => Promise<void>;
   pageCreated: number | null;
-  moveLag: number;
+  holdMoveReplies: boolean;
+  releaseMoveReplies: () => void;
   writeExternally: (path: string, content: string) => Promise<void>;
   gitToken: string | null;
   gitAuthor: CommitAuthor | null;
   pressBack: () => boolean;
+  listPages: () => PageMetadata[];
 }
 
 declare global {
@@ -72,26 +88,6 @@ type Args = Record<string, unknown>;
 type Handler = (args: Args) => unknown;
 
 const SETTINGS_PATH = ".aether/settings.json";
-const DEFAULT_IGNORED_DIRS = [
-  "node_modules",
-  ".next",
-  ".nuxt",
-  "dist",
-  "build",
-  "out",
-  "target",
-  "vendor",
-  "__pycache__",
-  ".venv",
-  "venv",
-  ".cache",
-  "coverage",
-  ".svn",
-  ".hg",
-  "bower_components",
-  ".turbo",
-  ".parcel-cache",
-];
 const RESERVED_DIRS = new Set([
   ".git",
   ".aether",
@@ -105,21 +101,11 @@ function isHiddenDir(name: string): boolean {
   return RESERVED_DIRS.has(name.toLowerCase()) || ignored.includes(name);
 }
 const DEFAULT_SETTINGS: Settings = {
-  theme: { mode: "system" },
-  editorFont: null,
   gitEnabled: null,
   pinnedPageIds: null,
   pageOrder: null,
-  textDirection: null,
-  editorWidth: null,
   defaultPageName: null,
-  interfaceZoom: null,
-  customEditorWidthPx: null,
-  sidebarWidthPx: null,
-  ollamaModel: null,
   ignoredPatterns: null,
-  customColorsLight: null,
-  customColorsDark: null,
 };
 
 const files: FakeFiles = { ...window.aetherFakeSeed };
@@ -171,75 +157,6 @@ function isPageFile(path: string): boolean {
   return path.endsWith(".md") && !dirs.some(isHiddenDir);
 }
 
-function stripFrontmatter(content: string): string {
-  const match = /^\s*---[\s\S]*?\n---\r?\n?/.exec(content);
-  return match ? content.slice(match[0].length) : content;
-}
-
-function extractTitle(content: string): string {
-  for (const line of stripFrontmatter(content).split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("# ") && trimmed.slice(2).trim()) {
-      return trimmed.slice(2).trim();
-    }
-    if (trimmed) return trimmed.slice(0, 50);
-  }
-  return "Untitled";
-}
-
-function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
-  let result = text;
-  for (;;) {
-    const start = result.indexOf(marker);
-    const end = result.indexOf(marker, start + marker.length);
-    if (start < 0 || end < 0) return result;
-    if (nonEmpty && end === start + marker.length) return result;
-    result =
-      result.slice(0, start) +
-      result.slice(start + marker.length, end) +
-      result.slice(end + marker.length);
-  }
-}
-
-function displayTitle(title: string): string {
-  let result = title.trimStart().startsWith("#")
-    ? title.trimStart().replace(/^#+/, "").trimStart()
-    : title;
-  for (const marker of ["~~", "**", "__", "`"]) {
-    result = unwrapPairs(result, marker, false);
-  }
-  result = result
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
-  result = unwrapPairs(result, "*", true);
-  result = unwrapPairs(result, "_", true);
-  result = result
-    .replace(/- \[[ xX]\] /g, "")
-    .replace(/^(\s*[-+*]|\s*\d+\.)\s+/, "")
-    .replace(/&nbsp;|\u00A0/g, " ")
-    .replace(/\u200B/g, "")
-    .trim();
-  return result || "Untitled";
-}
-
-function generatePreview(content: string): string {
-  const lines = stripFrontmatter(content).split("\n").slice(1);
-  const line = lines.find((l) => l.trim()) ?? "";
-  return line
-    .trim()
-    .replace(/^#+\s*|[*_`~]/g, "")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .slice(0, 100);
-}
-
-function sanitizeFilename(title: string): string {
-  const cleaned = title
-    .replace(/[\u00A0\uFEFF]/g, "")
-    .replace(/[/\\:*?"<>|]/g, "-")
-    .trim();
-  return cleaned || "Untitled";
-}
-
 function isBarePage(id: string): boolean {
   const leaf = leafOf(id);
   return (
@@ -276,6 +193,22 @@ function metadata(id: string): PageMetadata {
   };
 }
 
+function directFile(path: string) {
+  const rel = path.slice(WORKSPACE_ROOT.length + 1);
+  if (!path.startsWith(`${WORKSPACE_ROOT}/`) || !(rel in files)) {
+    return Promise.reject(
+      `Could not find ${path}. It may have been moved or deleted.`,
+    );
+  }
+  const content = files[rel];
+  return {
+    path,
+    title: extractTitle(content),
+    content,
+    modified: modified.get(rel) ?? seededAt,
+  };
+}
+
 function page(id: string): Page {
   const path = `${id}.md`;
   return {
@@ -295,85 +228,39 @@ const optional =
   (value) =>
     value === null || check(value);
 const isString: Check = (value) => typeof value === "string";
-const isNumber: Check = (value) => typeof value === "number";
 const isU32: Check = (value) =>
   Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 0xffffffff;
 const isStringList: Check = (value) =>
   Array.isArray(value) && value.every(isString);
-const isStringMap: Check = (value) =>
-  isArgs(value) && Object.values(value).every(isString);
-const struct =
-  (fields: Record<string, Check>): Check =>
-  (value) =>
-    isArgs(value) &&
-    Object.entries(fields).every(
-      ([key, check]) => !(key in value) || check(value[key]),
-    );
-
-const SETTINGS_FIELDS: Record<keyof Settings, Check> = {
-  theme: struct({ mode: isString }),
-  editorFont: optional(
-    struct({
-      baseFontFamily: optional(isString),
-      baseFontSize: optional(isNumber),
-      boldWeight: optional(Number.isInteger),
-      lineHeight: optional(isNumber),
-    }),
-  ),
+const SETTINGS_FIELDS: Record<keyof BackendSettings, Check> = {
   gitEnabled: optional((value) => typeof value === "boolean"),
   pinnedPageIds: optional(isStringList),
   pageOrder: optional(
     (value) => isArgs(value) && Object.values(value).every(isU32),
   ),
-  textDirection: optional((value) =>
-    ["auto", "ltr", "rtl"].includes(String(value)),
-  ),
-  editorWidth: optional(isString),
-  customEditorWidthPx: optional(isU32),
-  sidebarWidthPx: optional(isU32),
   defaultPageName: optional(isString),
-  interfaceZoom: optional(isNumber),
-  ollamaModel: optional(isString),
   ignoredPatterns: optional(isStringList),
-  customColorsLight: optional(isStringMap),
-  customColorsDark: optional(isStringMap),
 };
 
-function parseSettings(stored: unknown): Settings | { invalid: string } {
-  if (!isArgs(stored)) return { invalid: "expected an object" };
+function parseSettings(stored: unknown): Settings {
+  if (!isArgs(stored)) throw "expected an object";
   for (const [key, check] of Object.entries(SETTINGS_FIELDS)) {
     if (key in stored && !check(stored[key])) {
-      return { invalid: `invalid value for "${key}"` };
+      throw `invalid value for "${key}"`;
     }
   }
-  const font = isArgs(stored.editorFont) ? stored.editorFont : null;
-  return {
-    ...DEFAULT_SETTINGS,
-    ...stored,
-    theme: { ...DEFAULT_SETTINGS.theme, ...asArgs(stored.theme) },
-    editorFont: font && {
-      baseFontFamily: null,
-      baseFontSize: null,
-      boldWeight: null,
-      lineHeight: null,
-      ...font,
-    },
-  };
+  const fields = Object.entries(stored).filter(([, value]) => value !== null);
+  return { ...DEFAULT_SETTINGS, ...Object.fromEntries(fields) };
 }
 
 function settingsForUpdate(): Settings {
   const raw = files[SETTINGS_PATH];
   if (raw === undefined) return structuredClone(DEFAULT_SETTINGS);
-  let parsed: ReturnType<typeof parseSettings>;
   try {
-    parsed = parseSettings(JSON.parse(raw));
+    return parseSettings(JSON.parse(raw));
   } catch (error) {
-    parsed = { invalid: String(error) };
+    throw `Aether cannot read .aether/settings.json (${String(error)}). Fix or delete that file, then try again.`;
   }
-  if ("invalid" in parsed) {
-    throw `Aether cannot read .aether/settings.json (${parsed.invalid}). Fix or delete that file, then try again.`;
-  }
-  return parsed;
 }
 
 function readSettings(): Settings {
@@ -397,11 +284,11 @@ function updateSettings(change: (settings: Settings) => Settings): Settings {
 
 function patchSettings(args: Args): Settings {
   return updateSettings((settings) => {
-    const patched = parseSettings({ ...settings, ...asArgs(args.patch) });
-    if ("invalid" in patched) {
-      throw `Those settings are not valid: ${patched.invalid}`;
+    try {
+      return parseSettings({ ...settings, ...asArgs(args.patch) });
+    } catch (error) {
+      throw `Those settings are not valid: ${String(error)}`;
     }
-    return patched;
   });
 }
 
@@ -430,19 +317,7 @@ function setPageOrder(args: Args): Settings {
   });
 }
 
-const IMAGE_EXTENSIONS = new Set([
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "webp",
-  "svg",
-  "bmp",
-  "tiff",
-  "tif",
-  "ico",
-  "avif",
-]);
+const IMAGE_EXTENSION_SET = new Set(IMAGE_EXTENSIONS);
 const IMAGE_SIGNATURES: [string, string][] = [
   ["\x89PNG", "png"],
   ["\xff\xd8\xff", "jpg"],
@@ -462,7 +337,7 @@ function copyImageToAssets(args: Args): Promise<string> | string {
   const name = str(args, "sourcePath").split(/[\\/]/).pop() ?? "";
   const dot = name.lastIndexOf(".");
   const ext = name.slice(dot + 1);
-  if (dot <= 0 || !IMAGE_EXTENSIONS.has(ext.toLowerCase())) {
+  if (dot <= 0 || !IMAGE_EXTENSION_SET.has(ext.toLowerCase())) {
     return Promise.reject("Only image files can be copied to assets");
   }
   const path = freeAssetPath(sanitizeFilename(name.slice(0, dot)), ext);
@@ -549,34 +424,6 @@ function relocate(path: string, from: string, to: string): string | null {
   return path.startsWith(`${from}/`) ? to + path.slice(from.length) : null;
 }
 
-function parentDir(path: string): string[] {
-  return path.split("/").slice(0, -1);
-}
-
-function resolve(dir: string[], relative: string): string | null {
-  const out = [...dir];
-  for (const part of relative.split("/")) {
-    if (part === "..") {
-      if (!out.pop()) return null;
-    } else if (part && part !== ".") {
-      out.push(part);
-    }
-  }
-  return out.join("/");
-}
-
-function relativeTo(dir: string[], target: string): string {
-  const parts = target.split("/");
-  let shared = 0;
-  while (shared < dir.length && shared < parts.length - 1) {
-    if (dir[shared] !== parts[shared]) break;
-    shared += 1;
-  }
-  return [...dir.slice(shared).map(() => ".."), ...parts.slice(shared)]
-    .join("/")
-    .replace(/[\s%<>()#?]/g, encodeURIComponent);
-}
-
 function relink(moves: Move[]) {
   const moved = (path: string, back = false) =>
     moves
@@ -585,22 +432,22 @@ function relink(moves: Move[]) {
       )
       .find((p) => p !== null) ?? path;
   for (const path of Object.keys(files).filter(isPageFile)) {
-    const oldDir = parentDir(moved(path, true));
-    const newDir = parentDir(path);
+    const oldPath = moved(path, true);
     const content = files[path].replace(
       /(\]\(|src=")([^\s)"]+)/g,
       (match, lead: string, dest: string) => {
         const hash = dest.indexOf("#");
         const link = hash < 0 ? dest : dest.slice(0, hash);
-        if (!link || /^(?:[a-z][a-z\d+.-]*:|\/)/i.test(link)) return match;
-        const target = resolve(oldDir, decodeURIComponent(link));
-        if (target === null) return match;
+        const target =
+          link &&
+          pagePath(link, { workspace: WORKSPACE_ROOT, pageId: oldPath });
+        if (!target) return match;
         const next = moved(target);
-        if (next === target && oldDir.join("/") === newDir.join("/")) {
+        if (next === target && parentOf(oldPath) === parentOf(path)) {
           return match;
         }
         const fragment = hash < 0 ? "" : dest.slice(hash);
-        return `${lead}${relativeTo(newDir, next)}${fragment}`;
+        return `${lead}${relativeLink(path, next)}${fragment}`;
       },
     );
     if (content !== files[path]) writeFile(path, content);
@@ -679,24 +526,27 @@ function movePage(args: Args): Promise<string> | string {
   moves.forEach(([from, to]) => moveFiles(from, to));
   followPins(moves);
   relink(moves);
-  if (!fake.moveLag) return newId;
+  if (!fake.holdMoveReplies) return newId;
   return emit("file-change", { changedIds: [id, newId] }).then(
-    () => new Promise((done) => setTimeout(() => done(newId), fake.moveLag)),
+    () =>
+      new Promise((done) => {
+        heldMoveReplies.push(() => done(newId));
+      }),
   );
 }
 
 function savePage(args: Args): Page {
-  const id = optStr(args, "id");
+  const id = str(args, "id");
   const content = str(args, "content");
   const leaf = sanitizeFilename(extractTitle(content));
-  const prefix = id && parentOf(id) ? `${parentOf(id)}/` : "";
-  const subPages = id !== null && hasFolder(id);
+  const prefix = parentOf(id) ? `${parentOf(id)}/` : "";
+  const subPages = hasFolder(id);
   let newId = `${prefix}${leaf}`;
   for (let n = 1; newId !== id && nameTaken(newId); n += 1) {
     newId = `${prefix}${leaf}-${n}`;
   }
   writeFile(`${newId}.md`, content);
-  if (id && id !== newId) {
+  if (id !== newId) {
     delete files[`${id}.md`];
     const moves: Move[] = [[`${id}.md`, `${newId}.md`]];
     if (subPages) {
@@ -706,9 +556,7 @@ function savePage(args: Args): Page {
     followPins(moves);
     relink(moves);
   }
-  if (window.aetherFakeConflicts) {
-    void emit("file-change", { changedIds: [newId] });
-  }
+  void emit("file-change", { changedIds: [newId] });
   return page(newId);
 }
 
@@ -792,10 +640,14 @@ function searchPages(args: Args): SearchResult[] {
 }
 
 const held = new Map<string, (() => void)[]>();
+const heldMoveReplies: (() => void)[] = [];
 const failing = new Map<string, string>();
 let backHandler: Channel | null = null;
 
+const listPages = () => pageIds().map(metadata);
+
 const fake: FakeBackend = {
+  listPages,
   files,
   calls,
   unhandled,
@@ -820,7 +672,11 @@ const fake: FakeBackend = {
   },
   emit: emitEvent,
   pageCreated: 1773576000,
-  moveLag: 0,
+  holdMoveReplies: false,
+  releaseMoveReplies: () => {
+    fake.holdMoveReplies = false;
+    heldMoveReplies.splice(0).forEach((reply) => reply());
+  },
   writeExternally: (path, content) => {
     writeFile(path, content);
     return path === SETTINGS_PATH
@@ -839,7 +695,7 @@ const fake: FakeBackend = {
 function pageIds(): string[] {
   const folders = new Set<string>();
   for (const path of Object.keys(files)) {
-    const dirs = parentDir(path);
+    const dirs = path.split("/").slice(0, -1);
     const hidden = dirs.findIndex(isHiddenDir);
     const visible = hidden < 0 ? dirs : dirs.slice(0, hidden);
     visible.forEach((_, i) => folders.add(visible.slice(0, i + 1).join("/")));
@@ -863,10 +719,12 @@ const context = {
 
 const handlers: Record<string, Handler> = {
   get_workspace: () => workspace,
+  main_window_ready: () => ({ workspace, page: null }),
+  take_workspace_problems: () => [],
   set_workspace: (args) => {
     workspace = str(args, "path");
   },
-  list_pages: () => pageIds().map(metadata),
+  list_pages: listPages,
   read_page: (args) => {
     const id = str(args, "id");
     if (!(`${id}.md` in files) && !isBarePage(id)) {
@@ -875,6 +733,12 @@ const handlers: Record<string, Handler> = {
       );
     }
     return page(id);
+  },
+  read_file_direct: (args) => directFile(str(args, "path")),
+  save_file_direct: (args) => {
+    const path = str(args, "path");
+    writeFile(path.slice(WORKSPACE_ROOT.length + 1), str(args, "content"));
+    return directFile(path);
   },
   page_path: (args) => {
     const id = str(args, "id");
@@ -916,6 +780,7 @@ const handlers: Record<string, Handler> = {
     currentBranch: null,
   }),
   git_fetch: (): GitResult => ({
+    success: true,
     message: "Fetched successfully",
     error: null,
   }),
@@ -1004,11 +869,13 @@ const handlers: Record<string, Handler> = {
   },
   ...vaultHandlers(context),
   ...mergeHandlers(context),
-  ...integrationsHandlers(),
+  ...integrationsHandlers(context),
 };
 
 const WORKSPACE_FREE = new Set([
   "get_workspace",
+  "main_window_ready",
+  "take_workspace_problems",
   "set_workspace",
   "git_clone_workspace",
   "get_settings",
@@ -1019,10 +886,9 @@ const WORKSPACE_FREE = new Set([
   "copy_to_clipboard",
   "open_url_safe",
   "write_file",
-  "ai_check_claude_cli",
-  "ai_check_codex_cli",
-  "ai_check_opencode_cli",
-  "ai_check_ollama_cli",
+  "ai_check",
+  "read_file_direct",
+  "save_file_direct",
 ]);
 
 mockWindows("main");

@@ -15,3 +15,15 @@ export function onPageEvent(listener: (event: PageEvent) => void) {
     listeners.delete(listener);
   };
 }
+
+const unmoved = (id: string) => id;
+
+export function followMoves() {
+  let follow = unmoved;
+  const stop = onPageEvent((event) => {
+    if (event.type !== "moved") return;
+    const before = follow;
+    follow = (id) => event.newIdOf(before(id));
+  });
+  return { newIdOf: (id: string) => follow(id), stop };
+}

@@ -1,4 +1,4 @@
-use crate::pages::text::{extract_title, generate_preview};
+use crate::pages::text::{extract_title, generate_preview, plain_spaces};
 use crate::paths;
 use crate::relink::Moved;
 use anyhow::Result;
@@ -14,6 +14,7 @@ use tantivy::tokenizer::TokenStream;
 use tantivy::{doc, Index, IndexReader, IndexWriter, ReloadPolicy, Score};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct SearchResult {
     pub id: String,
     pub title: String,
@@ -24,7 +25,7 @@ pub struct SearchResult {
 
 pub struct SearchIndex {
     index: Index,
-    pub(crate) reader: IndexReader,
+    reader: IndexReader,
     writer: Mutex<IndexWriter>,
     id_field: Field,
     title_field: Field,
@@ -45,7 +46,7 @@ impl SearchIndex {
 
         let reader = index
             .reader_builder()
-            .reload_policy(ReloadPolicy::OnCommitWithDelay)
+            .reload_policy(ReloadPolicy::Manual)
             .try_into()?;
 
         let writer = index.writer(50_000_000)?;
@@ -61,6 +62,12 @@ impl SearchIndex {
         })
     }
 
+    fn commit(&self, writer: &mut IndexWriter) -> Result<()> {
+        writer.commit()?;
+        self.reader.reload()?;
+        Ok(())
+    }
+
     pub fn index_page(&self, id: &str, content: &str, modified: i64) -> Result<()> {
         let mut writer = self.writer.lock().expect("search writer mutex");
 
@@ -74,8 +81,7 @@ impl SearchIndex {
             self.modified_field => modified,
         ))?;
 
-        writer.commit()?;
-        Ok(())
+        self.commit(&mut writer)
     }
 
     pub fn delete_pages(&self, ids: &[String]) -> Result<()> {
@@ -83,8 +89,7 @@ impl SearchIndex {
         for id in ids {
             writer.delete_term(tantivy::Term::from_field_text(self.id_field, id));
         }
-        writer.commit()?;
-        Ok(())
+        self.commit(&mut writer)
     }
 
     pub fn reindex(&self, workspace_root: &Path, pages: &[Moved]) -> Result<()> {
@@ -103,8 +108,7 @@ impl SearchIndex {
                 self.modified_field => modified,
             ))?;
         }
-        writer.commit()?;
-        Ok(())
+        self.commit(&mut writer)
     }
 
     fn tokens(&self, text: &str) -> Result<Vec<String>> {
@@ -192,7 +196,7 @@ impl SearchIndex {
             let preview = if snippet.is_empty() {
                 generate_preview(content)
             } else {
-                snippet.fragment().to_string()
+                plain_spaces(snippet.fragment())
             };
 
             results.push(SearchResult {
@@ -225,8 +229,7 @@ impl SearchIndex {
                 self.modified_field => modified,
             ))?;
         }
-        writer.commit()?;
-        Ok(())
+        self.commit(&mut writer)
     }
 }
 

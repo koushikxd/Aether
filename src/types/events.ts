@@ -4,5 +4,6 @@ export interface BackendEvents {
   "git-state-changed": null;
   "set-workspace": string;
   "select-page": string;
+  "links-not-updated": string[];
   "notion-import-progress": { current: number; total: number };
 }

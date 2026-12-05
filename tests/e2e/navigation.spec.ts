@@ -200,3 +200,16 @@ test("Cmd+Alt+Up opens the parent page", async ({ app }) => {
   await menuRow(app, "Go to parent page").click();
   await expect(app.editor).toContainText("Page body.");
 });
+
+test("a page opened from Finder or the terminal while the app starts opens once the workspace loads", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n", "Plan.md": "# Plan\n" });
+  await app.open("Home");
+  await app.answer({
+    main_window_ready: { workspace: "/fake/workspace", page: "Plan" },
+  });
+  await app.reload();
+  await expect(app.editor.locator("h1").first()).toHaveText("Plan");
+  await app.screenshot("launch-page-opened");
+});

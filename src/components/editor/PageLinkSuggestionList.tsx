@@ -3,16 +3,16 @@ import type { PageMetadata } from "../../types/page";
 import { placeIfAmbiguous } from "../../lib/pageIds";
 import { SuggestionList, type SuggestionListRef } from "./SuggestionList";
 
-export type WikilinkSuggestionListRef = SuggestionListRef;
+export type PageLinkSuggestionListRef = SuggestionListRef;
 
-interface WikilinkSuggestionListProps {
+interface PageLinkSuggestionListProps {
   items: PageMetadata[];
   command: (item: PageMetadata) => void;
 }
 
-export const WikilinkSuggestionList = forwardRef<
-  WikilinkSuggestionListRef,
-  WikilinkSuggestionListProps
+export const PageLinkSuggestionList = forwardRef<
+  PageLinkSuggestionListRef,
+  PageLinkSuggestionListProps
 >(({ items, command }, ref) => (
   <SuggestionList
     ref={ref}
@@ -41,4 +41,4 @@ export const WikilinkSuggestionList = forwardRef<
     }}
   />
 ));
-WikilinkSuggestionList.displayName = "WikilinkSuggestionList";
+PageLinkSuggestionList.displayName = "PageLinkSuggestionList";

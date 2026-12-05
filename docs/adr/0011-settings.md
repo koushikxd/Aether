@@ -17,6 +17,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src-tauri/src/settings.rs`
 
 - `settings::Settings` uses `#[serde(default)]` so a settings file written by hand or by an older version keeps the fields it has and the missing ones take defaults, while a field with the wrong type fails the parse instead of being silently replaced.
+- `settings::Settings` types only the fields Rust reads; the frontend's fields stay untyped in `other` and `resolveSettings` validates them. Typing them in Rust too made one mistyped appearance value (say `"interfaceZoom": "big"`) fail the whole parse, so pins, page order, and ignored folders fell back to defaults and every write refused.
 - `Settings::page_order` maps each page id to its rank among its sibling pages in the sidebar, lowest first. Pages without a rank show above the ranked ones, newest first (`sortLevels` in src/lib/pageTree.ts).
 - `Settings::other` is a `#[serde(flatten)]` map that keeps keys this version does not know, such as a newer version's, so saving the settings from an older app does not drop them.
 - `settings::WRITE` is a global mutex held around every read-modify-write of the settings files (`update`, `resplit_private`), so the app's commands and page operations on other threads never drop each other's changes.
@@ -48,11 +49,11 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/settings/GeneralSettingsSection.tsx`
 
-- `handleSaveTemplate` in GeneralSettingsSection runs on every blur, so it returns early when the name is unchanged to avoid saving and toasting for nothing.
+- `handleSaveTemplate` in GeneralSettingsSection runs on every blur, and on unmount if the field was edited since its last save, so a name changed elsewhere while Settings was open is not overwritten. It returns early when the name is unchanged to avoid saving and toasting for nothing.
 
 ## `src/components/settings/SettingsDialog.tsx`
 
-- `blurSettingsField` in src/components/settings/SettingsDialog.tsx blurs a focused Settings field before Settings closes, because closing removes the field without a blur event and a field that saves on blur would drop what was typed.
+- The default name field also saves when GeneralSettingsSection unmounts, because closing Settings or switching its tab with Cmd+digit removes the field without a blur event. An earlier `blurSettingsField` blurred the field before close only, so a tab switch dropped what was typed.
 
 ## `src/context/GitContext.tsx`
 
@@ -60,7 +61,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/context/PagesContext.tsx`
 
-- In src/context/PagesContext.tsx, when `ignoredPatterns` changes `PagesProvider` relists pages only after `settingsSettled` resolves, because the backend lists pages using the settings on disk and ignored folders change which pages exist.
+- In src/context/PagesContext.tsx, when `ignoredPatterns` changes `PagesProvider` relists pages only after `settingsSettled` resolves, because the backend lists pages using the settings on disk and ignored folders change which pages exist, and then rebuilds the search index for the same reason, whether the change came from Settings or from another device through git.
 
 ## `src/context/SettingsContext.tsx`
 
@@ -71,6 +72,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/context/usePersisted.ts`
 
 - `usePersisted` in src/context/usePersisted.ts keeps device-only, per-workspace UI state in localStorage under `aether:<name>:<workspace>` and reloads it when another workspace opens. Its `parse` and `toSaved` arguments must be module-level functions, because a function that changes each render would re-run the save effect.
+- `usePersistedPageIds` in src/context/usePersisted.ts is the persisted list for page ids (recent pages, the desktop and phone expanded pages): it follows moves and drops deleted pages. It only hears page events while mounted, so it is called in components that stay mounted (App's `usePageNavigation`, the sidebar's `PageTree`, `MobileApp`), and `MobileApp` hands the phone's expanded list to `MobileHome`, which unmounts while a page is open.
 
 ## `src/lib/settings.ts`
 
@@ -84,3 +86,4 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/types/page.ts`
 
 - THEME_COLOR_KEYS in src/types/page.ts lists the theme colors a user can override, and ThemeContext sets each as the CSS variable --color-`<key>`. Renaming a key requires renaming the matching variable in App.css.
+- `DEFAULT_THEME_COLORS` in src/lib/settings.ts copies App.css's default `--color-*` values instead of reading them, because the color settings show both modes at once while the page only computes the active one, and inline custom colors would mask the defaults. The theme spec compares the copy with what each mode paints.

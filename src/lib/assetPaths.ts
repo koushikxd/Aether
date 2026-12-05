@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import type { JSONContent } from "@tiptap/core";
+import IMAGE_EXTENSIONS from "../../src-tauri/src/image_extensions.json" with { type: "json" };
 
 export interface PageLocation {
   workspace: string;
@@ -66,8 +67,18 @@ export function pagePath(src: string, location: PageLocation): string | null {
   );
 }
 
+function pageFile(href: string): string | null {
+  const [path] = href.split("#");
+  return !NOT_RELATIVE.test(path) && path.endsWith(".md") ? path : null;
+}
+
+export function isPageHref(href: string): boolean {
+  return pageFile(href) !== null;
+}
+
 export function linkedPageId(href: string, pageId: string): string | null {
-  const path = fromRelative(href.split("#")[0], pageId)?.join("/");
+  const file = pageFile(href);
+  const path = file && fromRelative(file, pageId)?.join("/");
   return path?.endsWith(".md") ? path.slice(0, -3) : null;
 }
 
@@ -94,23 +105,15 @@ function relativeTo(pageId: string, path: string[]): string {
     );
 }
 
-export function pageHref(fromId: string, toId: string): string {
-  return relativeTo(fromId, segments(`${toId}.md`));
+export function relativeLink(fromPath: string, toPath: string): string {
+  return relativeTo(fromPath, segments(toPath));
 }
 
-export const IMAGE_EXTENSIONS = [
-  "jpg",
-  "jpeg",
-  "png",
-  "gif",
-  "webp",
-  "svg",
-  "bmp",
-  "tiff",
-  "tif",
-  "ico",
-  "avif",
-];
+export function pageHref(fromId: string, toId: string): string {
+  return relativeLink(fromId, `${toId}.md`);
+}
+
+export { IMAGE_EXTENSIONS };
 
 export function isImagePath(path: string): boolean {
   return IMAGE_EXTENSIONS.includes(path.split(".").pop()?.toLowerCase() ?? "");

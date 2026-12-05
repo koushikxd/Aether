@@ -2,6 +2,11 @@ import { InputRule, Mark } from "@tiptap/core";
 import { BlockMath, InlineMath } from "@tiptap/extension-mathematics";
 import { Plugin, PluginKey, NodeSelection } from "@tiptap/pm/state";
 
+export const KATEX_MACROS: Record<string, string> = {
+  "\\Q": "\\mathbb{Q}",
+  "\\C": "\\mathbb{C}",
+};
+
 export function normalizeBlockMath(value: string): string {
   const trimmed = value.trim();
   const match = trimmed.match(/^\$\$([\s\S]*?)\$\$$/);

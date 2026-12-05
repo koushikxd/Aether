@@ -136,13 +136,12 @@ test("find counts and replaces all 1,284 matches", async ({ app }) => {
   await app.page.keyboard.press("ControlOrMeta+f");
   await app.page.getByPlaceholder("Find in page...").fill("the");
   await app.page.getByRole("button", { name: "Show replace" }).click();
-  const toolbar = app.page.locator(".search-toolbar-container");
-  await expect(toolbar).toContainText("1/500+");
+  await expect(app.page.getByText("1/500+", { exact: true })).toBeVisible();
   await app.screenshot("find-many-matches");
 
   await app.page.getByPlaceholder("Replace with...").fill("a");
   await app.page.getByRole("button", { name: "Replace all" }).click();
-  await expect(toolbar).toContainText("0/0");
+  await expect(app.page.getByText("0/0", { exact: true })).toBeVisible();
   await expect
     .poll(() => app.savedMarkdown("Matches"))
     .toBe(`# Matches\n\n${repeated("a")}\n\nTail`);
@@ -193,25 +192,17 @@ test("page info shows each date on one line", async ({ app }) => {
 });
 
 test("an RTL tab title shows its first words", async ({ app }) => {
-  await app.page.addInitScript(
-    ([key, value]) => localStorage.setItem(key, value),
-    [
-      "aether:tabs:/fake/workspace",
-      JSON.stringify({
-        tabs: [
-          { id: "a", pageId: TITLE },
-          { id: "b", pageId: RTL_ID },
-          { id: "c", pageId: "王秀英的季度工作总结" },
-          { id: "d", pageId: "🦊 Fox team retro notes" },
-        ],
-        activeTabId: "a",
-      }),
-    ] as const,
-  );
   await openWorst(app, DEFAULT);
-  const tab = app.page
-    .getByRole("tablist", { name: "Open pages" })
-    .getByRole("tab", { name: RTL_TITLE });
+  for (const title of [
+    RTL_TITLE,
+    "王秀英的季度工作总结",
+    "🦊 Fox team retro notes",
+  ]) {
+    await app.row(title).click({ modifiers: ["ControlOrMeta"] });
+  }
+  const tabs = app.page.getByRole("tablist", { name: "Open pages" });
+  await expect(tabs.getByRole("tab")).toHaveCount(4);
+  const tab = tabs.getByRole("tab", { name: RTL_TITLE });
   expect(await charShown(tab, "first")).toBe(true);
   await app.screenshot("tabs-rtl-title");
 });
@@ -232,8 +223,10 @@ test("an AI reply keeps the underscores in URLs and names", async ({ app }) => {
     .getByPlaceholder("Describe how to edit the current page...")
     .fill("Summarize the open questions");
   await app.page.keyboard.press("Enter");
-  const toast = app.page.getByText("AI edit complete").locator("+ div");
-  await expect(toast).toHaveText(reply.replace("_only_", "only"));
+  const toast = app.page
+    .locator("[data-sonner-toast]")
+    .filter({ hasText: "AI edit complete" });
+  await expect(toast).toContainText(reply.replace("_only_", "only"));
   await expect(toast.locator("em")).toHaveText(["only"]);
   await expect
     .poll(() => app.page.evaluate(() => document.getAnimations().length))

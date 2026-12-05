@@ -34,3 +34,26 @@ test("the slash menu inserts block math", async ({ app }) => {
     .toMatch(/^# Note\n\nBody\n\n\$\$\nx\^2\n\$\$\n*$/);
   await app.screenshot("slash-block-math");
 });
+
+test("[[ inserts the relative link Link to page writes on the phone", async ({
+  app,
+}) => {
+  await app.seed({
+    "Notes/Index.md": "# Index\n\nEnd\n",
+    "Projects/Beta Plan.md": "# Beta Plan\n\nBeta body.\n",
+  });
+  await app.open("Notes/Index");
+  await app.typeAtEnd("End", " [[beta");
+  await expect(app.page.locator("[data-tippy-root]")).toContainText(
+    "Beta Plan",
+  );
+  await app.page.keyboard.press("Enter");
+  await app.page.keyboard.type(" now");
+
+  await expect
+    .poll(() => app.savedMarkdown("Notes/Index"))
+    .toBe("# Index\n\nEnd [Beta Plan](../Projects/Beta%20Plan.md) now");
+  await app.editor.getByRole("link", { name: "Beta Plan" }).click();
+  await expect(app.editor).toContainText("Beta body.");
+  await app.screenshot("wikilink-inserts-relative-link");
+});

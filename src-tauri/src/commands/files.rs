@@ -13,6 +13,7 @@ pub(crate) async fn write_file(path: String, contents: Vec<u8>) -> Result<(), St
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct FileContent {
     pub path: String,
     pub content: String,

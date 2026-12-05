@@ -19,6 +19,7 @@ import type {
   ResolvedFile,
   SyncOutcome,
 } from "../services/git";
+import { editorSave } from "./editorSave";
 import { usePagesData } from "./PagesContext";
 import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
@@ -29,6 +30,7 @@ type SyncResult =
 
 interface GitContextValue {
   status: GitStatus | null;
+  repo: GitStatus | null;
   isLoading: boolean;
   isCommitting: boolean;
   isPushing: boolean;
@@ -225,7 +227,10 @@ export function GitProvider({ children }: { children: ReactNode }) {
     (message: string) =>
       run(
         "Could not commit. Try again.",
-        () => gitService.gitCommit(message),
+        async () => {
+          await editorSave.current?.flush();
+          return gitService.gitCommit(message);
+        },
         setIsCommitting,
       ),
     [run],
@@ -287,6 +292,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const sync = useCallback(async (): Promise<SyncResult> => {
     setIsSyncing(true);
     try {
+      await editorSave.current?.flush();
       const outcome = await gitService.gitSync();
       if (outcome.kind === "conflicts") {
         await loadConflicts();
@@ -394,8 +400,11 @@ export function GitProvider({ children }: { children: ReactNode }) {
     }
   }, [workspace, gitAvailable, gitEnabled, refreshStatus]);
 
+  const repo = gitEnabled && gitAvailable && status?.isRepo ? status : null;
+  const isRepo = repo !== null;
+
   useEffect(() => {
-    if (!workspace || !gitAvailable || !gitEnabled || !status?.isRepo) {
+    if (!workspace || !isRepo) {
       return undefined;
     }
     let cancelled = false;
@@ -417,7 +426,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [workspace, gitAvailable, gitEnabled, status?.isRepo]);
+  }, [workspace, isRepo]);
 
   useEffect(() => {
     if (!workspace || !gitAvailable || !gitEnabled || !status?.hasRemote) {
@@ -464,6 +473,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
   const value = useMemo<GitContextValue>(
     () => ({
       status,
+      repo,
       isLoading,
       isCommitting,
       isPushing,
@@ -488,6 +498,7 @@ export function GitProvider({ children }: { children: ReactNode }) {
     }),
     [
       status,
+      repo,
       isLoading,
       isCommitting,
       isPushing,

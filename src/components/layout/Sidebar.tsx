@@ -105,7 +105,6 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
         return;
       }
       if (!(await movePages(dragged, parentId))) return;
-      if (parentId) pageList.current?.expand(parentId);
       if (selected.has(pageId)) exitSelection();
     },
     [movePages, exitSelection],

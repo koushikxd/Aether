@@ -1,21 +1,25 @@
 use state::AppState;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use window::Opened;
 
 #[cfg(desktop)]
 pub mod agent_git;
+#[cfg(desktop)]
+pub mod app_dirs;
 mod commands;
 mod export;
 pub mod git;
 #[cfg(desktop)]
 pub mod install;
+mod key_store;
 mod merge;
 #[cfg(desktop)]
 mod notion_import;
 pub mod pages;
 pub mod paths;
+mod process;
 pub mod relink;
 mod search;
 pub mod settings;
@@ -35,7 +39,12 @@ mod watcher;
 mod window;
 pub mod workspace;
 
-fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
+fn handle_cli_args(
+    app: &AppHandle,
+    args: &[String],
+    cwd: &str,
+    open_folder: fn(&AppHandle, &Path),
+) -> bool {
     #[cfg(desktop)]
     if let Some(id) = agent_git::request_id(args) {
         let mailbox = match agent_git::mailbox() {
@@ -64,17 +73,8 @@ fn handle_cli_args(app: &AppHandle, args: &[String], cwd: &str) -> bool {
             opened_file = true;
             opened_preview |= opened == Opened::Preview;
         } else if path.is_dir() {
-            let canonical = dunce::canonicalize(&path).unwrap_or(path.clone());
-            let state = app.state::<AppState>();
-            match workspace::choose(app, &state, &canonical) {
-                Ok(()) => {
-                    let _ = app.emit("set-workspace", canonical.to_string_lossy());
-                    opened_file = true;
-                }
-                Err(e) => {
-                    eprintln!("Failed to initialize workspace {:?}: {}", canonical, e);
-                }
-            }
+            open_folder(app, &dunce::canonicalize(&path).unwrap_or(path));
+            opened_file = true;
             window::show_main(app);
         }
     }
@@ -112,16 +112,18 @@ pub fn run() {
 
     let context = tauri::generate_context!();
     #[cfg(target_os = "android")]
-    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::android_store::AndroidKeyStore);
+    let key_store: Arc<dyn key_store::KeyStore> = Arc::new(key_store::android::AndroidKeyStore);
     #[cfg(not(target_os = "android"))]
-    let key_store: Arc<dyn vault::KeyStore> = Arc::new(vault::key_file::FileKeyStore::new(
-        dirs::data_local_dir().map(|dir| dir.join(&context.config().identifier).join("vault-keys")),
+    let key_store: Arc<dyn key_store::KeyStore> = Arc::new(key_store::file::FileKeyStore::new(
+        app_dirs::local_data().map(|dir| dir.join("vault-keys")),
     ));
     let builder = tauri::Builder::default().manage(AppState::with_store(key_store));
     #[cfg(desktop)]
     let builder = builder
         .plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-            handle_cli_args(app, &args, &cwd);
+            handle_cli_args(app, &args, &cwd, |app, folder| {
+                workspace::open_from_launch(app, &app.state(), folder)
+            });
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
@@ -162,7 +164,11 @@ pub fn run() {
                     .unwrap_or_default()
                     .to_string_lossy()
                     .into_owned();
-                handle_cli_args(app.handle(), &args, &cwd)
+                handle_cli_args(app.handle(), &args, &cwd, |app, folder| {
+                    if let Err(e) = workspace::choose(app, &app.state(), folder) {
+                        eprintln!("Failed to initialize workspace {folder:?}: {e}");
+                    }
+                })
             } else {
                 false
             };
@@ -189,6 +195,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::workspace::get_workspace,
+            commands::workspace::main_window_ready,
+            commands::workspace::take_workspace_problems,
             commands::workspace::set_workspace,
             commands::workspace::rebuild_search_index,
             commands::pages::list_pages,
@@ -251,21 +259,9 @@ pub fn run() {
             commands::vault::vault_show_key,
             commands::vault::vault_set_private,
             #[cfg(desktop)]
-            commands::ai::ai_check_claude_cli,
+            commands::ai::ai_check,
             #[cfg(desktop)]
-            commands::ai::ai_check_codex_cli,
-            #[cfg(desktop)]
-            commands::ai::ai_check_opencode_cli,
-            #[cfg(desktop)]
-            commands::ai::ai_check_ollama_cli,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_claude,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_codex,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_opencode,
-            #[cfg(desktop)]
-            commands::ai::ai_execute_ollama,
+            commands::ai::ai_execute,
             commands::system::copy_to_clipboard,
             commands::system::open_in_file_manager,
             commands::system::open_url_safe,

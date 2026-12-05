@@ -17,7 +17,7 @@ import {
   TrashIcon,
 } from "../icons";
 import { cn } from "../../lib/utils";
-import { mod, shortcut } from "../../lib/platform";
+import { shortcutHint } from "../../lib/shortcuts";
 import {
   blockAtY,
   canMoveBlock,
@@ -294,7 +294,7 @@ export const BlockHandle = memo(function BlockHandle({
                   <CopyIcon className="w-4 h-4 stroke-[1.6]" />
                   Duplicate
                   <span className="ml-auto pl-4 text-xs text-text-muted">
-                    {shortcut(mod, "D")}
+                    {shortcutHint("duplicateBlock")}
                   </span>
                 </DropdownMenu.Item>
                 <DropdownMenu.Item

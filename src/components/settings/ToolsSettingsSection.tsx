@@ -2,9 +2,8 @@ import { useState, useEffect, useReducer } from "react";
 import { toast } from "sonner";
 import { Button } from "../ui";
 import { SpinnerIcon, CheckIcon } from "../icons";
-import { AI_PROVIDERS } from "../ai/providers";
-import { AI_PROVIDER_ORDER, type AiProvider } from "../../services/ai";
-import * as aiService from "../../services/ai";
+import { AI_PROVIDERS, useAvailableAiProviders } from "../ai/providers";
+import { AI_PROVIDER_ORDER } from "../../services/ai";
 import { shortcutHint } from "../../lib/shortcuts";
 import { errorMessage } from "../../lib/errors";
 import * as cliService from "../../services/cli";
@@ -160,8 +159,7 @@ function AgentSkillSection() {
 
 export function ToolsSettingsSection() {
   const [cli, dispatchCli] = useReducer(cliReducer, cliInitialState);
-  const [aiProviders, setAiProviders] = useState<AiProvider[]>([]);
-  const [aiProvidersLoading, setAiProvidersLoading] = useState(true);
+  const aiProviders = useAvailableAiProviders(true);
 
   useEffect(() => {
     cliService
@@ -171,14 +169,6 @@ export function ToolsSettingsSection() {
         console.error("Failed to get CLI status:", err);
         dispatchCli({ type: "error" });
       });
-  }, []);
-
-  useEffect(() => {
-    aiService
-      .getAvailableAiProviders()
-      .then(setAiProviders)
-      .catch(() => setAiProviders([]))
-      .finally(() => setAiProvidersLoading(false));
   }, []);
 
   const handleInstallCli = async () => {
@@ -224,7 +214,7 @@ export function ToolsSettingsSection() {
 
         <div className="space-y-2">
           {AI_PROVIDER_ORDER.map((provider) => {
-            const installed = aiProviders.includes(provider);
+            const installed = aiProviders?.includes(provider);
             const info = AI_PROVIDERS[provider];
             return (
               <div
@@ -235,7 +225,7 @@ export function ToolsSettingsSection() {
                   <info.Icon className="w-4.5 h-4.5 text-text-muted" />
                   <span className="text-sm font-medium">{info.name}</span>
                 </div>
-                {aiProvidersLoading ? (
+                {aiProviders === null ? (
                   <SpinnerIcon className="w-4 h-4 animate-spin text-text-muted" />
                 ) : installed ? (
                   <span className="flex items-center gap-1.25 text-sm text-text-muted">

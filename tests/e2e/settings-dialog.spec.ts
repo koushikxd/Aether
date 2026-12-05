@@ -118,6 +118,69 @@ test("a field typed in saves when Cmd+, or a click outside closes Settings", asy
   await expect(template).toHaveValue("Draft {counter}");
 });
 
+test("a field typed in saves when Cmd+2 switches the Settings tab", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const template = dialog(app).getByPlaceholder("Untitled");
+
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await template.fill("Note {date}");
+  await app.page.keyboard.press("ControlOrMeta+2");
+  await expect(template).toBeHidden();
+  await app.page.keyboard.press("ControlOrMeta+1");
+  await expect(template).toHaveValue("Note {date}");
+});
+
+test("closing Settings leaves a default name changed elsewhere alone", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const template = dialog(app).getByPlaceholder("Untitled");
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(template).toHaveValue("Untitled");
+
+  const reads = (await app.calls("get_settings")).length;
+  await app.writeExternally(
+    ".aether/settings.json",
+    JSON.stringify({ defaultPageName: "Note {date}" }),
+  );
+  await expect
+    .poll(async () => (await app.calls("get_settings")).length)
+    .toBeGreaterThan(reads);
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(dialog(app)).toBeHidden();
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(template).toHaveValue("Note {date}");
+  expect(await app.calls("patch_settings")).toEqual([]);
+});
+
+test("closing Settings after a saved default name leaves a later change elsewhere alone", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  const template = dialog(app).getByPlaceholder("Untitled");
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await template.fill("Note {date}");
+  await template.blur();
+  await expect.poll(() => app.calls("patch_settings")).toHaveLength(1);
+
+  const reads = (await app.calls("get_settings")).length;
+  await app.writeExternally(
+    ".aether/settings.json",
+    JSON.stringify({ defaultPageName: "Draft {counter}" }),
+  );
+  await expect
+    .poll(async () => (await app.calls("get_settings")).length)
+    .toBeGreaterThan(reads);
+  await app.page.keyboard.press("ControlOrMeta+Comma");
+  await expect(dialog(app)).toBeHidden();
+  expect(await app.calls("patch_settings")).toHaveLength(1);
+  expect(await app.settings()).toMatchObject({
+    defaultPageName: "Draft {counter}",
+  });
+});
+
 test("a toast shown over Settings still takes clicks", async ({ app }) => {
   await app.seed({ "Home.md": "# Home\n" });
   await app.fail("plugin:updater|check", "boom");
@@ -153,6 +216,33 @@ test("the command menu opens over Settings, and Esc returns to Settings", async 
   await app.page.keyboard.press("Enter");
   await expect(content).toBeHidden();
   await expect(app.editor.locator("h1").first()).toHaveText("Ideas");
+});
+
+test("/ pressed as the command menu closes over Settings keeps the focus on Settings search", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.openSettings();
+  await app.openMenu();
+
+  const focused = await app.page.evaluate(async () => {
+    for (const key of ["Escape", "/"]) {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+      for (
+        let i = 0;
+        i < 10 && document.querySelector("[data-command-menu]");
+        i++
+      )
+        await Promise.resolve();
+      if (document.querySelector("[data-command-menu]"))
+        throw new Error("The command menu did not close within a task");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return document.activeElement?.getAttribute("aria-label");
+  });
+  expect(focused).toBe("Search settings");
 });
 
 test("Edit with AI from the command menu over Settings leaves Settings for the page", async ({

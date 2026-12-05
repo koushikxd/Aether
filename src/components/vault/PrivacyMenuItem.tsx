@@ -1,7 +1,6 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
-import { useVault } from "../../context/VaultContext";
-import { isInside, leafOf } from "../../lib/pageIds";
 import { LockIcon } from "../icons";
+import { usePrivacyAction } from "./privacyAction";
 
 interface PrivacyMenuItemProps {
   id: string;
@@ -14,22 +13,10 @@ export function PrivacyMenuItem({
   title,
   className,
 }: PrivacyMenuItemProps) {
-  const { privateRoots, isPrivate, makePrivate, makePublic } = useVault();
+  const { label, run, detail } = usePrivacyAction(id, title);
   const icon = <LockIcon className="w-4 h-4 stroke-[1.6]" />;
 
-  if (privateRoots.has(id)) {
-    return (
-      <ContextMenu.Item
-        className={className}
-        onSelect={() => makePublic(id, title)}
-      >
-        {icon}
-        Make public
-      </ContextMenu.Item>
-    );
-  }
-  if (isPrivate(id)) {
-    const root = [...privateRoots].find((r) => isInside(id, r));
+  if (!run) {
     return (
       <ContextMenu.Item
         disabled
@@ -37,24 +24,16 @@ export function PrivacyMenuItem({
       >
         {icon}
         <span className="flex flex-col opacity-50">
-          Make public
-          {root && (
-            <span className="text-2xs text-text-muted">
-              {leafOf(root)} is private, so this page is too. Make{" "}
-              {leafOf(root)} public instead.
-            </span>
-          )}
+          {label}
+          {detail && <span className="text-2xs text-text-muted">{detail}</span>}
         </span>
       </ContextMenu.Item>
     );
   }
   return (
-    <ContextMenu.Item
-      className={className}
-      onSelect={() => void makePrivate([id])}
-    >
+    <ContextMenu.Item className={className} onSelect={run}>
       {icon}
-      Make private
+      {label}
     </ContextMenu.Item>
   );
 }

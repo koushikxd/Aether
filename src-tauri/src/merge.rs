@@ -1,4 +1,5 @@
 use crate::git::{self, conflict_markers};
+use crate::key_store::KeyStore;
 use crate::vault::{self, Key};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -6,6 +7,7 @@ use std::path::Path;
 
 #[derive(Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum ConflictChunk {
     Same { text: String },
     Conflict { ours: String, theirs: String },
@@ -13,6 +15,7 @@ pub enum ConflictChunk {
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ConflictFile {
     pub path: String,
     pub is_private: bool,
@@ -24,27 +27,40 @@ pub struct ConflictFile {
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum ConflictResolution {
     Text { content: String },
     Ours,
     Theirs,
 }
 
-enum Source {
+enum Source<'k> {
     Public,
-    Blob(String),
-    Duplicate { ours: String, theirs: String },
+    Blob {
+        id: String,
+        key: &'k Key,
+    },
+    Duplicate {
+        ours: String,
+        theirs: String,
+        key: &'k Key,
+    },
 }
 
-struct Conflict {
+struct Conflict<'k> {
     path: String,
-    source: Source,
+    source: Source<'k>,
     base: Option<Vec<u8>>,
     ours: Option<Vec<u8>>,
     theirs: Option<Vec<u8>>,
 }
 
-fn blob_conflict(root: &Path, key: &Key, path: &str, id: String) -> Result<Conflict, String> {
+fn blob_conflict<'k>(
+    root: &Path,
+    key: &'k Key,
+    path: &str,
+    id: String,
+) -> Result<Conflict<'k>, String> {
     let mut sides = Vec::new();
     for n in 1..=3 {
         sides.push(
@@ -62,14 +78,18 @@ fn blob_conflict(root: &Path, key: &Key, path: &str, id: String) -> Result<Confl
         .ok_or("A private page could not be decrypted")?;
     Ok(Conflict {
         path: plain_path,
-        source: Source::Blob(id),
+        source: Source::Blob { id, key },
         base: base.map(|(_, c)| c),
         ours: ours.map(|(_, c)| c),
         theirs: theirs.map(|(_, c)| c),
     })
 }
 
-fn duplicates(root: &Path, key: &Key, unmerged: &[String]) -> Result<Vec<Conflict>, String> {
+fn duplicates<'k>(
+    root: &Path,
+    key: &'k Key,
+    unmerged: &[String],
+) -> Result<Vec<Conflict<'k>>, String> {
     let mut by_path: BTreeMap<String, Vec<(String, Vec<u8>)>> = BTreeMap::new();
     for (id, blob) in vault::file_blobs(root)? {
         if unmerged.contains(&vault::file_blob_path(&id)) {
@@ -89,6 +109,7 @@ fn duplicates(root: &Path, key: &Key, unmerged: &[String]) -> Result<Vec<Conflic
             source: Source::Duplicate {
                 ours: ours_id,
                 theirs: theirs_id,
+                key,
             },
             base: None,
             ours: Some(ours),
@@ -98,7 +119,7 @@ fn duplicates(root: &Path, key: &Key, unmerged: &[String]) -> Result<Vec<Conflic
     Ok(found)
 }
 
-fn find(root: &Path, key: Option<&Key>) -> Result<Vec<Conflict>, String> {
+fn find<'k>(root: &Path, key: Option<&'k Key>) -> Result<Vec<Conflict<'k>>, String> {
     if !git::merge_in_progress(root) {
         return Ok(Vec::new());
     }
@@ -217,7 +238,7 @@ fn to_file(root: &Path, c: Conflict) -> Result<ConflictFile, String> {
     })
 }
 
-pub fn conflicts(root: &Path, store: &dyn vault::KeyStore) -> Result<Vec<ConflictFile>, String> {
+pub fn conflicts(root: &Path, store: &dyn KeyStore) -> Result<Vec<ConflictFile>, String> {
     let key = vault::key_for(root, store)?;
     find(root, key.as_ref())?
         .into_iter()
@@ -231,7 +252,7 @@ pub fn stage_resolved(root: &Path, path: &str) -> Result<(), String> {
 
 pub fn resolve(
     root: &Path,
-    store: &dyn vault::KeyStore,
+    store: &dyn KeyStore,
     path: &str,
     resolution: ConflictResolution,
 ) -> Result<(), String> {
@@ -245,7 +266,6 @@ pub fn resolve(
         ConflictResolution::Ours => conflict.ours,
         ConflictResolution::Theirs => conflict.theirs,
     };
-    let key = || key.as_ref().expect("private conflicts need the key");
     match (conflict.source, content) {
         (Source::Public, Some(content)) => {
             let target = crate::paths::abs_path(root, path);
@@ -257,17 +277,17 @@ pub fn resolve(
             stage_resolved(root, path)
         }
         (Source::Public, None) => git::remove(root, path),
-        (Source::Blob(id), Some(content)) => {
-            vault::write_private(root, key(), &id, path, &content)?;
+        (Source::Blob { id, key }, Some(content)) => {
+            vault::write_private(root, key, &id, path, &content)?;
             stage_resolved(root, &vault::file_blob_path(&id))
         }
-        (Source::Blob(id), None) => {
+        (Source::Blob { id, .. }, None) => {
             git::remove(root, &vault::file_blob_path(&id))?;
             vault::remove_private(root, path)
         }
-        (Source::Duplicate { ours, theirs }, content) => {
+        (Source::Duplicate { ours, theirs, key }, content) => {
             if let Some(content) = content {
-                vault::write_private(root, key(), &ours, path, &content)?;
+                vault::write_private(root, key, &ours, path, &content)?;
                 stage_resolved(root, &vault::file_blob_path(&ours))?;
             }
             git::remove(root, &vault::file_blob_path(&theirs))

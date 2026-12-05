@@ -45,7 +45,7 @@ When a pull conflicts, a "Resolve conflicts" dialog lists the conflicting pages,
 | `src/components/mobile/useMobileSync.ts` | The phone's sync: commit, pull, push; its triggers and the one-at-a-time queue         |
 | `src/components/mobile/SyncStatus.tsx`   | The sync state in the phone header, and Sync now                                       |
 
-Every `git_*` command runs through `with_git`, which holds `AppState.git_lock`. With no workspace open, each one that needs it rejects with the error "Open a workspace first." Agent requests from the CLI take the same lock, so the app and the CLI never run git in one workspace at once. `GitContext` refreshes status 1000 ms after a `file-change` event, and on `git-state-changed` (after an agent request) it refreshes status and conflicts.
+Every `git_*` command runs through `with_git`, which holds `AppState.git_lock`. With no workspace open, each one that needs it rejects with the error "Open a workspace first." Agent requests from the CLI take the same lock, so the app and the CLI never run git in one workspace at once. The page commands that write pages hold it as well, so a save or rename never changes the private marks mid-commit. `GitContext` refreshes status 1000 ms after a `file-change` event, and on `git-state-changed` (after an agent request) it refreshes status and conflicts.
 
 ### Android: libgit2
 
@@ -63,7 +63,7 @@ Commands for a device with no folder to pick:
 
 - `git_clone_workspace(url, token, authorName, authorEmail)` clones an `https://` remote into `<app data>/workspace`, writes the author to that repository's `.git/config`, stores the token, and returns the path for `set_workspace`. It refuses a folder that is not empty. After cloning an empty remote, the first push needs `git_push_with_upstream`.
 - `git_has_token`, `git_set_token`, `git_remove_token`; `git_get_author` (`{ name, email }` or null, from the repository's own config) and `git_set_author`.
-- `remove_workspace` deletes the cloned workspace and the token. `git::sync::check_removable` refuses while changes, private ones included, are uncommitted, or commits are not on the upstream: "This workspace has changes your repository does not have yet. Sync, then remove it."
+- `remove_workspace` deletes the cloned workspace and the token. `git::sync::check_removable` refuses while changes, private ones included, are uncommitted, or commits are not on the upstream: "This workspace has changes your repository does not have yet. Sync, then remove it." It also refuses, with the vault's sentence, when `.git/aether-vault.json` cannot be read, since then nobody can tell whether private edits are uncommitted, and when git cannot read the workspace's changes.
 
 `git_get_status` is `git::sync::status`: git's status with `vault::pending_count` added to `changedCount`. `git_is_enabled` says whether git is on for the open workspace: the `gitEnabled` setting, and when unset, whether the workspace is a git repository (`Settings::git_is_enabled`). The agent request handler uses the same rule.
 

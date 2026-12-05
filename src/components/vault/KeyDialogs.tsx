@@ -35,7 +35,7 @@ interface GenerateKeyDialogProps {
   onDone: () => void;
 }
 
-export function GenerateKeyDialog({
+function GenerateKeyDialog({
   keyText,
   generating,
   onGenerate,
@@ -109,7 +109,7 @@ interface EnterKeyDialogProps {
   onCancel: () => void;
 }
 
-export function EnterKeyDialog({ onUnlock, onCancel }: EnterKeyDialogProps) {
+function EnterKeyDialog({ onUnlock, onCancel }: EnterKeyDialogProps) {
   const [key, setKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [unlocking, setUnlocking] = useState(false);
@@ -177,7 +177,7 @@ export function EnterKeyDialog({ onUnlock, onCancel }: EnterKeyDialogProps) {
   );
 }
 
-export function ShowKeyDialog({
+function ShowKeyDialog({
   keyText,
   onClose,
 }: {
@@ -215,7 +215,7 @@ interface MakePublicDialogProps {
   onCancel: () => void;
 }
 
-export function MakePublicDialog({
+function MakePublicDialog({
   title,
   onConfirm,
   onCancel,
@@ -247,8 +247,8 @@ export function MakePublicDialog({
 
 export function VaultDialogs() {
   const vault = useVault();
-  const dialog = vault?.dialog;
-  if (!vault || !dialog) return null;
+  const { dialog } = vault;
+  if (!dialog) return null;
   const cancel = () => vault.closeDialog(false);
   switch (dialog.kind) {
     case "generate":
