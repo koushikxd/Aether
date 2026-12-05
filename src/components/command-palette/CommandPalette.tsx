@@ -234,10 +234,11 @@ export function CommandPalette({
             }}
             onCloseAutoFocus={(e) => {
               e.preventDefault();
+              if (document.activeElement !== document.body) return;
               const opener = openerRef.current;
               if (opener?.closest("[role='dialog'][data-state='open']")) {
                 opener.focus();
-              } else if (document.activeElement === document.body) {
+              } else {
                 onFocusAway();
               }
             }}

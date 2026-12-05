@@ -218,6 +218,33 @@ test("the command menu opens over Settings, and Esc returns to Settings", async 
   await expect(app.editor.locator("h1").first()).toHaveText("Ideas");
 });
 
+test("/ pressed as the command menu closes over Settings keeps the focus on Settings search", async ({
+  app,
+}) => {
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.openSettings();
+  await app.openMenu();
+
+  const focused = await app.page.evaluate(async () => {
+    for (const key of ["Escape", "/"]) {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }),
+      );
+      for (
+        let i = 0;
+        i < 10 && document.querySelector("[data-command-menu]");
+        i++
+      )
+        await Promise.resolve();
+      if (document.querySelector("[data-command-menu]"))
+        throw new Error("The command menu did not close within a task");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return document.activeElement?.getAttribute("aria-label");
+  });
+  expect(focused).toBe("Search settings");
+});
+
 test("Edit with AI from the command menu over Settings leaves Settings for the page", async ({
   app,
 }) => {
