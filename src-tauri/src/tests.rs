@@ -2612,12 +2612,17 @@ fn ai_edits_refuse_private_pages_however_they_are_reached() {
 fn git_is_read_the_same_whatever_language_the_system_speaks() {
     let workspace = TestWorkspace::new();
     git_cli(workspace.root(), &["init", "-q"]);
+    git_cli(workspace.root(), &["config", "user.name", "Desk"]);
+    git_cli(
+        workspace.root(),
+        &["config", "user.email", "desk@example.com"],
+    );
     std::env::set_var("LC_ALL", "de_DE.UTF-8");
 
     let result = crate::git::commit_all(workspace.root(), "Empty", || Ok(()));
 
     std::env::remove_var("LC_ALL");
-    assert!(result.success, "{:?}", result.message);
+    assert!(result.success, "{:?}", result.error);
     assert_eq!(result.message.as_deref(), Some("Nothing to commit"));
 }
 
