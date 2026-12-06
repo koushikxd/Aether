@@ -1,5 +1,5 @@
 use crate::paths;
-use crate::state::AppState;
+use crate::state::{AppState, MainPage};
 use std::path::Path;
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
@@ -26,6 +26,29 @@ pub(crate) fn select_page<R: Runtime>(app: &AppHandle<R>, id: &str) {
     }
     drop(listening);
     show_main(app);
+}
+
+pub(crate) fn focus_after_main_loads<R: Runtime>(app: &AppHandle<R>, label: &str) {
+    let state = app.state::<AppState>();
+    let mut main_page = state.main_page.lock().expect("main page lock");
+    if !matches!(*main_page, MainPage::Loaded) {
+        *main_page = MainPage::LoadingWithPreview(label.to_string());
+    }
+}
+
+pub(crate) fn main_page_loaded<R: Runtime>(app: &AppHandle<R>) -> Option<String> {
+    let state = app.state::<AppState>();
+    let before = std::mem::replace(
+        &mut *state.main_page.lock().expect("main page lock"),
+        MainPage::Loaded,
+    );
+    let MainPage::LoadingWithPreview(label) = before else {
+        return None;
+    };
+    if let Some(preview) = app.get_webview_window(&label) {
+        let _ = preview.set_focus();
+    }
+    Some(label)
 }
 
 #[derive(PartialEq, Eq)]
@@ -100,14 +123,9 @@ fn create_preview_window(app: &AppHandle, path: &Path) -> Result<(), String> {
         .title_bar_style(tauri::TitleBarStyle::Overlay)
         .hidden_title(true);
 
-    let window = builder
+    builder
         .build()
         .map_err(|e| format!("Failed to create preview window: {e}"))?;
-
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(500));
-        let _ = window.set_focus();
-    });
-
+    focus_after_main_loads(app, &label);
     Ok(())
 }

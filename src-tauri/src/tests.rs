@@ -3103,3 +3103,16 @@ fn a_page_opened_from_a_launch_reaches_the_window_only_once_it_listens() {
     let again = crate::commands::workspace::main_window_ready(workspace.state());
     assert_eq!(again.page, None);
 }
+
+#[test]
+fn a_preview_opened_before_the_main_window_loads_is_focused_again_once_it_has() {
+    let workspace = TestWorkspace::new();
+    crate::window::focus_after_main_loads(workspace.handle(), "preview-a");
+    assert_eq!(
+        crate::window::main_page_loaded(workspace.handle()).as_deref(),
+        Some("preview-a")
+    );
+
+    crate::window::focus_after_main_loads(workspace.handle(), "preview-b");
+    assert_eq!(crate::window::main_page_loaded(workspace.handle()), None);
+}

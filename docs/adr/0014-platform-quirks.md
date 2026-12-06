@@ -81,6 +81,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/App.tsx`
 
 - The backend opens a markdown file from outside the workspace in its own window at `index.html?mode=preview&file=<path>` (create_preview_window in src-tauri/src/window.rs), and getWindowMode in src/App.tsx reads those query params to render the preview instead of the main app.
+- On a cold start with a file argument, the main window can take focus back from the preview when its webview finishes loading. So a preview opened before then is recorded in `AppState::main_page`, and the `on_page_load` hook in src-tauri/src/lib.rs focuses it again at the main webview's `PageLoadEvent::Finished` (`window::main_page_loaded`). A fixed delay would guess at how long the main webview takes to load.
 - src/App.tsx prevents the webview's native context menu everywhere except inputs, textareas, the editor and the page list, because the native menu is only useful where it offers Copy and Paste and otherwise exposes browser items like Reload.
 
 ## `src/components/editor/CodeBlockView.tsx`

@@ -11,6 +11,14 @@ pub(crate) struct FileWatcher {
     pub(crate) _watcher: Box<dyn notify::Watcher + Send>,
 }
 
+#[derive(Default)]
+pub(crate) enum MainPage {
+    #[default]
+    Loading,
+    LoadingWithPreview(String),
+    Loaded,
+}
+
 pub struct AppState {
     pub(crate) workspace: RwLock<Option<PathBuf>>,
     pub(crate) settings: RwLock<Settings>,
@@ -20,6 +28,7 @@ pub struct AppState {
     pub(crate) git_lock: Arc<Mutex<()>>,
     pub(crate) main_window_listening: Mutex<bool>,
     pub(crate) launch_page: Mutex<Option<String>>,
+    pub(crate) main_page: Mutex<MainPage>,
     pub(crate) workspace_problems: Mutex<Vec<String>>,
 }
 
@@ -41,6 +50,7 @@ impl AppState {
             git_lock: Arc::default(),
             main_window_listening: Mutex::default(),
             launch_page: Mutex::default(),
+            main_page: Mutex::default(),
             workspace_problems: Mutex::default(),
         }
     }
