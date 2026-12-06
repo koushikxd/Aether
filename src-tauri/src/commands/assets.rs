@@ -159,12 +159,10 @@ pub(crate) async fn get_asset_size(
     Ok(meta.len())
 }
 
-const EXECUTABLE_EXTENSIONS: &[&str] = &[
-    "exe", "com", "bat", "cmd", "msi", "msp", "scr", "pif", "cpl", "hta", "lnk", "url", "reg",
-    "vbs", "vbe", "js", "jse", "wsf", "wsh", "ps1", "psm1", "jar", "app", "command", "tool",
-    "terminal", "workflow", "action", "pkg", "mpkg", "sh", "bash", "zsh", "csh", "ksh", "fish",
-    "py", "pyw", "pl", "rb", "desktop", "appimage", "run",
-];
+static EXECUTABLE_EXTENSIONS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../executable_extensions.json"))
+        .expect("executable_extensions.json lists file extensions")
+});
 
 pub(crate) fn openable_asset(workspace_root: &Path, path: &str) -> Result<PathBuf, String> {
     let path = asset_file(workspace_root, path)?;
@@ -172,7 +170,7 @@ pub(crate) fn openable_asset(workspace_root: &Path, path: &str) -> Result<PathBu
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    if EXECUTABLE_EXTENSIONS.contains(&extension.as_str()) {
+    if EXECUTABLE_EXTENSIONS.contains(&extension) {
         return Err(
             "Aether won't open executable files. Open it from your file manager instead."
                 .to_string(),

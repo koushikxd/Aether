@@ -21,6 +21,7 @@ import {
   relativeLink,
 } from "../../src/lib/assetPaths";
 import DEFAULT_IGNORED_DIRS from "../../src-tauri/src/default_ignored_dirs.json";
+import EXECUTABLE_EXTENSION_LIST from "../../src-tauri/src/executable_extensions.json";
 import {
   displayTitle,
   extractTitle,
@@ -379,11 +380,7 @@ function getAssetSize(args: Args): Promise<number> | number {
   return files[rel].length;
 }
 
-const EXECUTABLE_EXTENSIONS = new Set(
-  "exe com bat cmd msi msp scr pif cpl hta lnk url reg vbs vbe js jse wsf wsh ps1 psm1 jar app command tool terminal workflow action pkg mpkg sh bash zsh csh ksh fish py pyw pl rb desktop appimage run".split(
-    " ",
-  ),
-);
+const EXECUTABLE_EXTENSIONS = new Set(EXECUTABLE_EXTENSION_LIST);
 
 function openAsset(args: Args): Promise<never> | null {
   const rel = assetFile(args);
