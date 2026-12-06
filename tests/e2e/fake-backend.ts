@@ -74,6 +74,7 @@ export interface FakeBackend {
   gitAuthor: CommitAuthor | null;
   pressBack: () => boolean;
   listPages: () => PageMetadata[];
+  readSettingsFile: () => Settings | null;
 }
 
 declare global {
@@ -645,6 +646,13 @@ const listPages = () => pageIds().map(metadata);
 
 const fake: FakeBackend = {
   listPages,
+  readSettingsFile: () => {
+    try {
+      return settingsForUpdate();
+    } catch {
+      return null;
+    }
+  },
   files,
   calls,
   unhandled,

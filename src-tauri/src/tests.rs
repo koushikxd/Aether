@@ -3116,3 +3116,22 @@ fn a_preview_opened_before_the_main_window_loads_is_focused_again_once_it_has() 
     crate::window::focus_after_main_loads(workspace.handle(), "preview-b");
     assert_eq!(crate::window::main_page_loaded(workspace.handle()), None);
 }
+
+#[test]
+fn settings_files_read_the_way_the_shared_contract_the_fake_backend_checks_says() {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        file: String,
+        settings: Option<serde_json::Value>,
+    }
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("settings_files.json")).expect("contract");
+    for case in cases {
+        let workspace = TestWorkspace::new();
+        workspace.write(".aether/settings.json", &case.file);
+        let read = crate::settings::update(workspace.root(), |_| {})
+            .ok()
+            .map(|settings| serde_json::to_value(settings).expect("settings json"));
+        assert_eq!(read, case.settings, "reading {}", case.file);
+    }
+}
