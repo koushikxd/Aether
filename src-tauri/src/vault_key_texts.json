@@ -1,0 +1,15 @@
+[
+  ["aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY", true],
+  ["aether-key-Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGw", true],
+  ["  aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY\n", true],
+  ["c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY", false],
+  ["AETHER-KEY-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY", false],
+  ["aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NT", false],
+  ["aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTYA", false],
+  ["aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY=", false],
+  ["aether-key-+2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY", false],
+  ["aether-key-/2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTY", false],
+  ["aether-key-c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0xMjM0NTZ", false],
+  ["aether-key-c2VjcmV0LW leS1mb3ItdGVzdHMtb25seS0xMjM0NTY", false],
+  ["", false]
+]

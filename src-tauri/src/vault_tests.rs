@@ -2613,3 +2613,19 @@ fn a_workspace_whose_private_pages_cannot_be_unlocked_says_so_without_naming_the
     assert_holds_none(&problems[0], &["Finance", "Bank", "card", "secret-balance"]);
     assert!(again.is_empty());
 }
+
+#[test]
+fn key_texts_are_accepted_the_way_the_shared_contract_the_fake_backend_checks_says() {
+    let cases: Vec<(String, bool)> =
+        serde_json::from_str(include_str!("vault_key_texts.json")).expect("contract");
+    let workspace = repo();
+    generate(&workspace);
+    for (text, well_formed) in cases {
+        let refused = enter(&workspace, &text).expect_err("a key from the contract matched");
+        assert_eq!(
+            !refused.starts_with("That is not a valid key."),
+            well_formed,
+            "entering {text:?}: {refused}"
+        );
+    }
+}

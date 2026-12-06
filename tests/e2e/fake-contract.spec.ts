@@ -1,6 +1,8 @@
 import { expect, test } from "./app";
+import { isKeyText } from "./fake-vault";
 import contract from "../../src-tauri/src/pages/listed_pages.json" with { type: "json" };
 import newPageNames from "../../src-tauri/src/pages/new_page_names.json" with { type: "json" };
+import keyTexts from "../../src-tauri/src/vault_key_texts.json" with { type: "json" };
 import settingsFiles from "../../src-tauri/src/settings_files.json" with { type: "json" };
 
 function byId(pages: { id: string }[]) {
@@ -61,4 +63,10 @@ test("the fake backend names new pages the way the Rust core does", async ({
   );
 
   expect(created).toEqual(newPageNames.map(({ result }) => result));
+});
+
+test("the fake backend accepts private-page key texts the way the Rust core does", () => {
+  for (const [text, wellFormed] of keyTexts) {
+    expect(isKeyText(String(text)), JSON.stringify(text)).toBe(wellFormed);
+  }
 });
