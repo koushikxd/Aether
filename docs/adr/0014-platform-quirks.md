@@ -90,7 +90,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/components/editor/Editor.tsx`
 
 - In src/components/editor/Editor.tsx, the page-load effect blurs the editor before showing a different page's content, to avoid a leftover caret from the previous page appearing in the new content.
-- In src/components/editor/Editor.tsx, the source-mode switch layout effect waits a requestAnimationFrame before showInEditor, because TipTap's EditorContent reattaches the ProseMirror view in its own useEffect, which has not run yet during this layout effect.
+- In src/components/editor/Editor.tsx, the source-mode switch layout effect waits a requestAnimationFrame before showInEditor, because TipTap's EditorContent reattaches the ProseMirror view in its own useEffect, which has not run yet during this layout effect. After that frame `coordsAtPos` has a rendered view and a position clamped to the document, so showInEditor catches nothing. On macOS, Home and End scroll the document instead of moving the caret, so an E2E test that places the caret with `caretAtEnd` before measuring scroll measures that scroll, not the switch.
 - In src/components/editor/Editor.tsx, the EditorHandle focus calls editor.view.focus() directly instead of editor.commands.focus(). TipTap's focus command waits a frame, and a menu opened in that frame would lose focus to the editor.
 - In src/components/editor/Editor.tsx, the header adds left padding (pl-28 on macOS and Linux, pl-11 on Windows) when the sidebar is hidden, to clear the window controls and the sidebar toggle that App pins beside them.
 

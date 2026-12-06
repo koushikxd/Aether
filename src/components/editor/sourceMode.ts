@@ -110,9 +110,7 @@ export function showInEditor(
 ) {
   editor.commands.focus(blockStart(editor, anchors.cursor));
   if (!container) return;
-  try {
-    container.scrollTop = 0;
-    const coords = editor.view.coordsAtPos(blockStart(editor, anchors.top));
-    container.scrollTop = coords.top - container.getBoundingClientRect().top;
-  } catch {}
+  container.scrollTop = 0;
+  const coords = editor.view.coordsAtPos(blockStart(editor, anchors.top));
+  container.scrollTop = coords.top - container.getBoundingClientRect().top;
 }
