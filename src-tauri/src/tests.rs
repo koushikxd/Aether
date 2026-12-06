@@ -3135,3 +3135,32 @@ fn settings_files_read_the_way_the_shared_contract_the_fake_backend_checks_says(
         assert_eq!(read, case.settings, "reading {}", case.file);
     }
 }
+
+#[test]
+fn new_pages_are_named_the_way_the_shared_contract_the_fake_backend_checks_says() {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        files: std::collections::BTreeMap<String, String>,
+        parent: Option<String>,
+        result: serde_json::Value,
+    }
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("pages/new_page_names.json")).expect("contract");
+    for case in cases {
+        let workspace = TestWorkspace::new();
+        for (rel, content) in &case.files {
+            workspace.write(rel, content);
+        }
+        let ignored = crate::settings::ignored_dirs(workspace.root());
+        let result = match crate::pages::create_from_template(
+            workspace.root(),
+            &ignored,
+            case.parent.as_deref(),
+            None,
+        ) {
+            Ok(page) => serde_json::json!({ "id": page.id }),
+            Err(e) => serde_json::json!({ "error": e.to_string() }),
+        };
+        assert_eq!(result, case.result, "creating in {:?}", case.parent);
+    }
+}

@@ -75,6 +75,9 @@ export interface FakeBackend {
   pressBack: () => boolean;
   listPages: () => PageMetadata[];
   readSettingsFile: () => Settings | null;
+  createUntitled: (
+    parentId: string | null,
+  ) => { id: string } | { error: string };
 }
 
 declare global {
@@ -646,6 +649,13 @@ const listPages = () => pageIds().map(metadata);
 
 const fake: FakeBackend = {
   listPages,
+  createUntitled: (parentId) => {
+    try {
+      return { id: createPage({ parentId }).id };
+    } catch (error) {
+      return { error: String(error) };
+    }
+  },
   readSettingsFile: () => {
     try {
       return settingsForUpdate();
