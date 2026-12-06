@@ -12,7 +12,12 @@
     "node_modules/pkg/Readme.md": "# Readme\n",
     ".hidden/Secret.md": "# Hidden\n",
     ".aether/Notes.md": "# App folder\n",
-    "notes.txt": "not markdown\n"
+    "notes.txt": "not markdown\n",
+    "ASSETS/Upper.md": "# Upper asset\n",
+    ".Obsidian/Note.md": "# Obsidian note\n",
+    "Shout.MD": "# Shout\n",
+    "Long.markdown": "# Long\n",
+    "Vendor/Listed.md": "# Listed\n"
   },
   "pages": [
     {
@@ -64,6 +69,16 @@
       "id": "Setext",
       "title": "Setext title",
       "preview": "Body"
+    },
+    {
+      "id": "Vendor",
+      "title": "Vendor",
+      "preview": ""
+    },
+    {
+      "id": "Vendor/Listed",
+      "title": "Listed",
+      "preview": ""
     }
   ]
 }
