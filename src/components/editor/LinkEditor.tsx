@@ -25,15 +25,9 @@ export const LinkEditor = ({
   const [url, setUrl] = useState(initialUrl);
 
   useEffect(() => {
-    requestAnimationFrame(() => {
-      if (needsText) {
-        textInputRef.current?.focus();
-        textInputRef.current?.select();
-      } else {
-        urlInputRef.current?.focus();
-        urlInputRef.current?.select();
-      }
-    });
+    const input = needsText ? textInputRef.current : urlInputRef.current;
+    input?.focus({ preventScroll: true });
+    input?.select();
   }, [needsText]);
 
   const handleSubmit = () => {

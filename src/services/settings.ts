@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { Settings, SettingsPatch } from "../types/page";
+import type { SettingsPatch } from "../lib/settings";
+import type { Settings } from "../types/page";
 
 export function getSettings(): Promise<Settings> {
   return invoke("get_settings");

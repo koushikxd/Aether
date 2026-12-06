@@ -1,13 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { save, type DialogFilter } from "@tauri-apps/plugin-dialog";
 import type { PageMetadata } from "../types/page";
+import type { FileContent } from "../types/generated/FileContent";
 
-export interface FileContent {
-  path: string;
-  content: string;
-  title: string;
-  modified: number;
-}
+export type { FileContent };
 
 export async function readFileDirect(path: string): Promise<FileContent> {
   return invoke("read_file_direct", { path });

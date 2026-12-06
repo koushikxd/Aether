@@ -34,7 +34,7 @@ async function touchDrag(
   const startY = from.y + from.height / 2;
   const endY = to.y + to.height * 0.75;
   await touch("touchStart", x, startY);
-  if (holdMs > 0) await app.page.waitForTimeout(holdMs);
+  if (holdMs > 0) await app.page.clock.runFor(holdMs);
   for (let step = 1; step <= 10; step++) {
     await touch("touchMove", x, startY + ((endY - startY) * step) / 10);
   }
@@ -45,6 +45,7 @@ async function touchDrag(
 test("holding a page and dragging it onto the lower half of another puts it below that page", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await app.seed(FILES);
   await expect
     .poll(() => rowTitles(app))

@@ -27,7 +27,7 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 - Drag a page to the top or bottom edge of a tree row to put it above or below that row: a line shows where it goes. Dropping it next to a row under another parent moves it there too. The order is saved in `.aether/settings.json`, so git sync carries it to other devices; the order of private pages stays on this device, like their pins. A page cannot go among its own sub-pages.
 - "Move to..." opens a searchable list of pages plus "Top level". It is in the row menu, the selection bar, and the command menu. The list leaves out the moved pages and their sub-pages.
 - `Up` and `Down` outside the sidebar move through the rows the tree shows, in order.
-- Moving or renaming a page rewrites the relative links and image paths that point at it.
+- Moving or renaming a page rewrites the relative links and image paths that point at it. A page that cannot be written, such as a read-only file, keeps its old links, and a warning names it.
 
 ### Selection mode
 
@@ -54,13 +54,13 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - WYSIWYG editing (TipTap) that saves as markdown. Saving is automatic.
 - Every page starts with a title: an H1 as the first block, after any frontmatter. An empty title shows "Untitled" in grey and is left out of the file, so a page without a heading opens and saves unchanged. Backspace and deleting everything leave the title in place.
 - Markdown source mode toggles with `Cmd+Shift+M`.
-- Slash menu (`/`): text, headings 1 to 4, bullet, numbered and to-do lists, quote, code block, callout, toggle, Mermaid diagram, block and inline math, horizontal rule, file, image, table, sub-page, link to page (inserts `[[`).
+- Slash menu (`/`): text, headings 1 to 4, bullet, numbered and to-do lists, quote, code block, callout, toggle, Mermaid diagram, block and inline math, horizontal rule, file, image, table, sub-page, link to page (types `[[`).
 - Selecting text shows a toolbar: turn into another block type, bold, italic and other marks, text color, and link.
 - A handle next to each block opens a menu to turn it into another type, duplicate it (`Cmd+D` in the editor), or delete it.
 - Highlight and text color are stored as inline HTML (`<mark>`, `<span style="color: ...">`) so other markdown apps keep them.
 - Code blocks have syntax highlighting. Mermaid blocks render as diagrams. KaTeX renders math.
 - SVG code blocks show a preview with an Edit toggle.
-- Wikilinks: type `[[` to link to another page with autocomplete. Pages that share a title show their parent pages under it.
+- Links to pages: type `[[` to pick a page with autocomplete. It inserts a relative markdown link, which renames and moves keep up to date. Pages that share a title show their parent pages under it. `[[wikilinks]]` already in a page still open the page they name.
 - A line holding only a link to a page shows as a page block: a page icon and the title. A click anywhere on it opens the page. The markdown stays a plain link.
 - Images can be pasted, dropped in, and resized. Other files show as file cards.
 - When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it saves nothing and asks "This page changed elsewhere": Load the new version drops your edits, Keep my edits saves them over the change. Keys typed while it opens pick nothing.
@@ -99,7 +99,7 @@ Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or 
 
 ## Preview mode and CLI
 
-- Opening a `.md` file from outside the workspace (drag-and-drop or "Open With") shows it in a standalone preview window, whose Add to workspace button copies it into the workspace as a top-level page.
+- Opening a `.md` file from outside the workspace (drag-and-drop or "Open With") shows it in a standalone preview window, whose Add to workspace button copies it into the workspace as a top-level page. When the window regains focus it re-reads the file: a change made elsewhere reloads it, or asks which version to keep when there are unsaved edits, and a file that can no longer be read (deleted, moved, or unreadable) shows the error once, keeping the last content on screen.
 - Settings, Integrations, Install CLI tool puts an `aether` command on PATH, and Install agent skill teaches AI agents to use it. The CLI reads and edits pages with the app closed, cannot see private pages, and hands commit and sync to the app. See [cli.md](cli.md).
 
 ## Settings

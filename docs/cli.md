@@ -45,13 +45,15 @@ When the CLI's commands or output change, update `skills/aether/SKILL.md`: the a
 
 - `read` returns a SHA-256 hash of the markdown, and `edit --if-match` compares it before writing.
 - `list`, `read`, and `search` report `title` as the app shows it, without markdown syntax (`# **Bold** plan` gives `"title": "Bold plan"`, from `pages::text::display_title`). The heading in `markdown` stays as written, and the id follows it. `check`'s `title_mismatch` quotes the first heading as written (`pages::extract_title`).
+- `create`, `append`, `edit`, and `move` take the file lock on `.git/aether-lock` that the app holds during git work (`vault::lock_state`, ADR 0007), so they wait out an app commit instead of racing its private-page marks.
 - Renames and moves run through `pages::save` and `pages::move_page`, whose follow-ups rewrite links, private marks, and the pins in `.aether/settings.json`, as in the app.
+- A page whose links could not be rewritten (its file is read-only, say) keeps its old links, and the rename or move still succeeds. `edit` and `move` then add `stale_links`, the public pages among them, and `private_stale_links`, a count, so no private page is named.
 - `search` runs `pages::search` without an index, so it is the app's substring fallback over the `.md` files, and trims the query as the app does. It does not open the Tantivy index, which the running app holds.
 - `open` and a bare path spawn the app binary next to the CLI, detached, with the path. The app's `handle_cli_args` and the single-instance plugin take it from there.
 
 ### Status, commit, and sync
 
-- `status` runs in the CLI alone with `GIT_OPTIONAL_LOCKS=0`. Private changes come from `vault::pending_count` and the private set.
+- `status` runs in the CLI alone, and its `git status` calls pass `--no-optional-locks`. Private changes come from `vault::pending_count` and the private set.
 - `commit` and `sync` go through `agent_git::ask`, the client half of the mailbox. It writes a request (workspace, action, message) to `{APP_DATA}/agent/requests/<id>.json`, through a temp file and a rename, in folders with mode 0700 on Unix. Then it spawns the app with `--agent-request <id>`, polls for `responses/<id>.json` every 100 ms for up to 10 minutes (`AETHER_REPLY_TIMEOUT_MS` overrides that), and deletes both files.
 - The serve half is `agent_git::serve` plus `agent_git::answer`. The single-instance plugin forwards `--agent-request <id>` to the running app's `handle_cli_args`, and `commands::git::answer_agent_request` takes the request, deletes it, and runs it under `git_lock`. The app then emits `git-state-changed`, and on a hand-off it shows its window. At startup `agent_git::prune_mailbox` removes mailbox files older than one hour.
 - `agent_git::answer` refuses a workspace other than the open one, then refuses when git is off for it. Git counts as off for a request when the workspace's `gitEnabled` setting is false, or unset in a folder that is not a git repository, as the app's settings show it.

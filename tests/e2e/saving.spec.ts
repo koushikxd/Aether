@@ -119,3 +119,88 @@ test("moving a page whose sub-page the open page links to keeps what was just ty
     .toBe("# Index\n\n[Trip](Box/Plans/Trip.md)\n\nNotes soon");
   await app.screenshot("page-moved-after-typing");
 });
+
+test("in source mode, switching pages right after typing saves the typing", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({ "Draft.md": "# Draft\n\nBody\n", "Other.md": "# Other\n" });
+  await app.row("Draft").click();
+  await expect(app.editor.locator("h1")).toHaveText("Draft");
+  await app.page.keyboard.press("ControlOrMeta+Shift+m");
+  const source = app.page.locator("textarea");
+  await expect(source).toHaveValue(/Body/);
+  await source.fill("# Draft\n\nBody typed\n");
+
+  await app.row("Other").click();
+
+  await expect(app.editor.locator("h1")).toHaveText("Other");
+  await expect.poll(() => app.file("Draft.md")).toMatch(/Body typed/);
+  await app.screenshot("source-edit-saved-on-switch");
+});
+
+test("Quick commit saves the edit being typed before it commits", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.page.addInitScript(() => {
+    window.aetherFakeConflicts = { files: [], uncommitted: ["Notes.md"] };
+  });
+  await app.seed({
+    "Notes.md": "# Notes\n\nOld\n",
+    "Plan.md": "# Plan\n\nDraft\n",
+  });
+  await app.open("Plan");
+  await app.typeAtEnd("Draft", " two");
+  await app.page.getByRole("button", { name: "Quick commit" }).click();
+  await expect
+    .poll(async () =>
+      (await app.calls())
+        .map((call) => call.cmd)
+        .filter((cmd) => cmd === "save_page" || cmd === "git_commit"),
+    )
+    .toEqual(["save_page", "git_commit"]);
+  expect(await app.savedMarkdown("Plan")).toBe("# Plan\n\nDraft two");
+});
+
+test("a failed save before Quick commit says so once", async ({ app }) => {
+  await app.page.clock.install();
+  await app.page.addInitScript(() => {
+    window.aetherFakeConflicts = { files: [], uncommitted: ["Notes.md"] };
+  });
+  await app.seed({
+    "Notes.md": "# Notes\n\nOld\n",
+    "Plan.md": "# Plan\n\nDraft\n",
+  });
+  await app.open("Plan");
+  await app.fail("save_page", "The disk is full.");
+  await app.typeAtEnd("Draft", " two");
+  await app.page.getByRole("button", { name: "Quick commit" }).click();
+  await expect(
+    app.page.getByRole("button", { name: "Quick commit" }),
+  ).toBeEnabled();
+  await expect(app.page.getByText("The disk is full.")).toHaveCount(1);
+  expect(await app.calls("git_commit")).toEqual([]);
+});
+
+test("an edit made before the next frame after a page opens is saved", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({
+    "First.md": "# First\n\nOne",
+    "Second.md": "# Second\n\nTwo",
+  });
+  await app.open("First");
+  await expect(app.editor.locator("h1")).toHaveText("First");
+
+  const now = await app.page.evaluate(() => Date.now());
+  await app.page.clock.pauseAt(now + 1000);
+  await app.row("Second").click();
+  await expect(app.editor.locator("h1")).toHaveText("Second");
+  await app.typeAtEnd("Two", " more");
+
+  await app.page.clock.runFor(1000);
+  await expect.poll(() => app.file("Second.md")).toBe("# Second\n\nTwo more");
+  await app.screenshot("edit-before-first-frame");
+});

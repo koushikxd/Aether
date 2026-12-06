@@ -27,7 +27,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/notion_import.rs`
 
-- The `escape_leaves_text_that_reads_back_the_same` test in notion_import.rs uses the same strings that tests/e2e/round-trip.spec.ts proves the editor saves unchanged, so the importer's escaping is checked against what the editor actually round-trips.
+- The `escape_leaves_text_that_the_editor_saves_unchanged` test in notion_import.rs reads the same strings from tests/fixtures/plain-text-round-trip.json that tests/e2e/round-trip.spec.ts proves the editor saves unchanged, so the importer's escaping is checked against what the editor actually round-trips.
 
 ## `src-tauri/src/test_support.rs`
 
@@ -58,6 +58,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - VAULT_KEY in tests/e2e/app.ts is aether-key- followed by base64url of exactly 32 bytes, because the real Key::parse in src-tauri/src/vault.rs rejects any other length. The fake vault accepts only keys in the same shape.
 - APP_ENTRY in tests/e2e/app.ts matches the main.tsx script tag with an optional ?t=`<time>` query, because a Vite dev server that reloaded after an edit adds that query. Without it the fake backend injection fails against a long-running dev server.
+- The E2E suite runs against the Vite dev server (`bun run dev`, reused when one is already listening), not a static build. A build before every run would be slow, would write `dist/`, which the Tauri build and a running dev server also use, and would end the edit-and-rerun loop of a spec against a dev server already up. The dev server pays for this under a full parallel run, and two allowances in tests/e2e/app.ts cover that cost instead of a build: BOOT_TIMEOUT gives the first paint 20 s, because parallel workers on a busy machine or a dev server re-transforming edited modules can keep it past Playwright's 5 s default, and fetchIndex fetches index.html once more after an ECONNRESET, because the dev server can reset a kept-alive connection under that load and a second request opens a new one. Neither covers a spec's own waits. If boots get slower than 20 s or resets come twice in a row, serve a static build (`vite build` plus `vite preview` as Playwright's webServer) instead of raising either allowance.
 - injectFakeBackend in tests/e2e/app.ts inserts the fake backend's module script before the app's main.tsx script in index.html. Module scripts run in document order, so the fake is installed before the app's first invoke(), and nothing in src/ needs to know about the fake.
 - AetherApp.seedVault in tests/e2e/app.ts installs the vault through addInitScript, so it must be called before seed, which navigates and boots the app. Calling it after seed has no effect until the next reload.
 - AetherApp.showPageActions in tests/e2e/app.ts checks aria-expanded before clicking the toggle, because the page actions fold state is saved and an earlier step may have left them open.
@@ -94,7 +95,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `tests/e2e/external-changes.spec.ts`
 
 - Specs such as tests/e2e/external-changes.spec.ts advance the fake clock by 1000 ms to get past the editor's 500 ms autosave delay in Editor.tsx, so an assertion that the reload wrote nothing is meaningful.
-- The source-mode test in tests/e2e/external-changes.spec.ts pauses the fake clock before typing, so the source editor's 300 ms autosave in Editor.tsx is still pending when the external change arrives.
+- The source-mode test in tests/e2e/external-changes.spec.ts pauses the fake clock before typing, so the editor's 500 ms autosave in Editor.tsx is still pending when the external change arrives.
 - The stale reload test in tests/e2e/external-changes.spec.ts advances the fake clock 1000 ms, past the 500 ms autosave, because that is when a stale reload would save the old page's content over the newly opened page.
 
 ## `tests/e2e/failures.spec.ts`
@@ -144,7 +145,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `tests/e2e/integrations.spec.ts`
 
-- In tests/e2e/integrations.spec.ts, the Integrations layout test holds ai_check_claude_cli because each real CLI check runs `which` (or `where` on Windows), which can be slow, and the test asserts the layout does not shift when the slow result arrives.
+- In tests/e2e/integrations.spec.ts, the Integrations layout test holds ai_check because each real CLI check runs `which` (or `where` on Windows), which can be slow, and the test asserts the layout does not shift when the slow result arrives.
 
 ## `tests/e2e/large-workspace.spec.ts`
 
@@ -218,7 +219,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `tests/e2e/tabs.spec.ts`
 
 - In tests/e2e/tabs.spec.ts, after closing the command menu the test waits for the editor to take focus before pressing Cmd+T again, because the menu hands focus back on close a moment later and would steal focus from a reopened menu.
-- In tests/e2e/tabs.spec.ts, the test sets the fake backend's moveLag so the page-list refresh the watcher starts after a move races the move, and checks it does not drop the inactive tab.
+- In tests/e2e/tabs.spec.ts, the test holds the fake backend's move reply (holdMoveReplies) while it presses Cmd+1, so the page-list refresh the watcher starts after a move always runs before the move resolves, and checks it does not drop the inactive tab.
 - In tests/e2e/tabs.spec.ts, the test switches tabs with Cmd+1 rather than a click right after a drag, because dnd-kit swallows clicks for 50ms after a drag ends.
 
 ## `tests/e2e/title.spec.ts`

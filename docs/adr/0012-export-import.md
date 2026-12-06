@@ -32,6 +32,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - `notion_import::code_language` maps Notion's `tsx` code block language to `typescript`, because Notion offers TypeScript but labels those blocks `tsx` in its HTML export.
 - `Importer::blocks` in notion_import.rs gathers inline content between block elements into a paragraph, and merges consecutive same-kind lists into one, because Notion exports each list item as its own one-item list.
 - `Importer::block` in notion_import.rs writes a Notion link preview or embed as its bare URL in a paragraph, because Notion exports those figures as just the URL and the editor reads a bare URL as a link and saves it unchanged.
+- The importer maps a Notion text color class (`highlight-red`) to the hex of the entry in src-tauri/src/text_colors.json whose label is that name, ignoring case. The editor's color menu reads the same file, so the color menu labels must stay Notion's color names.
 - `Importer::database` in notion_import.rs turns an inline Notion database into its own index page (title plus a table of rows linking to row pages) placed beside the rows' folder, and leaves a link to it in the parent page. A full-page database is rendered as the page's own table instead.
 
 ## `src/components/editor/Editor.tsx`

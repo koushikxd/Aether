@@ -4,9 +4,11 @@ use crate::test_support::TestWorkspace;
 fn save_page_writes_markdown_file_named_after_title() {
     let workspace = TestWorkspace::new();
     workspace.write("Projects/Plan.md", "# Plan\n");
+    workspace.write("Untitled.md", "");
 
     let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(
-        None,
+        workspace.handle().clone(),
+        "Untitled".to_string(),
         "# Hello World\n\nFirst line.\n".to_string(),
         workspace.state(),
     ))
@@ -38,21 +40,19 @@ fn paste_image(workspace: &TestWorkspace, bytes: &[u8]) -> Result<String, String
 }
 
 #[test]
-fn copy_image_to_assets_keeps_sanitized_name_and_suffixes_collisions() {
+fn copy_image_to_assets_refuses_a_file_that_is_not_an_image() {
     let workspace = TestWorkspace::new();
     let outside = tempfile::TempDir::new().expect("source dir");
-    let source = outside.path().join("Trip: Day 1.png");
-    std::fs::write(&source, b"png-bytes").expect("write source");
-    workspace.write("assets/Trip- Day 1.png", "already here");
+    let source = outside.path().join("report.pdf");
+    std::fs::write(&source, b"%PDF-1.7").expect("write source");
 
-    let first = copy_image(&workspace, &source).expect("first copy");
-    let second = copy_image(&workspace, &source).expect("second copy");
+    let copied = copy_image(&workspace, &source);
 
-    workspace.save_artifact("copy_image_to_assets_keeps_sanitized_name_and_suffixes_collisions");
-    assert_eq!(first, "assets/Trip- Day 1-1.png");
-    assert_eq!(second, "assets/Trip- Day 1-2.png");
-    assert_eq!(workspace.read("assets/Trip- Day 1-2.png"), "png-bytes");
-    assert_eq!(workspace.read("assets/Trip- Day 1.png"), "already here");
+    assert_eq!(
+        copied,
+        Err("Only image files can be copied to assets".to_string())
+    );
+    assert!(workspace.tree().is_empty(), "{:?}", workspace.tree());
 }
 
 #[test]
@@ -147,6 +147,7 @@ fn get_asset_size_reads_files_in_assets_only() {
 
 fn move_page(workspace: &TestWorkspace, id: &str, target: &str) -> String {
     tauri::async_runtime::block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         id.to_string(),
         target.to_string(),
         workspace.state(),
@@ -253,7 +254,8 @@ fn save_page_title_rename_rewrites_links_to_the_page() {
     );
 
     let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(
-        Some("a/Draft".to_string()),
+        workspace.handle().clone(),
+        "a/Draft".to_string(),
         "# Final Plan\n\n[Self](Draft.md)\n".to_string(),
         workspace.state(),
     ))
@@ -285,7 +287,7 @@ fn a_settings_change_refuses_to_write_over_a_file_it_cannot_read() {
     let workspace = TestWorkspace::new();
     for text in [
         r#"{"theme": {"mode": "dark"},"#,
-        r#"{"theme": {"mode": "dark"}, "textDirection": "vertical"}"#,
+        r#"{"theme": {"mode": "dark"}, "pinnedPageIds": "Home"}"#,
     ] {
         workspace.write(".aether/settings.json", text);
         let mut patch = serde_json::Map::new();
@@ -300,7 +302,31 @@ fn a_settings_change_refuses_to_write_over_a_file_it_cannot_read() {
         }
         assert_eq!(workspace.read(".aether/settings.json"), text);
     }
-    assert_eq!(crate::settings::load(workspace.root()).theme.mode, "system");
+    assert_eq!(
+        crate::settings::load(workspace.root()).pinned_page_ids,
+        None
+    );
+}
+
+#[test]
+fn a_mistyped_appearance_setting_keeps_pins_readable_and_writable() {
+    let workspace = TestWorkspace::new();
+    let text =
+        r#"{"pinnedPageIds": ["Home"], "interfaceZoom": "big", "textDirection": "vertical"}"#;
+    workspace.write(".aether/settings.json", text);
+
+    let loaded = crate::settings::load(workspace.root());
+    let pinned = crate::settings::set_pinned(workspace.root(), "Plan", true).expect("pinned");
+
+    assert_eq!(loaded.pinned_page_ids, Some(vec!["Home".to_string()]));
+    assert_eq!(
+        pinned.pinned_page_ids,
+        Some(vec!["Home".to_string(), "Plan".to_string()])
+    );
+    let saved: serde_json::Value =
+        serde_json::from_str(&workspace.read(".aether/settings.json")).expect("json");
+    assert_eq!(saved["interfaceZoom"], "big");
+    assert_eq!(saved["textDirection"], "vertical");
 }
 
 #[test]
@@ -369,7 +395,8 @@ fn renaming_a_page_through_its_title_moves_its_sub_pages() {
     workspace.pin(&["Page", "Page/Deep/Leaf", "Index"]);
 
     let saved = run(crate::commands::pages::save_page(
-        Some("Page".to_string()),
+        workspace.handle().clone(),
+        "Page".to_string(),
         "# New Name\n\n[Child](Page/Child.md)\n".to_string(),
         workspace.state(),
     ))
@@ -417,7 +444,8 @@ fn renaming_a_page_skips_titles_whose_folder_is_taken() {
     workspace.write("Taken/Other.md", "# Other\n");
 
     let saved = run(crate::commands::pages::save_page(
-        Some("Page".to_string()),
+        workspace.handle().clone(),
+        "Page".to_string(),
         "# Taken\n".to_string(),
         workspace.state(),
     ))
@@ -436,7 +464,7 @@ fn renaming_a_page_skips_titles_that_are_reserved_folders() {
     workspace.write("Folder/Page.md", "# Page\n");
     workspace.write("Folder/Page/Child.md", "# Child\n");
 
-    let saved = save(&workspace, Some("Folder/Page"), "# Assets\n").expect("save_page");
+    let saved = save(&workspace, "Folder/Page", "# Assets\n").expect("save_page");
 
     assert_eq!(saved.id, "Folder/Assets-1");
     assert_eq!(
@@ -444,7 +472,7 @@ fn renaming_a_page_skips_titles_that_are_reserved_folders() {
         ["Folder/Assets-1.md", "Folder/Assets-1/Child.md"]
     );
 
-    let saved = save(&workspace, Some("Folder/Assets-1"), "# build\n").expect("save_page");
+    let saved = save(&workspace, "Folder/Assets-1", "# build\n").expect("save_page");
     assert_eq!(saved.id, "Folder/build-1");
 }
 
@@ -596,12 +624,12 @@ fn saving_a_bare_page_creates_its_file_and_a_new_title_moves_its_folder() {
     workspace.write("Work/a.md", "# a\n\n[Up](../Work.md)\n");
     workspace.write("Index.md", "# Index\n\n[a](Work/a.md)\n");
 
-    let saved = save(&workspace, Some("Work"), "# Work\n\nHello\n").expect("save_page");
+    let saved = save(&workspace, "Work", "# Work\n\nHello\n").expect("save_page");
     assert_eq!(saved.id, "Work");
     assert_eq!(workspace.read("Work.md"), "# Work\n\nHello\n");
 
     std::fs::remove_file(workspace.root().join("Work.md")).expect("make Work bare again");
-    let renamed = save(&workspace, Some("Work"), "# Job\n").expect("save_page");
+    let renamed = save(&workspace, "Work", "# Job\n").expect("save_page");
 
     workspace.save_artifact("saving_a_bare_page_creates_its_file_and_a_new_title_moves_its_folder");
     assert_eq!(renamed.id, "Job");
@@ -766,6 +794,7 @@ fn a_page_cannot_move_into_its_own_sub_pages() {
 
     for target in ["Page", "Page/Child"] {
         let moved = run(crate::commands::pages::move_page(
+            workspace.handle().clone(),
             "Page".to_string(),
             target.to_string(),
             workspace.state(),
@@ -779,7 +808,6 @@ fn search(workspace: &TestWorkspace, query: &str) -> Vec<String> {
     let state = workspace.state();
     let guard = state.search_index.read().expect("search index read lock");
     let index = guard.as_ref().expect("search index");
-    index.reader.reload().expect("reload reader");
     let mut ids: Vec<String> = index
         .search(query, 10)
         .expect("search")
@@ -795,17 +823,12 @@ fn search_index_follows_page_renames_and_deletes() {
     let workspace = TestWorkspace::new();
     workspace.write("Page.md", "# Page\n\nzebra\n");
     workspace.write("Page/Child.md", "# Child\n\nzebra\n");
-    let index = crate::search::SearchIndex::new().expect("index");
-    index.rebuild_index(workspace.root(), &[]).expect("rebuild");
-    *workspace
-        .state()
-        .search_index
-        .write()
-        .expect("search index write lock") = Some(index);
+    index_workspace(&workspace);
     assert_eq!(search(&workspace, "zebra"), ["Page", "Page/Child"]);
 
     run(crate::commands::pages::save_page(
-        Some("Page".to_string()),
+        workspace.handle().clone(),
+        "Page".to_string(),
         "# New\n\nzebra\n".to_string(),
         workspace.state(),
     ))
@@ -832,16 +855,6 @@ fn index_workspace(workspace: &TestWorkspace) {
 }
 
 fn search_pages(workspace: &TestWorkspace, query: &str) -> Vec<crate::search::SearchResult> {
-    let state = workspace.state();
-    state
-        .search_index
-        .write()
-        .expect("search index write lock")
-        .as_ref()
-        .expect("search index")
-        .reader
-        .reload()
-        .expect("reload reader");
     run(crate::commands::pages::search_pages(
         query.to_string(),
         workspace.state(),
@@ -852,9 +865,11 @@ fn search_pages(workspace: &TestWorkspace, query: &str) -> Vec<crate::search::Se
 #[test]
 fn search_shows_the_title_the_page_list_shows_after_a_save() {
     let workspace = TestWorkspace::new();
+    workspace.write("Draft.md", "# Draft\n");
     index_workspace(&workspace);
     let saved = run(crate::commands::pages::save_page(
-        None,
+        workspace.handle().clone(),
+        "Draft".to_string(),
         "# 1. 2. Plan\n\nquarterly budget\n".to_string(),
         workspace.state(),
     ))
@@ -966,6 +981,20 @@ fn search_preview_is_the_line_holding_the_phrase() {
         "{:?}",
         results[0].preview
     );
+}
+
+#[test]
+fn search_preview_shows_non_breaking_spaces_as_spaces() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Log.md", "# Log\n\nLunch&nbsp;meeting\u{00A0}notes\n");
+    index_workspace(&workspace);
+
+    let results = search_pages(&workspace, "meeting");
+    crate::test_support::save_text_artifact(
+        "search_preview_shows_non_breaking_spaces_as_spaces",
+        &format!("{results:#?}"),
+    );
+    assert_eq!(results[0].preview, "Lunch meeting notes");
 }
 
 #[test]
@@ -1220,7 +1249,10 @@ fn zip_with(entries: &[(&str, &str)]) -> (tempfile::TempDir, std::path::PathBuf)
 
 #[test]
 fn import_zip_rejects_paths_that_leave_the_folder_and_writes_nothing() {
-    for bad in ["../evil.md", "a/../../evil.md", "/tmp/aether-evil.md"] {
+    let outside = tempfile::TempDir::new().expect("outside dir");
+    let absolute = outside.path().join("evil.md");
+    let absolute = absolute.to_str().expect("utf-8 path");
+    for bad in ["../evil.md", "a/../../evil.md", absolute] {
         let workspace = TestWorkspace::new();
         let (_out, zip) = zip_with(&[("ok.md", "# Ok\n"), (bad, "# Evil\n")]);
 
@@ -1238,7 +1270,7 @@ fn import_zip_rejects_paths_that_leave_the_folder_and_writes_nothing() {
             .join("evil.md")
             .exists());
     }
-    assert!(!std::path::Path::new("/tmp/aether-evil.md").exists());
+    assert!(!outside.path().join("evil.md").exists());
 }
 
 #[test]
@@ -1604,10 +1636,11 @@ fn notion_import_skips_zip_entries_that_leave_the_folder() {
     let out = tempfile::TempDir::new().expect("zip dir");
     let zip = out.path().join("export.zip");
     let body = r#"<figure class="image"><img src="../evil.png"/></figure>"#;
+    let absolute = out.path().join("evil.png");
     let bad = [
         "../evil.png",
         "a/../../evil.html",
-        "/tmp/aether-notion-evil.png",
+        absolute.to_str().expect("utf-8 path"),
     ];
     let mut entries = vec![(
         format!("Page {NOTION_PAGE_ID}.html"),
@@ -1625,7 +1658,7 @@ fn notion_import_skips_zip_entries_that_leave_the_folder() {
         .expect("parent")
         .join("evil.png")
         .exists());
-    assert!(!std::path::Path::new("/tmp/aether-notion-evil.png").exists());
+    assert!(!absolute.exists());
     for name in bad {
         assert!(
             summary
@@ -1725,13 +1758,10 @@ fn notion_import_suffixes_page_names_that_are_reserved_folders() {
     }
 }
 
-fn save(
-    workspace: &TestWorkspace,
-    id: Option<&str>,
-    content: &str,
-) -> Result<crate::pages::Page, String> {
+fn save(workspace: &TestWorkspace, id: &str, content: &str) -> Result<crate::pages::Page, String> {
     run(crate::commands::pages::save_page(
-        id.map(str::to_string),
+        workspace.handle().clone(),
+        id.to_string(),
         content.to_string(),
         workspace.state(),
     ))
@@ -1780,7 +1810,7 @@ fn retitling_or_moving_a_page_named_like_the_assets_folder_leaves_the_folder() {
     workspace.write("assets/img.png", "png");
     workspace.write("assets.md", "# assets\n");
 
-    let saved = save(&workspace, Some("assets"), "# Asset list\n").expect("save_page");
+    let saved = save(&workspace, "assets", "# Asset list\n").expect("save_page");
     assert_eq!(saved.id, "Asset list");
     assert_eq!(workspace.tree(), ["Asset list.md", "assets/img.png"]);
 
@@ -1827,11 +1857,16 @@ fn retitling_a_page_to_a_plain_folder_name_does_not_adopt_the_folder() {
     workspace.write("Loose.md", "# Loose\n");
     std::fs::create_dir(workspace.root().join("Untitled")).expect("plain folder");
 
-    let saved = save(&workspace, Some("Note"), "# Folder\n").expect("rename");
-    let created = save(&workspace, None, "# Folder\n").expect("new page");
+    let saved = save(&workspace, "Note", "# Folder\n").expect("rename");
+    let source = tempfile::tempdir().expect("source folder");
+    std::fs::write(source.path().join("Imported.md"), "# Folder\n").expect("source page");
+    let created =
+        crate::pages::import_file(workspace.root(), &[], &source.path().join("Imported.md"))
+            .expect("import");
     let untitled =
         run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
     let moved = run(crate::commands::pages::move_page(
+        workspace.handle().clone(),
         "Loose".to_string(),
         "Archive".to_string(),
         workspace.state(),
@@ -1916,7 +1951,7 @@ fn a_page_rename_whose_folder_cannot_move_keeps_the_old_names_and_fails() {
     workspace.write("Page/Child.md", "# Child\n");
     let _locked = Immutable::new(workspace.root().join("Page"));
 
-    let result = save(&workspace, Some("Page"), "# New Name\n");
+    let result = save(&workspace, "Page", "# New Name\n");
 
     assert!(result.is_err(), "{result:?}");
     assert_eq!(workspace.tree(), ["Page.md", "Page/Child.md"]);
@@ -1958,7 +1993,7 @@ fn a_case_only_title_change_renames_the_page_and_its_folder() {
     workspace.write("page.md", "# page\n");
     workspace.write("page/Child.md", "# Child\n\n[Up](../page.md)\n");
 
-    let saved = save(&workspace, Some("page"), "# Page\n").expect("save_page");
+    let saved = save(&workspace, "page", "# Page\n").expect("save_page");
 
     workspace.save_artifact("a_case_only_title_change_renames_the_page_and_its_folder");
     assert_eq!(saved.id, "Page");
@@ -2011,6 +2046,46 @@ fn moving_a_page_rewrites_only_links_to_files_and_leaves_urls_queries_and_code()
 [ref]: ../Other.md \"Title\"
 [angle]: ../Other.md
 "
+    );
+}
+
+const CODE: &str = "# Code
+
+- a
+
+  - b
+
+        [nested list code](Other.md)
+
+- c
+
+      [list code](Other.md)
+
+> ```
+> [quoted fence](Other.md)
+> ```
+
+>     [quoted indent](Other.md)
+
+`span
+[across lines](Other.md)`
+
+[real](Other.md)
+";
+
+#[test]
+fn moving_a_page_leaves_links_in_code_that_lists_quotes_and_line_breaks_hold() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Code.md", CODE);
+    workspace.write("Other.md", "# Other\n");
+
+    assert_eq!(move_page(&workspace, "Code", "a"), "a/Code");
+
+    workspace
+        .save_artifact("moving_a_page_leaves_links_in_code_that_lists_quotes_and_line_breaks_hold");
+    assert_eq!(
+        workspace.read("a/Code.md"),
+        CODE.replace("[real](Other.md)", "[real](../Other.md)")
     );
 }
 
@@ -2292,7 +2367,7 @@ fn a_new_page_from_a_name_template_keeps_its_name_on_the_first_save() {
         .default_page_name = Some("{date}".to_string());
     let created =
         run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
-    let saved = save(&workspace, Some(&created.id), &created.content).expect("save_page");
+    let saved = save(&workspace, &created.id, &created.content).expect("save_page");
 
     workspace.save_artifact("a_new_page_from_a_name_template_keeps_its_name_on_the_first_save");
     assert_eq!(saved.id, created.id, "{}", created.content);
@@ -2344,8 +2419,7 @@ fn a_workspace_named_like_an_ignored_folder_lists_its_pages() {
 #[test]
 fn reading_settings_writes_nothing() {
     let workspace = TestWorkspace::new();
-    let settings = crate::commands::settings::get_settings(workspace.state());
-    assert_eq!(settings.theme.mode, "system");
+    crate::commands::settings::get_settings(workspace.state());
     assert!(workspace.tree().is_empty());
     assert!(!workspace.root().join(".aether").exists());
 }
@@ -2363,15 +2437,18 @@ fn patching_settings_changes_only_the_fields_sent_and_null_clears_one() {
     let settings = patch(serde_json::json!({ "ollamaModel": null })).expect("patch");
 
     workspace.save_artifact("patching_settings_changes_only_the_fields_sent_and_null_clears_one");
-    assert_eq!(settings.ollama_model, None);
-    assert_eq!(settings.interface_zoom, Some(1.25));
+    let zoom = serde_json::json!(1.25);
+    assert_eq!(settings.other.get("ollamaModel"), None);
+    assert_eq!(settings.other.get("interfaceZoom"), Some(&zoom));
     let on_disk = crate::settings::load(workspace.root());
-    assert_eq!(on_disk.interface_zoom, Some(1.25));
-    assert_eq!(on_disk.ollama_model, None);
-    assert!(patch(serde_json::json!({ "interfaceZoom": "big" })).is_err());
+    assert_eq!(on_disk.other.get("interfaceZoom"), Some(&zoom));
+    assert_eq!(on_disk.other.get("ollamaModel"), None);
+    assert!(patch(serde_json::json!({ "pinnedPageIds": "Home" })).is_err());
     assert_eq!(
-        crate::settings::load(workspace.root()).interface_zoom,
-        Some(1.25)
+        crate::settings::load(workspace.root())
+            .other
+            .get("interfaceZoom"),
+        Some(&zoom)
     );
 }
 
@@ -2440,7 +2517,7 @@ fn page_order_follows_renames_and_a_page_that_changes_parent_loses_its_rank() {
     set_order(&workspace, &["B", "A", "P"]);
     set_order(&workspace, &["P/y", "P/x"]);
 
-    save(&workspace, Some("B"), "# Bee\n").expect("rename");
+    save(&workspace, "B", "# Bee\n").expect("rename");
     move_page(&workspace, "P", "A");
 
     workspace
@@ -2531,12 +2608,8 @@ fn duplicating_a_page_copies_it_next_to_it_without_its_sub_pages() {
         workspace.read("a/Plan (Copy).md"),
         "---\ntags: x\n---\n# Plan (Copy)\n\nbody\n"
     );
-    let saved = save(
-        &workspace,
-        Some(&again.id),
-        &workspace.read("a/Plan (Copy)-1.md"),
-    )
-    .expect("save_page");
+    let saved =
+        save(&workspace, &again.id, &workspace.read("a/Plan (Copy)-1.md")).expect("save_page");
     assert_eq!(saved.id, again.id);
     assert!(!workspace.root().join("a/Plan (Copy)").exists());
 }
@@ -2571,21 +2644,36 @@ fn ai_edits_refuse_private_pages_however_they_are_reached() {
     )
     .unwrap();
     let state = workspace.state();
-    let check = |rel: &str| {
-        let file = workspace.root().join(rel).to_string_lossy().to_string();
-        crate::commands::ai::workspace_markdown_file(&state, &file)
-    };
+    let check = |id: &str| crate::commands::ai::page_file(&state, id);
 
-    assert!(check("Public.md").is_ok());
-    for rel in [
-        "Finance.md",
-        "Finance/Plan.md",
-        "Bare/Secret.md",
-        "Link.md",
-        "finance/PLAN.md",
+    assert!(check("Public").is_ok());
+    for id in [
+        "Finance",
+        "Finance/Plan",
+        "Bare/Secret",
+        "Link",
+        "finance/PLAN",
     ] {
-        assert!(check(rel).is_err(), "{rel} reached the AI");
+        assert!(check(id).is_err(), "{id} reached the AI");
     }
+}
+
+#[test]
+fn git_is_read_the_same_whatever_language_the_system_speaks() {
+    let workspace = TestWorkspace::new();
+    git_cli(workspace.root(), &["init", "-q"]);
+    git_cli(workspace.root(), &["config", "user.name", "Desk"]);
+    git_cli(
+        workspace.root(),
+        &["config", "user.email", "desk@example.com"],
+    );
+    std::env::set_var("LC_ALL", "de_DE.UTF-8");
+
+    let result = crate::git::commit_all(workspace.root(), "Empty", || Ok(()));
+
+    std::env::remove_var("LC_ALL");
+    assert!(result.success, "{:?}", result.error);
+    assert_eq!(result.message.as_deref(), Some("Nothing to commit"));
 }
 
 fn git_cli(dir: &std::path::Path, args: &[&str]) -> String {
@@ -2783,4 +2871,296 @@ fn a_pull_refused_by_a_fast_forward_only_setting_says_how_to_allow_it() {
         pulled,
         Err("Could not sync: your Git settings allow only fast-forward pulls. Run git config pull.ff true in the workspace folder, then sync again.".to_string())
     );
+}
+
+#[test]
+fn tampered_swapped_or_foreign_blobs_fail_to_open() {
+    let key = crate::vault::Key::generate();
+    let blob = crate::vault::seal(&key, "files/abc", b"secret");
+    let mut tampered = blob.clone();
+    let last = tampered.len() - 1;
+    tampered[last] ^= 1;
+
+    crate::test_support::save_text_artifact(
+        "tampered_swapped_or_foreign_blobs_fail_to_open",
+        &format!("blob {blob:02x?}\ntampered {tampered:02x?}"),
+    );
+    assert!(crate::vault::open(&key, "files/abc", &tampered).is_err());
+    assert!(crate::vault::open(&key, "files/xyz", &blob).is_err());
+    assert!(crate::vault::open(&crate::vault::Key::generate(), "files/abc", &blob).is_err());
+    assert!(crate::vault::open(&key, "files/abc", &blob[..10]).is_err());
+}
+
+#[test]
+fn the_app_folders_are_named_by_the_bundle_identifier() {
+    let config: serde_json::Value =
+        serde_json::from_str(include_str!("../tauri.conf.json")).expect("tauri.conf.json");
+
+    assert_eq!(config["identifier"], crate::app_dirs::IDENTIFIER);
+}
+
+#[test]
+fn page_writes_wait_for_running_git_work() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Secret.md", "# Secret\n");
+    workspace.write("Old.md", "# Old\n");
+    let state = workspace.state();
+    let handle = workspace.handle().clone();
+
+    let held = state.git_lock.lock().expect("git lock");
+    let waited = std::thread::scope(|s| {
+        let save = s.spawn(|| {
+            tauri::async_runtime::block_on(crate::commands::pages::save_page(
+                handle.clone(),
+                "Secret".to_string(),
+                "# Diary\n".to_string(),
+                state.clone(),
+            ))
+        });
+        let delete = s.spawn(|| {
+            tauri::async_runtime::block_on(crate::commands::pages::delete_page(
+                "Old".to_string(),
+                state.clone(),
+            ))
+        });
+        std::thread::sleep(std::time::Duration::from_millis(500));
+        let waited = !save.is_finished() && !delete.is_finished();
+        drop(held);
+        save.join().expect("save thread").expect("save_page");
+        delete.join().expect("delete thread").expect("delete_page");
+        waited
+    });
+
+    assert!(waited, "a page write ran while git work held the lock");
+    assert_eq!(workspace.tree(), ["Diary.md"]);
+}
+
+#[test]
+fn a_folder_from_a_second_launch_reaches_the_window_only_once_it_listens() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Listener;
+    let workspace = TestWorkspace::new();
+    let emitted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = emitted.clone();
+    workspace
+        .handle()
+        .listen_any("set-workspace", move |event| {
+            sink.lock()
+                .expect("events")
+                .push(event.payload().to_string())
+        });
+    workspace.write("not-a-folder", "");
+    let unusable = workspace.root().join("not-a-folder/Other");
+
+    crate::workspace::open_from_launch(workspace.handle(), &workspace.state(), &unusable);
+    assert!(
+        emitted.lock().expect("events").is_empty(),
+        "the folder was sent to a window that was not listening yet"
+    );
+
+    let shown = crate::commands::workspace::main_window_ready(workspace.state());
+    assert_eq!(
+        shown.workspace,
+        Some(workspace.root().to_string_lossy().into_owned())
+    );
+    let other = tempfile::TempDir::new().expect("other folder");
+    crate::workspace::open_from_launch(workspace.handle(), &workspace.state(), other.path());
+    assert_eq!(
+        *emitted.lock().expect("events"),
+        [serde_json::to_string(&other.path().to_string_lossy()).expect("json")]
+    );
+    assert_eq!(
+        workspace.state().require_workspace().expect("workspace"),
+        workspace.root()
+    );
+}
+
+#[test]
+fn a_move_reports_the_pages_whose_links_could_not_be_updated() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Listener;
+    let workspace = TestWorkspace::new();
+    workspace.write("Trip.md", "# Trip\n");
+    workspace.write("Index.md", "# Index\n\n[Trip](Trip.md)\n");
+    workspace.write("Other.md", "# Other\n\n[Trip](Trip.md)\n");
+    workspace.write("Archive.md", "# Archive\n");
+    let emitted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = emitted.clone();
+    workspace
+        .handle()
+        .listen_any("links-not-updated", move |event| {
+            sink.lock()
+                .expect("events")
+                .push(event.payload().to_string())
+        });
+    let index = workspace.root().join("Index.md");
+    let set_readonly = |readonly: bool| {
+        let mut permissions = std::fs::metadata(&index).expect("index").permissions();
+        permissions.set_readonly(readonly);
+        std::fs::set_permissions(&index, permissions).expect("set permissions");
+    };
+
+    set_readonly(true);
+    let moved = move_page(&workspace, "Trip", "Archive");
+    set_readonly(false);
+
+    workspace.save_artifact("a_move_reports_the_pages_whose_links_could_not_be_updated");
+    assert_eq!(moved, "Archive/Trip");
+    assert_eq!(workspace.read("Index.md"), "# Index\n\n[Trip](Trip.md)\n");
+    assert_eq!(
+        workspace.read("Other.md"),
+        "# Other\n\n[Trip](Archive/Trip.md)\n"
+    );
+    assert_eq!(*emitted.lock().expect("events"), [r#"["Index"]"#]);
+}
+
+#[test]
+fn app_git_work_holds_the_workspace_lock_the_cli_waits_on() {
+    let workspace = TestWorkspace::new();
+    std::fs::create_dir_all(workspace.root().join(".git")).expect("git dir");
+    let lock_path = workspace.root().join(".git/aether-lock");
+
+    let taken_by_another = tauri::async_runtime::block_on(crate::commands::git::with_git(
+        &workspace.state(),
+        move || {
+            let other = std::fs::File::options()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(&lock_path)
+                .expect("open lock");
+            other.try_lock().is_err()
+        },
+    ))
+    .expect("with_git");
+
+    assert!(taken_by_another);
+}
+
+#[test]
+fn the_page_list_matches_the_shared_contract_the_fake_backend_checks() {
+    #[derive(serde::Deserialize)]
+    struct Listed {
+        id: String,
+        title: String,
+        preview: String,
+    }
+    #[derive(serde::Deserialize)]
+    struct Contract {
+        files: std::collections::BTreeMap<String, String>,
+        pages: Vec<Listed>,
+    }
+    let contract: Contract =
+        serde_json::from_str(include_str!("pages/listed_pages.json")).expect("contract");
+    let workspace = TestWorkspace::new();
+    for (rel, content) in &contract.files {
+        workspace.write(rel, content);
+    }
+
+    let ignored = crate::settings::ignored_dirs(workspace.root());
+    let mut listed: Vec<(String, String, String)> = crate::pages::list(workspace.root(), &ignored)
+        .into_iter()
+        .map(|page| (page.id, page.title, page.preview))
+        .collect();
+    listed.sort();
+
+    let expected: Vec<(String, String, String)> = contract
+        .pages
+        .into_iter()
+        .map(|page| (page.id, page.title, page.preview))
+        .collect();
+    assert_eq!(listed, expected);
+}
+
+#[test]
+fn a_page_opened_from_a_launch_reaches_the_window_only_once_it_listens() {
+    use std::sync::{Arc, Mutex};
+    use tauri::Listener;
+    let workspace = TestWorkspace::new();
+    let emitted = Arc::new(Mutex::new(Vec::<String>::new()));
+    let sink = emitted.clone();
+    workspace.handle().listen_any("select-page", move |event| {
+        sink.lock()
+            .expect("events")
+            .push(event.payload().to_string())
+    });
+
+    crate::window::select_page(workspace.handle(), "Plan");
+    assert!(
+        emitted.lock().expect("events").is_empty(),
+        "the page was sent to a window that was not listening yet"
+    );
+
+    let ready = crate::commands::workspace::main_window_ready(workspace.state());
+    assert_eq!(
+        ready.workspace,
+        Some(workspace.root().to_string_lossy().into_owned())
+    );
+    assert_eq!(ready.page.as_deref(), Some("Plan"));
+
+    crate::window::select_page(workspace.handle(), "Diary");
+    assert_eq!(*emitted.lock().expect("events"), ["\"Diary\""]);
+    let again = crate::commands::workspace::main_window_ready(workspace.state());
+    assert_eq!(again.page, None);
+}
+
+#[test]
+fn a_preview_opened_before_the_main_window_loads_is_focused_again_once_it_has() {
+    let workspace = TestWorkspace::new();
+    crate::window::focus_after_main_loads(workspace.handle(), "preview-a");
+    assert_eq!(
+        crate::window::main_page_loaded(workspace.handle()).as_deref(),
+        Some("preview-a")
+    );
+
+    crate::window::focus_after_main_loads(workspace.handle(), "preview-b");
+    assert_eq!(crate::window::main_page_loaded(workspace.handle()), None);
+}
+
+#[test]
+fn settings_files_read_the_way_the_shared_contract_the_fake_backend_checks_says() {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        file: String,
+        settings: Option<serde_json::Value>,
+    }
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("settings_files.json")).expect("contract");
+    for case in cases {
+        let workspace = TestWorkspace::new();
+        workspace.write(".aether/settings.json", &case.file);
+        let read = crate::settings::update(workspace.root(), |_| {})
+            .ok()
+            .map(|settings| serde_json::to_value(settings).expect("settings json"));
+        assert_eq!(read, case.settings, "reading {}", case.file);
+    }
+}
+
+#[test]
+fn new_pages_are_named_the_way_the_shared_contract_the_fake_backend_checks_says() {
+    #[derive(serde::Deserialize)]
+    struct Case {
+        files: std::collections::BTreeMap<String, String>,
+        parent: Option<String>,
+        result: serde_json::Value,
+    }
+    let cases: Vec<Case> =
+        serde_json::from_str(include_str!("pages/new_page_names.json")).expect("contract");
+    for case in cases {
+        let workspace = TestWorkspace::new();
+        for (rel, content) in &case.files {
+            workspace.write(rel, content);
+        }
+        let ignored = crate::settings::ignored_dirs(workspace.root());
+        let result = match crate::pages::create_from_template(
+            workspace.root(),
+            &ignored,
+            case.parent.as_deref(),
+            None,
+        ) {
+            Ok(page) => serde_json::json!({ "id": page.id }),
+            Err(e) => serde_json::json!({ "error": e.to_string() }),
+        };
+        assert_eq!(result, case.result, "creating in {:?}", case.parent);
+    }
 }

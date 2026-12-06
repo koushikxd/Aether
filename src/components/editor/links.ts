@@ -4,7 +4,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { toast } from "sonner";
-import { linkedPageId } from "../../lib/assetPaths";
+import { isPageHref, linkedPageId } from "../../lib/assetPaths";
 import { errorMessage } from "../../lib/errors";
 import { openUrl } from "../../services/system";
 import type { PageMetadata } from "../../types/page";
@@ -53,14 +53,6 @@ export const MarkdownLinkInputRule = Extension.create({
   },
 });
 
-function isPageHref(href: unknown): boolean {
-  return (
-    typeof href === "string" &&
-    !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(href) &&
-    /\.md$/i.test(href.split(/[?#]/)[0])
-  );
-}
-
 function pageLinkBlocks(doc: PmNode): DecorationSet {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
@@ -69,7 +61,8 @@ function pageLinkBlocks(doc: PmNode): DecorationSet {
     const link = only?.isText
       ? only.marks.find((m) => m.type.name === "link")
       : undefined;
-    if (link && isPageHref(link.attrs.href)) {
+    const href: unknown = link?.attrs.href;
+    if (typeof href === "string" && isPageHref(href)) {
       decorations.push(
         Decoration.node(pos, pos + node.nodeSize, {
           "data-page-link-block": "",

@@ -2,7 +2,7 @@ import * as React from "react";
 import { cn } from "../../lib/utils";
 import { ChevronDownIcon } from "../icons";
 
-export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {}
+interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {}
 
 const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
   ({ className, children, ...props }, ref) => {

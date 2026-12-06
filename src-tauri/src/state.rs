@@ -1,8 +1,8 @@
+use crate::key_store::KeyStore;
 use crate::pages::Page;
 use crate::relink::Moved;
 use crate::search::SearchIndex;
 use crate::settings::Settings;
-use crate::vault;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 
@@ -11,24 +11,36 @@ pub(crate) struct FileWatcher {
     pub(crate) _watcher: Box<dyn notify::Watcher + Send>,
 }
 
+#[derive(Default)]
+pub(crate) enum MainPage {
+    #[default]
+    Loading,
+    LoadingWithPreview(String),
+    Loaded,
+}
+
 pub struct AppState {
     pub(crate) workspace: RwLock<Option<PathBuf>>,
     pub(crate) settings: RwLock<Settings>,
     pub(crate) file_watcher: Mutex<Option<FileWatcher>>,
     pub(crate) search_index: Arc<RwLock<Option<SearchIndex>>>,
-    pub(crate) key_store: Arc<dyn vault::KeyStore>,
+    pub(crate) key_store: Arc<dyn KeyStore>,
     pub(crate) git_lock: Arc<Mutex<()>>,
+    pub(crate) main_window_listening: Mutex<bool>,
+    pub(crate) launch_page: Mutex<Option<String>>,
+    pub(crate) main_page: Mutex<MainPage>,
+    pub(crate) workspace_problems: Mutex<Vec<String>>,
 }
 
 #[cfg(test)]
 impl Default for AppState {
     fn default() -> Self {
-        Self::with_store(vault::default_store())
+        Self::with_store(crate::key_store::default_store())
     }
 }
 
 impl AppState {
-    pub(crate) fn with_store(key_store: Arc<dyn vault::KeyStore>) -> Self {
+    pub(crate) fn with_store(key_store: Arc<dyn KeyStore>) -> Self {
         Self {
             workspace: RwLock::default(),
             settings: RwLock::default(),
@@ -36,6 +48,10 @@ impl AppState {
             search_index: Arc::default(),
             key_store,
             git_lock: Arc::default(),
+            main_window_listening: Mutex::default(),
+            launch_page: Mutex::default(),
+            main_page: Mutex::default(),
+            workspace_problems: Mutex::default(),
         }
     }
 

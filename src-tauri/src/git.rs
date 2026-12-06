@@ -2,7 +2,7 @@ pub mod conflict_markers;
 pub mod libgit;
 pub mod sync;
 
-use crate::vault::KeyStore;
+use crate::key_store::KeyStore;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -17,14 +17,8 @@ fn libgit(_root: &Path) -> bool {
 }
 
 fn command(path: &Path) -> Command {
-    let mut cmd = Command::new("git");
-    cmd.current_dir(path);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        cmd.creation_flags(CREATE_NO_WINDOW);
-    }
+    let mut cmd = crate::process::command("git");
+    cmd.current_dir(path).env("LC_ALL", "C");
     cmd
 }
 
@@ -79,6 +73,7 @@ fn run_text(path: &Path, args: &[&str]) -> Result<String, String> {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GitStatus {
     pub is_repo: bool,
     pub has_remote: bool,
@@ -92,6 +87,7 @@ pub struct GitStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct GitResult {
     pub success: bool,
     pub message: Option<String>,
@@ -170,9 +166,7 @@ pub fn get_status(path: &Path) -> GitStatus {
     if status.has_remote {
         status.remote_url = run_text(path, &["remote", "get-url", "origin"]).ok();
     }
-    if let Ok(changes) = run(path, &["status", "--porcelain"]) {
-        status.changed_count = text(&changes).lines().filter(|l| !l.is_empty()).count();
-    }
+    status.changed_count = changed_count(path).unwrap_or_default();
     if status.has_remote && status.current_branch.is_some() {
         let counts = run_text(
             path,
@@ -187,6 +181,14 @@ pub fn get_status(path: &Path) -> GitStatus {
         }
     }
     status
+}
+
+pub fn changed_count(path: &Path) -> Result<usize, String> {
+    if libgit(path) {
+        return libgit::changed_count(path);
+    }
+    let changes = run(path, &["--no-optional-locks", "status", "--porcelain"])?;
+    Ok(text(&changes).lines().filter(|l| !l.is_empty()).count())
 }
 
 pub fn changed_paths(path: &Path) -> Result<Vec<String>, String> {

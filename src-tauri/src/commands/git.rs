@@ -3,7 +3,7 @@ use crate::agent_git;
 use crate::git::libgit;
 use crate::git::sync::{self, SyncOutcome};
 use crate::state::AppState;
-use crate::{git, merge, vault, workspace};
+use crate::{git, key_store::KeyStore, merge, workspace};
 use std::path::Path;
 use std::sync::Mutex;
 #[cfg(desktop)]
@@ -20,16 +20,21 @@ pub(crate) async fn with_git<T: Send + 'static>(
     f: impl FnOnce() -> T + Send + 'static,
 ) -> Result<T, String> {
     let lock = state.git_lock.clone();
+    let root = state.require_workspace().ok();
     super::blocking(move || {
         let _git = lock_git(&lock);
-        f()
+        let _state = match root {
+            Some(root) => crate::vault::lock_state(&root)?,
+            None => None,
+        };
+        Ok(f())
     })
-    .await
+    .await?
 }
 
 pub(crate) async fn with_vault<T: Send + 'static>(
     state: &AppState,
-    f: impl FnOnce(&Path, &[String], &dyn vault::KeyStore) -> T + Send + 'static,
+    f: impl FnOnce(&Path, &[String], &dyn KeyStore) -> T + Send + 'static,
 ) -> Result<T, String> {
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
@@ -44,6 +49,11 @@ pub(crate) fn run_agent_request(
 ) -> agent_git::Reply {
     let _git = lock_git(&state.git_lock);
     let root = state.require_workspace().ok();
+    let _state = match root.as_deref().map(crate::vault::lock_state) {
+        Some(Err(e)) => return agent_git::Reply::error(e),
+        Some(Ok(file)) => file,
+        None => None,
+    };
     let git_enabled = root.as_deref().is_some_and(|root| {
         state
             .settings
@@ -123,7 +133,7 @@ pub(crate) async fn git_is_enabled(state: State<'_, AppState>) -> Result<bool, S
 
 #[tauri::command]
 pub(crate) async fn git_get_status(state: State<'_, AppState>) -> Result<git::GitStatus, String> {
-    with_vault(&state, |root, ignored, _| sync::status(root, ignored)).await
+    with_vault(&state, |root, ignored, _| sync::status(root, ignored)).await?
 }
 
 #[tauri::command]

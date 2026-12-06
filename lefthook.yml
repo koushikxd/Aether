@@ -11,7 +11,7 @@ pre-commit:
             run: bun lint --fix --max-warnings=0 {staged_files}
             stage_fixed: true
           - name: fmt
-            run: bun fmt {staged_files}
+            run: bun fmt --no-error-on-unmatched-pattern {staged_files}
             stage_fixed: true
     # AGENTS.md: format only the Rust files you changed; HEAD is not rustfmt-clean
     - name: rustfmt

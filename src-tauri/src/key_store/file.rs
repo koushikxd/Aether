@@ -14,7 +14,7 @@ impl FileKeyStore {
 
     fn path(&self, id: &str) -> Result<PathBuf, String> {
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-            return Err(format!("The private pages id \"{id}\" in .aether/vault.json is not valid. Restore that file from git history."));
+            return Err(format!("The private pages id \"{id}\" in {} is not valid. Restore that file from git history.", crate::vault::VAULT_FILE));
         }
         let dir = self.dir.as_ref().ok_or(
             "Could not find this device's app data folder to keep the private pages key in. Check that your home folder is set.",

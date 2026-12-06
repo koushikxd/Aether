@@ -62,7 +62,7 @@ test("marks nest with other inline formatting and parse back unchanged", async (
   await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
 });
 
-test("Cmd+click on a web link opens it through the backend's URL allowlist", async ({
+test("Cmd+click opens a web link, a plain click does not, and a script link never reaches the backend as a script", async ({
   app,
 }) => {
   await app.seed({
@@ -70,18 +70,28 @@ test("Cmd+click on a web link opens it through the backend's URL allowlist", asy
       "# Links\n\n[Site](https://example.com) and [Script](javascript:alert(1))\n",
   });
   await app.open("Links");
+  const opened = async () =>
+    (await app.calls("open_url_safe")).map((c) => c.args.url);
   await app.editor
     .getByRole("link", { name: "Site" })
     .click({ modifiers: ["ControlOrMeta"] });
-  await expect
-    .poll(async () => (await app.calls("open_url_safe")).map((c) => c.args.url))
-    .toEqual(["https://example.com"]);
+  await expect.poll(opened).toEqual(["https://example.com"]);
 
   await app.editor.getByRole("link", { name: "Site" }).click();
   await app.editor
     .getByRole("link", { name: "Script" })
     .click({ modifiers: ["ControlOrMeta"] });
-  await expect(app.page.getByText(/is not allowed/)).toBeVisible();
+  await app.editor
+    .getByRole("link", { name: "Site" })
+    .click({ modifiers: ["ControlOrMeta"] });
+  await expect
+    .poll(async () =>
+      (await opened()).filter((url) => url === "https://example.com"),
+    )
+    .toHaveLength(2);
+  expect(await opened()).not.toContainEqual(
+    expect.stringMatching(/^javascript:/i),
+  );
   await app.screenshot("link-scheme-refused");
 });
 

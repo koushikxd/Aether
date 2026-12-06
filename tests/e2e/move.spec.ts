@@ -169,3 +169,20 @@ test("clicking a relative link to a page opens that page", async ({ app }) => {
   expect(app.page.context().pages()).toHaveLength(1);
   await app.screenshot("internal-link-opened");
 });
+
+test("pages whose links could not follow a move are named in a warning", async ({
+  app,
+}) => {
+  await app.seed({ "Index.md": "# Index\n", "Notes/Plan.md": "# Plan\n" });
+  await app.open("Index");
+  await expect(app.editor.locator("h1")).toHaveText("Index");
+
+  await app.emit("links-not-updated", ["Index", "Notes/Plan"]);
+
+  await expect(
+    app.page.getByText(
+      "Links in Index and Notes/Plan could not be updated and still point to the old place. Check that their files are not read-only, then fix the links.",
+    ),
+  ).toBeVisible();
+  await app.screenshot("links-not-updated");
+});

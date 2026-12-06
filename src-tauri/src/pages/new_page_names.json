@@ -1,0 +1,56 @@
+[
+  {
+    "files": {},
+    "parent": null,
+    "result": {
+      "id": "Untitled"
+    }
+  },
+  {
+    "files": {
+      "Untitled.md": "# Untitled\n"
+    },
+    "parent": null,
+    "result": {
+      "id": "Untitled-1"
+    }
+  },
+  {
+    "files": {
+      "Untitled.md": "",
+      "Untitled-1/Child.md": "# Child\n"
+    },
+    "parent": null,
+    "result": {
+      "id": "Untitled-2"
+    }
+  },
+  {
+    "files": {
+      "Plan.md": "# Plan\n",
+      "Plan/Untitled.md": ""
+    },
+    "parent": "Plan",
+    "result": {
+      "id": "Plan/Untitled-1"
+    }
+  },
+  {
+    "files": {
+      ".aether/settings.json": "{\"ignoredPatterns\": [\"Untitled\"]}"
+    },
+    "parent": null,
+    "result": {
+      "id": "Untitled-1"
+    }
+  },
+  {
+    "files": {
+      "Plan.md": "# Plan\n"
+    },
+    "parent": "Plan/assets",
+    "result": {
+      "error": "The sidebar hides pages in a folder named \"assets\". Rename the page first."
+    }
+  }
+]

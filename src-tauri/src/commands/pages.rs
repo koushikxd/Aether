@@ -1,8 +1,9 @@
 use super::blocking;
+use super::git::with_git;
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
-use tauri::State;
+use tauri::{AppHandle, Emitter, Runtime, State};
 
 #[tauri::command]
 pub(crate) async fn list_pages(state: State<'_, AppState>) -> Result<Vec<PageMetadata>, String> {
@@ -50,7 +51,7 @@ pub(crate) async fn create_page(
         .expect("settings read lock")
         .default_page_name
         .clone();
-    let page = blocking(move || {
+    let page = with_git(&state, move || {
         let (parent, template) = (parent_id.as_deref(), template.as_deref());
         pages::create_from_template(&root, &ignored, parent, template)
     })
@@ -60,19 +61,20 @@ pub(crate) async fn create_page(
 }
 
 #[tauri::command]
-pub(crate) async fn save_page(
-    id: Option<String>,
+pub(crate) async fn save_page<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
     content: String,
     state: State<'_, AppState>,
 ) -> Result<Page, String> {
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     let workspace = root.clone();
-    let saved = blocking(move || {
+    let saved = with_git(&state, move || {
         pages::save(
             &workspace,
             &ignored,
-            id.as_deref(),
+            &id,
             &content,
             &pages::nothing_forbidden,
         )
@@ -83,11 +85,13 @@ pub(crate) async fn save_page(
     } else {
         state.reindex_moved(&root, &saved.renamed.moved);
     }
+    report_stale_links(&app, &saved.renamed);
     Ok(saved.page)
 }
 
 #[tauri::command]
-pub(crate) async fn move_page(
+pub(crate) async fn move_page<R: Runtime>(
+    app: AppHandle<R>,
     id: String,
     parent_id: String,
     state: State<'_, AppState>,
@@ -95,7 +99,7 @@ pub(crate) async fn move_page(
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     let workspace = root.clone();
-    let (new_id, renamed) = blocking(move || {
+    let (new_id, renamed) = with_git(&state, move || {
         pages::move_page(
             &workspace,
             &ignored,
@@ -106,7 +110,14 @@ pub(crate) async fn move_page(
     })
     .await??;
     state.reindex_moved(&root, &renamed.moved);
+    report_stale_links(&app, &renamed);
     Ok(new_id)
+}
+
+fn report_stale_links<R: Runtime>(app: &AppHandle<R>, renamed: &pages::Renamed) {
+    if !renamed.stale_links.is_empty() {
+        let _ = app.emit("links-not-updated", &renamed.stale_links);
+    }
 }
 
 #[tauri::command]
@@ -117,7 +128,10 @@ pub(crate) async fn duplicate_page(
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     let store = state.key_store.clone();
-    let page = blocking(move || pages::duplicate(&root, &ignored, store.as_ref(), &id)).await??;
+    let page = with_git(&state, move || {
+        pages::duplicate(&root, &ignored, store.as_ref(), &id)
+    })
+    .await??;
     state.index_page(&page);
     Ok(page.metadata())
 }
@@ -126,7 +140,7 @@ pub(crate) async fn duplicate_page(
 pub(crate) async fn delete_page(id: String, state: State<'_, AppState>) -> Result<(), String> {
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
-    let deleted = blocking(move || pages::delete(&root, &ignored, &id)).await??;
+    let deleted = with_git(&state, move || pages::delete(&root, &ignored, &id)).await??;
     state.unindex_pages(&deleted);
     Ok(())
 }

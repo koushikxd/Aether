@@ -1,0 +1,84 @@
+[
+  {
+    "file": "{}",
+    "settings": {
+      "gitEnabled": null,
+      "pinnedPageIds": null,
+      "pageOrder": null,
+      "defaultPageName": null,
+      "ignoredPatterns": null
+    }
+  },
+  {
+    "file": "{\"gitEnabled\": true, \"defaultPageName\": \"Note {date}\"}",
+    "settings": {
+      "gitEnabled": true,
+      "pinnedPageIds": null,
+      "pageOrder": null,
+      "defaultPageName": "Note {date}",
+      "ignoredPatterns": null
+    }
+  },
+  {
+    "file": "{\"gitEnabled\": null, \"ignoredPatterns\": [\"drafts\"]}",
+    "settings": {
+      "gitEnabled": null,
+      "pinnedPageIds": null,
+      "pageOrder": null,
+      "defaultPageName": null,
+      "ignoredPatterns": ["drafts"]
+    }
+  },
+  {
+    "file": "{\"pinnedPageIds\": [\"Plan\"], \"pageOrder\": {\"Plan\": 0, \"Diary\": 4294967295}}",
+    "settings": {
+      "gitEnabled": null,
+      "pinnedPageIds": ["Plan"],
+      "pageOrder": {
+        "Plan": 0,
+        "Diary": 4294967295
+      },
+      "defaultPageName": null,
+      "ignoredPatterns": null
+    }
+  },
+  {
+    "file": "{\"theme\": \"dark\"}",
+    "settings": {
+      "gitEnabled": null,
+      "pinnedPageIds": null,
+      "pageOrder": null,
+      "defaultPageName": null,
+      "ignoredPatterns": null,
+      "theme": "dark"
+    }
+  },
+  {
+    "file": "{\"gitEnabled\": \"yes\"}",
+    "settings": null
+  },
+  {
+    "file": "{\"pinnedPageIds\": [\"Plan\", 3]}",
+    "settings": null
+  },
+  {
+    "file": "{\"pageOrder\": {\"Plan\": -1}}",
+    "settings": null
+  },
+  {
+    "file": "{\"pageOrder\": {\"Plan\": 4294967296}}",
+    "settings": null
+  },
+  {
+    "file": "{\"pageOrder\": {\"Plan\": 1.5}}",
+    "settings": null
+  },
+  {
+    "file": "[]",
+    "settings": null
+  },
+  {
+    "file": "not json",
+    "settings": null
+  }
+]

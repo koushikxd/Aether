@@ -1,4 +1,5 @@
 use std::path::{Component, Path, PathBuf};
+use std::sync::LazyLock;
 
 pub const ASSETS_DIR: &str = "assets";
 pub const APP_DIR: &str = ".aether";
@@ -6,29 +7,13 @@ pub const GIT_DIR: &str = ".git";
 
 const APP_DIRS: &[&str] = &[GIT_DIR, APP_DIR, ".obsidian", ".trash"];
 
-const DEFAULT_IGNORED_DIRS: &[&str] = &[
-    "node_modules",
-    ".next",
-    ".nuxt",
-    "dist",
-    "build",
-    "out",
-    "target",
-    "vendor",
-    "__pycache__",
-    ".venv",
-    "venv",
-    ".cache",
-    "coverage",
-    ".svn",
-    ".hg",
-    "bower_components",
-    ".turbo",
-    ".parcel-cache",
-];
+static DEFAULT_IGNORED_DIRS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("default_ignored_dirs.json"))
+        .expect("default_ignored_dirs.json lists folder names")
+});
 
 pub fn default_ignored_dirs() -> Vec<String> {
-    DEFAULT_IGNORED_DIRS.iter().map(|s| s.to_string()).collect()
+    DEFAULT_IGNORED_DIRS.clone()
 }
 
 pub fn is_app_dir(name: &str) -> bool {

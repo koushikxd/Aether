@@ -1,4 +1,5 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { onPageEvent } from "../lib/pageEvents";
 import { usePagesData } from "./PagesContext";
 
 const asSaved = (state: unknown) => state;
@@ -38,4 +39,22 @@ export function savedStrings(saved: unknown): string[] {
   return Array.isArray(saved)
     ? saved.filter((id): id is string => typeof id === "string")
     : [];
+}
+
+export function usePersistedPageIds(
+  name: string,
+): [string[], Dispatch<SetStateAction<string[]>>] {
+  const [ids, setIds] = usePersisted(name, savedStrings);
+  useEffect(
+    () =>
+      onPageEvent((event) => {
+        if (event.type === "moved") {
+          setIds((prev) => [...new Set(prev.map(event.newIdOf))]);
+        } else if (event.type === "deleted") {
+          setIds((prev) => prev.filter((id) => !event.isDeleted(id)));
+        }
+      }),
+    [setIds],
+  );
+  return [ids, setIds];
 }

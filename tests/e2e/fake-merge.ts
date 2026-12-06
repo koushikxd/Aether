@@ -61,13 +61,14 @@ export function mergeHandlers(ctx: FakeContext): Record<string, Handler> {
       currentBranch: "main",
     }),
     git_commit: (): GitResult => {
-      if (seed.midMerge) return { message: null, error: MERGING };
+      if (seed.midMerge)
+        return { success: false, message: null, error: MERGING };
       if (changedCount() === 0) {
-        return { message: "Nothing to commit", error: null };
+        return { success: true, message: "Nothing to commit", error: null };
       }
       committed = { ...ctx.files };
       ahead += 1;
-      return { message: "Changes committed", error: null };
+      return { success: true, message: "Changes committed", error: null };
     },
     git_sync: (): SyncOutcome => {
       if (!hasUpstream) {
@@ -84,11 +85,15 @@ export function mergeHandlers(ctx: FakeContext): Record<string, Handler> {
     },
     git_push_with_upstream: (): GitResult => {
       if (!hasUpstream && ahead === 0) {
-        return { message: "Nothing to push yet", error: null };
+        return { success: true, message: "Nothing to push yet", error: null };
       }
       hasUpstream = true;
       ahead = 0;
-      return { message: "Pushed and tracking origin/main", error: null };
+      return {
+        success: true,
+        message: "Pushed and tracking origin/main",
+        error: null,
+      };
     },
     git_conflicts: () => (seed.midMerge ? seed.files : []),
     git_resolve_conflict: (args) => {
@@ -120,7 +125,7 @@ export function mergeHandlers(ctx: FakeContext): Record<string, Handler> {
     },
     git_abort_merge: (): GitResult => {
       seed.midMerge = false;
-      return { message: "Sync canceled", error: null };
+      return { success: true, message: "Sync canceled", error: null };
     },
   };
 }

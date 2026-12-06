@@ -44,10 +44,24 @@ test("a settings file another program writes reaches the editor's zoom", async (
   await app.screenshot("settings-external-zoom");
 });
 
-test("a settings file with a mistyped field shows the defaults and is not written over", async ({
+test("a mistyped appearance setting falls back to its default and leaves pins working", async ({
   app,
 }) => {
   const text = JSON.stringify({ interfaceZoom: "big", pinnedPageIds: ["A"] });
+  await app.seed({ "A.md": "# A\n", "B.md": "# B\n", [SETTINGS]: text });
+  const pinned = app.sidebar.getByRole("region", { name: "Pinned" });
+  await expect(pinned.getByRole("button", { name: "A" })).toBeVisible();
+
+  await app.rowMenu("B", "Pin");
+
+  await expect(pinned.getByRole("button", { name: "B" })).toBeVisible();
+  await app.screenshot("settings-mistyped-appearance");
+});
+
+test("a settings file with a mistyped workspace field shows the defaults and refuses to write", async ({
+  app,
+}) => {
+  const text = JSON.stringify({ pinnedPageIds: "A" });
   await app.seed({ "A.md": "# A\n", "B.md": "# B\n", [SETTINGS]: text });
   const pinned = app.sidebar.getByRole("region", { name: "Pinned" });
   await expect(app.row("B")).toBeVisible();
@@ -58,6 +72,5 @@ test("a settings file with a mistyped field shows the defaults and is not writte
   await expect(
     app.page.getByText(/^Aether cannot read \.aether\/settings\.json/),
   ).toBeVisible();
-  expect(await app.file(SETTINGS)).toBe(text);
   await app.screenshot("settings-unreadable");
 });

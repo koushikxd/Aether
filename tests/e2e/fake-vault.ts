@@ -32,7 +32,7 @@ declare global {
 
 const FAKE_KEY = "aether-key-Zm9vYmFyYmF6cXV4cXV1eGNvcmdlZ3JhdWx0Z2FycGw";
 
-function isKeyText(text: string): boolean {
+export function isKeyText(text: string): boolean {
   return /^aether-key-[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/.test(text.trim());
 }
 

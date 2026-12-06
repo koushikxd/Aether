@@ -1,12 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { VaultStatus } from "../types/generated/VaultStatus";
 
-export interface VaultStatus {
-  hasVault: boolean;
-  unlocked: boolean;
-  lockedCount: number;
-  privateRoots: string[];
-  privatePageIds: string[];
-}
+export type { VaultStatus };
 
 export function getVaultStatus(): Promise<VaultStatus> {
   return invoke("vault_status");

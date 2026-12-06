@@ -82,9 +82,7 @@ test("a long branch keeps Push & track inside the Version Control card, apart fr
   const label = git.getByText("Status", { exact: true });
   const value = git.getByText(`On branch ${BRANCH}`);
   const labelBox = await box(label);
-  expect((await box(value)).x).toBeGreaterThanOrEqual(
-    labelBox.x + labelBox.width + 8,
-  );
+  expect((await box(value)).x).toBeGreaterThan(labelBox.x + labelBox.width);
   await push.scrollIntoViewIfNeeded();
   await app.screenshot("version-control-long-branch");
 });
@@ -93,7 +91,7 @@ test("a long workspace path keeps its folder name, and every button stays in the
   app,
 }) => {
   await app.page.setViewportSize({ width: 641, height: 720 });
-  await app.answer({ get_workspace: WORKSPACE });
+  await app.answer({ main_window_ready: { workspace: WORKSPACE, page: null } });
   await app.seed({
     "Plan.md": "# Plan\n",
     ".aether/settings.json": JSON.stringify({

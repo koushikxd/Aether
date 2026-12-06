@@ -98,6 +98,19 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
   await app.screenshot("sub-page-from-slash-command");
 });
 
+test("a line holding only a link that does not open a page stays a plain link", async ({
+  app,
+}) => {
+  await app.seed({
+    "Index.md": "# Index\n\n[Upper](Child.MD)\n\n[Query](Child.md?v=1)\n",
+    "Child.md": "# Child\n",
+  });
+  await app.open("Index");
+  await expect(app.editor.getByRole("link", { name: "Query" })).toBeVisible();
+
+  await expect(app.editor.locator("[data-page-link-block]")).toHaveCount(0);
+});
+
 test("a line holding only a link to a page shows as a page block that opens it", async ({
   app,
 }) => {
@@ -138,25 +151,25 @@ test("renaming a page through its title moves its sub-pages", async ({
   await app.row("Page").click();
   await app.editor.locator("h1").click();
   await app.page.keyboard.press("End");
-  await app.page.keyboard.type(" Two");
+  await app.page.keyboard.type(" (Two)");
 
   await expect
-    .poll(() => app.file("Page Two/Child.md"))
-    .toBe("# Child\n\n[Up](../Page%20Two.md)\n");
+    .poll(() => app.file("Page (Two)/Child.md"))
+    .toBe("# Child\n\n[Up](../Page%20%28Two%29.md)\n");
   expect(await app.fileList()).toEqual([
     "Index.md",
-    "Page Two.md",
-    "Page Two/Child.md",
+    "Page (Two).md",
+    "Page (Two)/Child.md",
   ]);
   expect(await app.file("Index.md")).toBe(
-    "# Index\n\n[Child](Page%20Two/Child.md)\n",
+    "# Index\n\n[Child](Page%20%28Two%29/Child.md)\n",
   );
-  expect((await app.settings()).pinnedPageIds).toEqual(["Page Two/Child"]);
+  expect((await app.settings()).pinnedPageIds).toEqual(["Page (Two)/Child"]);
 
-  await expect(app.row("Page Two")).toHaveAttribute("aria-expanded", "true");
+  await expect(app.row("Page (Two)")).toHaveAttribute("aria-expanded", "true");
   await app.row("Child").click();
   await app.editor.getByRole("link", { name: "Up" }).click();
-  await expect(app.editor.locator("h1")).toHaveText("Page Two");
+  await expect(app.editor.locator("h1")).toHaveText("Page (Two)");
   await app.screenshot("renamed-page-with-sub-page");
 });
 
@@ -235,37 +248,6 @@ test("Delete stays disabled until the sub-pages are counted", async ({
   await app.release("sub_page_counts");
   await expect(dialog).toContainText("This also deletes 1 sub-page.");
   await expect(confirm).toBeEnabled();
-});
-
-test("dragging moves a page with its sub-pages, and dropping on a leaf page nests it", async ({
-  app,
-}) => {
-  await app.seed({
-    "Page.md": "# Page\n",
-    "Page/Child.md": "# Child\n\n[Up](../Page.md)\n",
-    "Archive.md": "# Archive\n",
-    "Archive/Old.md": "# Old\n",
-    "Loose.md": "# Loose\n",
-  });
-
-  await app.drag("Page", "Archive");
-  await expect
-    .poll(() => app.fileList())
-    .toEqual([
-      "Archive.md",
-      "Archive/Old.md",
-      "Archive/Page.md",
-      "Archive/Page/Child.md",
-      "Loose.md",
-    ]);
-  expect(await app.file("Archive/Page/Child.md")).toBe(
-    "# Child\n\n[Up](../Page.md)\n",
-  );
-
-  await app.drag("Loose", "Old");
-  await expect.poll(() => app.file("Archive/Old/Loose.md")).toBe("# Loose\n");
-  await expect(app.row("Old")).toHaveAttribute("aria-expanded", "true");
-  await app.screenshot("page-dragged-into-archive");
 });
 
 test("dropping a page onto a collapsed page expands it to show the moved page", async ({

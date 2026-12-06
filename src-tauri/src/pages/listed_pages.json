@@ -1,0 +1,84 @@
+{
+  "files": {
+    "Plan.md": "# Plan\n\nFirst line of the body\nSecond line\n",
+    "Plan/Child.md": "---\ntags: [a]\n---\n# Child *bold* and `code`\n\n- item one\n",
+    "Plan/Child/Deep.md": "## Not a title\n\nDeep text\n",
+    "Bare/Inner.md": "# Inner\n",
+    "No heading.md": "Just a sentence with [a link](Plan.md).\n",
+    "Empty.md": "",
+    "Setext.md": "Setext title\n============\n\nBody\n",
+    "Rule.md": "# Rule\n\n---\n\nAfter the rule\n",
+    "assets/Not a page.md": "# Asset\n",
+    "node_modules/pkg/Readme.md": "# Readme\n",
+    ".hidden/Secret.md": "# Hidden\n",
+    ".aether/Notes.md": "# App folder\n",
+    "notes.txt": "not markdown\n",
+    "ASSETS/Upper.md": "# Upper asset\n",
+    ".Obsidian/Note.md": "# Obsidian note\n",
+    "Shout.MD": "# Shout\n",
+    "Long.markdown": "# Long\n",
+    "Vendor/Listed.md": "# Listed\n"
+  },
+  "pages": [
+    {
+      "id": ".hidden/Secret",
+      "title": "Hidden",
+      "preview": ""
+    },
+    {
+      "id": "Bare",
+      "title": "Bare",
+      "preview": ""
+    },
+    {
+      "id": "Bare/Inner",
+      "title": "Inner",
+      "preview": ""
+    },
+    {
+      "id": "Empty",
+      "title": "Untitled",
+      "preview": ""
+    },
+    {
+      "id": "No heading",
+      "title": "Just a sentence with a link.",
+      "preview": ""
+    },
+    {
+      "id": "Plan",
+      "title": "Plan",
+      "preview": "First line of the body"
+    },
+    {
+      "id": "Plan/Child",
+      "title": "Child bold and code",
+      "preview": "item one"
+    },
+    {
+      "id": "Plan/Child/Deep",
+      "title": "Not a title",
+      "preview": "Deep text"
+    },
+    {
+      "id": "Rule",
+      "title": "Rule",
+      "preview": "After the rule"
+    },
+    {
+      "id": "Setext",
+      "title": "Setext title",
+      "preview": "Body"
+    },
+    {
+      "id": "Vendor",
+      "title": "Vendor",
+      "preview": ""
+    },
+    {
+      "id": "Vendor/Listed",
+      "title": "Listed",
+      "preview": ""
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import {
   check as checkForUpdate,
   type Update,
 } from "@tauri-apps/plugin-updater";
-import { usePagesActions } from "../../context/PagesContext";
+import { editorSave } from "../../context/editorSave";
 
 export async function showUpdateToast(): Promise<
   "update" | "no-update" | "offline" | "error"
@@ -33,7 +33,6 @@ export async function showUpdateToast(): Promise<
 }
 
 function UpdateToast({ update }: { update: Update }) {
-  const { settleEdits } = usePagesActions();
   const [installing, setInstalling] = useState(false);
   const [waitingForChoice, setWaitingForChoice] = useState(false);
 
@@ -41,7 +40,7 @@ function UpdateToast({ update }: { update: Update }) {
     setInstalling(true);
     try {
       await update.download();
-      await settleEdits(() => setWaitingForChoice(true));
+      await editorSave.current?.settle(() => setWaitingForChoice(true));
       await update.install();
       await relaunch();
     } catch (err) {

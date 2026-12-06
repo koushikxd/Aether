@@ -2,7 +2,7 @@ use crate::state::AppState;
 use crate::{paths, search, settings, vault, watcher};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use tauri::{AppHandle, Manager, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AppConfig {
@@ -66,6 +66,18 @@ pub fn choose<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) -> 
     Ok(())
 }
 
+pub fn open_from_launch<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
+    let listening = state
+        .main_window_listening
+        .lock()
+        .expect("main window lock");
+    if *listening {
+        let _ = app.emit("set-workspace", root.to_string_lossy());
+    } else if let Err(e) = choose(app, state, root) {
+        eprintln!("Failed to initialize workspace {root:?}: {e}");
+    }
+}
+
 pub fn cloned_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
     Ok(app_data(app)?.join("workspace"))
 }
@@ -100,18 +112,27 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     open(app, state, &root);
 }
 
-fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
+pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
     *state.workspace.write().expect("workspace write lock") = Some(root.to_path_buf());
     state.saw_settings(&settings::load(root));
     let ignored = state.ignored_dirs();
+    let mut problems = Vec::new();
     if let Err(e) = vault::decrypt(root, &ignored, state.key_store.as_ref()) {
-        eprintln!("Failed to decrypt private pages: {e}");
+        problems.push(format!("Private pages stayed encrypted. {e}"));
     }
     let _ = app.asset_protocol_scope().allow_directory(root, true);
     if let Err(e) = search::open(&state.search_index, root, &ignored) {
-        eprintln!("Failed to open the search index: {e}");
+        problems.push(format!(
+            "Search will find nothing: its index could not be built ({e}). Open the workspace again to retry."
+        ));
     }
     if let Err(e) = watcher::watch(app, state, root) {
-        eprintln!("{e}");
+        problems.push(format!(
+            "{e}. Edits made in other apps will show only after you open the workspace again."
+        ));
     }
+    *state
+        .workspace_problems
+        .lock()
+        .expect("workspace problems lock") = problems;
 }

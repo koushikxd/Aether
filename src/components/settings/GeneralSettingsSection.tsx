@@ -18,9 +18,9 @@ import {
   getDefaultIgnoredPatterns,
   pageNamePreview,
 } from "../../services/settings";
-import { rebuildSearchIndex } from "../../services/pages";
 import { openInFileManager } from "../../services/system";
 import { openInBrowser } from "../editor/links";
+import { useLatest } from "../editor/useLatest";
 import { errorMessage } from "../../lib/errors";
 import { fileName, plural, UNTITLED } from "../../lib/utils";
 import { pickNotionZips } from "../../services/export";
@@ -77,6 +77,7 @@ export function GeneralSettingsSection() {
   const [isEditingRemote, setIsEditingRemote] = useState(false);
   const { settings, update } = useSettings();
   const [pageTemplate, setPageTemplate] = useState(settings.defaultPageName);
+  const [templateEdited, setTemplateEdited] = useState(false);
   const [previewPageName, setPreviewPageName] = useState(UNTITLED);
   const [notionImport, setNotionImport] = useState<string[] | null>(null);
   const [exportDialogOpen, setExportDialogOpen] = useState(false);
@@ -96,6 +97,7 @@ export function GeneralSettingsSection() {
   }, [pageTemplate]);
 
   const handleSaveTemplate = async () => {
+    setTemplateEdited(false);
     if ((pageTemplate || UNTITLED) === settings.defaultPageName) return;
     try {
       await update({ defaultPageName: pageTemplate || null });
@@ -106,6 +108,11 @@ export function GeneralSettingsSection() {
       );
     }
   };
+
+  const saveTemplateOnLeave = useLatest(() => {
+    if (templateEdited) void handleSaveTemplate();
+  });
+  useEffect(() => () => saveTemplateOnLeave.current(), [saveTemplateOnLeave]);
 
   const handleChangeFolder = useChooseWorkspace(workspace);
 
@@ -696,7 +703,10 @@ export function GeneralSettingsSection() {
             <Input
               type="text"
               value={pageTemplate}
-              onChange={(e) => setPageTemplate(e.target.value)}
+              onChange={(e) => {
+                setPageTemplate(e.target.value);
+                setTemplateEdited(true);
+              }}
               onBlur={handleSaveTemplate}
               placeholder={UNTITLED}
             />
@@ -783,13 +793,6 @@ function IgnoredFoldersEditor() {
     setIsSaving(true);
     try {
       await update({ ignoredPatterns: updated });
-      try {
-        await rebuildSearchIndex();
-      } catch (error) {
-        toast.error(
-          `Search may miss pages until the next restart: ${errorMessage(error, "the search index could not be rebuilt")}`,
-        );
-      }
     } catch (error) {
       toast.error(
         errorMessage(error, "Could not save the ignored folders. Try again."),

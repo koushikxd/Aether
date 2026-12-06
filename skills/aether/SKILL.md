@@ -35,6 +35,7 @@ Use the CLI for every change, never by writing or moving files: it keeps file na
 - **Append** to the end of a page: `aether append PAGE --json <<'EOF'`. It adds a blank line, then stdin. No read or hash needed.
 - **Move** a page and its sub-pages: `aether move PAGE --to PARENT --json`, or `--to /` for the top level. Returns the new id.
 - **Delete** is not available. Tell the user to delete the page in the app.
+- When a rename or move cannot rewrite links in some pages (a read-only file, say), `edit` and `move` still succeed and add `stale_links` (the public pages left with old links) and `private_stale_links` (how many private ones). Fix the links in `stale_links`, and tell the user to fix the private ones in the app.
 - After a change that touches links, run `aether check --json`. It lists `problems` with kinds `broken_link`, `conflict_markers`, `links_to_unavailable_page`, and `title_mismatch` (which quotes the first heading as written); fix the ones your change caused.
 
 ## Creating pages

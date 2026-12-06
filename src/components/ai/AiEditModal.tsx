@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import { SpinnerIcon } from "../icons";
 import { AI_PROVIDERS } from "./providers";
-import { checkAiCli, type AiProvider } from "../../services/ai";
+import type { AiProvider } from "../../services/ai";
 import { useSettings } from "../../context/SettingsContext";
 import { DEFAULT_OLLAMA_MODEL } from "../../lib/settings";
 import { errorMessage } from "../../lib/errors";
@@ -23,7 +23,6 @@ export function AiEditModal({
   isExecuting,
 }: AiEditModalProps) {
   const [prompt, setPrompt] = useState("");
-  const [cliInstalled, setCliInstalled] = useState<boolean | null>(null);
   const { settings, update } = useSettings();
   const [ollamaModel, setOllamaModel] = useState(settings.ollamaModel);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -32,35 +31,19 @@ export function AiEditModal({
     Icon: ProviderIcon,
     agent: providerName,
     cliName,
-    installUrl,
   } = AI_PROVIDERS[provider];
 
   useEffect(() => {
-    if (open && inputRef.current && cliInstalled && !isExecuting) {
-      inputRef.current.focus();
-    }
-  }, [open, cliInstalled, isExecuting]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    let active = true;
-    void checkAiCli(provider)
-      .catch(() => false)
-      .then((installed) => {
-        if (active) setCliInstalled(installed);
-      });
-    return () => {
-      active = false;
-    };
-  }, [open, provider]);
+    if (!open || isExecuting) return undefined;
+    const frame = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open, isExecuting]);
 
   const [prevOpen, setPrevOpen] = useState(open);
   if (open !== prevOpen) {
     setPrevOpen(open);
-    if (!open) {
-      setPrompt("");
-      setCliInstalled(null);
-    } else setOllamaModel(settings.ollamaModel);
+    if (!open) setPrompt("");
+    else setOllamaModel(settings.ollamaModel);
   }
 
   useEffect(() => {
@@ -78,7 +61,7 @@ export function AiEditModal({
   }, [open, onBack]);
 
   const handleExecute = async () => {
-    if (!prompt.trim() || isExecuting || !cliInstalled) return;
+    if (!prompt.trim() || isExecuting) return;
 
     const model = ollamaModel.trim();
     if (provider === "ollama" && model !== settings.ollamaModel) {
@@ -113,12 +96,8 @@ export function AiEditModal({
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={
-                cliInstalled === false
-                  ? `${cliName} not installed`
-                  : "Describe how to edit the current page..."
-              }
-              disabled={isExecuting || cliInstalled === false}
+              placeholder="Describe how to edit the current page..."
+              disabled={isExecuting}
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
@@ -136,39 +115,6 @@ export function AiEditModal({
             <div className="flex items-center gap-2 text-sm text-text-muted">
               <SpinnerIcon className="w-4 h-4 animate-spin" />
               <span>{providerName} is editing your page...</span>
-            </div>
-          ) : cliInstalled === false ? (
-            <>
-              <div className="text-sm space-y-0.5 p-3 bg-orange-500/10 rounded-md ">
-                <div className="font-medium text-orange-700 dark:text-orange-400">
-                  {cliName} not found
-                </div>
-                <div className="text-orange-700/80 dark:text-orange-400/80">
-                  {providerName} edits need {cliName}.{" "}
-                  <a
-                    href={installUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-orange-700 dark:text-orange-400 font-medium hover:underline"
-                  >
-                    Install {cliName}
-                  </a>
-                  , then restart Aether.
-                </div>
-              </div>
-              <div className="w-full flex justify-between">
-                <div className="flex items-center gap-1.5 text-sm text-text-muted">
-                  <kbd className="text-xs px-1.5 py-0.5 rounded-md bg-bg-muted text-text-muted">
-                    Esc
-                  </kbd>
-                  <span>to go back</span>
-                </div>
-              </div>
-            </>
-          ) : cliInstalled === null ? (
-            <div className="flex items-center gap-2 text-sm text-text-muted">
-              <SpinnerIcon className="w-4 h-4 animate-spin" />
-              <span>Checking for {cliName}...</span>
             </div>
           ) : (
             <>

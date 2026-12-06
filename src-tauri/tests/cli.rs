@@ -665,33 +665,26 @@ fn create_writes_a_page_at_the_root_or_under_a_parent() {
 }
 
 #[test]
-fn create_append_and_edit_fail_when_stdin_stays_open_with_nothing_on_it() {
-    let mut cli = Cli::new("create_append_and_edit_fail_when_stdin_stays_open_with_nothing_on_it");
+fn a_command_reading_stdin_fails_when_stdin_stays_open_with_nothing_on_it() {
+    let mut cli =
+        Cli::new("a_command_reading_stdin_fails_when_stdin_stays_open_with_nothing_on_it");
     let workspace = workspace_with(&[("Page.md", "# Page\n")]);
     let folder = workspace.path().to_str().expect("utf-8 path");
-    let hash = sha256_hex("# Page\n");
 
-    for args in [
-        vec!["create", "Empty"],
-        vec!["append", "Page"],
-        vec!["edit", "Page", "--if-match", &hash],
-    ] {
-        let started = Instant::now();
-        let out =
-            cli.run_with_idle_stdin(&[&["--workspace", folder, "--json"], &args[..]].concat());
-        assert!(started.elapsed() < Duration::from_secs(20), "{args:?} hung");
-        assert_eq!(out.code, 1, "{args:?}: {}", out.stderr);
-        let error = &json(&out)["error"];
-        assert_eq!(error["code"], "invalid");
-        assert!(
-            error["message"]
-                .as_str()
-                .is_some_and(|m| m.contains("< /dev/null")),
-            "{error}"
-        );
-    }
+    let started = Instant::now();
+    let out = cli.run_with_idle_stdin(&["--workspace", folder, "--json", "create", "Empty"]);
+
+    assert!(started.elapsed() < Duration::from_secs(20), "create hung");
+    assert_eq!(out.code, 1, "{}", out.stderr);
+    let error = &json(&out)["error"];
+    assert_eq!(error["code"], "invalid");
+    assert!(
+        error["message"]
+            .as_str()
+            .is_some_and(|m| m.contains("< /dev/null")),
+        "{error}"
+    );
     assert!(!workspace.path().join("Empty.md").exists());
-    assert_eq!(read(workspace.path(), "Page.md"), "# Page\n");
 }
 
 #[test]
@@ -962,6 +955,98 @@ fn move_follows_links_private_marks_and_pins() {
     ]);
     assert_eq!(out.code, 1, "{}", out.stdout);
     assert!(workspace.path().join("Page.md").is_file());
+}
+
+fn set_readonly(root: &Path, rels: &[&str], readonly: bool) {
+    for rel in rels {
+        let path = root.join(rel);
+        let mut permissions = std::fs::metadata(&path).expect("metadata").permissions();
+        permissions.set_readonly(readonly);
+        std::fs::set_permissions(&path, permissions).expect("set permissions");
+    }
+}
+
+#[test]
+fn a_move_names_the_public_pages_whose_links_could_not_be_updated() {
+    let mut cli = Cli::new("a_move_names_the_public_pages_whose_links_could_not_be_updated");
+    let workspace = workspace_with(&[
+        ("Trip.md", "# Trip\n"),
+        ("Trip/Notes.md", "# Notes\n\n[Index](../Index.md)\n"),
+        ("Plan.md", "# Plan\n"),
+        ("Index.md", "# Index\n\n[Trip](Trip.md) [Plan](Plan.md)\n"),
+        ("Diary.md", "# Diary\n\n[Trip](Trip.md) [Plan](Plan.md)\n"),
+        ("Archive.md", "# Archive\n"),
+    ]);
+    mark_private(workspace.path(), &["Diary", "Trip/Notes"]);
+    let folder = workspace.path().to_str().expect("utf-8 path");
+    let unwritable = ["Index.md", "Diary.md", "Trip/Notes.md"];
+    let unwritable_after = ["Index.md", "Diary.md", "Archive/Trip/Notes.md"];
+
+    set_readonly(workspace.path(), &unwritable, true);
+    let moved = cli.run(&[
+        "--workspace",
+        folder,
+        "--json",
+        "move",
+        "Trip",
+        "--to",
+        "Archive",
+    ]);
+    let moved_back = cli.run(&["--workspace", folder, "move", "Plan", "--to", "Archive"]);
+    set_readonly(workspace.path(), &unwritable_after, false);
+
+    assert_eq!(moved.code, 0, "{}", moved.stderr);
+    assert_eq!(
+        json(&moved),
+        serde_json::json!({
+            "id": "Archive/Trip",
+            "stale_links": ["Index"],
+            "private_stale_links": 2,
+        })
+    );
+    assert_eq!(moved_back.code, 0, "{}", moved_back.stderr);
+    assert_eq!(
+        moved_back.stdout,
+        "Archive/Plan\nlinks not updated: Index\nlinks not updated in 1 private page: open Aether to fix them\n"
+    );
+    for out in [&moved, &moved_back] {
+        assert!(!out.stdout.contains("Diary"), "{}", out.stdout);
+        assert!(!out.stderr.contains("Diary"), "{}", out.stderr);
+        assert!(!out.stdout.contains("Notes"), "{}", out.stdout);
+        assert!(!out.stderr.contains("Notes"), "{}", out.stderr);
+    }
+    assert_eq!(
+        read(workspace.path(), "Index.md"),
+        "# Index\n\n[Trip](Trip.md) [Plan](Plan.md)\n"
+    );
+}
+
+#[test]
+fn a_page_write_waits_while_the_app_holds_the_workspace_lock() {
+    let mut cli = Cli::new("a_page_write_waits_while_the_app_holds_the_workspace_lock");
+    let workspace = workspace_with(&[("Trip.md", "# Trip\n"), ("Archive.md", "# Archive\n")]);
+    let folder = workspace.path().to_str().expect("utf-8 path");
+    let lock = std::fs::File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(workspace.path().join(".git/aether-lock"))
+        .expect("open lock");
+    assert_eq!(cli.run(&["--workspace", folder, "list"]).code, 0);
+    lock.lock().expect("hold lock");
+
+    let (waited, out) = std::thread::scope(|s| {
+        let moving =
+            s.spawn(|| cli.run(&["--workspace", folder, "move", "Trip", "--to", "Archive"]));
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let waited = !moving.is_finished() && workspace.path().join("Trip.md").is_file();
+        lock.unlock().expect("release lock");
+        (waited, moving.join().expect("move thread"))
+    });
+
+    assert!(waited, "the move ran while the app held the lock");
+    assert_eq!(out.code, 0, "{}", out.stderr);
+    assert!(workspace.path().join("Archive/Trip.md").is_file());
 }
 
 #[test]

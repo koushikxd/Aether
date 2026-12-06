@@ -84,6 +84,16 @@ export class AetherApp {
     await expect(this.loaded).toBeVisible({ timeout: BOOT_TIMEOUT });
   }
 
+  async bootPreview(files: FakeFiles, path: string) {
+    await this.page.route((url) => url.pathname === "/", injectFakeBackend);
+    await this.page.addInitScript(setSeed, files);
+    await this.page.goto(
+      `/?mode=preview&file=${encodeURIComponent(`/fake/workspace/${path}`)}`,
+    );
+    this.booted = true;
+    await expect(this.editor).toBeVisible({ timeout: BOOT_TIMEOUT });
+  }
+
   async bootWithoutWorkspace(files: FakeFiles = {}) {
     await this.page.route((url) => url.pathname === "/", injectFakeBackend);
     await this.page.addInitScript(setSeed, files);
@@ -107,13 +117,6 @@ export class AetherApp {
     if ((await toggle.getAttribute("aria-expanded")) === "false") {
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-expanded", "true");
-      await this.page
-        .locator(".page-actions")
-        .evaluate((row) =>
-          Promise.allSettled(
-            row.getAnimations({ subtree: true }).map((a) => a.finished),
-          ),
-        );
     }
   }
 

@@ -1,4 +1,5 @@
 use aether_lib::agent_git::{self, Action, Outcome, Reply, Request};
+use aether_lib::app_dirs;
 use aether_lib::install;
 use aether_lib::pages::{self, PageError};
 use aether_lib::paths::{self, parent_of};
@@ -175,10 +176,11 @@ struct Workspace {
     root: PathBuf,
     ignored: Vec<String>,
     private: PrivateSet,
+    _lock: Option<std::fs::File>,
 }
 
 impl Workspace {
-    fn open(flag: Option<PathBuf>) -> Result<Self, Failure> {
+    fn open(flag: Option<PathBuf>, writes: bool) -> Result<Self, Failure> {
         let root = workspace_root(flag)?;
         let root = dunce::canonicalize(&root).unwrap_or(root);
         if let Some(outer) = root
@@ -192,12 +194,18 @@ impl Workspace {
                 outer.display()
             )));
         }
+        let lock = if writes {
+            vault::lock_state(&root).map_err(Failure::Other)?
+        } else {
+            None
+        };
         let ignored = settings::ignored_dirs(&root);
         let private = vault::current_private_set(&root, &ignored).map_err(Failure::Other)?;
         Ok(Workspace {
             root,
             ignored,
             private,
+            _lock: lock,
         })
     }
 
@@ -250,8 +258,36 @@ impl Workspace {
 
     fn save(&self, id: &str, content: &str) -> Result<Report, Failure> {
         let forbids = |id: &str| self.forbids(id);
-        let saved = pages::save(&self.root, &self.ignored, Some(id), content, &forbids)?;
-        Ok(written(&saved.page))
+        let saved = pages::save(&self.root, &self.ignored, id, content, &forbids)?;
+        Ok(self.with_stale_links(written(&saved.page), &saved.renamed.stale_links))
+    }
+
+    fn with_stale_links(&self, mut report: Report, stale: &[String]) -> Report {
+        if stale.is_empty() {
+            return report;
+        }
+        let private = vault::current_private_set(&self.root, &self.ignored).ok();
+        let (hidden, public): (Vec<&str>, Vec<&str>) =
+            stale.iter().map(String::as_str).partition(|id| {
+                private
+                    .as_ref()
+                    .is_none_or(|set| set.hides_page(&self.root, id))
+            });
+        if !public.is_empty() {
+            report
+                .text
+                .push_str(&format!("links not updated: {}\n", public.join(", ")));
+        }
+        if !hidden.is_empty() {
+            let pages = if hidden.len() == 1 { "page" } else { "pages" };
+            report.text.push_str(&format!(
+                "links not updated in {} private {pages}: open Aether to fix them\n",
+                hidden.len()
+            ));
+        }
+        report.json["stale_links"] = json!(public);
+        report.json["private_stale_links"] = json!(hidden.len());
+        report
     }
 
     fn pages(&self) -> Vec<pages::PageMetadata> {
@@ -284,7 +320,7 @@ fn workspace_root(flag: Option<PathBuf>) -> Result<PathBuf, Failure> {
 }
 
 fn app_workspace() -> Option<PathBuf> {
-    let saved = workspace::load_config(&agent_git::app_data_dir()?).workspace?;
+    let saved = workspace::load_config(&app_dirs::data()?).workspace?;
     let root = workspace::normalize_path(&saved).ok()?;
     root.is_dir().then_some(root)
 }
@@ -491,11 +527,13 @@ fn move_page(workspace: &Workspace, id: &str, to: &str) -> Result<Report, Failur
         to
     };
     let forbids = |id: &str| workspace.forbids(id);
-    let (new_id, _) = pages::move_page(&workspace.root, &workspace.ignored, id, target, &forbids)?;
-    Ok(Report {
+    let (new_id, renamed) =
+        pages::move_page(&workspace.root, &workspace.ignored, id, target, &forbids)?;
+    let report = Report {
         text: format!("{new_id}\n"),
         json: json!({ "id": new_id }),
-    })
+    };
+    Ok(workspace.with_stale_links(report, &renamed.stale_links))
 }
 
 fn check(workspace: &Workspace) -> Result<Report, Failure> {
@@ -563,7 +601,6 @@ fn plural(n: usize, one: &str, many: &str) -> String {
 }
 
 fn status(workspace: &Workspace) -> Result<Report, Failure> {
-    std::env::set_var("GIT_OPTIONAL_LOCKS", "0");
     let status = agent_git::status(&workspace.root, &workspace.ignored).map_err(Failure::Other)?;
     let mut lines = vec![match (&status.branch, status.ahead, status.behind) {
         (Some(branch), Some(ahead), Some(behind)) => {
@@ -727,7 +764,14 @@ fn run(cli: Cli) -> Result<Report, Failure> {
         Some(Command::Path(args)) => return open_bare(&args),
         Some(Command::Page(command)) => command,
     };
-    let workspace = Workspace::open(cli.workspace)?;
+    let writes = matches!(
+        command,
+        PageCommand::Create { .. }
+            | PageCommand::Append { .. }
+            | PageCommand::Edit { .. }
+            | PageCommand::Move { .. }
+    );
+    let workspace = Workspace::open(cli.workspace, writes)?;
     let result = match command {
         PageCommand::List { under } => list(&workspace, under.as_deref()),
         PageCommand::Search { query, limit } => Ok(search(&workspace, &query.join(" "), limit)),

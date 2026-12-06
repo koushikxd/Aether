@@ -34,8 +34,6 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/bin/aether-cli/cli.rs`
 
-- The CLI's status sets GIT_OPTIONAL_LOCKS=0 because the app may be committing at the same moment, and a status that refreshes the index would take the index lock and get in its way.
-
 ## `src-tauri/src/commands/git.rs`
 
 - All git work in commands/git.rs, the app's and the agent CLI's, runs under one git lock so the two never interleave.
@@ -45,10 +43,11 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/git.rs`
 
+- git.rs command runs every git with `LC_ALL=C`, because the wrappers read git's English output ("nothing to commit", "Already up to date", "CONFLICT"); on a system set to another language, git translated it and a clean commit or pull read as a failure.
 - git.rs libgit() picks libgit2 instead of the git program on Android, which has no git to run; it uses cfg! rather than #[cfg] so desktop builds still compile and lint the libgit2 code the tests exercise.
 - git.rs network() sets http.lowSpeedLimit/lowSpeedTime and an SSH ConnectTimeout of 10 seconds, so a stalled transfer or connection fails instead of hanging the sync.
 - git.rs get_status infers has_upstream from whether `rev-list @{upstream}...HEAD` succeeds, since it fails when the branch has no upstream.
-- git.rs changed_paths runs `git --no-optional-locks status`, so a status from the CLI never takes the index lock and gets in the way of the app's git work.
+- git.rs changed_paths and changed_count run `git --no-optional-locks status`, so a status from the CLI never takes the index lock and gets in the way of the app's git work, which may be committing at the same moment.
 - In `git status --porcelain -z` a rename or copy entry is followed by a separate NUL-terminated old path, so git.rs changed_paths skips the next entry after R or C codes.
 - git.rs commit_all treats a failed `git commit` whose stdout says "nothing to commit" as success, since git reports that case with a failing exit code on stdout.
 - git.rs remove_remote treats "No such remote" as success, so removing an already-missing origin converges on the not-connected state.
@@ -87,7 +86,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/state.rs`
 
-- `AppState::git_lock` is held by all git work, including requests the `aether` CLI hands to the app through the mailbox, so the app's and the agent's git operations never interleave.
+- `AppState::git_lock` is held by all git work, including requests the `aether` CLI hands to the app through the mailbox, so the app's and the agent's git operations never interleave. The page commands that write (`create_page`, `save_page`, `move_page`, `duplicate_page`, `delete_page`) take it too, because their vault follow-ups (`follow_moves`, `prune_marks`, `page_saved`) load and save `.git/aether-vault.json` and the exclude block. A rename saved while `before_commit` was encrypting got its new mark overwritten by the commit's older copy, and the renamed private page was staged. A save now waits for a running fetch or sync. Because the `aether` CLI is a separate process, `with_git` and `run_agent_request` also take an OS file lock on `.git/aether-lock` (`vault::lock_state`). The CLI's `create`, `append`, `edit`, and `move` take it before they load the private set, so a CLI rename waits for an app commit. The lock is released when the holder exits, even after a crash. A wait gives up after a minute with a sentence rather than hanging an agent. The CLI never holds it while it waits for the app to answer a commit or sync request.
 
 ## `src-tauri/src/tests.rs`
 

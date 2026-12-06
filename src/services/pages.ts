@@ -1,8 +1,21 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Page, PageInfo, PageMetadata } from "../types/page";
+import type { SubPageCounts } from "../types/generated/SubPageCounts";
+import type { SearchResult } from "../types/generated/SearchResult";
+import type { MainWindowStart } from "../types/generated/MainWindowStart";
+
+export type { SubPageCounts, SearchResult };
 
 export async function getWorkspace(): Promise<string | null> {
   return invoke("get_workspace");
+}
+
+export async function mainWindowReady(): Promise<MainWindowStart> {
+  return invoke("main_window_ready");
+}
+
+export async function takeWorkspaceProblems(): Promise<string[]> {
+  return invoke("take_workspace_problems");
 }
 
 export async function setWorkspace(path: string): Promise<void> {
@@ -25,10 +38,7 @@ export async function getPageInfo(id: string): Promise<PageInfo> {
   return invoke("get_page_info", { id });
 }
 
-export async function savePage(
-  id: string | null,
-  content: string,
-): Promise<Page> {
+export async function savePage(id: string, content: string): Promise<Page> {
   return invoke("save_page", { id, content });
 }
 
@@ -52,21 +62,8 @@ export async function duplicatePage(id: string): Promise<PageMetadata> {
   return invoke("duplicate_page", { id });
 }
 
-export interface SubPageCounts {
-  subPages: number;
-  otherFiles: number;
-}
-
 export async function subPageCounts(id: string): Promise<SubPageCounts> {
   return invoke("sub_page_counts", { id });
-}
-
-export interface SearchResult {
-  id: string;
-  title: string;
-  preview: string;
-  modified: number;
-  score: number;
 }
 
 export async function searchPages(query: string): Promise<SearchResult[]> {

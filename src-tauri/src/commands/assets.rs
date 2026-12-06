@@ -2,6 +2,7 @@ use crate::state::AppState;
 use crate::{pages, paths};
 use base64::Engine;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 use tauri::State;
 use tokio::fs;
 
@@ -91,9 +92,16 @@ fn assets_folder_error(e: std::io::Error) -> String {
     format!("Could not create the assets folder: {e}. Check that you can write to the workspace folder.")
 }
 
-pub(crate) const IMAGE_EXTENSIONS: &[&str] = &[
-    "jpg", "jpeg", "png", "gif", "webp", "svg", "bmp", "tiff", "tif", "ico", "avif",
-];
+static IMAGE_EXTENSIONS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../image_extensions.json"))
+        .expect("image_extensions.json lists file extensions")
+});
+
+fn is_image_extension(extension: &str) -> bool {
+    IMAGE_EXTENSIONS
+        .iter()
+        .any(|e| e.eq_ignore_ascii_case(extension))
+}
 
 #[tauri::command]
 pub(crate) async fn copy_image_to_assets(
@@ -113,7 +121,7 @@ pub(crate) async fn copy_image_to_assets(
         .and_then(|e| e.to_str())
         .ok_or("Invalid file extension")?;
 
-    if !IMAGE_EXTENSIONS.contains(&extension.to_lowercase().as_str()) {
+    if !is_image_extension(extension) {
         return Err("Only image files can be copied to assets".to_string());
     }
 
@@ -151,12 +159,10 @@ pub(crate) async fn get_asset_size(
     Ok(meta.len())
 }
 
-const EXECUTABLE_EXTENSIONS: &[&str] = &[
-    "exe", "com", "bat", "cmd", "msi", "msp", "scr", "pif", "cpl", "hta", "lnk", "url", "reg",
-    "vbs", "vbe", "js", "jse", "wsf", "wsh", "ps1", "psm1", "jar", "app", "command", "tool",
-    "terminal", "workflow", "action", "pkg", "mpkg", "sh", "bash", "zsh", "csh", "ksh", "fish",
-    "py", "pyw", "pl", "rb", "desktop", "appimage", "run",
-];
+static EXECUTABLE_EXTENSIONS: LazyLock<Vec<String>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../executable_extensions.json"))
+        .expect("executable_extensions.json lists file extensions")
+});
 
 pub(crate) fn openable_asset(workspace_root: &Path, path: &str) -> Result<PathBuf, String> {
     let path = asset_file(workspace_root, path)?;
@@ -164,7 +170,7 @@ pub(crate) fn openable_asset(workspace_root: &Path, path: &str) -> Result<PathBu
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    if EXECUTABLE_EXTENSIONS.contains(&extension.as_str()) {
+    if EXECUTABLE_EXTENSIONS.contains(&extension) {
         return Err(
             "Aether won't open executable files. Open it from your file manager instead."
                 .to_string(),
@@ -252,7 +258,7 @@ pub(crate) async fn read_asset_base64(
         .extension()
         .map(|e| e.to_string_lossy().to_lowercase())
         .unwrap_or_default();
-    if !IMAGE_EXTENSIONS.contains(&extension.as_str()) {
+    if !is_image_extension(&extension) {
         return Err("Only images can be embedded".to_string());
     }
     let bytes = fs::read(root.join(rel))

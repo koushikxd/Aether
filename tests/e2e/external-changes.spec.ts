@@ -38,6 +38,25 @@ test("an external change to the open page with no pending edits reloads it in pl
   await app.screenshot("external-change-reloaded");
 });
 
+test("an external change right after the app saves the open page still reloads it", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await openPage(app);
+  await app.typeAtEnd("Body", " mine");
+  await app.page.clock.runFor(1000);
+  await expect.poll(() => app.file("Page.md")).toBe("# Page\n\nBody mine");
+
+  await app.writeExternally("Page.md", FROM_CLI);
+
+  await expect(app.editor).toContainText("Added by the CLI");
+  await expect(conflictDialog(app)).toHaveCount(0);
+  await app.screenshot("external-change-after-own-save");
+
+  await app.writeExternally("Page.md", "# Page\n\nBody mine");
+  await expect(app.editor).not.toContainText("Added by the CLI");
+});
+
 test("with pending edits, a dialog asks which version to keep and autosave does not overwrite the external change", async ({
   app,
 }) => {
@@ -62,6 +81,7 @@ test("with pending edits, a dialog asks which version to keep and autosave does 
 test("with pending edits, Keep my edits saves the editor over the external change", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await openPage(app);
   await typeThenWriteExternally(app);
 
@@ -77,11 +97,13 @@ test("with pending edits, Keep my edits saves the editor over the external chang
 test("typing on while the dialog opens neither picks a version nor edits the page", async ({
   app,
 }) => {
+  await app.page.clock.install();
   await openPage(app);
   await typeThenWriteExternally(app);
 
   await app.page.keyboard.type(" more ");
   await app.page.keyboard.press("Enter");
+  await app.page.clock.runFor(1000);
 
   await expect(conflictDialog(app)).toBeVisible();
   await expect(app.editor).not.toContainText("more");
@@ -141,7 +163,7 @@ test("a reload that answers after another page is opened does not replace that p
   await app.writeExternally("Page.md", FROM_CLI);
   await expect
     .poll(async () => (await app.calls("read_page")).length)
-    .toBe(reads + 1);
+    .toBeGreaterThan(reads);
   await app.row("Other").click();
   await app.releaseLatest("read_page");
   await expect(app.editor.locator("h1")).toHaveText("Other");

@@ -8,6 +8,8 @@ import { errorMessage } from "../../lib/errors";
 import type { AppAction } from "../actions/actions";
 import { editorActions } from "../actions/useAppActions";
 import { useShortcutKeys } from "../actions/useShortcutKeys";
+import { FolderPlusIcon, SpinnerIcon } from "../icons";
+import { IconButton, Tooltip } from "../ui";
 
 interface PreviewAppProps {
   filePath: string;
@@ -20,12 +22,13 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
   const [hasExternalChanges, setHasExternalChanges] = useState(false);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [focusMode, setFocusMode] = useState(false);
-  const recentlySavedRef = useRef(false);
+  const onDiskRef = useRef<string | null>(null);
 
   useEffect(() => {
     filesService
       .readFileDirect(filePath)
       .then((result) => {
+        onDiskRef.current = result.content;
         setContent(result.content);
         setTitle(result.title);
         setModified(result.modified);
@@ -42,27 +45,34 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
 
   useEffect(() => {
     const handleFocus = async () => {
-      if (recentlySavedRef.current) {
-        recentlySavedRef.current = false;
-        return;
-      }
       try {
         const result = await filesService.readFileDirect(filePath);
-        if (result.modified !== modified && content !== null) {
+        if (
+          onDiskRef.current !== null &&
+          result.content !== onDiskRef.current
+        ) {
           setHasExternalChanges(true);
         }
-      } catch {}
+      } catch (error) {
+        toast.error(
+          errorMessage(
+            error,
+            "Could not read the file. Check that it still exists.",
+          ),
+          { id: "preview-read" },
+        );
+      }
     };
 
     window.addEventListener("focus", handleFocus);
     return () => window.removeEventListener("focus", handleFocus);
-  }, [filePath, modified, content]);
+  }, [filePath]);
 
   const save = useCallback(
     async (newContent: string) => {
       try {
         const result = await filesService.saveFileDirect(filePath, newContent);
-        recentlySavedRef.current = true;
+        onDiskRef.current = result.content;
         setModified(result.modified);
         setTitle(result.title);
         setHasExternalChanges(false);
@@ -76,6 +86,7 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
   const reload = useCallback(async () => {
     try {
       const result = await filesService.readFileDirect(filePath);
+      onDiskRef.current = result.content;
       setContent(result.content);
       setTitle(result.title);
       setModified(result.modified);
@@ -165,8 +176,21 @@ export function PreviewApp({ filePath }: PreviewAppProps) {
       <Editor
         focusMode={focusMode}
         previewMode={previewData}
-        onAddToWorkspace={handleAddToWorkspace}
-        addToWorkspaceDisabled={isSaving}
+        headerEnd={
+          <Tooltip content="Add to workspace">
+            <IconButton
+              onClick={handleAddToWorkspace}
+              aria-label="Add to workspace"
+              disabled={isSaving}
+            >
+              {isSaving ? (
+                <SpinnerIcon className="w-4.25 h-4.25 animate-spin" />
+              ) : (
+                <FolderPlusIcon className="w-4.25 h-4.25 stroke-[1.6]" />
+              )}
+            </IconButton>
+          </Tooltip>
+        }
       />
     </div>
   );
