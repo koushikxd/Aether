@@ -32,6 +32,7 @@ interface TabsContextValue {
   activateIndex: (index: number) => void;
   cycleTab: (step: 1 | -1) => void;
   closeTab: (tabId: string) => void;
+  closeTabs: (tabIds: string[]) => void;
   closeActiveTab: () => boolean;
   reopenClosedTab: () => void;
   moveTab: (tabId: string, toIndex: number) => void;
@@ -241,20 +242,30 @@ export function TabsProvider({ children }: { children: ReactNode }) {
     [state, activateTab],
   );
 
-  const closeTab = useCallback(
-    (tabId: string) => {
-      scrollsRef.current.delete(tabId);
-      if (state.tabs.length === 1 && state.tabs[0].id === tabId) closePage();
+  const closeTabs = useCallback(
+    (tabIds: string[]) => {
+      const closing = new Set(tabIds);
+      for (const id of closing) scrollsRef.current.delete(id);
+      if (state.tabs.every((t) => closing.has(t.id))) closePage();
       setState((s) => {
-        const index = s.tabs.findIndex((t) => t.id === tabId);
-        if (index < 0) return s;
+        const closed = s.tabs.reduceRight<TabsState["closed"]>(
+          (acc, t, index) =>
+            closing.has(t.id) ? [...acc, { pageId: tabPageId(t), index }] : acc,
+          [],
+        );
+        if (closed.length === 0) return s;
         return {
-          ...removeTabs(s, (t) => t.id === tabId),
-          closed: [...s.closed, { pageId: tabPageId(s.tabs[index]), index }],
+          ...removeTabs(s, (t) => closing.has(t.id)),
+          closed: [...s.closed, ...closed],
         };
       });
     },
     [state.tabs, setState, closePage],
+  );
+
+  const closeTab = useCallback(
+    (tabId: string) => closeTabs([tabId]),
+    [closeTabs],
   );
 
   const closeActiveTab = useCallback(() => {
@@ -339,6 +350,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       activateIndex,
       cycleTab,
       closeTab,
+      closeTabs,
       closeActiveTab,
       reopenClosedTab,
       moveTab,
@@ -354,6 +366,7 @@ export function TabsProvider({ children }: { children: ReactNode }) {
       activateIndex,
       cycleTab,
       closeTab,
+      closeTabs,
       closeActiveTab,
       reopenClosedTab,
       moveTab,

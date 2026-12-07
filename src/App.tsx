@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { PagesProvider, usePages } from "./context/PagesContext";
 import { ThemeProvider } from "./context/ThemeContext";
-import { SettingsProvider } from "./context/SettingsContext";
+import { SettingsProvider, useSettings } from "./context/SettingsContext";
 import { GitProvider, useGit } from "./context/GitContext";
 import { VaultProvider } from "./context/VaultContext";
 import { IconButton, TooltipProvider } from "./components/ui";
@@ -37,6 +37,8 @@ import { shortcutHint } from "./lib/shortcuts";
 import { usePageNavigation } from "./context/usePageNavigation";
 import { TabsProvider } from "./context/TabsContext";
 import { isTextField } from "./lib/utils";
+import { useProvideHandle } from "./lib/handle";
+import { revealInSidebar } from "./components/pages/revealInSidebar";
 
 function getWindowMode(): {
   isPreview: boolean;
@@ -81,6 +83,24 @@ function AppContent() {
     setSidebarVisible((prev) => !prev);
   }, []);
 
+  const reveal = useCallback((id: string) => {
+    setFocusMode(false);
+    setSidebarVisible(true);
+    pageList.current?.reveal(id, { scroll: true, flash: "always" });
+  }, []);
+  useProvideHandle(revealInSidebar, reveal);
+
+  const { syncSidebar } = useSettings().settings;
+  const sidebarShown = sidebarVisible && !focusMode;
+  useEffect(() => {
+    if (syncSidebar && selectedPageId) {
+      pageList.current?.reveal(selectedPageId, {
+        scroll: sidebarShown,
+        flash: "ifMoved",
+      });
+    }
+  }, [syncSidebar, selectedPageId, sidebarShown]);
+
   const toggleFocusMode = useCallback(() => {
     setFocusMode((prev) => {
       if (!prev && !selectedPageId) return prev;
@@ -110,6 +130,7 @@ function AppContent() {
     toggleSettings,
     closeSettings,
     toggleSidebar,
+    revealInSidebar: reveal,
     focusMode,
     toggleFocusMode,
     openShortcuts,
@@ -157,18 +178,17 @@ function AppContent() {
           ref={sidebarRef}
           data-sidebar
           style={{
-            width:
-              !sidebarVisible || focusMode
-                ? 0
-                : `var(--sidebar-width, ${SIDEBAR_WIDTH_PX.default}px)`,
+            width: !sidebarShown
+              ? 0
+              : `var(--sidebar-width, ${SIDEBAR_WIDTH_PX.default}px)`,
           }}
-          className={`relative transition-all duration-500 ease-out overflow-hidden ${!sidebarVisible || focusMode ? "opacity-0 -translate-x-4 pointer-events-none" : "opacity-100 translate-x-0"}`}
+          className={`relative transition-all duration-500 ease-out overflow-hidden ${!sidebarShown ? "opacity-0 -translate-x-4 pointer-events-none" : "opacity-100 translate-x-0"}`}
         >
           <Sidebar
             onOpenSettings={toggleSettings}
             onOpenSearch={actions.searchPages.run}
           />
-          {sidebarVisible && !focusMode && <SidebarResizeHandle />}
+          {sidebarShown && <SidebarResizeHandle />}
         </div>
         {!focusMode && (
           <IconButton

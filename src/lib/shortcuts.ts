@@ -71,6 +71,10 @@ const SHORTCUTS = {
     description: "Toggle sidebar",
     keys: [{ mod: true, key: "\\" }],
   },
+  revealInSidebar: {
+    description: "Reveal in sidebar",
+    keys: [{ mod: true, shift: true, key: "e" }],
+  },
   settings: { description: "Settings", keys: [{ mod: true, key: "," }] },
   shortcuts: {
     description: "Keyboard shortcuts",
@@ -279,6 +283,7 @@ export const shortcutCategories: ShortcutCategory[] = [
     "goForward",
     "goToParent",
     "toggleSidebar",
+    "revealInSidebar",
     "settings",
     "settingsTab",
     "searchSettings",

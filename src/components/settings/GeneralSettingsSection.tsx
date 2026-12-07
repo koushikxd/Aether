@@ -268,6 +268,33 @@ export function GeneralSettingsSection() {
         <>
           <div className="border-t border-border border-dashed" />
 
+          <section className="pb-2 flex items-center justify-between gap-6">
+            <div className="flex flex-col gap-0.75">
+              <h2 className="text-xl font-medium">Keep sidebar in sync</h2>
+              <p className="text-sm text-text-muted max-w-lg">
+                Expand the sidebar to the page you open and scroll to it.
+              </p>
+            </div>
+            <fieldset
+              aria-label="Keep sidebar in sync"
+              className="flex gap-1 p-1 rounded-[10px] border border-border"
+            >
+              {[false, true].map((on) => (
+                <Button
+                  key={String(on)}
+                  onClick={() => void update({ syncSidebar: on })}
+                  variant={settings.syncSidebar === on ? "primary" : "ghost"}
+                  size="xs"
+                  aria-pressed={settings.syncSidebar === on}
+                >
+                  {on ? "On" : "Off"}
+                </Button>
+              ))}
+            </fieldset>
+          </section>
+
+          <div className="border-t border-border border-dashed" />
+
           <section className="pb-2">
             <h2 className="text-xl font-medium mb-0.5">Export and Import</h2>
             <p className="text-sm text-text-muted mb-4">

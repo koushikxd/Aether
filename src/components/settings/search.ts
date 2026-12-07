@@ -15,6 +15,11 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     tab: "general",
+    title: "Keep sidebar in sync",
+    keywords: "reveal follow expand tree scroll page",
+  },
+  {
+    tab: "general",
     title: "Export and Import",
     keywords: "zip backup notion",
   },

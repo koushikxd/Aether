@@ -29,6 +29,7 @@ import {
   KeyboardIcon,
   MarkdownIcon,
   PageIcon,
+  PanelLeftIcon,
   PencilIcon,
   PinIcon,
   RefreshCwIcon,
@@ -55,6 +56,7 @@ export interface AppUi {
   toggleSettings: () => void;
   closeSettings: () => void;
   toggleSidebar: () => void;
+  revealInSidebar: (id: string) => void;
   focusMode: boolean;
   toggleFocusMode: () => void;
   openShortcuts: () => void;
@@ -243,6 +245,16 @@ export function useAppActions(ui: AppUi): AppActions {
         if (!parentPageId) return;
         ui.closeSettings();
         void selectPage(parentPageId);
+      },
+    },
+    revealInSidebar: {
+      ...named("revealInSidebar"),
+      icon: icon(PanelLeftIcon),
+      enabled: !!pageId,
+      run: () => {
+        if (!pageId) return;
+        ui.closeSettings();
+        ui.revealInSidebar(pageId);
       },
     },
     pinPage: {
