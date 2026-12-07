@@ -496,3 +496,119 @@ test.describe("opening in a new tab", () => {
     await app.screenshot("created-pages-in-new-tabs");
   });
 });
+
+async function tabMenu(app: AetherApp, name: string, item: string) {
+  await tab(app, name).click({ button: "right" });
+  await app.page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+
+test.describe("tab menu", () => {
+  const FOUR = { ...PAGES, "Delta.md": "# Delta\n\nDelta body.\n" };
+
+  async function openFour(app: AetherApp) {
+    await app.seed(FOUR);
+    await app.openRow("Alpha");
+    for (const name of ["Beta", "Gamma", "Delta"]) {
+      await newTabFromSidebar(app, name);
+    }
+    await expectTabs(app, ["Alpha", "Beta", "Gamma", "Delta"], "Delta");
+  }
+
+  test("a tab's right-click menu has the close items and the page items, without Select multiple", async ({
+    app,
+  }) => {
+    await openFour(app);
+    await tab(app, "Beta").click({ button: "right" });
+    const menu = app.page.getByRole("menu");
+    for (const item of [
+      "Close tab",
+      "Close other tabs",
+      "Close tabs to the right",
+      "Reveal in sidebar",
+      "Pin",
+      "New sub-page",
+      "Duplicate",
+      "Copy file path",
+      "Move to...",
+      "Delete",
+    ]) {
+      await expect(
+        menu.getByRole("menuitem", { name: item, exact: true }),
+      ).toBeVisible();
+    }
+    await expect(
+      menu.getByRole("menuitem", { name: "Select multiple" }),
+    ).toHaveCount(0);
+    await app.screenshot("tab-menu");
+  });
+
+  test("page items act on the right-clicked tab's page, not the active one", async ({
+    app,
+  }) => {
+    await openFour(app);
+    await tabMenu(app, "Beta", "Pin");
+    await expect(
+      app.sidebar.getByRole("region", { name: "Pinned" }).getByRole("button"),
+    ).toHaveText(["Beta"]);
+    await expectTabs(app, ["Alpha", "Beta", "Gamma", "Delta"], "Delta");
+
+    await tabMenu(app, "Gamma", "Delete");
+    await app.page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete" })
+      .click();
+    await expect.poll(() => app.file("Gamma.md")).toBeUndefined();
+    await expectTabs(app, ["Alpha", "Beta", "Delta"], "Delta");
+  });
+
+  test("Close tabs to the right, Close other tabs, and Close tab", async ({
+    app,
+  }) => {
+    await openFour(app);
+    await tabMenu(app, "Beta", "Close tabs to the right");
+    await expectTabs(app, ["Alpha", "Beta"], "Beta");
+
+    await tabMenu(app, "Alpha", "Close other tabs");
+    await expectTabs(app, ["Alpha"], "Alpha");
+
+    await tab(app, "Alpha").click({ button: "right" });
+    await expect(
+      app.page.getByRole("menuitem", { name: "Close other tabs" }),
+    ).toHaveAttribute("data-disabled", "");
+    await expect(
+      app.page.getByRole("menuitem", { name: "Close tabs to the right" }),
+    ).toHaveAttribute("data-disabled", "");
+    await app.page
+      .getByRole("menuitem", { name: "Close tab", exact: true })
+      .click();
+    await expect(strip(app).getByRole("tab")).toHaveCount(0);
+
+    await app.page.keyboard.press("ControlOrMeta+Shift+t");
+    await expectTabs(app, ["Alpha"], "Alpha");
+  });
+
+  test("the active tab takes the page's background and the others sit on the darker strip", async ({
+    app,
+  }) => {
+    await openFour(app);
+    const background = (name: string) =>
+      tab(app, name)
+        .locator("..")
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+    const page = await app.page
+      .locator("[data-editor-content-area]")
+      .evaluate((el) => {
+        let node: Element | null = el;
+        while (node) {
+          const color = getComputedStyle(node).backgroundColor;
+          if (color !== "rgba(0, 0, 0, 0)") return color;
+          node = node.parentElement;
+        }
+        return "";
+      });
+    expect(await background("Delta")).toBe(page);
+    expect(await background("Alpha")).not.toBe(page);
+    expect(await background("Alpha")).toBe(await background("Beta"));
+    await app.screenshotThemes("tab-strip");
+  });
+});

@@ -180,7 +180,7 @@ test("page info shows each date on one line", async ({ app }) => {
   await app.seed({ "Plan.md": "# Plan\n\nBody\n" });
   await app.open("Plan");
   await app.showPageActions();
-  await app.page.getByRole("button", { name: "Page info" }).click();
+  await app.page.getByRole("button", { name: "More page actions" }).click();
   const menu = app.page.getByRole("menu");
   const modified = menu.locator('dt:text-is("Last modified") + dd');
   await expect(modified).toHaveText("Wed, Sep 30, 2026, 12:59 PM");

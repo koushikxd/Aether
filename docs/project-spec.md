@@ -19,10 +19,12 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 
 - The sidebar has no title row. Its top row shares the title bar with the window controls and holds Search (opens Search pages) and "+" (new top-level page).
 - The sidebar is a page tree. Sub-pages sit under their page, which expands and collapses. At every level, pages the user has not placed come first, newest first by last modified, then the pages the user placed, in the order they were put. A new page shows at the top of its level.
-- Pages start collapsed. Only the user expands or collapses a page: the chevron, the row's "+" or New sub-page, and dropping a page onto it (or moving one there with Move to...). Opening a page from a tab, link, or search neither expands nor scrolls the tree; the arrow keys in the tree scroll it to the selected row. A renamed or moved page keeps its expanded state.
+- Pages start collapsed. Only the user expands or collapses a page: the chevron, the row's "+" or New sub-page, dropping a page onto it (or moving one there with Move to...), and Reveal in sidebar. Opening a page from a tab, link, or search neither expands nor scrolls the tree, unless Keep sidebar in sync is on; the arrow keys in the tree scroll it to the selected row. A renamed or moved page keeps its expanded state.
+- Reveal in sidebar (`Cmd+Shift+E`, the page menu, a tab's menu, or the command menu) shows the sidebar if it is hidden, expands the page's parents, scrolls its row into view, and flashes it. The parents stay expanded, as if the user had opened them.
+- Keep sidebar in sync (Settings, Workspace; off by default, saved in `.aether/settings.json`) reveals every page you open. A hidden sidebar stays hidden; showing it again shows the page already revealed.
 - A "Pinned" section above the tree lists pinned pages, sub-pages included, in the order they were pinned. Pinned pages also stay in their place in the tree.
 - The "+" on a row (shown on hover) creates a sub-page of that page. `Cmd+N`, the "+" at the top of the sidebar, the New page row on the home view, and New page in the command menu create a top-level page.
-- The row menu opens on right-click or from the "..." shown on hover. It has new sub-page, pin, duplicate, copy file path (the page's absolute path, as in the info panel), select multiple, make private or public, move to, move to parent page, and delete.
+- The row menu opens on right-click or from the "..." shown on hover. It has pin, new sub-page, duplicate, copy file path (the page's absolute path), select multiple, make private or public, move to, move to parent page, and delete. The page menu in the page bar and a tab's right-click menu show the same items, without select multiple and with Reveal in sidebar first.
 - Drag a page onto another page to make it a sub-page. Drop it on the empty space below the tree to move it to the top level.
 - Drag a page to the top or bottom edge of a tree row to put it above or below that row: a line shows where it goes. Dropping it next to a row under another parent moves it there too. The order is saved in `.aether/settings.json`, so git sync carries it to other devices; the order of private pages stays on this device, like their pins. A page cannot go among its own sub-pages.
 - "Move to..." opens a searchable list of pages plus "Top level". It is in the row menu, the selection bar, and the command menu. The list leaves out the moved pages and their sub-pages.
@@ -66,8 +68,10 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it saves nothing and asks "This page changed elsewhere": Load the new version drops your edits, Keep my edits saves them over the change. Keys typed while it opens pick nothing.
 - Find in page (`Cmd+F`) and focus mode (`Cmd+Shift+Enter`), which fades the sidebar and toolbar.
 - Find steps through and highlights the first 500 matches; past that its count reads `1/500+`. Replace all replaces every match.
-- The editor header's page actions (Pin, Find in page, Markdown source, Info, and Copy and export) start folded behind a chevron at its right end; the save status stays visible. The chevron unfolds them, and the device remembers the choice. `Cmd+Shift+C` unfolds them while its menu is open.
-- The Info button next to Export in the editor header shows the page's last modified date, created date (hidden when the system does not record it, common on Linux), word and character count, and path relative to the workspace. Click the path to copy the absolute path (for a page without its own file, its folder's path). Not shown in the preview window.
+- The page bar sits under the tabs, as part of the page. Breadcrumbs are on its left; on its right are the save status and the page actions: Find in page, Markdown source, and "..." (the page menu). The page actions start folded behind a chevron at the right end; the chevron unfolds them, and the device remembers the choice. `Cmd+Shift+C` opens the page menu on its Copy and export items and unfolds the actions while it is open. Focus mode hides the page bar.
+- Breadcrumbs show the page's path, from its top-level page to the page itself. A click opens a parent; `Cmd+click` opens it in a new tab. Hovering a crumb for a moment lists its sibling pages, with the crumb's page marked; a page with sub-pages has a > that lists them. The top crumb lists the top-level pages. A path longer than four pages shows the first and the last two, with "…" between; hovering "…" lists the hidden parents. The preview window has no breadcrumbs.
+- The page menu ("...") ends with the page's last modified date, created date (hidden when the system does not record it, common on Linux), and word and character count. In the preview window it holds only Copy and export.
+- The page title starts 48px below the page bar (32px on a phone).
 
 ## Command menu and search
 
@@ -110,7 +114,7 @@ Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcu
 
 The search field above the tabs (`/` focuses it) finds a section by its name, its tab, or the settings in it, such as "git" for Version Control or "line height" for Typography. `Enter` or a click opens the section's tab scrolled to it; `Esc` clears the search.
 
-- Workspace: workspace location, export and import, version control, private pages, default page name, ignored folders.
+- Workspace: workspace location, keep sidebar in sync, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
 - Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including right to left). Reset appearance shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
 - About: Check for updates. A new version, found here or at launch, shows a toast. Update now installs it and restarts Aether, after saving pending edits. If a page is asking which version to keep, the restart waits for that choice.
@@ -144,7 +148,7 @@ The Android app holds one workspace, a clone of a git repository, and keeps it i
 
 ### Page actions
 
-The three-dots button opens a sheet titled with the page's name, in three groups: Pin or Unpin, Find in page (not in markdown view), View Markdown source or View formatted; New sub-page, Make private or Make public, Move to...; and Delete. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
+The three-dots button opens a sheet titled with the page's name, in three groups: Pin or Unpin, View breadcrumbs (on a sub-page), Find in page (not in markdown view), View Markdown source or View formatted; New sub-page, Make private or Make public, Move to...; and Delete. View breadcrumbs opens a sheet titled Breadcrumb that lists the page's path in one card, a row per page: the top-level page first, then each page below it after a ↳ arrow, ending with the open page. Tap a parent to open it. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
 
 ### Editor on a phone
 
@@ -203,6 +207,7 @@ The `aether` CLI and the agent request mailbox, the agent skill, Notion import, 
 | `Ctrl+Tab` / `Ctrl+Shift+Tab`               | Next / previous tab                                             |
 | `Cmd+Alt+Up`                                | Go to parent page                                               |
 | `Cmd+\`                                     | Toggle sidebar                                                  |
+| `Cmd+Shift+E`                               | Reveal in sidebar                                               |
 | `Cmd+,`                                     | Settings                                                        |
 | `Cmd+/`                                     | Keyboard shortcuts                                              |
 | `Cmd+W`                                     | Close tab (with no tab open, close the window)                  |

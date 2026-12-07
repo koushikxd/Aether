@@ -1,4 +1,12 @@
-import { Fragment, useCallback, useMemo, useRef, useState, memo } from "react";
+import {
+  Fragment,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  memo,
+} from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useDroppable, useDraggable, useDndMonitor } from "@dnd-kit/core";
 import { usePages } from "../../context/PagesContext";
@@ -15,30 +23,21 @@ import { parentOf } from "../../lib/pageIds";
 import { placeTarget } from "./placeTarget";
 import { usePlacePages } from "./usePlacePages";
 import { shortcutHint } from "../../lib/shortcuts";
-import { menuItemClass, menuSeparatorClass } from "../ui/menu";
+import { contextMenuKit, menuContentClass } from "../ui/menu";
 import { useProvideHandle } from "../../lib/handle";
-import { pageList } from "./pageList";
-import { confirmDeletePages } from "./DeletePagesDialog";
-import { openMovePicker } from "./MovePageDialog";
+import { pageList, type RevealHow } from "./pageList";
 import {
   ChevronRightIcon,
   ChevronDownIcon,
-  AddPageIcon,
-  TrashIcon,
   PageIcon,
   PinIcon,
   PlusIcon,
-  CopyIcon,
-  ArrowRightIcon,
-  ArrowUpIcon,
   LockIcon,
-  CheckSquareIcon,
   MoreHorizontalIcon,
 } from "../icons";
 import { usePageRowClick, type SetPageIds } from "./usePageRowClick";
 import { useVault } from "../../context/VaultContext";
-import { PrivacyMenuItem } from "../vault/PrivacyMenuItem";
-import { copyPagePath } from "./copyPagePath";
+import { PageMenuItems } from "./PageMenuItems";
 import type { PageMetadata } from "../../types/page";
 
 interface FileItemProps {
@@ -51,10 +50,6 @@ interface FileItemProps {
   isPrivate: boolean;
   onPageClick: (id: string, event: React.MouseEvent) => void;
   onSelectMultiple: (id: string) => void;
-  onPin: (id: string) => Promise<boolean>;
-  onUnpin: (id: string) => Promise<boolean>;
-  onDuplicate: (id: string) => Promise<boolean>;
-  onMoveToParent: (id: string, parentId: string) => Promise<boolean>;
   onNewSubPage: (id: string) => void;
   subPagesExpanded?: boolean;
   onToggleSubPages: (id: string) => void;
@@ -71,10 +66,6 @@ const FileItem = memo(function FileItem({
   isPrivate,
   onPageClick,
   onSelectMultiple,
-  onPin,
-  onUnpin,
-  onDuplicate,
-  onMoveToParent,
   onNewSubPage,
   subPagesExpanded,
   onToggleSubPages,
@@ -85,8 +76,6 @@ const FileItem = memo(function FileItem({
     (e: React.MouseEvent) => onPageClick(page.id, e),
     [onPageClick, page.id],
   );
-
-  const parentId = parentOf(page.id);
 
   const {
     attributes,
@@ -221,77 +210,14 @@ const FileItem = memo(function FileItem({
         </div>
       </ContextMenu.Trigger>
       <ContextMenu.Portal>
-        <ContextMenu.Content className="min-w-44 bg-bg border border-border rounded-md shadow-lg py-1 z-50">
-          <ContextMenu.Item
-            className={menuItemClass}
-            onSelect={() => onNewSubPage(page.id)}
-          >
-            <AddPageIcon className="w-4 h-4 stroke-[1.6]" />
-            New sub-page
-          </ContextMenu.Item>
-          <ContextMenu.Separator className={menuSeparatorClass} />
-          <ContextMenu.Item
-            className={menuItemClass}
-            onSelect={() => void (isPinned ? onUnpin : onPin)(page.id)}
-          >
-            <PinIcon className="w-4 h-4 stroke-[1.6]" />
-            {isPinned ? "Unpin" : "Pin"}
-          </ContextMenu.Item>
-          <ContextMenu.Item
-            className={menuItemClass}
-            onSelect={() => void onDuplicate(page.id)}
-          >
-            <CopyIcon className="w-4 h-4 stroke-[1.6]" />
-            Duplicate
-          </ContextMenu.Item>
-          <ContextMenu.Item
-            className={menuItemClass}
-            onSelect={() => void copyPagePath(page.id)}
-          >
-            <CopyIcon className="w-4 h-4 stroke-[1.6]" />
-            Copy file path
-          </ContextMenu.Item>
-          <ContextMenu.Item
-            className={menuItemClass}
-            onSelect={() => onSelectMultiple(page.id)}
-          >
-            <CheckSquareIcon className="w-4 h-4 stroke-[1.6]" />
-            Select multiple
-          </ContextMenu.Item>
-          <ContextMenu.Separator className={menuSeparatorClass} />
-          <PrivacyMenuItem
-            id={page.id}
+        <ContextMenu.Content className={menuContentClass}>
+          <PageMenuItems
+            kit={contextMenuKit}
+            pageId={page.id}
             title={page.title}
-            className={menuItemClass}
+            onNewSubPage={() => onNewSubPage(page.id)}
+            onSelectMultiple={() => onSelectMultiple(page.id)}
           />
-          <ContextMenu.Separator className={menuSeparatorClass} />
-          <ContextMenu.Item
-            className={menuItemClass}
-            onSelect={() => openMovePicker([page.id])}
-          >
-            <ArrowRightIcon className="w-4 h-4 stroke-[1.6]" />
-            Move to...
-          </ContextMenu.Item>
-          {parentId && (
-            <ContextMenu.Item
-              className={menuItemClass}
-              onSelect={() => void onMoveToParent(page.id, parentOf(parentId))}
-            >
-              <ArrowUpIcon className="w-4 h-4 stroke-[1.6]" />
-              Move to parent page
-            </ContextMenu.Item>
-          )}
-          <ContextMenu.Separator className={menuSeparatorClass} />
-          <ContextMenu.Item
-            className={
-              menuItemClass +
-              " text-red-500 hover:text-red-500 focus:text-red-500"
-            }
-            onSelect={() => void confirmDeletePages([page.id])}
-          >
-            <TrashIcon className="w-4 h-4 stroke-[1.6]" />
-            Delete
-          </ContextMenu.Item>
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>
@@ -307,10 +233,6 @@ interface TreeProps {
   onPageClick: (id: string, event: React.MouseEvent) => void;
   onSelectMultiple: (id: string) => void;
   onNewSubPage: (id: string) => void;
-  onPinPage: (id: string) => Promise<boolean>;
-  onUnpinPage: (id: string) => Promise<boolean>;
-  onDuplicatePage: (id: string) => Promise<boolean>;
-  onMovePageToParent: (id: string, parentId: string) => Promise<boolean>;
   dropLine: { id: string; side: PlaceSide } | null;
 }
 
@@ -336,10 +258,6 @@ function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
       isPrivate={tree.privateIds.has(page.id)}
       onPageClick={tree.onPageClick}
       onSelectMultiple={tree.onSelectMultiple}
-      onPin={tree.onPinPage}
-      onUnpin={tree.onUnpinPage}
-      onDuplicate={tree.onDuplicatePage}
-      onMoveToParent={tree.onMovePageToParent}
       onNewSubPage={tree.onNewSubPage}
       subPagesExpanded={subPagesExpanded}
       onToggleSubPages={tree.onToggleExpand}
@@ -420,6 +338,24 @@ function TopLevelDropZone() {
   );
 }
 
+function scrollToRow(scroller: HTMLElement, row: HTMLElement): boolean {
+  const view = scroller.getBoundingClientRect();
+  const box = row.getBoundingClientRect();
+  if (box.top >= view.top && box.bottom <= view.bottom) return false;
+  scroller.scrollTop += box.top + box.height / 2 - (view.top + view.height / 2);
+  return true;
+}
+
+function flashRow(row: HTMLElement) {
+  const accent = getComputedStyle(row).getPropertyValue("--color-accent");
+  const ring = (amount: number) =>
+    `inset 0 0 0 1.5px color-mix(in srgb, ${accent} ${amount}%, transparent)`;
+  row.animate([{ boxShadow: ring(70) }, { boxShadow: ring(0) }], {
+    duration: 1600,
+    easing: "ease-out",
+  });
+}
+
 interface PageTreeProps {
   multiSelectedPageIds: Set<string>;
   setMultiSelectedPageIds: SetPageIds;
@@ -436,10 +372,6 @@ export function PageTree({
     selectedPageId,
     selectPage,
     createSubPage,
-    pinPage,
-    unpinPage,
-    duplicatePage,
-    movePage,
   } = usePages();
   const { privateIds } = useVault();
   const { pageOrder } = useSettings().settings;
@@ -493,6 +425,37 @@ export function PageTree({
     [setExpandedIds],
   );
 
+  const [revealing, setRevealing] = useState<
+    (RevealHow & { id: string; opened: boolean }) | null
+  >(null);
+
+  const reveal = useCallback(
+    (id: string, how: RevealHow) => {
+      const parent = parentOf(id);
+      let opened = false;
+      for (let page = parent; page; page = parentOf(page)) {
+        if (!expanded.has(page)) opened = true;
+      }
+      if (opened) expand(parent);
+      setRevealing({ ...how, id, opened });
+    },
+    [expanded, expand],
+  );
+
+  useLayoutEffect(() => {
+    const list = containerRef.current;
+    const scroller = list?.parentElement;
+    if (!revealing?.scroll || !list || !scroller) return;
+    const row = list.querySelector<HTMLElement>(
+      `[data-tree-row="${CSS.escape(revealing.id)}"]`,
+    );
+    if (!row) return;
+    const scrolled = scrollToRow(scroller, row);
+    if (revealing.flash === "always" || revealing.opened || scrolled) {
+      flashRow(row);
+    }
+  }, [revealing]);
+
   const handleNewSubPage = useCallback(
     (id: string) => {
       expand(id);
@@ -545,9 +508,10 @@ export function PageTree({
       hasFocus: () => !!containerRef.current?.contains(document.activeElement),
       contains: (node: Node) => !!containerRef.current?.contains(node),
       expand,
+      reveal,
       place,
     }),
-    [step, expand, place],
+    [step, expand, reveal, place],
   );
   useProvideHandle(pageList, listHandle);
 
@@ -560,10 +524,6 @@ export function PageTree({
     onPageClick: handlePageClick,
     onSelectMultiple: selectOnly,
     onNewSubPage: handleNewSubPage,
-    onPinPage: pinPage,
-    onUnpinPage: unpinPage,
-    onDuplicatePage: duplicatePage,
-    onMovePageToParent: movePage,
     dropLine,
   };
 

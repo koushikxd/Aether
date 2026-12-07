@@ -1,14 +1,16 @@
-import * as ContextMenu from "@radix-ui/react-context-menu";
 import { LockIcon } from "../icons";
+import type { MenuKit } from "../ui/menu";
 import { usePrivacyAction } from "./privacyAction";
 
 interface PrivacyMenuItemProps {
+  kit: MenuKit;
   id: string;
   title: string;
   className: string;
 }
 
 export function PrivacyMenuItem({
+  kit,
   id,
   title,
   className,
@@ -18,22 +20,19 @@ export function PrivacyMenuItem({
 
   if (!run) {
     return (
-      <ContextMenu.Item
-        disabled
-        className={`${className} items-start data-[disabled]:cursor-default data-[disabled]:hover:bg-transparent`}
-      >
+      <kit.Item disabled className={`${className} items-start`}>
         {icon}
-        <span className="flex flex-col opacity-50">
+        <span className="flex flex-col">
           {label}
           {detail && <span className="text-2xs text-text-muted">{detail}</span>}
         </span>
-      </ContextMenu.Item>
+      </kit.Item>
     );
   }
   return (
-    <ContextMenu.Item className={className} onSelect={run}>
+    <kit.Item className={className} onSelect={run}>
       {icon}
       {label}
-    </ContextMenu.Item>
+    </kit.Item>
   );
 }

@@ -45,6 +45,7 @@ interface FrontendSettings {
   editorWidth: EditorWidth;
   customEditorWidthPx: number;
   sidebarWidthPx: number;
+  syncSidebar: boolean;
   interfaceZoom: number;
   ollamaModel: string;
   customColorsLight: CustomColors;
@@ -68,6 +69,7 @@ export interface AppSettings {
   editorWidth: EditorWidth;
   customEditorWidthPx: number;
   sidebarWidthPx: number | null;
+  syncSidebar: boolean;
   interfaceZoom: number;
   customColorsLight: CustomColors;
   customColorsDark: CustomColors;
@@ -209,6 +211,7 @@ export function resolveSettings(settings: Partial<Settings>): AppSettings {
     sidebarWidthPx: inRange(settings.sidebarWidthPx, SIDEBAR_WIDTH_PX)
       ? settings.sidebarWidthPx
       : null,
+    syncSidebar: settings.syncSidebar === true,
     interfaceZoom: inRange(settings.interfaceZoom, ZOOM)
       ? settings.interfaceZoom
       : ZOOM.default,

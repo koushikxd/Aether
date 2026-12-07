@@ -71,9 +71,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - In src/components/editor/Editor.tsx, when a new or empty page loads the editor focuses it and selects all so the user can type, but skips this when the page list has focus, so arrow-key navigation through the list is not interrupted.
 - In src/components/editor/Editor.tsx, loading an existing non-empty page does not focus the editor; the user clicks where they want to type.
-- In src/components/editor/Editor.tsx, the page actions row is unfolded when either actionsOpen or copyMenuOpen is true, so opening the copy and export menu with its shortcut shows the row and anchors the menu even when the row is folded.
-- The copy and export menu (Editor.tsx) and the page info menu (PageInfoPanel.tsx) set `updatePositionStrategy="always"`, so they reposition every frame while open. Their buttons slide in with the row, and a menu opened mid-slide was placed where its button started, then jumped.
-- In src/components/editor/Editor.tsx, the copy and export menu stops ArrowUp and ArrowDown from bubbling, because a window-level handler uses those keys to navigate the page list.
+- In src/components/editor/Editor.tsx, the page actions row is unfolded when either actionsOpen or menuOpen is true, so opening the page menu with the copy and export shortcut shows the row and anchors the menu even when the row is folded.
+- In src/components/editor/Editor.tsx, the copy and export shortcut opens the page menu, then opens its Copy and export submenu one frame later. A Radix `Menu.Sub` closes itself in its mount effect's cleanup, which StrictMode runs on mount, so a submenu mounted already open closes at once.
+- The page menu (PageActionsMenu.tsx) sets `updatePositionStrategy="always"`, so it repositions every frame while open. Its button slides in with the row, and a menu opened mid-slide was placed where its button started, then jumped.
+- In src/components/editor/PageActionsMenu.tsx, the page menu stops ArrowUp and ArrowDown from bubbling, because a window-level handler uses those keys to navigate the page list.
 - In src/components/editor/Editor.tsx, EditorContent sets overflow-wrap: anywhere on links and code inside table cells. A long URL or code span may break anywhere so it cannot push other columns out of view, while ordinary words stay whole and a table with many columns scrolls.
 
 ## `src/components/editor/FileCard.tsx`
@@ -91,10 +92,21 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - In src/components/editor/MobileToolbar.tsx, each page title in LinkPagePanel is wrapped in a span with its own dir="auto", so an Arabic or other right-to-left title does not flip the toolbar row through the editor's dir="auto".
 
-## `src/components/editor/PageInfoPanel.tsx`
+## `src/components/editor/Breadcrumbs.tsx`
 
-- In src/components/editor/PageInfoPanel.tsx, createdAt is undefined until getPageInfo answers and null when there is no creation time, so the Created row keeps its place while loading instead of shifting the panel.
-- In src/components/editor/PageInfoPanel.tsx, word and character counts are computed once when the info menu opens. The Radix menu is modal, so the page text cannot change while it is open.
+- Each crumb's sibling menu is a controlled, non-modal Radix DropdownMenu that opens on hover after 300 ms and closes 200 ms after the pointer leaves both the crumb and the menu, so passing over the bar opens nothing and the pointer can cross the gap into the menu.
+- A crumb's button prevents default on pointerdown, so Radix does not toggle the menu on press and a click only navigates.
+- A crumb remembers whether the editor had focus when its menu opened and gives it back on close, because hovering a crumb should not take the caret away from the page.
+- A long path collapses by count (more than four crumbs shows the first, "…", and the last two), not by measuring overflow, which keeps the row's layout free of measurement.
+
+## `src/components/editor/PageInfo.tsx`
+
+- In src/components/editor/PageInfo.tsx, created is undefined until getPageInfo answers and null when there is no creation time, so the Created row keeps its place while loading instead of shifting the menu.
+- In src/components/editor/PageInfo.tsx, word and character counts are computed once when the page menu opens. The Radix menu is modal, so the page text cannot change while it is open.
+
+## `src/components/pages/PageMenuItems.tsx`
+
+- The sidebar row menu, a tab's menu, and the page menu render the same PageMenuItems, given a ContextMenu or DropdownMenu kit (`MenuKit` in src/components/ui/menu.ts), so a page action added once shows in all three. Each caller adds only what is its own: Select multiple in the sidebar, Close tab items on a tab, Copy and export and page info in the page menu.
 
 ## `src/components/editor/SearchToolbar.tsx`
 
@@ -108,6 +120,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/components/editor/TabStrip.tsx`
 
 - In src/components/editor/TabStrip.tsx, each tab's title button sets dir="auto" so an Arabic or Hebrew title reads, and truncates, from the right.
+- In src/components/editor/TabStrip.tsx, a tab's menu items act on that tab's page, not the active page, so a right-click on a background tab never touches the open page.
 - In src/components/editor/TabStrip.tsx, the tab strip sits in the editor header with a + button after the tabs. Tabs shrink to a minimum width and then the strip scrolls, and empty space in the strip remains a Tauri drag region so the window can still be dragged from it.
 
 ## `src/components/editor/assets.ts`
@@ -195,8 +208,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 - PageTree's FileItem scopes its dnd-kit ids by `section` (pinned or tree), because pinned rows repeat tree rows and dnd-kit ids must be unique.
 - Page titles that truncate (Home rows, PageTree rows, the command menu rows in src/components/ui/index.tsx) set `dir="auto"` so a right-to-left title keeps its start in view when it is cut off.
 - PageTree's `TopLevelDropZone` takes the empty space below the tree as a drop target for the top level and is at least as tall as the Footer's floating Settings button, so the last row scrolls clear of it.
-- PageTree persists `expanded` and changes it only on the user's own expand, so opening a page from elsewhere leaves the tree as it was.
-- PageTree scrolls the selected row into view only when its own arrow keys move the selection, not when a page is opened from elsewhere.
+- PageTree persists `expanded` and changes it only on the user's own expand, so opening a page from elsewhere leaves the tree as it was. Reveal in sidebar and Keep sidebar in sync are the exceptions, because the user asked for them; they expand through the same persisted state as a manual expand.
+- PageTree scrolls the selected row into view only when its own arrow keys move the selection, or when Reveal asks it to, not when a page is opened from elsewhere.
+- PageTree's reveal scrolls the sidebar's own scroller by hand rather than calling `scrollIntoView`, which can also scroll `overflow: hidden` ancestors such as the app shell.
+- Keep sidebar in sync reveals without scrolling while the sidebar is hidden, and flashes a row only when the reveal expanded or scrolled something, so moving between pages already in view does not flash on every switch.
 
 ## `src/components/preview/PreviewApp.tsx`
 

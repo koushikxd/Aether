@@ -1,6 +1,7 @@
 import { useState, type ComponentType } from "react";
 import { toast } from "sonner";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
+import { leafOf, parentOf } from "../../lib/pageIds";
 import { cn } from "../../lib/utils";
 import { editorHandle } from "../editor/editorHandle";
 import { confirmDeletePages } from "../pages/DeletePagesDialog";
@@ -10,10 +11,13 @@ import { AlertDialog, AlertDialogTitle, BottomSheetContent } from "../ui";
 import {
   AddPageIcon,
   ArrowRightIcon,
+  CornerDownRightIcon,
+  GitCommitIcon,
   LockIcon,
   MarkdownIcon,
   MarkdownOffIcon,
   MoreHorizontalIcon,
+  PageIcon,
   PinIcon,
   SearchIcon,
   TrashIcon,
@@ -61,6 +65,65 @@ function Item({
   );
 }
 
+interface PathSheetProps {
+  pageId: string;
+  title: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+function PathSheet({ pageId, title, open, onOpenChange }: PathSheetProps) {
+  const { pages } = usePagesData();
+  const { selectPage } = usePagesActions();
+  const titles = new Map(pages.map((page) => [page.id, page.title]));
+  const path: string[] = [];
+  for (let id = pageId; id; id = parentOf(id)) path.unshift(id);
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <BottomSheetContent
+        aria-describedby={undefined}
+        onOverlayClick={() => onOpenChange(false)}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        className="gap-0 px-0"
+      >
+        <AlertDialogTitle className="px-5 pt-1 pb-5 text-center text-base font-medium text-text">
+          Breadcrumb
+        </AlertDialogTitle>
+        <ol className="mx-4 mb-4 rounded-xl bg-bg-muted divide-y divide-border overflow-hidden">
+          {path.map((id, i) => {
+            const current = id === pageId;
+            const name = current ? title : titles.get(id);
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  disabled={current || name === undefined}
+                  aria-current={current ? "page" : undefined}
+                  onClick={() => {
+                    onOpenChange(false);
+                    slideTo(id, true);
+                    void selectPage(id);
+                  }}
+                  className="w-full min-h-14 flex items-center gap-3 px-4 text-left text-base text-text cursor-pointer disabled:cursor-default"
+                >
+                  {i > 0 && (
+                    <CornerDownRightIcon className="w-4.5 h-4.5 stroke-[1.6] text-text-muted shrink-0" />
+                  )}
+                  <PageIcon className="w-5.5 h-5.5 stroke-[1.5] text-text-muted shrink-0" />
+                  <span dir="auto" className="min-w-0 truncate">
+                    {name ?? leafOf(id)}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </BottomSheetContent>
+    </AlertDialog>
+  );
+}
+
 function Divider() {
   return <li aria-hidden className="mx-5 my-1 h-px bg-border" />;
 }
@@ -77,6 +140,7 @@ export function PageActionsSheet({
   sourceMode,
 }: PageActionsSheetProps) {
   const [open, setOpen] = useState(false);
+  const [pathOpen, setPathOpen] = useState(false);
   const { pinnedIds } = usePagesData();
   const { pinPage, unpinPage, createSubPage } = usePagesActions();
   const pinned = pinnedIds.has(pageId);
@@ -117,6 +181,13 @@ export function PageActionsSheet({
                 }
               })}
             />
+            {parentOf(pageId) && (
+              <Item
+                icon={GitCommitIcon}
+                label="View breadcrumbs"
+                onClick={run(() => setPathOpen(true))}
+              />
+            )}
             {!sourceMode && (
               <Item
                 icon={SearchIcon}
@@ -160,6 +231,12 @@ export function PageActionsSheet({
           </ul>
         </BottomSheetContent>
       </AlertDialog>
+      <PathSheet
+        pageId={pageId}
+        title={title}
+        open={pathOpen}
+        onOpenChange={setPathOpen}
+      />
     </>
   );
 }

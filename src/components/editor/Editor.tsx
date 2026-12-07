@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -16,10 +15,8 @@ import {
 import type { Content } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
 import type { EditorProps as ViewProps } from "@tiptap/pm/view";
-import { toast } from "sonner";
 import { isWindows } from "../../lib/platform";
-import { shortcutDescription, shortcutHint } from "../../lib/shortcuts";
-import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { shortcutHint } from "../../lib/shortcuts";
 import { useOptionalPages } from "../../context/PagesContext";
 import { useOptionalTabs } from "../../context/TabsContext";
 import { useOptionalVault } from "../../context/VaultContext";
@@ -51,7 +48,8 @@ import { cn, fileName } from "../../lib/utils";
 import { plainTextFromMarkdown } from "../../lib/plainText";
 import { formatDateTime } from "../../lib/dates";
 import { leafOf, parentOf } from "../../lib/pageIds";
-import { PageInfoPanel } from "./PageInfoPanel";
+import { PageActionsMenu } from "./PageActionsMenu";
+import { Breadcrumbs } from "./Breadcrumbs";
 import {
   pageHref,
   PATH_ATTRS,
@@ -64,8 +62,6 @@ import {
   copyPage,
   exportMarkdown,
   exportPageZip,
-  PAGE_EXPORT_IDS,
-  PAGE_EXPORTS,
   type PageExportId,
 } from "./pageExport";
 import { editorHandle, type EditorHandle } from "./editorHandle";
@@ -79,14 +75,11 @@ import { ChangedElsewhereDialog } from "./ChangedElsewhereDialog";
 import {
   SpinnerIcon,
   CircleCheckIcon,
-  ShareIcon,
-  PinIcon,
   SearchIcon,
   MarkdownIcon,
   MarkdownOffIcon,
   ChevronRightIcon,
 } from "../icons";
-import { menuItemClass, menuSeparatorClass } from "../ui/menu";
 import { pageLink } from "./PageLinkSuggestion";
 
 interface MobileSlots {
@@ -127,12 +120,16 @@ export function Editor({
   const { hasExternalChanges, reloadVersion } = source;
   const reloadCurrentPage = source.reload;
   const consumePendingNewPage = pagesCtx?.consumePendingNewPage;
-  const pinPage = pagesCtx?.pinPage;
-  const unpinPage = pagesCtx?.unpinPage;
-  const isPinned = !!currentPage && !!pagesCtx?.pinnedIds.has(currentPage.id);
   const { textDirection } = useTheme();
   const [isSaving, setIsSaving] = useState(false);
-  const [copyMenuOpen, setCopyMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [menuPageId, setMenuPageId] = useState(currentPage?.id);
+  if (currentPage?.id !== menuPageId) {
+    setMenuPageId(currentPage?.id);
+    setMenuOpen(false);
+    setExportOpen(false);
+  }
   const [actionsOpen, setActionsOpen] = useState(
     () => localStorage.getItem(PAGE_ACTIONS_KEY) === "true",
   );
@@ -410,11 +407,11 @@ export function Editor({
   });
 
   const { pasteImage } = assets;
+  const titleGap = mobile ? "pt-8" : "pt-12";
   const editorProps = useMemo<ViewProps>(
     () => ({
       attributes: {
-        class:
-          "prose prose-lg dark:prose-invert max-w-3xl mx-auto focus:outline-none min-h-full px-6 pt-8 pb-24",
+        class: `prose prose-lg dark:prose-invert max-w-3xl mx-auto focus:outline-none min-h-full px-6 ${titleGap} pb-24`,
         spellcheck: "true",
         autocorrect: "on",
         autocapitalize: "sentences",
@@ -427,7 +424,7 @@ export function Editor({
           return manager ? parseMarkdown(manager, markdown) : null;
         }),
     }),
-    [pasteImage, parseMarkdown],
+    [pasteImage, parseMarkdown, titleGap],
   );
 
   const editor = useEditor({
@@ -651,7 +648,10 @@ export function Editor({
       find: openFind,
       openLink,
       toggleSourceMode,
-      openExportMenu: () => setCopyMenuOpen(true),
+      openExportMenu: () => {
+        setMenuOpen(true);
+        requestAnimationFrame(() => setExportOpen(true));
+      },
       runExport,
     };
   }, [editor, currentPage, openFind, openLink, toggleSourceMode, runExport]);
@@ -699,18 +699,102 @@ export function Editor({
     );
   }
 
+  const getPageText = () =>
+    sourceMode
+      ? plainTextFromMarkdown(sourceContent)
+      : (editor?.getText({ blockSeparator: "\n" }) ?? "");
+  const fade = cn(
+    "transition-opacity duration-400",
+    needsSidebarDelay && "delay-200",
+    focusMode ? "opacity-0 pointer-events-none" : "opacity-100",
+  );
+
+  const pageActions = !mobile && (
+    <div className="titlebar-no-drag flex items-center gap-px shrink-0">
+      {hasExternalChanges ? null : isSaving ? (
+        <Tooltip content="Saving...">
+          <div className="h-7 w-7 flex items-center justify-center">
+            <SpinnerIcon className="w-4.5 h-4.5 text-text-muted/40 stroke-[1.5] animate-spin" />
+          </div>
+        </Tooltip>
+      ) : (
+        <Tooltip content="All changes saved">
+          <div className="h-7 w-7 flex items-center justify-center rounded-full">
+            <CircleCheckIcon className="w-4.5 h-4.5 mt-px stroke-[1.5] text-text-muted/40" />
+          </div>
+        </Tooltip>
+      )}
+      <div
+        className="page-actions"
+        data-folded={actionsOpen || menuOpen ? undefined : ""}
+      >
+        <div>
+          <Tooltip content={`Find in page (${shortcutHint("findInPage")})`}>
+            <IconButton
+              aria-label="Find in page"
+              onClick={() => find.open(false)}
+            >
+              <SearchIcon className="w-4.25 h-4.25 stroke-[1.6]" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip
+            content={`${sourceMode ? "View formatted" : "View Markdown source"} (${shortcutHint("sourceMode")})`}
+          >
+            <IconButton
+              aria-label={
+                sourceMode ? "View formatted" : "View Markdown source"
+              }
+              onClick={toggleSourceMode}
+            >
+              {sourceMode ? (
+                <MarkdownOffIcon className="w-4.75 h-4.75 stroke-[1.4]" />
+              ) : (
+                <MarkdownIcon className="w-4.75 h-4.75 stroke-[1.4]" />
+              )}
+            </IconButton>
+          </Tooltip>
+          <PageActionsMenu
+            page={currentPage}
+            inWorkspace={!previewMode}
+            open={menuOpen}
+            onOpenChange={(open) => {
+              setMenuOpen(open);
+              if (!open) setExportOpen(false);
+            }}
+            exportOpen={exportOpen}
+            onExportOpenChange={setExportOpen}
+            runExport={runExport}
+            getText={getPageText}
+          />
+        </div>
+      </div>
+      <IconButton
+        className="page-actions-toggle"
+        title={actionsOpen ? "Hide page actions" : "Show page actions"}
+        aria-expanded={actionsOpen}
+        onClick={() => {
+          setActionsOpen(!actionsOpen);
+          localStorage.setItem(PAGE_ACTIONS_KEY, String(!actionsOpen));
+        }}
+      >
+        <ChevronRightIcon className="w-4 h-4 stroke-[1.8]" />
+      </IconButton>
+    </div>
+  );
+
   return (
     <div className="flex-1 flex flex-col bg-bg overflow-hidden">
       <div
         className={cn(
-          "h-11 shrink-0 flex items-center justify-between px-3",
+          "h-11 shrink-0 flex items-center justify-between px-3 transition-colors duration-400",
           !isSidebarActive && !mobile && (isWindows ? "pl-11" : "pl-28"),
           mobile && "h-14 px-1",
+          tabs && !focusMode && "bg-bg-muted",
         )}
         data-tauri-drag-region
       >
         <div
-          className={`flex-1 h-full flex items-center gap-1 min-w-0 mr-2 transition-opacity duration-400 ${needsSidebarDelay ? "delay-200" : ""} ${focusMode ? "opacity-0 pointer-events-none" : "opacity-100"}`}
+          className={cn("flex-1 h-full flex items-center gap-1 min-w-0", fade)}
           data-tauri-drag-region
           data-editor-header-start
         >
@@ -725,161 +809,28 @@ export function Editor({
           )}
         </div>
         <div
-          className={`titlebar-no-drag flex items-center gap-px shrink-0 transition-opacity duration-400 ${needsSidebarDelay ? "delay-200" : ""} ${focusMode ? "opacity-0 pointer-events-none" : "opacity-100"}`}
+          className={cn(
+            "titlebar-no-drag flex items-center gap-px shrink-0 ml-2 empty:hidden",
+            fade,
+          )}
         >
-          {hasExternalChanges ? null : mobile ? null : isSaving ? (
-            <Tooltip content="Saving...">
-              <div className="h-7 w-7 flex items-center justify-center">
-                <SpinnerIcon className="w-4.5 h-4.5 text-text-muted/40 stroke-[1.5] animate-spin" />
-              </div>
-            </Tooltip>
-          ) : (
-            <Tooltip content="All changes saved">
-              <div className="h-7 w-7 flex items-center justify-center rounded-full">
-                <CircleCheckIcon className="w-4.5 h-4.5 mt-px stroke-[1.5] text-text-muted/40" />
-              </div>
-            </Tooltip>
-          )}
-          {!mobile && (
-            <>
-              <div
-                className="page-actions"
-                data-folded={actionsOpen || copyMenuOpen ? undefined : ""}
-              >
-                <div>
-                  {currentPage && pinPage && unpinPage && (
-                    <Tooltip content={isPinned ? "Unpin page" : "Pin page"}>
-                      <IconButton
-                        onClick={async () => {
-                          if (isPinned) {
-                            if (await unpinPage(currentPage.id)) {
-                              toast.success("Page unpinned");
-                            }
-                          } else if (await pinPage(currentPage.id)) {
-                            toast.success("Page pinned");
-                          }
-                        }}
-                      >
-                        <PinIcon
-                          className={cn(
-                            "w-5 h-5 stroke-[1.3]",
-                            isPinned && "fill-current",
-                          )}
-                        />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  {currentPage && (
-                    <Tooltip
-                      content={`Find in page (${shortcutHint("findInPage")})`}
-                    >
-                      <IconButton onClick={() => find.open(false)}>
-                        <SearchIcon className="w-4.25 h-4.25 stroke-[1.6]" />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  {currentPage && (
-                    <Tooltip
-                      content={
-                        sourceMode
-                          ? `View formatted (${shortcutHint("sourceMode")})`
-                          : `View Markdown source (${shortcutHint("sourceMode")})`
-                      }
-                    >
-                      <IconButton onClick={toggleSourceMode}>
-                        {sourceMode ? (
-                          <MarkdownOffIcon className="w-4.75 h-4.75 stroke-[1.4]" />
-                        ) : (
-                          <MarkdownIcon className="w-4.75 h-4.75 stroke-[1.4]" />
-                        )}
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  {currentPage && !previewMode && (
-                    <PageInfoPanel
-                      key={currentPage.id}
-                      pageId={currentPage.id}
-                      modified={currentPage.modified}
-                      getText={() =>
-                        sourceMode
-                          ? plainTextFromMarkdown(sourceContent)
-                          : (editor?.getText({ blockSeparator: "\n" }) ?? "")
-                      }
-                    />
-                  )}
-                  <DropdownMenu.Root
-                    open={copyMenuOpen}
-                    onOpenChange={setCopyMenuOpen}
-                  >
-                    <Tooltip
-                      content={`${shortcutDescription("copyExportMenu")} (${shortcutHint("copyExportMenu")})`}
-                    >
-                      <DropdownMenu.Trigger asChild>
-                        <IconButton
-                          aria-label={shortcutDescription("copyExportMenu")}
-                        >
-                          <ShareIcon className="w-4.25 h-4.25 stroke-[1.6]" />
-                        </IconButton>
-                      </DropdownMenu.Trigger>
-                    </Tooltip>
-                    <DropdownMenu.Portal>
-                      <DropdownMenu.Content
-                        className="min-w-35 bg-bg border border-border rounded-md shadow-lg py-1 z-50"
-                        sideOffset={5}
-                        align="end"
-                        updatePositionStrategy="always"
-                        onCloseAutoFocus={(e) => {
-                          e.preventDefault();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-                            e.stopPropagation();
-                          }
-                        }}
-                      >
-                        {PAGE_EXPORT_IDS.map((id) => {
-                          const { label, Icon, separated, workspaceOnly } =
-                            PAGE_EXPORTS[id];
-                          if (workspaceOnly && previewMode) return null;
-                          return (
-                            <Fragment key={id}>
-                              {separated && (
-                                <DropdownMenu.Separator
-                                  className={menuSeparatorClass}
-                                />
-                              )}
-                              <DropdownMenu.Item
-                                className={menuItemClass}
-                                onSelect={() => void runExport(id)}
-                              >
-                                <Icon className="w-4 h-4 stroke-[1.6]" />
-                                {label}
-                              </DropdownMenu.Item>
-                            </Fragment>
-                          );
-                        })}
-                      </DropdownMenu.Content>
-                    </DropdownMenu.Portal>
-                  </DropdownMenu.Root>
-                </div>
-              </div>
-              <IconButton
-                className="page-actions-toggle"
-                title={actionsOpen ? "Hide page actions" : "Show page actions"}
-                aria-expanded={actionsOpen}
-                onClick={() => {
-                  setActionsOpen(!actionsOpen);
-                  localStorage.setItem(PAGE_ACTIONS_KEY, String(!actionsOpen));
-                }}
-              >
-                <ChevronRightIcon className="w-4 h-4 stroke-[1.8]" />
-              </IconButton>
-            </>
-          )}
+          {!tabs && pageActions}
           {mobile?.renderHeaderEnd({ sourceMode })}
           {headerEnd}
         </div>
       </div>
+      {tabs && (
+        <div
+          data-page-bar
+          className={cn(
+            "h-11 shrink-0 flex items-center gap-2 pl-4 pr-3",
+            fade,
+          )}
+        >
+          <Breadcrumbs pageId={currentPage.id} title={currentPage.title} />
+          <div className="ml-auto">{pageActions}</div>
+        </div>
+      )}
 
       <div data-editor-content-area className="flex-1 relative overflow-hidden">
         <div
@@ -900,7 +851,10 @@ export function Editor({
                 onChange={(e) => handleSourceChange(e.target.value)}
                 wrap="off"
                 dir={textDirection}
-                className="w-full h-full bg-transparent text-text focus:outline-none resize-none px-6 pt-8 pb-24 mx-auto block"
+                className={cn(
+                  "w-full h-full bg-transparent text-text focus:outline-none resize-none px-6 pb-24 mx-auto block",
+                  titleGap,
+                )}
                 style={{
                   maxWidth: "var(--editor-max-width, 48rem)",
                   fontFamily: "var(--font-mono)",

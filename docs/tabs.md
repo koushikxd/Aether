@@ -49,13 +49,15 @@ Switching tabs restores the scroll position the tab had when you left it. Cursor
 
 ### The tab strip
 
+- Tabs are cells split by thin lines. Inactive tabs sit on the strip's muted background; the active tab takes the page's background, so it joins the page below it.
 - Each tab shows the page title. Hover a tab for the full title.
+- Right-click a tab for Close tab, Close other tabs, and Close tabs to the right, then the page menu for that tab's page (Reveal in sidebar, Pin, New sub-page, Duplicate, and the rest). The items act on the right-clicked tab's page even when another tab is active.
 - Tabs share the space evenly and shrink to a minimum of 100px. Past that, the strip scrolls sideways and keeps the active tab in view.
 - Drag a tab to reorder it.
 - The + after the last tab opens the `Cmd+T` menu.
 - Empty space in the strip still drags the window.
 - Hiding the sidebar (`Cmd+\`) gives the strip more room.
-- Focus mode hides the strip with the rest of the header. Tab shortcuts still work.
+- Focus mode hides the strip with the rest of the header, and the page bar under it. Tab shortcuts still work.
 - Settings and the preview window have no tabs.
 
 ### Saved tabs

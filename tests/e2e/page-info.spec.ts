@@ -5,7 +5,7 @@ const PLAN = "# Plan\n\nHello from the fake backend.\n";
 
 async function openInfo(app: AetherApp) {
   await app.showPageActions();
-  await app.page.getByRole("button", { name: "Page info" }).click();
+  await app.page.getByRole("button", { name: "More page actions" }).click();
   return app.page.getByRole("menu");
 }
 
@@ -13,7 +13,7 @@ function field(panel: Locator, label: string) {
   return panel.locator(`dt:text-is("${label}") + dd`);
 }
 
-test("info panel shows modified, created, counts, and the relative path", async ({
+test("the page menu shows modified, created, and counts, and copies the file path", async ({
   app,
 }) => {
   await app.seed({ "Projects/Plan.md": PLAN });
@@ -27,11 +27,9 @@ test("info panel shows modified, created, counts, and the relative path", async 
   await expect(field(panel, "Created")).toContainText("Mar 15, 2026");
   await expect(field(panel, "Words")).toHaveText("6");
   await expect(field(panel, "Characters")).toHaveText("32");
-  const path = panel.getByRole("menuitem", { name: "Projects/Plan.md" });
-  await expect(path).toBeVisible();
   await app.screenshot("page-info-panel");
 
-  await path.click();
+  await panel.getByRole("menuitem", { name: "Copy file path" }).click();
   await expect(app.page.getByText("File path copied")).toBeVisible();
   expect(await app.clipboard()).toBe("/fake/workspace/Projects/Plan.md");
   await expect(panel).toBeHidden();
@@ -46,13 +44,13 @@ test("the panel's rows stay put when the created date arrives", async ({
   await app.hold("get_page_info");
 
   const panel = await openInfo(app);
-  const path = panel.getByRole("menuitem", { name: "Projects/Plan.md" });
-  await expect(path).toBeVisible();
-  const before = await path.boundingBox();
+  const words = field(panel, "Words");
+  await expect(words).toHaveText("6");
+  const before = await words.boundingBox();
 
   await app.release("get_page_info");
   await expect(field(panel, "Created")).toContainText("Mar 15, 2026");
-  expect(await path.boundingBox()).toEqual(before);
+  expect(await words.boundingBox()).toEqual(before);
   await app.screenshot("page-info-created-arrived");
 });
 
@@ -87,7 +85,7 @@ test("created row is hidden when the platform has no birth time", async ({
   await app.screenshot("page-info-no-created");
 });
 
-test("switching tabs closes the info panel", async ({ app }) => {
+test("switching tabs closes the page menu", async ({ app }) => {
   await app.seed({ "Plan.md": PLAN, "Other.md": "# Other\n\nOther body.\n" });
   await app.open("Plan");
   await expect(app.editor).toContainText("Hello from the fake backend.");

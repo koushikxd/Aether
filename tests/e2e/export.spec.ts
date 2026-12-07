@@ -67,10 +67,13 @@ function imgSrcs(html: string): string[] {
 
 async function exportMenu(app: AetherApp, item: string) {
   await app.showPageActions();
+  await app.page.getByRole("button", { name: "More page actions" }).click();
   await app.page
-    .getByRole("button", { name: "Copy and export", exact: true })
-    .click();
-  await app.page.getByRole("menuitem", { name: item, exact: true }).click();
+    .getByRole("menuitem", { name: "Copy and export", exact: true })
+    .hover();
+  const menuItem = app.page.getByRole("menuitem", { name: item, exact: true });
+  await menuItem.focus();
+  await app.page.keyboard.press("Enter");
 }
 
 test("page menu exports a markdown zip of the page through the backend", async ({

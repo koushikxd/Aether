@@ -99,9 +99,9 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - In src/components/editor/MathExtensions.ts, AetherBlockMath's blockMathSelection plugin clears the native DOM selection when a blockMath node is selected. ProseMirror's NodeSelection sets a DOM selection spanning the content before the atom node, which shows a visible highlight bleed.
 
-## `src/components/editor/PageInfoPanel.tsx`
+## `src/components/editor/PageInfo.tsx`
 
-- In src/components/editor/PageInfoPanel.tsx, the created time is nullable because some platforms and file systems record no creation time for a file; the panel then shows no created date.
+- In src/components/editor/PageInfo.tsx, the created time is nullable because some platforms and file systems record no creation time for a file; the panel then shows no created date.
 
 ## `src/components/editor/extensions.ts`
 

@@ -269,8 +269,8 @@ test("right-click and the ... on a row open the row menu, the ... below it", asy
   });
   await app.expand("Page");
   const items = [
-    "New sub-page",
     "Pin",
+    "New sub-page",
     "Duplicate",
     "Copy file path",
     "Select multiple",
