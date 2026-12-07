@@ -31,15 +31,23 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/pages/PageTree.tsx`
 
-- PageTree's `PageLevel` renders child levels through the memoized `PageRows`, not `PageLevel` directly, so the memo applies at every depth.
-- `PageRows` in PageTree uses a custom memo comparison that checks expansion only for the pages a level shows, so expanding or collapsing a page re-renders only the levels that show it, not all rows of a large tree.
+- PageTree flattens the expanded tree into rows (`visibleRows`) and mounts only those near the viewport with `@tanstack/react-virtual`. Before, every row of every expanded level was mounted: booting a 10,000-page workspace with its projects expanded took 14.8 s to the first row, and typing hit a 299 ms long task when a save relisted. Virtualized, boot takes 0.6 s and typing has no long task. Offscreen rows are not in the DOM, so specs scroll the sidebar before they look for one.
+- Rows have a fixed height (`ROW_HEIGHT`, titles truncate), so the virtualizer positions them by index and never measures one.
+- The overscan is 6 rows. At 12, jumping the scroll by a twentieth of a 2,000-page tree mounted enough new rows (each with its drag, drop, and context menu hooks) for a 61 to 68 ms long task; at 6 no task passes 50 ms.
 - PageTree keeps its previous tree object when `sameRows` says the visible rows did not change, because every save relists pages with a new preview and modified time that no row shows; keeping the tree lets memoized rows skip re-rendering, which took over 200 ms in a 1,320-page workspace.
 
 ## `src/components/pages/usePageRowClick.ts`
 
 - `usePageRowClick` reads ordered ids, selection mode, and the selected page through a latest ref at click time, so the handler identity stays stable and a large tree's memoized rows skip re-rendering.
 
+## `src-tauri/src/page_cache.rs`
+
+- `list_pages` reads a page's file only when its modification time (in nanoseconds) or size differs from the cached stamp, and keeps titles and previews in `page-cache.json` in the app data folder, so a new launch lists 10,000 pages in about 46 ms instead of 238 ms. A stamp is not a hash: an edit that keeps the size within the same nanosecond would show a stale title until the next change, which no editor does.
+- `AppState::last_listed` keeps the last list, and a plain save patches its entry, so `rank_pages` ranks the list in memory (0.5 ms at 10,000 pages) instead of walking the workspace per keystroke.
+
 ## `src/context/PagesContext.tsx`
+
+- In src/context/PagesContext.tsx, `savePage` patches the saved page's title, preview, and modified time into the list from the save's reply (`patchSaved`) instead of listing the workspace again; only a rename, which moves ids, schedules the debounced refresh.
 
 - In src/context/PagesContext.tsx, `keepUnchanged` keeps the previous object for every page whose title, preview, and modified time are unchanged, because the page list is refreshed after every save and re-rendering every sidebar row in a large workspace stalls typing.
 - In src/context/PagesContext.tsx, page data and page actions live in two contexts, `PagesDataContext` and `PagesActionsContext`, so components that only call actions do not re-render on every page data change.

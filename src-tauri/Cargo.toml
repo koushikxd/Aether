@@ -49,6 +49,7 @@ git2 = { version = "0.21", default-features = false, features = [
   "vendored-openssl",
 ] }
 pulldown-cmark = { version = "0.13.6", default-features = false }
+nucleo-matcher = "0.3"
 
 # Desktop only: the updater, process, window-state, and single-instance
 # plugins serve desktop windows and updates; the rest serve the CLI, its

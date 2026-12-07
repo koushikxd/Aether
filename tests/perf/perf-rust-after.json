@@ -1,0 +1,16 @@
+{
+  "list_pages, again (10000)": 40.13,
+  "list_pages, again (2000)": 7.04,
+  "list_pages, first call (10000)": 238.3,
+  "list_pages, first call (2000)": 45.84,
+  "list_pages, new launch with the saved cache (10000)": 46.07,
+  "list_pages, new launch with the saved cache (2000)": 7.38,
+  "rank_pages \"task 7.12\" (10000)": 0.5,
+  "rank_pages \"task 7.12\" (2000)": 0.11,
+  "read_page, 50 KB page (10000)": 0.05,
+  "read_page, 50 KB page (2000)": 0.04,
+  "search index build (10000)": 279.05,
+  "search index build (2000)": 51.11,
+  "search_pages \"roadm\" (10000)": 0.28,
+  "search_pages \"roadm\" (2000)": 0.25
+}

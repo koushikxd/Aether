@@ -2,9 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Page, PageInfo, PageMetadata } from "../types/page";
 import type { SubPageCounts } from "../types/generated/SubPageCounts";
 import type { SearchResult } from "../types/generated/SearchResult";
+import type { RankedPage } from "../types/generated/RankedPage";
 import type { MainWindowStart } from "../types/generated/MainWindowStart";
 
-export type { SubPageCounts, SearchResult };
+export type { SubPageCounts, SearchResult, RankedPage };
 
 export async function getWorkspace(): Promise<string | null> {
   return invoke("get_workspace");
@@ -72,4 +73,22 @@ export async function searchPages(query: string): Promise<SearchResult[]> {
 
 export async function rebuildSearchIndex(): Promise<void> {
   return invoke("rebuild_search_index");
+}
+
+export async function rankPages(
+  query: string,
+  limit: number,
+): Promise<RankedPage[]> {
+  return invoke("rank_pages", { query, limit });
+}
+
+export async function recordPageOpen(
+  id: string,
+  query?: string,
+): Promise<void> {
+  return invoke("record_page_open", { id, query: query ?? null });
+}
+
+export async function clearSearchHistory(): Promise<void> {
+  return invoke("clear_search_history");
 }

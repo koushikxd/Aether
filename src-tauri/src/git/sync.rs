@@ -54,6 +54,7 @@ pub fn commit(root: &Path, ignored: &[String], store: &dyn KeyStore, message: &s
 }
 
 pub fn pull(root: &Path, ignored: &[String], store: &dyn KeyStore) -> Result<bool, String> {
+    crate::created::ensure_union_merge(root)?;
     let Some(key) = vault::key_for(root, store)? else {
         return git::pull(root, false, store);
     };

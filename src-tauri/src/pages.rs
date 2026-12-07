@@ -10,6 +10,7 @@ use text::display_title;
 pub use text::{extract_title, generate_preview, new_page_markdown, UNTITLED};
 
 use crate::key_store::KeyStore;
+use crate::page_cache::{Cached, PageCache, Stamp};
 use crate::paths::{
     abs_path, abs_path_from_id, bare_page_dir, child_id, has_exact_name, id_from_abs_path,
     is_hidden_dir, leaf_of, modified_secs, page_files_under, page_moves, parent_of, sub_page_dir,
@@ -19,6 +20,7 @@ use crate::relink::Moved;
 use crate::search::{SearchIndex, SearchResult};
 use layout::{create_bare_page_file, page_name_taken, remove_empty_sub_page_dir};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 fn shown_title(content: &str) -> String {
@@ -32,6 +34,7 @@ pub struct PageMetadata {
     pub title: String,
     pub preview: String,
     pub modified: i64,
+    pub created: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,18 +42,20 @@ pub struct PageMetadata {
 pub struct Page {
     pub id: String,
     pub title: String,
+    pub preview: String,
     pub content: String,
     pub path: String,
     pub modified: i64,
 }
 
 impl Page {
-    pub fn metadata(&self) -> PageMetadata {
+    pub fn metadata(&self, created: i64) -> PageMetadata {
         PageMetadata {
             id: self.id.clone(),
             title: self.title.clone(),
-            preview: generate_preview(&self.content),
+            preview: self.preview.clone(),
             modified: self.modified,
+            created,
         }
     }
 }
@@ -130,23 +135,64 @@ pub struct Saved {
 }
 
 pub fn list(root: &Path, ignored: &[String]) -> Vec<PageMetadata> {
+    list_cached(root, ignored, &mut PageCache::default())
+}
+
+pub fn list_cached(root: &Path, ignored: &[String], cache: &mut PageCache) -> Vec<PageMetadata> {
     let scan = crate::paths::scan(root, ignored);
-    let files = scan.files.into_iter().filter_map(|(id, entry)| {
-        let content = std::fs::read_to_string(entry.path()).ok()?;
-        Some(PageMetadata {
+    let times = crate::created::load(root);
+    let created = |id: &str, metadata: &std::fs::Metadata| {
+        times
+            .get(id)
+            .copied()
+            .or_else(|| crate::created::birthtime(metadata))
+            .unwrap_or_else(|| modified_secs(metadata))
+    };
+    let mut fresh = HashMap::with_capacity(scan.files.len());
+    let mut listed = Vec::with_capacity(scan.files.len() + scan.bare_pages.len());
+    for (id, entry) in scan.files {
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        let stamp = Stamp::of(&metadata);
+        let cached = match cache.entries.remove(&id) {
+            Some(cached) if cached.stamp == stamp => cached,
+            _ => {
+                let Ok(content) = std::fs::read_to_string(entry.path()) else {
+                    continue;
+                };
+                cache.dirty = true;
+                Cached {
+                    stamp,
+                    title: shown_title(&content),
+                    preview: generate_preview(&content),
+                }
+            }
+        };
+        listed.push(PageMetadata {
+            title: cached.title.clone(),
+            preview: cached.preview.clone(),
+            modified: modified_secs(&metadata),
+            created: created(&id, &metadata),
+            id: id.clone(),
+        });
+        fresh.insert(id, cached);
+    }
+    cache.dirty |= !cache.entries.is_empty();
+    cache.entries = fresh;
+    for (id, entry) in scan.bare_pages {
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        listed.push(PageMetadata {
+            title: leaf_of(&id).to_string(),
+            modified: modified_secs(&metadata),
+            created: created(&id, &metadata),
             id,
-            title: shown_title(&content),
-            preview: generate_preview(&content),
-            modified: entry.metadata().map(|m| modified_secs(&m)).unwrap_or(0),
-        })
-    });
-    let bare = scan.bare_pages.into_iter().map(|(id, entry)| PageMetadata {
-        title: leaf_of(&id).to_string(),
-        modified: entry.metadata().map(|m| modified_secs(&m)).unwrap_or(0),
-        id,
-        preview: String::new(),
-    });
-    files.chain(bare).collect()
+            preview: String::new(),
+        });
+    }
+    listed
 }
 
 pub fn read(root: &Path, ignored: &[String], id: &str) -> Result<Page, PageError> {
@@ -163,6 +209,7 @@ pub fn read(root: &Path, ignored: &[String], id: &str) -> Result<Page, PageError
     Ok(Page {
         id: id.to_string(),
         title: shown_title(&content),
+        preview: generate_preview(&content),
         content,
         path: file_path.to_string_lossy().into_owned(),
         modified: modified_secs(&metadata),
@@ -171,7 +218,8 @@ pub fn read(root: &Path, ignored: &[String], id: &str) -> Result<Page, PageError
 
 pub fn created(root: &Path, ignored: &[String], id: &str) -> Result<Option<i64>, PageError> {
     let metadata = std::fs::metadata(on_disk(root, ignored, id)?)?;
-    Ok(unix_secs(metadata.created()))
+    let recorded = crate::created::load(root).get(id).copied();
+    Ok(recorded.or_else(|| unix_secs(metadata.created())))
 }
 
 pub fn on_disk(root: &Path, ignored: &[String], id: &str) -> Result<PathBuf, PageError> {
@@ -254,6 +302,9 @@ fn create_at(
             .create_new(true)
             .open(&file_path)?;
         file.write_all(content.as_bytes())?;
+    }
+    if let Err(e) = crate::created::record(root, &id, crate::created::now()) {
+        eprintln!("Failed to record when {id} was created: {e}");
     }
     saved_page(root, ignored, &id, content, &file_path)
 }
@@ -441,6 +492,7 @@ fn saved_page(
     Ok(Page {
         id: id.to_string(),
         title: shown_title(&content),
+        preview: generate_preview(&content),
         content,
         path: path.to_string_lossy().into_owned(),
         modified: modified_secs(&metadata),
@@ -511,6 +563,9 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
     if let Err(e) = crate::settings::follow_moves(root, &moves) {
         eprintln!("Failed to update pinned pages and the sidebar order after a move: {e}");
     }
+    if let Err(e) = crate::created::follow_moves(root, &moves) {
+        eprintln!("Failed to move when pages were created after a move: {e}");
+    }
     Ok(Renamed {
         moves,
         moved,
@@ -536,6 +591,9 @@ pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, 
     })?;
     if let Err(e) = crate::settings::forget_deleted(root, id) {
         eprintln!("Failed to unpin deleted pages and drop their sidebar order: {e}");
+    }
+    if let Err(e) = crate::created::forget_deleted(root, id) {
+        eprintln!("Failed to forget when deleted pages were created: {e}");
     }
     Ok(deleted)
 }
@@ -614,27 +672,26 @@ fn substring_search(
 ) -> Vec<SearchResult> {
     let query = query.to_lowercase();
     let mut results: Vec<SearchResult> = Vec::new();
-    for page in list(root, ignored) {
+    for (id, entry) in crate::paths::page_files(root, ignored) {
+        let Ok(content) = std::fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let title = shown_title(&content);
         let mut score = 0.0f32;
-        if page.title.to_lowercase().contains(&query) {
+        if title.to_lowercase().contains(&query) {
             score += 50.0;
         }
-        let mut preview = page.preview;
-        let content = abs_path_from_id(root, &page.id)
-            .ok()
-            .and_then(|path| std::fs::read_to_string(path).ok());
-        if let Some(content) = content {
-            if let Some(line) = content.lines().find(|l| l.to_lowercase().contains(&query)) {
-                preview = line.trim().to_string();
-                score += if score == 0.0 { 10.0 } else { 5.0 };
-            }
+        let mut preview = None;
+        if let Some(line) = content.lines().find(|l| l.to_lowercase().contains(&query)) {
+            preview = Some(line.trim().to_string());
+            score += if score == 0.0 { 10.0 } else { 5.0 };
         }
         if score > 0.0 {
             results.push(SearchResult {
-                id: page.id,
-                title: page.title,
-                preview,
-                modified: page.modified,
+                id,
+                preview: preview.unwrap_or_else(|| generate_preview(&content)),
+                title,
+                modified: entry.metadata().map(|m| modified_secs(&m)).unwrap_or(0),
                 score,
             });
         }

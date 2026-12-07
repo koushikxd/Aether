@@ -1,5 +1,5 @@
 use crate::state::AppState;
-use crate::{paths, search, settings, vault, watcher};
+use crate::{created, history, page_cache, paths, search, settings, vault, watcher};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
@@ -87,6 +87,10 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> Result<(), Str
     *state.file_watcher.lock().expect("file watcher lock") = None;
     *state.search_index.write().expect("search index write lock") = None;
     *state.workspace.write().expect("workspace write lock") = None;
+    *state.workspace_data.write().expect("workspace data lock") = None;
+    *state.page_cache.lock().expect("page cache lock") = Default::default();
+    *state.last_listed.write().expect("last listed lock") = Default::default();
+    *state.history.lock().expect("history lock") = Default::default();
     Ok(())
 }
 
@@ -112,8 +116,42 @@ pub fn restore<R: Runtime>(app: &AppHandle<R>, state: &AppState) {
     open(app, state, &root);
 }
 
+pub fn data_dir(app_data: &Path, root: &Path) -> PathBuf {
+    use sha2::Digest;
+    let hash = sha2::Sha256::digest(root.to_string_lossy().as_bytes());
+    let name: String = hash[..8].iter().map(|b| format!("{b:02x}")).collect();
+    app_data.join("workspaces").join(name)
+}
+
+fn open_device_data<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
+    let data = app_data(app).ok().map(|dir| data_dir(&dir, root));
+    *state.page_cache.lock().expect("page cache lock") =
+        data.as_deref().map(page_cache::load).unwrap_or_default();
+    *state.last_listed.write().expect("last listed lock") = Default::default();
+    *state.history.lock().expect("history lock") =
+        data.as_deref().map(history::load).unwrap_or_default();
+    *state.workspace_data.write().expect("workspace data lock") = data;
+}
+
+fn backfill_created<R: Runtime>(app: &AppHandle<R>, root: &Path, ignored: Vec<String>) {
+    let (app, root) = (app.clone(), root.to_path_buf());
+    std::thread::spawn(move || {
+        if let Err(e) = created::ensure_union_merge(&root) {
+            eprintln!("{e}");
+        }
+        match created::backfill(&root, &ignored) {
+            Ok(0) => {}
+            Ok(_) => {
+                let _ = app.emit("pages-changed", ());
+            }
+            Err(e) => eprintln!("Failed to fill in when pages were created: {e}"),
+        }
+    });
+}
+
 pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path) {
     *state.workspace.write().expect("workspace write lock") = Some(root.to_path_buf());
+    open_device_data(app, state, root);
     state.saw_settings(&settings::load(root));
     let ignored = state.ignored_dirs();
     let mut problems = Vec::new();
@@ -126,6 +164,7 @@ pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path
             "Search will find nothing: its index could not be built ({e}). Open the workspace again to retry."
         ));
     }
+    backfill_created(app, root, ignored.clone());
     if let Err(e) = watcher::watch(app, state, root) {
         problems.push(format!(
             "{e}. Edits made in other apps will show only after you open the workspace again."

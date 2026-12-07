@@ -28,6 +28,19 @@ function showFailure(error: unknown, fallback: string) {
   toast.error(message, { id: message });
 }
 
+function patchSaved(listed: PageMetadata[], saved: Page): PageMetadata[] {
+  return listed.map((page) =>
+    page.id === saved.id
+      ? {
+          ...page,
+          title: saved.title,
+          preview: saved.preview,
+          modified: saved.modified,
+        }
+      : page,
+  );
+}
+
 function keepUnchanged(
   prev: PageMetadata[],
   next: PageMetadata[],
@@ -37,7 +50,8 @@ function keepUnchanged(
     const old = byId.get(page.id);
     return old?.title === page.title &&
       old.preview === page.preview &&
-      old.modified === page.modified
+      old.modified === page.modified &&
+      old.created === page.created
       ? old
       : page;
   });
@@ -56,6 +70,7 @@ interface PagesDataContextValue {
 
 interface PagesActionsContextValue {
   selectPage: (id: string) => Promise<void>;
+  notePick: (id: string, query: string) => void;
   closePage: () => void;
   createPage: () => Promise<boolean>;
   createSubPage: (
@@ -130,6 +145,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   }, [selectedPageId, currentPage]);
   const selectRequestIdRef = useRef(0);
   const pendingNewPageIdRef = useRef<string | null>(null);
+  const pickRef = useRef<{ id: string; query: string } | null>(null);
 
   const refreshPages = useCallback(async () => {
     if (!workspace) return;
@@ -197,8 +213,19 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const notePick = useCallback((id: string, query: string) => {
+    pickRef.current = { id, query };
+  }, []);
+
   const selectPage = useCallback(async (id: string) => {
     const requestId = ++selectRequestIdRef.current;
+    const pick = pickRef.current?.id === id ? pickRef.current.query : undefined;
+    pickRef.current = null;
+    pagesService
+      .recordPageOpen(id, pick)
+      .catch((err: unknown) =>
+        console.error("Could not record the page in search history.", err),
+      );
     try {
       if (pendingNewPageIdRef.current !== id) {
         pendingNewPageIdRef.current = null;
@@ -349,7 +376,11 @@ export function PagesProvider({ children }: { children: ReactNode }) {
           await followSelectedPage(movedFrom(pageId, updated.id));
         }
 
-        scheduleRefresh();
+        if (updated.id === pageId) {
+          setListed((prev) => patchSaved(prev, updated));
+        } else {
+          scheduleRefresh();
+        }
       } catch (err) {
         showFailure(
           err,
@@ -501,6 +532,8 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     }
   });
 
+  useTauriEvent("pages-changed", () => void refreshPages());
+
   useTauriEvent("select-page", (id) => {
     void refreshPages();
     void selectPage(id);
@@ -559,6 +592,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   const actionsValue = useMemo<PagesActionsContextValue>(
     () => ({
       selectPage,
+      notePick,
       closePage,
       createPage,
       createSubPage,
@@ -578,6 +612,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     }),
     [
       selectPage,
+      notePick,
       closePage,
       createPage,
       createSubPage,

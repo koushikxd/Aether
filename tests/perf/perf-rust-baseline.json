@@ -1,0 +1,12 @@
+{
+  "list_pages, again (10000)": 264.6,
+  "list_pages, again (2000)": 41.4,
+  "list_pages, first call (10000)": 255.0,
+  "list_pages, first call (2000)": 45.9,
+  "read_page, 50 KB page (10000)": 0.0,
+  "read_page, 50 KB page (2000)": 0.0,
+  "search index build (10000)": 244.3,
+  "search index build (2000)": 50.4,
+  "search_pages \"roadm\" (10000)": 0.3,
+  "search_pages \"roadm\" (2000)": 0.3
+}

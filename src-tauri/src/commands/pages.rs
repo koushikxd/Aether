@@ -1,15 +1,69 @@
 use super::blocking;
 use super::git::with_git;
+use crate::history::{RankedPage, Titled};
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
-use tauri::{AppHandle, Emitter, Runtime, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 
 #[tauri::command]
-pub(crate) async fn list_pages(state: State<'_, AppState>) -> Result<Vec<PageMetadata>, String> {
+pub(crate) async fn list_pages<R: Runtime>(
+    app: AppHandle<R>,
+    state: State<'_, AppState>,
+) -> Result<Vec<PageMetadata>, String> {
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
-    blocking(move || pages::list(&root, &ignored)).await
+    blocking(move || app.state::<AppState>().list_pages(&root, &ignored)).await
+}
+
+#[tauri::command]
+pub(crate) async fn rank_pages<R: Runtime>(
+    app: AppHandle<R>,
+    query: String,
+    limit: usize,
+    state: State<'_, AppState>,
+) -> Result<Vec<RankedPage>, String> {
+    let root = state.require_workspace()?;
+    let ignored = state.ignored_dirs();
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let listed = state.listed(&root, &ignored);
+        let pins = state.pinned_page_ids();
+        let titled: Vec<Titled> = listed
+            .iter()
+            .map(|page| Titled {
+                id: &page.id,
+                title: &page.title,
+                preview: &page.preview,
+                pinned: pins.contains(&page.id),
+            })
+            .collect();
+        let history = state.history.lock().expect("history lock");
+        history.rank(&titled, &query, crate::created::now(), limit)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn record_page_open<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
+    query: Option<String>,
+) -> Result<(), String> {
+    blocking(move || {
+        app.state::<AppState>()
+            .change_history(|history| history.record(&id, query.as_deref(), crate::created::now()))
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn clear_search_history<R: Runtime>(app: AppHandle<R>) -> Result<(), String> {
+    blocking(move || {
+        app.state::<AppState>()
+            .change_history(|history| *history = Default::default())
+    })
+    .await
 }
 
 #[tauri::command]
@@ -82,8 +136,10 @@ pub(crate) async fn save_page<R: Runtime>(
     .await??;
     if saved.renamed.moves.is_empty() {
         state.index_page(&saved.page);
+        state.saved(&saved.page);
     } else {
         state.reindex_moved(&root, &saved.renamed.moved);
+        state.follow_moves(&saved.renamed.moves);
     }
     report_stale_links(&app, &saved.renamed);
     Ok(saved.page)
@@ -110,6 +166,7 @@ pub(crate) async fn move_page<R: Runtime>(
     })
     .await??;
     state.reindex_moved(&root, &renamed.moved);
+    state.follow_moves(&renamed.moves);
     report_stale_links(&app, &renamed);
     Ok(new_id)
 }
@@ -133,7 +190,7 @@ pub(crate) async fn duplicate_page(
     })
     .await??;
     state.index_page(&page);
-    Ok(page.metadata())
+    Ok(page.metadata(crate::created::now()))
 }
 
 #[tauri::command]
@@ -142,6 +199,7 @@ pub(crate) async fn delete_page(id: String, state: State<'_, AppState>) -> Resul
     let ignored = state.ignored_dirs();
     let deleted = with_git(&state, move || pages::delete(&root, &ignored, &id)).await??;
     state.unindex_pages(&deleted);
+    state.change_history(|history| history.forget(&deleted));
     Ok(())
 }
 

@@ -20,6 +20,12 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "tests/e2e", "playwright.config.ts"],
+  "include": [
+    "src",
+    "tests/e2e",
+    "tests/perf/*.spec.ts",
+    "playwright.config.ts",
+    "playwright.perf.config.ts"
+  ],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

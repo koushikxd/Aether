@@ -2629,3 +2629,88 @@ fn key_texts_are_accepted_the_way_the_shared_contract_the_fake_backend_checks_sa
         );
     }
 }
+
+#[test]
+fn created_times_and_pin_dates_of_private_pages_stay_out_of_the_committed_tree() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    generate(&workspace);
+    crate::created::backfill(workspace.root(), &[]).expect("backfill");
+    let before_mark = workspace.read(".aether/created.tsv");
+    set_private(&workspace, &["Finance"], true).expect("mark");
+    crate::settings::set_pinned(workspace.root(), "Finance/Bank", true).expect("pin");
+    crate::settings::set_pinned(workspace.root(), "Home", true).expect("pin home");
+    commit(&workspace);
+
+    let tree = committed_tree(workspace.root());
+    let private = workspace.read(".git/aether-created.tsv");
+    let times = crate::created::load(workspace.root());
+    let pinned_at = crate::settings::load(workspace.root())
+        .pinned_at
+        .expect("pin dates");
+    save_text_artifact(
+        "created_times_and_pin_dates_of_private_pages_stay_out_of_the_committed_tree",
+        &format!("before mark\n{before_mark}\nprivate\n{private}\ntree\n{tree}"),
+    );
+    assert!(before_mark.contains("\tFinance/Bank\n"));
+    assert_holds_none(&tree, &["Finance", "Bank"]);
+    assert!(tree.contains("\tHome\n") && tree.contains("\"Home\""));
+    assert!(private.contains("\tFinance/Bank\n"));
+    assert!(times.contains_key("Finance/Bank") && times.contains_key("Home"));
+    assert_eq!(
+        pinned_at.keys().collect::<Vec<_>>(),
+        ["Finance/Bank", "Home"]
+    );
+}
+
+#[test]
+fn created_times_from_two_devices_merge_without_a_conflict_and_the_earlier_time_wins() {
+    let remote_dir = TempDir::new().expect("remote");
+    let url = remote_dir
+        .path()
+        .join("notes.git")
+        .to_string_lossy()
+        .into_owned();
+    git(
+        remote_dir.path(),
+        &["init", "-q", "--bare", "-b", "main", "notes.git"],
+    );
+    let a = repo();
+    a.write("Home.md", "# Home\n");
+    commit(&a);
+    git(a.root(), &["remote", "add", "origin", &url]);
+    git(a.root(), &["push", "-q", "-u", "origin", "main"]);
+    let b = workspace();
+    git(b.root(), &["clone", "-q", &url, "."]);
+    identify(b.root());
+    let create = |w: &TestWorkspace, title: &str| {
+        crate::pages::create(
+            w.root(),
+            &[],
+            None,
+            title,
+            "",
+            &crate::pages::nothing_forbidden,
+        )
+        .expect("create")
+    };
+    create(&a, "Alpha");
+    crate::created::record(a.root(), "Home", 500).expect("record on a");
+    commit(&a);
+    assert!(push(&a).success);
+    create(&b, "Beta");
+    crate::created::record(b.root(), "Home", 300).expect("record on b");
+    commit(&b);
+
+    let pulled = pull(&b);
+    let times = crate::created::load(b.root());
+
+    artifact(
+        "created_times_from_two_devices_merge_without_a_conflict_and_the_earlier_time_wins",
+        &[("a", &a), ("b", &b)],
+    );
+    assert!(pulled.success, "{:?}", pulled.error);
+    assert!(!crate::git::merge_in_progress(b.root()));
+    assert_eq!(times["Home"], 300);
+    assert!(times.contains_key("Alpha") && times.contains_key("Beta"));
+}

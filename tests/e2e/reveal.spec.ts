@@ -31,6 +31,21 @@ async function openLeaf(app: AetherApp) {
   await expect(title(app)).toHaveText("Leaf");
 }
 
+function scrollSidebar(app: AetherApp, top: number) {
+  return app.sidebar
+    .locator("[data-page-list]")
+    .locator("..")
+    .evaluate((el, to) => {
+      el.scrollTop = to;
+    }, top);
+}
+
+async function expectZetaCollapsed(app: AetherApp) {
+  await scrollSidebar(app, 1e6);
+  await expect(app.row("Zeta")).toHaveAttribute("aria-expanded", "false");
+  await scrollSidebar(app, 0);
+}
+
 async function expectRevealed(app: AetherApp, name: string) {
   await expect(app.sidebar).toBeVisible();
   await expect(app.row("Zeta")).toHaveAttribute("aria-expanded", "true");
@@ -43,7 +58,7 @@ test("Reveal in sidebar shows the hidden sidebar, expands the page's parents, sc
 }) => {
   await app.seed(files());
   await openLeaf(app);
-  await expect(app.row("Zeta")).toHaveAttribute("aria-expanded", "false");
+  await expectZetaCollapsed(app);
   await app.page.keyboard.press("ControlOrMeta+\\");
   await expect(app.sidebar).toBeHidden();
 
@@ -61,6 +76,7 @@ test("Reveal in sidebar shows the hidden sidebar, expands the page's parents, sc
 
   await app.reload();
   await openLeaf(app);
+  await scrollSidebar(app, 1e6);
   await expect(app.row("Mid")).toHaveAttribute("aria-expanded", "true");
 });
 
@@ -91,7 +107,7 @@ test("with sync off, opening a page from elsewhere leaves the tree as it was", a
 }) => {
   await app.seed(files());
   await openLeaf(app);
-  await expect(app.row("Zeta")).toHaveAttribute("aria-expanded", "false");
+  await expectZetaCollapsed(app);
   await expect(app.row("Leaf")).toBeHidden();
 });
 

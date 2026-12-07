@@ -12,7 +12,8 @@ Private pages let a workspace sync through git while some pages stay unreadable 
 - Duplicating a private page makes a private copy. A copy inside a private page is private already; a copy of a marked page gets its own mark (`pages::duplicate`). If the mark fails, the copy is deleted rather than left public.
 - A commit is refused while a public page links to a private page, since the link would expose its path. A `[[wikilink]]` counts when it matches a private page's first heading as written or its shown title, ignoring case.
 - A sync is refused while private changes are uncommitted.
-- Pins of private pages stay on the device, out of the committed settings file.
+- Pins of private pages stay on the device, out of the committed settings file. So do their created times and pin dates.
+- The page list cache and the command menu's history include private pages, and live in the app data folder, outside the workspace (ADR 0005).
 - Aether installs git hooks that refuse a terminal commit holding a private file in plaintext.
 - Exports leave private pages out unless the user opts in (see [export-import.md](export-import.md)). The CLI cannot see them at all (see [cli.md](cli.md)).
 - AI editing refuses private pages, since every AI tool sends the page to a model. The command menu hides "Edit with AI" on them, and `commands/ai.rs` refuses any path in the private set, a symlink to one included, with "AI can't edit private pages: their text never leaves this device."

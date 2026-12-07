@@ -11,13 +11,29 @@ import * as DialogPrimitive from "@radix-ui/react-alert-dialog";
 import { usePages } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
 import { usePageSearch } from "../pages/usePageSearch";
-import type { PageMetadata } from "../../types/page";
+import { useRankedPages } from "../pages/useRankedPages";
 import { CommandItem } from "../ui";
 import { digitKeys, matchesShortcut, shortcutKeys } from "../../lib/shortcuts";
 import type { PageNavigation } from "../../context/usePageNavigation";
 import { SUB_VIEWS, type AppAction, type SubView } from "../actions/actions";
 
 type View = "root" | SubView;
+
+const TITLE_MATCHES = 10;
+const TEXT_MATCHES = 5;
+const MOST_OPENED = 5;
+
+interface PageHit {
+  id: string;
+  title: string;
+  preview: string;
+}
+
+interface PageGroup {
+  name: string;
+  pages: PageHit[];
+  highlighted: boolean;
+}
 
 function highlight(text: string, query: string): ReactNode {
   const words = query
@@ -56,7 +72,7 @@ export function CommandPalette({
   onOpenPage,
   onFocusAway,
 }: CommandPaletteProps) {
-  const { pages, selectPage, currentPage } = usePages();
+  const { selectPage, notePick, currentPage } = usePages();
   const { openInNewTab } = useTabs();
   const { recentPages } = navigation;
   const startIndex =
@@ -68,7 +84,14 @@ export function CommandPalette({
   const [view, setView] = useState<View>(initialView ?? "root");
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(startIndex);
-  const search = usePageSearch(view === "search" ? query : "");
+  const search = usePageSearch(
+    view === "search" || view === "root" ? query : "",
+  );
+  const ranked = useRankedPages(
+    view === "root",
+    query,
+    query.trim() ? TITLE_MATCHES : MOST_OPENED,
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -81,12 +104,23 @@ export function CommandPalette({
 
   const openPage = useCallback(
     (id: string, inNewTab = newTab) => {
+      const typed = query.trim();
+      if (typed && view !== "recent") notePick(id, typed);
       if (inNewTab) openInNewTab(id);
       else void selectPage(id);
       onOpenPage();
       onClose();
     },
-    [newTab, openInNewTab, selectPage, onOpenPage, onClose],
+    [
+      query,
+      view,
+      notePick,
+      newTab,
+      openInNewTab,
+      selectPage,
+      onOpenPage,
+      onClose,
+    ],
   );
 
   const runAction = useCallback(
@@ -120,21 +154,50 @@ export function CommandPalette({
     );
   }, [viewActions, query]);
 
-  const visiblePages = useMemo<PageMetadata[]>(() => {
+  const pageGroups = useMemo<PageGroup[]>(() => {
     const lower = query.trim().toLowerCase();
-    const byTitle = (list: PageMetadata[]) =>
-      list.filter((page) => page.title.toLowerCase().includes(lower));
+    const group = (pages: PageHit[], name = "Pages", highlighted = false) =>
+      pages.length > 0 ? [{ name, pages, highlighted }] : [];
     switch (view) {
-      case "root":
-        return lower ? byTitle(pages).slice(0, 10) : recentPages.slice(0, 5);
+      case "root": {
+        if (!lower) {
+          return group(
+            ranked && ranked.length > 0
+              ? ranked
+              : recentPages.slice(0, MOST_OPENED),
+          );
+        }
+        const titled = ranked ?? [];
+        const shown = new Set(titled.map((page) => page.id));
+        const inText =
+          search?.query === query.trim()
+            ? search.results
+                .filter((page) => !shown.has(page.id))
+                .slice(0, TEXT_MATCHES)
+            : [];
+        return [...group(titled), ...group(inText, "In page text", true)];
+      }
       case "recent":
-        return byTitle(recentPages);
+        return group(
+          recentPages.filter((page) =>
+            page.title.toLowerCase().includes(lower),
+          ),
+        );
       case "search":
-        return lower ? (search?.results ?? []) : recentPages.slice(0, 9);
+        return group(
+          lower ? (search?.results ?? []) : recentPages.slice(0, 9),
+          "Pages",
+          true,
+        );
       default:
         return [];
     }
-  }, [view, query, pages, recentPages, search]);
+  }, [view, query, ranked, recentPages, search]);
+
+  const visiblePages = useMemo(
+    () => pageGroups.flatMap((group) => group.pages),
+    [pageGroups],
+  );
 
   const rowCount = visibleCommands.length + visiblePages.length;
 
@@ -207,7 +270,6 @@ export function CommandPalette({
   );
 
   const commandsCount = visibleCommands.length;
-  const highlightQuery = view === "search" ? query.trim() : "";
   const shortcutFor = (index: number, own?: string) => {
     if (view === "root") return own;
     return index < 9 ? digitKeys(index + 1) : undefined;
@@ -316,39 +378,54 @@ export function CommandPalette({
                     </div>
                   )}
 
-                  {visiblePages.length > 0 && (
-                    <div className="space-y-0.5">
-                      {view === "root" && (
-                        <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
-                          Pages
-                        </div>
-                      )}
-                      {visiblePages.map((page, i) => {
-                        const title = page.title;
-                        const firstLetter = (
-                          Array.from(title)[0] ?? ""
-                        ).toUpperCase();
-                        const cleanSubtitle = page.preview.trim();
-                        const index = commandsCount + i;
-                        return (
-                          <div key={page.id} data-index={index}>
-                            <CommandItem
-                              label={title}
-                              subtitle={
-                                cleanSubtitle &&
-                                highlight(cleanSubtitle, highlightQuery)
-                              }
-                              shortcut={shortcutFor(index)}
-                              iconText={firstLetter}
-                              variant="page"
-                              isSelected={selectedIndex === index}
-                              onClick={() => openPage(page.id)}
-                            />
+                  {pageGroups.map((group, g) => {
+                    const before = pageGroups
+                      .slice(0, g)
+                      .reduce((n, prev) => n + prev.pages.length, 0);
+                    return (
+                      <section
+                        key={group.name}
+                        aria-label={group.name}
+                        className="space-y-0.5 mb-5 last:mb-0"
+                      >
+                        {(view === "root" || g > 0) && (
+                          <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
+                            {group.name}
                           </div>
-                        );
-                      })}
-                    </div>
-                  )}
+                        )}
+                        {group.pages.map((page, i) => {
+                          const title = page.title;
+                          const firstLetter = (
+                            Array.from(title)[0] ?? ""
+                          ).toUpperCase();
+                          const cleanSubtitle = page.preview.trim();
+                          const index = commandsCount + before + i;
+                          return (
+                            <div
+                              key={page.id}
+                              data-index={index}
+                              data-menu-page={page.id}
+                            >
+                              <CommandItem
+                                label={title}
+                                subtitle={
+                                  cleanSubtitle &&
+                                  (group.highlighted
+                                    ? highlight(cleanSubtitle, query.trim())
+                                    : cleanSubtitle)
+                                }
+                                shortcut={shortcutFor(index)}
+                                iconText={firstLetter}
+                                variant="page"
+                                isSelected={selectedIndex === index}
+                                onClick={() => openPage(page.id)}
+                              />
+                            </div>
+                          );
+                        })}
+                      </section>
+                    );
+                  })}
                 </>
               )}
             </div>

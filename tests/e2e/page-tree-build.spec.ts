@@ -3,12 +3,19 @@ import {
   buildPageTree,
   placedOrder,
   sameRows,
+  sortPinned,
   type PageNode,
 } from "../../src/lib/pageTree";
 import type { PageMetadata } from "../../src/types/page";
 
-function page(id: string, modified: number): PageMetadata {
-  return { id, title: id.split("/").pop() ?? id, preview: "", modified };
+function page(id: string, created: number, modified = created): PageMetadata {
+  return {
+    id,
+    title: id.split("/").pop() ?? id,
+    preview: "",
+    created,
+    modified,
+  };
 }
 
 function shape(nodes: PageNode[]): unknown[] {
@@ -25,7 +32,7 @@ test("a page whose parents are not listed nests under stand-ins for them", () =>
   expect(tree[1].children[0].page.title).toBe("b");
 });
 
-test("a stand-in parent is shared by its pages and keeps them newest first", () => {
+test("a stand-in parent is shared by its pages and keeps them oldest created first", () => {
   const tree = buildPageTree([
     page("Work/Old", 1),
     page("Work/New", 3),
@@ -35,15 +42,34 @@ test("a stand-in parent is shared by its pages and keeps them newest first", () 
     [
       "Work",
       [
-        ["Work/New", []],
-        ["Work/Mid", []],
         ["Work/Old", []],
+        ["Work/Mid", []],
+        ["Work/New", []],
       ],
     ],
   ]);
 });
 
-test("ranked pages follow their ranks, below the unranked pages, which stay newest first", () => {
+test("ranked sub-pages come first, then the unranked ones, oldest created first", () => {
+  const tree = buildPageTree(
+    [
+      page("P", 0),
+      page("P/Late", 9),
+      page("P/Early", 1),
+      page("P/Second", 5),
+      page("P/First", 7),
+    ],
+    { "P/First": 0, "P/Second": 1 },
+  );
+  expect(shape(tree[0].children)).toEqual([
+    ["P/First", []],
+    ["P/Second", []],
+    ["P/Early", []],
+    ["P/Late", []],
+  ]);
+});
+
+test("ranked pages follow their ranks, below the unranked pages, which stay newest created first", () => {
   const tree = buildPageTree(
     [page("A", 1), page("B", 2), page("C", 3), page("New", 4), page("Old", 0)],
     { A: 1, B: 0, C: 2 },
@@ -101,4 +127,57 @@ test("sameRows tells apart only what a row shows: ids, titles, nesting, and orde
       }),
     ),
   ).toBe(false);
+});
+
+test("a sort other than Manual orders only the top level, by name, created, or last edited, either way", () => {
+  const pages = [
+    page("banana", 1, 30),
+    page("Apple", 3, 10),
+    page("Cherry", 2, 20),
+    page("Cherry/Z", 1),
+    page("Cherry/A", 2),
+  ];
+  const top = (
+    by: "name" | "created" | "modified",
+    direction: "asc" | "desc",
+  ) =>
+    buildPageTree(pages, { Cherry: 0 }, { by, direction }).map(
+      (node) => node.page.id,
+    );
+
+  expect(top("name", "asc")).toEqual(["Apple", "banana", "Cherry"]);
+  expect(top("name", "desc")).toEqual(["Cherry", "banana", "Apple"]);
+  expect(top("created", "desc")).toEqual(["Apple", "Cherry", "banana"]);
+  expect(top("created", "asc")).toEqual(["banana", "Cherry", "Apple"]);
+  expect(top("modified", "desc")).toEqual(["banana", "Cherry", "Apple"]);
+  expect(
+    shape(
+      buildPageTree(pages, {}, { by: "name", direction: "asc" })[2].children,
+    ),
+  ).toEqual([
+    ["Cherry/Z", []],
+    ["Cherry/A", []],
+  ]);
+});
+
+test("pinned pages sort by date pinned, falling back to their list order, or by name, created, or last edited", () => {
+  const pages = [
+    page("A", 3, 1),
+    page("B", 1, 3),
+    page("C", 2, 2),
+    page("D", 9),
+  ];
+  const ids = (
+    by: "pinned" | "name" | "created" | "modified",
+    direction: "asc" | "desc",
+  ) =>
+    sortPinned(pages, ["C", "A", "B"], { B: 50 }, { by, direction }).map(
+      (p) => p.id,
+    );
+
+  expect(ids("pinned", "asc")).toEqual(["C", "A", "B"]);
+  expect(ids("pinned", "desc")).toEqual(["B", "A", "C"]);
+  expect(ids("name", "asc")).toEqual(["A", "B", "C"]);
+  expect(ids("created", "desc")).toEqual(["A", "C", "B"]);
+  expect(ids("modified", "desc")).toEqual(["B", "C", "A"]);
 });

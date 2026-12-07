@@ -19,12 +19,22 @@ import { getEventCoordinates } from "@dnd-kit/utilities";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { useSettings } from "../../context/SettingsContext";
 import { usePageSearch } from "../pages/usePageSearch";
+import { useRankedPages } from "../pages/useRankedPages";
 import { parentTrail } from "../../lib/pageIds";
 import {
   buildPageTree,
+  sortPinned,
   type PageNode,
   type PlaceSide,
 } from "../../lib/pageTree";
+import { savedStrings, usePersisted } from "../../context/usePersisted";
+import { SectionHeader } from "../pages/SectionHeader";
+import {
+  PAGE_SORTS,
+  PINNED_SORTS,
+  parsePageSort,
+  parsePinnedSort,
+} from "../pages/sidebarSort";
 import { placeTarget } from "../pages/placeTarget";
 import { usePlacePages } from "../pages/usePlacePages";
 import { Input } from "../ui";
@@ -59,6 +69,9 @@ const ABOVE_FINGER: Modifier = ({
 
 const placeAt = (event: DragMoveEvent) => placeTarget(event, 0.5);
 
+const TITLE_MATCHES = 10;
+const TEXT_MATCHES = 5;
+
 function nodesById(tree: PageNode[]): Map<string, PageNode> {
   const byId = new Map<string, PageNode>();
   const walk = (nodes: PageNode[]) => {
@@ -84,9 +97,25 @@ export function MobileHome({
   expandedIds: string[];
   setExpandedIds: Dispatch<SetStateAction<string[]>>;
 }) {
-  const { pages, pinnedIds } = usePagesData();
-  const { pageOrder } = useSettings().settings;
-  const { selectPage, createPage } = usePagesActions();
+  const { pages } = usePagesData();
+  const { pageOrder, pinnedPageIds, pinnedAt } = useSettings().settings;
+  const { selectPage, notePick, createPage } = usePagesActions();
+  const [pageSort, setPageSort] = usePersisted("pageSort", parsePageSort);
+  const [pinnedSort, setPinnedSort] = usePersisted(
+    "pinnedSort",
+    parsePinnedSort,
+  );
+  const [collapsed, setCollapsed] = usePersisted(
+    "collapsedSections",
+    savedStrings,
+  );
+  const toggleSection = (section: string) =>
+    setCollapsed((prev) =>
+      prev.includes(section)
+        ? prev.filter((s) => s !== section)
+        : [...prev, section],
+    );
+  const manual = pageSort.by === "manual";
   const sensors = useSensors(
     useSensor(TouchSensor, {
       activationConstraint: { delay: HOLD_MS, tolerance: HOLD_TOLERANCE_PX },
@@ -102,16 +131,19 @@ export function MobileHome({
   const [query, setQuery] = useState("");
   const search = usePageSearch(query);
   const trimmed = query.trim();
+  const ranked = useRankedPages(!!trimmed, trimmed, TITLE_MATCHES);
 
   const { pinned, topLevel, nodes } = useMemo(() => {
-    const tree = buildPageTree(pages, pageOrder);
+    const tree = buildPageTree(pages, pageOrder, pageSort);
     const byId = nodesById(tree);
     return {
-      pinned: [...pinnedIds].flatMap((id) => byId.get(id) ?? []),
+      pinned: sortPinned(pages, pinnedPageIds, pinnedAt, pinnedSort).flatMap(
+        (page) => byId.get(page.id) ?? [],
+      ),
       topLevel: tree,
       nodes: byId,
     };
-  }, [pages, pinnedIds, pageOrder]);
+  }, [pages, pageOrder, pageSort, pinnedPageIds, pinnedAt, pinnedSort]);
   const place = usePlacePages(topLevel);
 
   const endDrag = () => {
@@ -127,16 +159,26 @@ export function MobileHome({
     );
 
   const openPage = (id: string) => {
+    if (trimmed) notePick(id, trimmed);
     slideTo(id);
     void selectPage(id);
   };
   const shown = search?.query === trimmed ? search : null;
+  const titled = ranked ?? [];
+  const titledIds = new Set(titled.map((page) => page.id));
+  const results = shown && [
+    ...titled,
+    ...shown.results
+      .filter((page) => !titledIds.has(page.id))
+      .slice(0, TEXT_MATCHES),
+  ];
 
   const treeRow = (
     node: PageNode,
     depth: number,
     drags: boolean,
     detail?: string,
+    childDrags = drags,
   ) => {
     const { id, title } = node.page;
     const open = node.children.length > 0 && expanded.has(id);
@@ -163,13 +205,14 @@ export function MobileHome({
       >
         {open && (
           <ul>
-            {node.children.map((child) => treeRow(child, depth + 1, drags))}
+            {node.children.map((child) =>
+              treeRow(child, depth + 1, childDrags),
+            )}
           </ul>
         )}
       </PageRow>
     );
   };
-  const sectionTitle = "px-5 pt-4 pb-1 text-[13px] font-medium text-text-muted";
 
   return (
     <div className="h-full flex flex-col">
@@ -192,17 +235,18 @@ export function MobileHome({
       >
         {trimmed ? (
           shown &&
+          results &&
           (shown.error ? (
             <p role="alert" className="px-5 py-4 text-sm text-text-muted">
               {shown.error}
             </p>
-          ) : shown.results.length === 0 ? (
+          ) : results.length === 0 ? (
             <p className="px-5 py-4 text-sm text-text-muted">
               No pages match "{shown.query}".
             </p>
           ) : (
             <ul aria-label="Search results" className="mt-2">
-              {shown.results.map((result) => (
+              {results.map((result) => (
                 <PageRow
                   key={result.id}
                   title={result.title}
@@ -216,23 +260,43 @@ export function MobileHome({
           <>
             {pinned.length > 0 && (
               <section>
-                <h2 className={sectionTitle}>Pinned</h2>
-                <ul aria-label="Pinned">
-                  {pinned.map((node) =>
-                    treeRow(
-                      node,
-                      0,
-                      false,
-                      parentTrail(node.page.id) || undefined,
-                    ),
-                  )}
-                </ul>
+                <SectionHeader
+                  touch
+                  label="Pinned"
+                  open={!collapsed.includes("pinned")}
+                  onToggle={() => toggleSection("pinned")}
+                  sortLabel="Sort pinned pages"
+                  options={PINNED_SORTS}
+                  sort={pinnedSort}
+                  onSort={setPinnedSort}
+                />
+                {!collapsed.includes("pinned") && (
+                  <ul aria-label="Pinned">
+                    {pinned.map((node) =>
+                      treeRow(
+                        node,
+                        0,
+                        false,
+                        parentTrail(node.page.id) || undefined,
+                      ),
+                    )}
+                  </ul>
+                )}
               </section>
             )}
 
             <section>
-              <h2 className={sectionTitle}>Pages</h2>
-              {topLevel.length === 0 ? (
+              <SectionHeader
+                touch
+                label="Pages"
+                open={!collapsed.includes("pages")}
+                onToggle={() => toggleSection("pages")}
+                sortLabel="Sort pages"
+                options={PAGE_SORTS}
+                sort={pageSort}
+                onSort={setPageSort}
+              />
+              {collapsed.includes("pages") ? null : topLevel.length === 0 ? (
                 <p className="px-5 py-2 text-sm text-text-muted">
                   No pages yet. Select + to create one.
                 </p>
@@ -265,7 +329,9 @@ export function MobileHome({
                   onDragCancel={endDrag}
                 >
                   <ul aria-label="Pages">
-                    {topLevel.map((node) => treeRow(node, 0, true))}
+                    {topLevel.map((node) =>
+                      treeRow(node, 0, manual, undefined, true),
+                    )}
                   </ul>
                   <DragOverlay modifiers={[ABOVE_FINGER]} dropAnimation={null}>
                     {dragged && (
