@@ -564,6 +564,23 @@ export function ArrowLeftIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   );
 }
 
+export function CornerDownRightIcon({ className = "w-4.5 h-4.5" }: IconProps) {
+  return (
+    <svg
+      className={className}
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M6 6v6a3 3 0 0 0 3 3h10" />
+      <path d="M15 11l4 4l-4 4" />
+    </svg>
+  );
+}
+
 export function ArrowRightIcon({ className = "w-4.5 h-4.5" }: IconProps) {
   return (
     <svg

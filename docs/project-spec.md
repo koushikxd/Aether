@@ -148,7 +148,7 @@ The Android app holds one workspace, a clone of a git repository, and keeps it i
 
 ### Page actions
 
-The three-dots button opens a sheet titled with the page's name, in three groups: Pin or Unpin, Find in page (not in markdown view), View Markdown source or View formatted; New sub-page, Make private or Make public, Move to...; and Delete. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
+The three-dots button opens a sheet titled with the page's name, in three groups: Pin or Unpin, View breadcrumbs (on a sub-page), Find in page (not in markdown view), View Markdown source or View formatted; New sub-page, Make private or Make public, Move to...; and Delete. View breadcrumbs opens a sheet titled Breadcrumb that lists the page's path in one card, a row per page: the top-level page first, then each page below it after a ↳ arrow, ending with the open page. Tap a parent to open it. They run the same code as the desktop's row menu and editor header. Under a private page, Make public is off and says which page made it private.
 
 ### Editor on a phone
 
