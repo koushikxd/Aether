@@ -1,0 +1,14 @@
+{
+  "boot to first sidebar row, all expanded (2000)": 694.6,
+  "open 50 KB page, first time (2000)": 110.9,
+  "open 50 KB page, again (2000)": 18.8,
+  "command menu keystroke to results (2000)": 5.7,
+  "sidebar scroll, longest task (2000)": 0,
+  "typing through an autosave, longest task (2000)": 0,
+  "boot to first sidebar row, all expanded (10000)": 595.6,
+  "open 50 KB page, first time (10000)": 119,
+  "open 50 KB page, again (10000)": 19.8,
+  "command menu keystroke to results (10000)": 24.8,
+  "sidebar scroll, longest task (10000)": 0,
+  "typing through an autosave, longest task (10000)": 0
+}

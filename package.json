@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "test": "bun run test:rust && bun run test:e2e",
     "test:e2e": "playwright test",
+    "test:perf": "playwright test -c playwright.perf.config.ts",
     "test:rust": "cd src-tauri && cargo test"
   },
   "dependencies": {
