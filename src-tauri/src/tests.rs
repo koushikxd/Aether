@@ -356,7 +356,10 @@ fn create_page_under_a_parent_page_creates_its_sub_page_folder() {
 
     workspace.save_artifact("create_page_under_a_parent_page_creates_its_sub_page_folder");
     assert_eq!(created.id, "a/Page/Untitled");
-    assert_eq!(workspace.tree(), ["a/Page.md", "a/Page/Untitled.md"]);
+    assert_eq!(
+        workspace.tree(),
+        [".aether/created.tsv", "a/Page.md", "a/Page/Untitled.md"]
+    );
     assert_eq!(workspace.read("a/Page/Untitled.md"), "");
 }
 
@@ -542,7 +545,11 @@ fn list_pages_holds_each_bare_folder_as_a_page() {
     std::fs::create_dir(workspace.root().join(".vscode")).expect("create dot folder");
     std::fs::create_dir(workspace.root().join("Empty")).expect("create empty folder");
 
-    let listed = run(crate::commands::pages::list_pages(workspace.state())).expect("list_pages");
+    let listed = run(crate::commands::pages::list_pages(
+        workspace.handle().clone(),
+        workspace.state(),
+    ))
+    .expect("list_pages");
 
     let mut ids: Vec<&str> = listed.iter().map(|n| n.id.as_str()).collect();
     ids.sort();
@@ -1838,11 +1845,14 @@ fn reserved_folder_names_are_hidden_in_any_case() {
     workspace.write(".GIT/Inside.md", "# Inside\n");
     workspace.write("Note.md", "# Note\n");
 
-    let ids: Vec<String> = run(crate::commands::pages::list_pages(workspace.state()))
-        .expect("list_pages")
-        .into_iter()
-        .map(|n| n.id)
-        .collect();
+    let ids: Vec<String> = run(crate::commands::pages::list_pages(
+        workspace.handle().clone(),
+        workspace.state(),
+    ))
+    .expect("list_pages")
+    .into_iter()
+    .map(|n| n.id)
+    .collect();
 
     assert_eq!(ids, ["Note"]);
 }
@@ -1880,6 +1890,7 @@ fn retitling_a_page_to_a_plain_folder_name_does_not_adopt_the_folder() {
     assert_eq!(
         workspace.tree(),
         [
+            ".aether/created.tsv",
             "Archive/Loose/x.pdf",
             "Folder-1.md",
             "Folder-2.md",
@@ -3163,4 +3174,68 @@ fn new_pages_are_named_the_way_the_shared_contract_the_fake_backend_checks_says(
         };
         assert_eq!(result, case.result, "creating in {:?}", case.parent);
     }
+}
+
+#[test]
+fn a_page_picked_from_search_ranks_first_for_that_query_and_keeps_its_history_through_a_rename() {
+    use crate::commands::pages::{rank_pages, record_page_open, save_page};
+    let workspace = TestWorkspace::new();
+    workspace.write("Daily notes.md", "# Daily notes\n");
+    workspace.write("Design notes.md", "# Design notes\n");
+    workspace.write("Dinner notes.md", "# Dinner notes\n");
+    let handle = || workspace.handle().clone();
+    let ranked = |query: &str| -> Vec<String> {
+        run(rank_pages(handle(), query.into(), 10, workspace.state()))
+            .expect("rank_pages")
+            .into_iter()
+            .map(|page| page.id)
+            .collect()
+    };
+    let before = ranked("dn");
+
+    run(record_page_open(
+        handle(),
+        "Dinner notes".into(),
+        Some("dn".into()),
+    ))
+    .expect("record");
+    let after = ranked("dn");
+    run(save_page(
+        handle(),
+        "Dinner notes".into(),
+        "# Supper notes\n".into(),
+        workspace.state(),
+    ))
+    .expect("rename");
+    run(crate::commands::pages::list_pages(
+        handle(),
+        workspace.state(),
+    ))
+    .expect("list");
+    let recent = ranked("");
+
+    assert_ne!(before[0], "Dinner notes");
+    assert_eq!(after[0], "Dinner notes");
+    assert_eq!(recent, ["Supper notes"]);
+}
+
+#[test]
+fn a_plain_save_returns_the_new_preview_and_search_ranking_shows_it_without_listing_again() {
+    use crate::commands::pages::{list_pages, rank_pages, save_page};
+    let workspace = TestWorkspace::new();
+    workspace.write("Plan.md", "# Plan\n\nOld words\n");
+    let handle = || workspace.handle().clone();
+    run(list_pages(handle(), workspace.state())).expect("list");
+
+    let saved = run(save_page(
+        handle(),
+        "Plan".into(),
+        "# Plan\n\nNew words\n".into(),
+        workspace.state(),
+    ))
+    .expect("save");
+    let ranked = run(rank_pages(handle(), "plan".into(), 10, workspace.state())).expect("rank");
+
+    assert_eq!(saved.preview, "New words");
+    assert_eq!(ranked[0].preview, "New words");
 }

@@ -9,16 +9,21 @@ pub mod agent_git;
 #[cfg(desktop)]
 pub mod app_dirs;
 mod commands;
+pub mod created;
 mod export;
 pub mod git;
+pub mod history;
 #[cfg(desktop)]
 pub mod install;
 mod key_store;
 mod merge;
 #[cfg(desktop)]
 mod notion_import;
+pub mod page_cache;
 pub mod pages;
 pub mod paths;
+#[cfg(test)]
+mod perf_tests;
 mod process;
 pub mod relink;
 mod search;
@@ -217,6 +222,9 @@ pub fn run() {
             commands::pages::move_page,
             commands::pages::duplicate_page,
             commands::pages::search_pages,
+            commands::pages::rank_pages,
+            commands::pages::record_page_open,
+            commands::pages::clear_search_history,
             commands::settings::get_settings,
             commands::settings::patch_settings,
             commands::settings::set_page_pinned,

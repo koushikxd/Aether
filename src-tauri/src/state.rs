@@ -1,5 +1,8 @@
+use crate::history::History;
 use crate::key_store::KeyStore;
-use crate::pages::Page;
+use crate::page_cache::PageCache;
+use crate::pages::{Page, PageMetadata};
+use crate::paths::Move;
 use crate::relink::Moved;
 use crate::search::SearchIndex;
 use crate::settings::Settings;
@@ -30,6 +33,10 @@ pub struct AppState {
     pub(crate) launch_page: Mutex<Option<String>>,
     pub(crate) main_page: Mutex<MainPage>,
     pub(crate) workspace_problems: Mutex<Vec<String>>,
+    pub(crate) workspace_data: RwLock<Option<PathBuf>>,
+    pub(crate) page_cache: Mutex<PageCache>,
+    pub(crate) last_listed: RwLock<Arc<Vec<PageMetadata>>>,
+    pub(crate) history: Mutex<History>,
 }
 
 #[cfg(test)]
@@ -52,6 +59,10 @@ impl AppState {
             launch_page: Mutex::default(),
             main_page: Mutex::default(),
             workspace_problems: Mutex::default(),
+            workspace_data: RwLock::default(),
+            page_cache: Mutex::default(),
+            last_listed: RwLock::default(),
+            history: Mutex::default(),
         }
     }
 
@@ -61,6 +72,15 @@ impl AppState {
             .expect("workspace read lock")
             .clone()
             .ok_or_else(|| "Open a workspace first.".to_string())
+    }
+
+    pub(crate) fn pinned_page_ids(&self) -> Vec<String> {
+        self.settings
+            .read()
+            .expect("settings read lock")
+            .pinned_page_ids
+            .clone()
+            .unwrap_or_default()
     }
 
     pub(crate) fn ignored_dirs(&self) -> Vec<String> {
@@ -93,6 +113,66 @@ impl AppState {
 
     pub(crate) fn reindex_moved(&self, root: &Path, moved: &[Moved]) {
         self.update_index("move pages", |index| index.reindex(root, moved));
+    }
+
+    pub(crate) fn list_pages(&self, root: &Path, ignored: &[String]) -> Vec<PageMetadata> {
+        let mut cache = self.page_cache.lock().expect("page cache lock");
+        let listed = crate::pages::list_cached(root, ignored, &mut cache);
+        if cache.dirty {
+            if let Some(data) = self
+                .workspace_data
+                .read()
+                .expect("workspace data lock")
+                .as_deref()
+            {
+                if let Err(e) = crate::page_cache::save(data, &mut cache) {
+                    eprintln!("{e}");
+                }
+            }
+        }
+        *self.last_listed.write().expect("last listed lock") = Arc::new(listed.clone());
+        listed
+    }
+
+    pub(crate) fn saved(&self, page: &crate::pages::Page) {
+        let mut last = self.last_listed.write().expect("last listed lock");
+        let Some(at) = last.iter().position(|listed| listed.id == page.id) else {
+            return;
+        };
+        let listed = &mut Arc::make_mut(&mut last)[at];
+        listed.title.clone_from(&page.title);
+        listed.preview.clone_from(&page.preview);
+        listed.modified = page.modified;
+    }
+
+    pub(crate) fn listed(&self, root: &Path, ignored: &[String]) -> Arc<Vec<PageMetadata>> {
+        let last = self.last_listed.read().expect("last listed lock").clone();
+        if !last.is_empty() {
+            return last;
+        }
+        self.list_pages(root, ignored);
+        self.last_listed.read().expect("last listed lock").clone()
+    }
+
+    pub(crate) fn change_history(&self, change: impl FnOnce(&mut History)) {
+        let mut history = self.history.lock().expect("history lock");
+        change(&mut history);
+        if let Some(data) = self
+            .workspace_data
+            .read()
+            .expect("workspace data lock")
+            .as_deref()
+        {
+            if let Err(e) = crate::history::save(data, &history) {
+                eprintln!("{e}");
+            }
+        }
+    }
+
+    pub(crate) fn follow_moves(&self, moves: &[Move]) {
+        if !moves.is_empty() {
+            self.change_history(|history| history.follow_moves(moves));
+        }
     }
 
     pub(crate) fn reindex_all(&self, root: &Path) {

@@ -12,6 +12,8 @@ pub struct Settings {
     pub git_enabled: Option<bool>,
     #[serde(rename = "pinnedPageIds")]
     pub pinned_page_ids: Option<Vec<String>>,
+    #[serde(rename = "pinnedAt")]
+    pub pinned_at: Option<BTreeMap<String, i64>>,
     #[serde(rename = "pageOrder")]
     pub page_order: Option<BTreeMap<String, u32>>,
     #[serde(rename = "defaultPageName")]
@@ -50,6 +52,10 @@ fn private_order_path(root: &Path) -> PathBuf {
     root.join(GIT_DIR).join("aether-page-order.json")
 }
 
+fn private_pinned_at_path(root: &Path) -> PathBuf {
+    root.join(GIT_DIR).join("aether-pinned-at.json")
+}
+
 fn read_device_file<T: serde::de::DeserializeOwned + Default>(
     path: &Path,
     what: &str,
@@ -83,6 +89,13 @@ fn private_order(root: &Path) -> Result<BTreeMap<String, u32>, String> {
     )
 }
 
+fn private_pinned_at(root: &Path) -> Result<BTreeMap<String, i64>, String> {
+    read_device_file(
+        &private_pinned_at_path(root),
+        "dates private pages were pinned",
+    )
+}
+
 fn keep_private_pins(root: &Path, pinned: &[String]) -> Result<Vec<String>, String> {
     let private_pages = crate::vault::private_pages(root)?;
     let kept = private_pins(root)?;
@@ -97,19 +110,20 @@ fn keep_private_pins(root: &Path, pinned: &[String]) -> Result<Vec<String>, Stri
     Ok(public)
 }
 
-fn keep_private_order(
+fn keep_private_map<V: Copy + PartialEq + Serialize>(
     root: &Path,
-    order: &BTreeMap<String, u32>,
-) -> Result<BTreeMap<String, u32>, String> {
+    map: &BTreeMap<String, V>,
+    file: &Path,
+    kept: BTreeMap<String, V>,
+) -> Result<BTreeMap<String, V>, String> {
     let private_pages = crate::vault::private_pages(root)?;
-    let kept = private_order(root)?;
-    let (private, public): (BTreeMap<_, _>, BTreeMap<_, _>) = order
+    let (private, public): (BTreeMap<_, _>, BTreeMap<_, _>) = map
         .iter()
-        .map(|(id, rank)| (id.clone(), *rank))
+        .map(|(id, value)| (id.clone(), *value))
         .partition(|(id, _)| private_pages.has_page(id));
     if kept != private {
         let text = serde_json::to_string(&private).map_err(|e| e.to_string())?;
-        std::fs::write(private_order_path(root), text).map_err(could_not_save)?;
+        std::fs::write(file, text).map_err(could_not_save)?;
     }
     Ok(public)
 }
@@ -144,26 +158,31 @@ fn merge_private_pins(settings: &mut Settings, private: Vec<String>) {
     }
 }
 
-fn merge_private_order(settings: &mut Settings, private: BTreeMap<String, u32>) {
+fn merge_private_map<V>(map: &mut Option<BTreeMap<String, V>>, private: BTreeMap<String, V>) {
     if !private.is_empty() {
-        settings
-            .page_order
-            .get_or_insert_with(BTreeMap::new)
-            .extend(private);
+        map.get_or_insert_with(BTreeMap::new).extend(private);
     }
 }
 
 fn load_for_update(root: &Path) -> Result<Settings, String> {
     let mut settings = read_file(root)?.unwrap_or_default();
     merge_private_pins(&mut settings, private_pins(root)?);
-    merge_private_order(&mut settings, private_order(root)?);
+    merge_private_map(&mut settings.page_order, private_order(root)?);
+    merge_private_map(&mut settings.pinned_at, private_pinned_at(root)?);
     Ok(settings)
 }
 
 pub fn load(root: &Path) -> Settings {
     let mut settings = read_file(root).ok().flatten().unwrap_or_default();
     merge_private_pins(&mut settings, private_pins(root).unwrap_or_default());
-    merge_private_order(&mut settings, private_order(root).unwrap_or_default());
+    merge_private_map(
+        &mut settings.page_order,
+        private_order(root).unwrap_or_default(),
+    );
+    merge_private_map(
+        &mut settings.pinned_at,
+        private_pinned_at(root).unwrap_or_default(),
+    );
     settings
 }
 
@@ -181,7 +200,22 @@ pub fn save(root: &Path, settings: &Settings) -> Result<(), String> {
         settings.pinned_page_ids = Some(keep_private_pins(root, pins)?);
     }
     if let Some(order) = &settings.page_order {
-        settings.page_order = Some(keep_private_order(root, order)?);
+        let kept = private_order(root)?;
+        settings.page_order = Some(keep_private_map(
+            root,
+            order,
+            &private_order_path(root),
+            kept,
+        )?);
+    }
+    if let Some(pinned_at) = &settings.pinned_at {
+        let kept = private_pinned_at(root)?;
+        settings.pinned_at = Some(keep_private_map(
+            root,
+            pinned_at,
+            &private_pinned_at_path(root),
+            kept,
+        )?);
     }
     let file = path(root);
     let dir = file.parent().expect("settings file has a folder");
@@ -236,10 +270,13 @@ pub fn patch(
 pub fn set_pinned(root: &Path, id: &str, pinned: bool) -> Result<Settings, String> {
     update(root, |settings| {
         let pins = settings.pinned_page_ids.get_or_insert_with(Vec::new);
+        let pinned_at = settings.pinned_at.get_or_insert_with(BTreeMap::new);
         if !pinned {
             pins.retain(|pin| pin != id);
+            pinned_at.remove(id);
         } else if !pins.iter().any(|pin| pin == id) {
             pins.push(id.to_string());
+            pinned_at.insert(id.to_string(), crate::created::now());
         }
     })
 }
@@ -259,6 +296,14 @@ pub fn follow_moves(root: &Path, moves: &[Move]) -> Result<(), String> {
             for pin in pins.iter_mut() {
                 *pin = paths::moved_id(pin, moves);
             }
+        }
+        if let Some(pinned_at) = settings.pinned_at.take() {
+            settings.pinned_at = Some(
+                pinned_at
+                    .into_iter()
+                    .map(|(id, at)| (paths::moved_id(&id, moves), at))
+                    .collect(),
+            );
         }
         if let Some(order) = settings.page_order.take() {
             let followed = order.into_iter().filter_map(|(id, rank)| {
@@ -284,6 +329,9 @@ pub fn forget_deleted(root: &Path, id: &str) -> Result<(), String> {
         if let Some(pins) = settings.pinned_page_ids.as_mut() {
             pins.retain(|pin| !gone(pin));
         }
+        if let Some(pinned_at) = settings.pinned_at.as_mut() {
+            pinned_at.retain(|page, _| !gone(page));
+        }
         if let Some(order) = settings.page_order.as_mut() {
             order.retain(|page, _| !gone(page));
         }
@@ -292,17 +340,22 @@ pub fn forget_deleted(root: &Path, id: &str) -> Result<(), String> {
 }
 
 pub fn resplit_private(root: &Path) -> Result<(), String> {
+    crate::created::resplit_private(root)?;
     let _write = WRITE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
     if crate::vault::private_pages(root)?.is_empty()
         && !private_pins_path(root).exists()
         && !private_order_path(root).exists()
+        && !private_pinned_at_path(root).exists()
     {
         return Ok(());
     }
     let settings = load_for_update(root)?;
-    if settings.pinned_page_ids.is_none() && settings.page_order.is_none() {
+    if settings.pinned_page_ids.is_none()
+        && settings.page_order.is_none()
+        && settings.pinned_at.is_none()
+    {
         return Ok(());
     }
     save(root, &settings)

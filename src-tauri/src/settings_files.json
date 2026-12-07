@@ -4,6 +4,7 @@
     "settings": {
       "gitEnabled": null,
       "pinnedPageIds": null,
+      "pinnedAt": null,
       "pageOrder": null,
       "defaultPageName": null,
       "ignoredPatterns": null
@@ -14,6 +15,7 @@
     "settings": {
       "gitEnabled": true,
       "pinnedPageIds": null,
+      "pinnedAt": null,
       "pageOrder": null,
       "defaultPageName": "Note {date}",
       "ignoredPatterns": null
@@ -24,6 +26,7 @@
     "settings": {
       "gitEnabled": null,
       "pinnedPageIds": null,
+      "pinnedAt": null,
       "pageOrder": null,
       "defaultPageName": null,
       "ignoredPatterns": ["drafts"]
@@ -34,6 +37,7 @@
     "settings": {
       "gitEnabled": null,
       "pinnedPageIds": ["Plan"],
+      "pinnedAt": null,
       "pageOrder": {
         "Plan": 0,
         "Diary": 4294967295
@@ -47,6 +51,7 @@
     "settings": {
       "gitEnabled": null,
       "pinnedPageIds": null,
+      "pinnedAt": null,
       "pageOrder": null,
       "defaultPageName": null,
       "ignoredPatterns": null,
@@ -79,6 +84,23 @@
   },
   {
     "file": "not json",
+    "settings": null
+  },
+  {
+    "file": "{\"pinnedPageIds\": [\"Plan\"], \"pinnedAt\": {\"Plan\": 1700000000}}",
+    "settings": {
+      "gitEnabled": null,
+      "pinnedPageIds": ["Plan"],
+      "pinnedAt": {
+        "Plan": 1700000000
+      },
+      "pageOrder": null,
+      "defaultPageName": null,
+      "ignoredPatterns": null
+    }
+  },
+  {
+    "file": "{\"pinnedAt\": {\"Plan\": \"yesterday\"}}",
     "settings": null
   }
 ]

@@ -79,5 +79,5 @@ pub(crate) async fn import_file_to_workspace(
     let page = super::blocking(move || pages::import_file(&root, &ignored, &source)).await??;
     state.index_page(&page);
     window::select_page(&app, &page.id);
-    Ok(page.metadata())
+    Ok(page.metadata(crate::created::now()))
 }
