@@ -50,7 +50,8 @@ function keepUnchanged(
     const old = byId.get(page.id);
     return old?.title === page.title &&
       old.preview === page.preview &&
-      old.modified === page.modified
+      old.modified === page.modified &&
+      old.created === page.created
       ? old
       : page;
   });
@@ -530,6 +531,8 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       void checkOpenPageChanged(currentId);
     }
   });
+
+  useTauriEvent("pages-changed", () => void refreshPages());
 
   useTauriEvent("select-page", (id) => {
     void refreshPages();

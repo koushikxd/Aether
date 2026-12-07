@@ -133,14 +133,18 @@ fn open_device_data<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Pat
     *state.workspace_data.write().expect("workspace data lock") = data;
 }
 
-fn backfill_created(root: &Path, ignored: Vec<String>) {
-    let root = root.to_path_buf();
+fn backfill_created<R: Runtime>(app: &AppHandle<R>, root: &Path, ignored: Vec<String>) {
+    let (app, root) = (app.clone(), root.to_path_buf());
     std::thread::spawn(move || {
         if let Err(e) = created::ensure_union_merge(&root) {
             eprintln!("{e}");
         }
-        if let Err(e) = created::backfill(&root, &ignored) {
-            eprintln!("Failed to fill in when pages were created: {e}");
+        match created::backfill(&root, &ignored) {
+            Ok(0) => {}
+            Ok(_) => {
+                let _ = app.emit("pages-changed", ());
+            }
+            Err(e) => eprintln!("Failed to fill in when pages were created: {e}"),
         }
     });
 }
@@ -160,7 +164,7 @@ pub(crate) fn open<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Path
             "Search will find nothing: its index could not be built ({e}). Open the workspace again to retry."
         ));
     }
-    backfill_created(root, ignored.clone());
+    backfill_created(app, root, ignored.clone());
     if let Err(e) = watcher::watch(app, state, root) {
         problems.push(format!(
             "{e}. Edits made in other apps will show only after you open the workspace again."

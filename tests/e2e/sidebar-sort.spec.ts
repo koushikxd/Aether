@@ -255,3 +255,24 @@ test("a page edited in the editor moves to the top of Last edited without listin
   expect((await app.calls("list_pages")).length).toBe(listed);
   expect(await app.file("First.md")).toContain("edited");
 });
+
+test("when the app fills in created dates after the sidebar loaded, Pages reorders by them", async ({
+  app,
+}) => {
+  await app.seed({
+    [CREATED]: created({ Alpha: 100, Beta: 200 }),
+    "Alpha.md": "# Alpha\n",
+    "Beta.md": "# Beta\n",
+  });
+  await expect.poll(() => pageIds(app)).toEqual(["Beta", "Alpha"]);
+
+  await app.page.evaluate(
+    ([path, text]) => {
+      if (window.aetherFake) window.aetherFake.files[path] = text;
+    },
+    [CREATED, created({ Alpha: 300, Beta: 200 })] as const,
+  );
+  await app.emit("pages-changed", null);
+  await expect.poll(() => pageIds(app)).toEqual(["Alpha", "Beta"]);
+  await app.screenshot("pages-reordered-after-backfill");
+});
