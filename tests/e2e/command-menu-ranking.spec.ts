@@ -94,3 +94,26 @@ test("with nothing typed, the menu lists the pages opened most, and Clear search
   await app.openMenu();
   await expect.poll(() => menuPages(app)).toEqual(["Rare", "Often", "Mid"]);
 });
+
+test("while the menu ranks a new query, the last query's pages are gone and Enter cannot open them", async ({
+  app,
+}) => {
+  await app.seed({ "Alpha.md": "# Alpha\n", "Beta.md": "# Beta\n" });
+
+  await openAndType(app, "alpha");
+  await expect.poll(() => menuPages(app)).toEqual(["Alpha"]);
+
+  await app.hold("rank_pages");
+  await app.page.keyboard.press("ControlOrMeta+a");
+  await app.page.keyboard.type("zzzz");
+  await expect.poll(() => menuPages(app)).toEqual([]);
+  await app.screenshot("menu-no-stale-pages");
+
+  await app.page.keyboard.press("Enter");
+  await app.release("rank_pages");
+  expect(await app.calls("record_page_open")).not.toContainEqual(
+    expect.objectContaining({
+      args: expect.objectContaining({ id: "Alpha", query: "zzzz" }),
+    }),
+  );
+});
