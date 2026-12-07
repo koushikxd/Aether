@@ -40,7 +40,14 @@ export function usePageSource(
   const previewPage = useMemo(
     () =>
       content != null
-        ? { id: filePath, title, content, path: filePath, modified }
+        ? {
+            id: filePath,
+            title,
+            preview: "",
+            content,
+            path: filePath,
+            modified,
+          }
         : null,
     [content, filePath, title, modified],
   );

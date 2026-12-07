@@ -21,11 +21,13 @@ function movePickerTitle(app: AetherApp) {
   return app.page.locator("[data-move-picker]").getByRole("heading");
 }
 
-test("pages nest under their parent, newest first at every level, and collapse", async ({
+test("pages nest under their parent, the newest top-level page first and sub-pages oldest first, and collapse", async ({
   app,
 }) => {
   await app.seed({
     [SETTINGS]: JSON.stringify({ pinnedPageIds: ["Gamma"] }),
+    ".aether/created.tsv":
+      "100\tAlpha\n200\tBeta\n300\tGamma\n400\tBeta/One\n500\tBeta/Two\n600\tBeta/Two/Deep\n",
     "Alpha.md": "# Alpha\n\nAlpha body.\n",
     "Beta.md": "# Beta\n\nBeta body.\n",
     "Gamma.md": "# Gamma\n\nGamma body.\n",
@@ -45,22 +47,13 @@ test("pages nest under their parent, newest first at every level, and collapse",
   expect(await app.indent("Deep")).toBeGreaterThan(await app.indent("Two"));
   await expect(app.row("Alpha")).not.toHaveAttribute("aria-expanded");
 
-  const oldestFirst = [
-    "Gamma",
-    "Beta/One",
-    "Beta/Two/Deep",
-    "Beta/Two",
-    "Beta",
-    "Alpha",
-  ];
-  for (const id of oldestFirst) await touch(app, id);
   await expect(tree(app).getByRole("button")).toHaveText([
-    "Alpha",
+    "Gamma",
     "Beta",
+    "One",
     "Two",
     "Deep",
-    "One",
-    "Gamma",
+    "Alpha",
   ]);
   await app.screenshot("page-tree");
 
@@ -226,14 +219,22 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
       `# Filler ${i}\n`,
     ]),
   );
+  const created = Object.keys(fillers)
+    .map((file, i) => `${100 + i}\t${file.replace(".md", "")}\n`)
+    .join("");
   await app.seed({
     ...fillers,
+    ".aether/created.tsv": `${created}1000\tParent\n1001\tParent/Child\n`,
     "Parent.md": "# Parent\n\n[Child](Parent/Child.md)\n",
     "Parent/Child.md": "# Child\n\nChild body.\n",
   });
-  const rows = tree(app).getByRole("button");
-  const first = (await rows.first().textContent()) ?? "";
-  const last = (await rows.last().textContent()) ?? "";
+  const first = "Filler 39";
+  const last = "Filler 0";
+  const scroller = app.sidebar.locator("[data-page-list]").locator("..");
+  const scrollTo = (top: number) =>
+    scroller.evaluate((el, to) => {
+      el.scrollTop = to;
+    }, top);
 
   await app.openRow("Parent");
   await app.editor.getByRole("link", { name: "Child" }).click();
@@ -242,9 +243,10 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
   await expect(app.row("Child")).toBeHidden();
 
   await app.row(first).click();
+  await scrollTo(1e6);
   await app.row(last).click({ modifiers: ["ControlOrMeta"] });
   await expect(app.editor.locator("h1").first()).toHaveText(last);
-  await app.row(first).scrollIntoViewIfNeeded();
+  await scrollTo(0);
   const strip = app.page.getByRole("tablist", { name: "Open pages" });
   await strip.getByRole("tab", { name: first, exact: true }).click();
   await strip.getByRole("tab", { name: last, exact: true }).click();
@@ -256,7 +258,7 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
       ),
   );
   await expect(app.row(first)).toBeInViewport();
-  await expect(app.row(last)).not.toBeInViewport();
+  expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
   await app.screenshot("tree-ignores-open-page");
 });
 

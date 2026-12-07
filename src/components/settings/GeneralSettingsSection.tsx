@@ -19,6 +19,7 @@ import {
   pageNamePreview,
 } from "../../services/settings";
 import { openInFileManager } from "../../services/system";
+import { clearSearchHistory } from "../../services/pages";
 import { openInBrowser } from "../editor/links";
 import { useLatest } from "../editor/useLatest";
 import { errorMessage } from "../../lib/errors";
@@ -291,6 +292,36 @@ export function GeneralSettingsSection() {
                 </Button>
               ))}
             </fieldset>
+          </section>
+
+          <div className="border-t border-border border-dashed" />
+
+          <section className="pb-2 flex items-center justify-between gap-6">
+            <div className="flex flex-col gap-0.75">
+              <h2 className="text-xl font-medium">Search history</h2>
+              <p className="text-sm text-text-muted max-w-lg">
+                Pages you open often, and the ones you pick for a search, rank
+                first in the command menu. This history stays on this device.
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void clearSearchHistory().then(
+                  () => toast.success("Search history cleared."),
+                  (error: unknown) =>
+                    toast.error(
+                      errorMessage(
+                        error,
+                        "Could not clear the search history. Try again.",
+                      ),
+                    ),
+                )
+              }
+            >
+              Clear search history
+            </Button>
           </section>
 
           <div className="border-t border-border border-dashed" />

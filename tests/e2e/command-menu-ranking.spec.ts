@@ -1,0 +1,96 @@
+import { expect, test, type AetherApp } from "./app";
+
+function menuPages(app: AetherApp, group = "Pages") {
+  return app.menu
+    .getByRole("region", { name: group })
+    .locator("[data-menu-page]")
+    .evaluateAll((rows) =>
+      rows.map((row) => row.getAttribute("data-menu-page")),
+    );
+}
+
+async function openAndType(app: AetherApp, query: string) {
+  await app.openMenu();
+  await app.page.keyboard.type(query);
+}
+
+test("the menu ranks titles by a fuzzy match, then lists pages that mention the words under In page text", async ({
+  app,
+}) => {
+  await app.seed({
+    "Project roadmap.md": "# Project roadmap\n\nQ3 plans.\n",
+    "Prototype review.md":
+      "# Prototype review\n\nNotes on the roadmap draft.\n",
+    "Grocery list.md": "# Grocery list\n\nMilk.\n",
+  });
+
+  await openAndType(app, "prj rd");
+  await expect.poll(() => menuPages(app)).toEqual(["Project roadmap"]);
+
+  await app.page.keyboard.press("ControlOrMeta+a");
+  await app.page.keyboard.type("roadmap");
+  await expect.poll(() => menuPages(app)).toEqual(["Project roadmap"]);
+  await expect
+    .poll(() => menuPages(app, "In page text"))
+    .toEqual(["Prototype review"]);
+  await app.screenshot("menu-titles-then-page-text");
+
+  await app.page.keyboard.press("ArrowDown");
+  await app.page.keyboard.press("Enter");
+  await expect(app.editor.locator("h1")).toHaveText("Prototype review");
+});
+
+test("the page picked for a query ranks first the next time that query is typed", async ({
+  app,
+}) => {
+  await app.seed({
+    "Daily notes.md": "# Daily notes\n",
+    "Design notes.md": "# Design notes\n",
+    "Dinner notes.md": "# Dinner notes\n",
+  });
+
+  await openAndType(app, "dn");
+  await expect.poll(async () => (await menuPages(app))[0]).toBe("Daily notes");
+  await app.menu
+    .locator("[data-menu-page='Dinner notes']")
+    .getByRole("button")
+    .click();
+  await expect(app.editor.locator("h1")).toHaveText("Dinner notes");
+  expect(await app.calls("record_page_open")).toContainEqual(
+    expect.objectContaining({
+      args: expect.objectContaining({ id: "Dinner notes", query: "dn" }),
+    }),
+  );
+
+  await openAndType(app, "dn");
+  await expect.poll(async () => (await menuPages(app))[0]).toBe("Dinner notes");
+  await app.screenshot("menu-learned-pick-first");
+});
+
+test("with nothing typed, the menu lists the pages opened most, and Clear search history in Settings forgets them", async ({
+  app,
+}) => {
+  await app.seed({
+    "Often.md": "# Often\n",
+    "Mid.md": "# Mid\n",
+    "Rare.md": "# Rare\n",
+    "Never.md": "# Never\n",
+  });
+  for (const title of ["Often", "Mid", "Often", "Mid", "Often", "Rare"]) {
+    await app.openRow(title);
+  }
+
+  await app.openMenu();
+  await expect.poll(() => menuPages(app)).toEqual(["Often", "Mid", "Rare"]);
+  await app.screenshot("menu-most-opened");
+  await app.page.keyboard.press("Escape");
+
+  await app.openSettings();
+  await app.page.getByRole("button", { name: "Clear search history" }).click();
+  await expect(app.page.getByText("Search history cleared.")).toBeVisible();
+  await app.closeSettings();
+  expect(await app.calls("clear_search_history")).toHaveLength(1);
+
+  await app.openMenu();
+  await expect.poll(() => menuPages(app)).toEqual(["Rare", "Often", "Mid"]);
+});

@@ -1,5 +1,4 @@
 import {
-  Fragment,
   useCallback,
   useLayoutEffect,
   useMemo,
@@ -9,16 +8,28 @@ import {
 } from "react";
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useDroppable, useDraggable, useDndMonitor } from "@dnd-kit/core";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { usePages } from "../../context/PagesContext";
 import { useSettings } from "../../context/SettingsContext";
 import {
   buildPageTree,
   sameRows,
-  visiblePageIds,
-  type PageNode,
+  sortPinned,
+  visibleRows,
   type PlaceSide,
 } from "../../lib/pageTree";
-import { usePersistedPageIds } from "../../context/usePersisted";
+import {
+  savedStrings,
+  usePersisted,
+  usePersistedPageIds,
+} from "../../context/usePersisted";
+import { SectionHeader } from "./SectionHeader";
+import {
+  PAGE_SORTS,
+  PINNED_SORTS,
+  parsePageSort,
+  parsePinnedSort,
+} from "./sidebarSort";
 import { parentOf } from "../../lib/pageIds";
 import { placeTarget } from "./placeTarget";
 import { usePlacePages } from "./usePlacePages";
@@ -54,6 +65,9 @@ interface FileItemProps {
   subPagesExpanded?: boolean;
   onToggleSubPages: (id: string) => void;
   dropLine?: PlaceSide;
+  canPlace: boolean;
+  flash: boolean;
+  onFlashed: () => void;
 }
 
 const FileItem = memo(function FileItem({
@@ -70,8 +84,16 @@ const FileItem = memo(function FileItem({
   subPagesExpanded,
   onToggleSubPages,
   dropLine,
+  canPlace,
+  flash,
+  onFlashed,
 }: FileItemProps) {
   const itemRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!flash || !itemRef.current) return;
+    flashRow(itemRef.current);
+    onFlashed();
+  }, [flash, onFlashed]);
   const handleClick = useCallback(
     (e: React.MouseEvent) => onPageClick(page.id, e),
     [onPageClick, page.id],
@@ -91,7 +113,7 @@ const FileItem = memo(function FileItem({
     id: `drop-${section}:${page.id}`,
     data: {
       path: page.id,
-      placeId: section === "tree" ? page.id : undefined,
+      placeId: canPlace ? page.id : undefined,
     },
   });
 
@@ -119,6 +141,7 @@ const FileItem = memo(function FileItem({
                     : "hover:bg-bg-muted"
           }`}
           data-tree-row={section === "tree" ? page.id : undefined}
+          data-pinned-row={section === "pinned" ? page.id : undefined}
           style={{ paddingLeft: `${depth * 12 + 8}px`, paddingRight: "8px" }}
           onClick={handleClick}
           // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native button changes click focus (WebKit focuses the tree container instead, showing its focus ring) and makes Space activate the row
@@ -234,6 +257,9 @@ interface TreeProps {
   onSelectMultiple: (id: string) => void;
   onNewSubPage: (id: string) => void;
   dropLine: { id: string; side: PlaceSide } | null;
+  manual: boolean;
+  flashing: string | null;
+  onFlashed: () => void;
 }
 
 interface RowProps extends TreeProps {
@@ -245,6 +271,7 @@ interface RowProps extends TreeProps {
 
 function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
   const selecting = tree.multiSelectedPageIds.size > 0;
+  const inTree = section === "tree";
   return (
     <FileItem
       page={page}
@@ -262,68 +289,14 @@ function Row({ page, section, depth, subPagesExpanded, ...tree }: RowProps) {
       subPagesExpanded={subPagesExpanded}
       onToggleSubPages={tree.onToggleExpand}
       dropLine={
-        section === "tree" && tree.dropLine?.id === page.id
-          ? tree.dropLine.side
-          : undefined
+        inTree && tree.dropLine?.id === page.id ? tree.dropLine.side : undefined
       }
+      canPlace={inTree && (tree.manual || depth > 0)}
+      flash={inTree && tree.flashing === page.id}
+      onFlashed={tree.onFlashed}
     />
   );
 }
-
-function sameExpansion(
-  nodes: PageNode[],
-  a: Set<string>,
-  b: Set<string>,
-): boolean {
-  return nodes.every(({ page, children }) => {
-    if (children.length === 0) return true;
-    const open = a.has(page.id);
-    return open === b.has(page.id) && (!open || sameExpansion(children, a, b));
-  });
-}
-
-type PageRowsProps = TreeProps & {
-  nodes: PageNode[];
-  depth: number;
-  expanded: Set<string>;
-};
-
-function PageLevel({ nodes, depth, expanded, ...tree }: PageRowsProps) {
-  return nodes.map(({ page, children }) => {
-    const open = children.length > 0 ? expanded.has(page.id) : undefined;
-    return (
-      <Fragment key={page.id}>
-        <Row
-          page={page}
-          section="tree"
-          depth={depth}
-          subPagesExpanded={open}
-          {...tree}
-        />
-        {open && (
-          <PageRows
-            nodes={children}
-            depth={depth + 1}
-            expanded={expanded}
-            {...tree}
-          />
-        )}
-      </Fragment>
-    );
-  });
-}
-
-const PageRows = memo(
-  PageLevel,
-  ({ expanded: before, ...prev }, { expanded: after, ...next }) => {
-    const prevProps = new Map(Object.entries(prev));
-    return (
-      Object.entries(next).every(([key, value]) =>
-        Object.is(prevProps.get(key), value),
-      ) && sameExpansion(next.nodes, before, after)
-    );
-  },
-);
 
 function TopLevelDropZone() {
   const { setNodeRef, isOver } = useDroppable({
@@ -338,14 +311,6 @@ function TopLevelDropZone() {
   );
 }
 
-function scrollToRow(scroller: HTMLElement, row: HTMLElement): boolean {
-  const view = scroller.getBoundingClientRect();
-  const box = row.getBoundingClientRect();
-  if (box.top >= view.top && box.bottom <= view.bottom) return false;
-  scroller.scrollTop += box.top + box.height / 2 - (view.top + view.height / 2);
-  return true;
-}
-
 function flashRow(row: HTMLElement) {
   const accent = getComputedStyle(row).getPropertyValue("--color-accent");
   const ring = (amount: number) =>
@@ -355,6 +320,8 @@ function flashRow(row: HTMLElement) {
     easing: "ease-out",
   });
 }
+
+const ROW_HEIGHT = 36;
 
 interface PageTreeProps {
   multiSelectedPageIds: Set<string>;
@@ -374,15 +341,36 @@ export function PageTree({
     createSubPage,
   } = usePages();
   const { privateIds } = useVault();
-  const { pageOrder } = useSettings().settings;
+  const { pageOrder, pinnedPageIds, pinnedAt } = useSettings().settings;
+  const [pageSort, setPageSort] = usePersisted("pageSort", parsePageSort);
+  const [pinnedSort, setPinnedSort] = usePersisted(
+    "pinnedSort",
+    parsePinnedSort,
+  );
+  const [collapsed, setCollapsed] = usePersisted(
+    "collapsedSections",
+    savedStrings,
+  );
+  const pinnedOpen = !collapsed.includes("pinned");
+  const pagesOpen = !collapsed.includes("pages");
+  const toggleSection = useCallback(
+    (section: string) =>
+      setCollapsed((prev) =>
+        prev.includes(section)
+          ? prev.filter((s) => s !== section)
+          : [...prev, section],
+      ),
+    [setCollapsed],
+  );
 
   const [expandedIds, setExpandedIds] = usePersistedPageIds("expandedPages");
   const expanded = useMemo(() => new Set(expandedIds), [expandedIds]);
   const containerRef = useRef<HTMLDivElement>(null);
+  const treeRef = useRef<HTMLElement>(null);
 
   const built = useMemo(
-    () => buildPageTree(pages, pageOrder),
-    [pages, pageOrder],
+    () => buildPageTree(pages, pageOrder, pageSort),
+    [pages, pageOrder, pageSort],
   );
   const [tree, setTree] = useState(built);
   if (built !== tree && !sameRows(tree, built)) setTree(built);
@@ -401,10 +389,33 @@ export function PageTree({
 
   const place = usePlacePages(tree);
 
-  const pinnedPages = useMemo(() => {
-    const byId = new Map(pages.map((page) => [page.id, page]));
-    return [...pinnedIds].flatMap((id) => byId.get(id) ?? []);
-  }, [pages, pinnedIds]);
+  const pinnedPages = useMemo(
+    () => sortPinned(pages, pinnedPageIds, pinnedAt, pinnedSort),
+    [pages, pinnedPageIds, pinnedAt, pinnedSort],
+  );
+
+  const rows = useMemo(
+    () => (pagesOpen ? visibleRows(tree, expanded) : []),
+    [tree, expanded, pagesOpen],
+  );
+  const visibleIds = useMemo(() => rows.map((row) => row.page.id), [rows]);
+
+  const [scrollMargin, setScrollMargin] = useState(0);
+  const showsPinned = pinnedPages.length > 0;
+  useLayoutEffect(() => {
+    const top = treeRef.current?.offsetTop;
+    if (top !== undefined) setScrollMargin(top);
+  }, [showsPinned, pinnedOpen, pinnedPages.length, pagesOpen, isLoading]);
+
+  // oxlint-disable-next-line react/incompatible-library -- Aether does not run React Compiler, and the virtualizer is only read during render and in callbacks, never passed to memoized children
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => containerRef.current?.parentElement ?? null,
+    estimateSize: () => ROW_HEIGHT,
+    overscan: 6,
+    scrollMargin,
+    getItemKey: (index) => rows[index].page.id,
+  });
 
   const handleToggleExpand = useCallback(
     (id: string) => {
@@ -428,33 +439,35 @@ export function PageTree({
   const [revealing, setRevealing] = useState<
     (RevealHow & { id: string; opened: boolean }) | null
   >(null);
+  const [flashing, setFlashing] = useState<string | null>(null);
+  const flashed = useCallback(() => setFlashing(null), []);
 
   const reveal = useCallback(
     (id: string, how: RevealHow) => {
       const parent = parentOf(id);
-      let opened = false;
+      let opened = !pagesOpen;
       for (let page = parent; page; page = parentOf(page)) {
         if (!expanded.has(page)) opened = true;
       }
       if (opened) expand(parent);
+      if (!pagesOpen) toggleSection("pages");
       setRevealing({ ...how, id, opened });
     },
-    [expanded, expand],
+    [expanded, expand, pagesOpen, toggleSection],
   );
 
   useLayoutEffect(() => {
-    const list = containerRef.current;
-    const scroller = list?.parentElement;
-    if (!revealing?.scroll || !list || !scroller) return;
-    const row = list.querySelector<HTMLElement>(
-      `[data-tree-row="${CSS.escape(revealing.id)}"]`,
-    );
-    if (!row) return;
-    const scrolled = scrollToRow(scroller, row);
+    if (!revealing) return;
+    setRevealing(null);
+    const index = visibleIds.indexOf(revealing.id);
+    if (!revealing.scroll || index < 0) return;
+    const target = virtualizer.getOffsetForIndex(index, "auto");
+    const scrolled = !!target && target[1] !== "auto";
+    if (scrolled) virtualizer.scrollToIndex(index, { align: "center" });
     if (revealing.flash === "always" || revealing.opened || scrolled) {
-      flashRow(row);
+      setFlashing(revealing.id);
     }
-  }, [revealing]);
+  }, [revealing, visibleIds, virtualizer]);
 
   const handleNewSubPage = useCallback(
     (id: string) => {
@@ -467,11 +480,6 @@ export function PageTree({
   const selectOnly = useCallback(
     (id: string) => setMultiSelectedPageIds(new Set([id])),
     [setMultiSelectedPageIds],
-  );
-
-  const visibleIds = useMemo(
-    () => visiblePageIds(tree, expanded),
-    [tree, expanded],
   );
 
   const handlePageClick = usePageRowClick(
@@ -488,13 +496,10 @@ export function PageTree({
         at < 0 && delta < 0
           ? visibleIds.length - 1
           : (at + delta + visibleIds.length) % visibleIds.length;
-      const id = visibleIds[next];
-      void selectPage(id);
-      containerRef.current
-        ?.querySelector(`[data-tree-row="${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ block: "nearest" });
+      void selectPage(visibleIds[next]);
+      virtualizer.scrollToIndex(next, { align: "auto" });
     },
-    [visibleIds, selectedPageId, selectPage],
+    [visibleIds, selectedPageId, selectPage, virtualizer],
   );
 
   const listHandle = useMemo(
@@ -525,6 +530,9 @@ export function PageTree({
     onSelectMultiple: selectOnly,
     onNewSubPage: handleNewSubPage,
     dropLine,
+    manual: pageSort.by === "manual",
+    flashing,
+    onFlashed: flashed,
   };
 
   if (isLoading && pages.length === 0) {
@@ -549,29 +557,73 @@ export function PageTree({
       // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard focus target for tree navigation: the app's stepPages, focusEditor, and leavePageList actions take its keys
       tabIndex={0}
       data-page-list
-      className="group/pagelist flex flex-col min-h-full p-1.5 outline-none"
+      className="group/pagelist relative flex flex-col min-h-full p-1.5 outline-none"
     >
-      {pinnedPages.length > 0 && (
-        <section
-          aria-label="Pinned"
-          className="flex flex-col gap-0.5 pb-1.5 mb-1.5 border-b border-border"
-        >
-          <div className="px-2 py-1 text-xs font-medium text-text-muted">
-            Pinned
-          </div>
-          {pinnedPages.map((page) => (
-            <Row
-              key={page.id}
-              page={page}
-              section="pinned"
-              depth={0}
-              {...treeProps}
-            />
-          ))}
-        </section>
+      {showsPinned && (
+        <div className="flex flex-col gap-0.5 pb-3">
+          <SectionHeader
+            label="Pinned"
+            open={pinnedOpen}
+            onToggle={() => toggleSection("pinned")}
+            sortLabel="Sort pinned pages"
+            options={PINNED_SORTS}
+            sort={pinnedSort}
+            onSort={setPinnedSort}
+          />
+          {pinnedOpen && (
+            <section aria-label="Pinned" className="flex flex-col gap-0.5">
+              {pinnedPages.map((page) => (
+                <Row
+                  key={page.id}
+                  page={page}
+                  section="pinned"
+                  depth={0}
+                  {...treeProps}
+                />
+              ))}
+            </section>
+          )}
+        </div>
       )}
-      <div data-page-tree className="flex flex-col gap-0.5">
-        <PageRows nodes={tree} depth={0} expanded={expanded} {...treeProps} />
+      <div className="flex flex-col">
+        <SectionHeader
+          label="Pages"
+          open={pagesOpen}
+          onToggle={() => toggleSection("pages")}
+          sortLabel="Sort pages"
+          options={PAGE_SORTS}
+          sort={pageSort}
+          onSort={setPageSort}
+        />
+        <section
+          ref={treeRef}
+          aria-label="Pages"
+          data-page-tree
+          className="relative"
+          style={{ height: virtualizer.getTotalSize() }}
+        >
+          {virtualizer.getVirtualItems().map((item) => {
+            const { page, depth, open } = rows[item.index];
+            return (
+              <div
+                key={item.key}
+                className="absolute top-0 left-0 w-full pb-0.5"
+                style={{
+                  height: ROW_HEIGHT,
+                  transform: `translateY(${item.start - scrollMargin}px)`,
+                }}
+              >
+                <Row
+                  page={page}
+                  section="tree"
+                  depth={depth}
+                  subPagesExpanded={open}
+                  {...treeProps}
+                />
+              </div>
+            );
+          })}
+        </section>
       </div>
       <TopLevelDropZone />
     </div>

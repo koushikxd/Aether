@@ -5,7 +5,11 @@ import type {
   GitResult,
   GitStatus,
 } from "../../src/services/git";
-import type { SearchResult, SubPageCounts } from "../../src/services/pages";
+import type {
+  RankedPage,
+  SearchResult,
+  SubPageCounts,
+} from "../../src/services/pages";
 import type { BackendEvents } from "../../src/types/events";
 import type {
   BackendSettings,
@@ -93,6 +97,7 @@ type Args = Record<string, unknown>;
 type Handler = (args: Args) => unknown;
 
 const SETTINGS_PATH = ".aether/settings.json";
+const CREATED_PATH = ".aether/created.tsv";
 const RESERVED_DIRS = new Set([
   ".git",
   ".aether",
@@ -102,12 +107,13 @@ const RESERVED_DIRS = new Set([
 ]);
 
 function isHiddenDir(name: string): boolean {
-  const ignored = readSettings().ignoredPatterns ?? DEFAULT_IGNORED_DIRS;
+  const ignored = settingsSnapshot().ignoredPatterns ?? DEFAULT_IGNORED_DIRS;
   return RESERVED_DIRS.has(name.toLowerCase()) || ignored.includes(name);
 }
 const DEFAULT_SETTINGS: Settings = {
   gitEnabled: null,
   pinnedPageIds: null,
+  pinnedAt: null,
   pageOrder: null,
   defaultPageName: null,
   ignoredPatterns: null,
@@ -122,8 +128,10 @@ const calls: FakeCall[] = [];
 const unhandled: string[] = [];
 let clock = Math.floor(Date.now() / 1000);
 const seededAt = clock;
+const born = new Map<string, number>();
 
 function writeFile(path: string, content: string) {
+  if (!(path in files)) born.set(path, clock + 1);
   files[path] = content;
   modified.set(path, (clock += 1));
 }
@@ -187,6 +195,7 @@ function metadata(id: string): PageMetadata {
       title: leafOf(id),
       preview: "",
       modified: Math.max(...times),
+      created: createdTimes().get(id) ?? born.get(id) ?? seededAt,
     };
   }
   const content = files[path];
@@ -195,7 +204,29 @@ function metadata(id: string): PageMetadata {
     title: displayTitle(extractTitle(content)),
     preview: generatePreview(content),
     modified: modified.get(path) ?? seededAt,
+    created: createdTimes().get(id) ?? born.get(path) ?? seededAt,
   };
+}
+
+function createdTimes(): Map<string, number> {
+  const times = new Map<string, number>();
+  for (const line of (files[CREATED_PATH] ?? "").split("\n")) {
+    const tab = line.indexOf("\t");
+    const secs = Number(line.slice(0, tab));
+    const id = line.slice(tab + 1);
+    if (tab < 0 || !id || !Number.isInteger(secs)) continue;
+    times.set(id, Math.min(secs, times.get(id) ?? secs));
+  }
+  return times;
+}
+
+function updateCreated(change: (times: Map<string, number>) => void) {
+  const times = createdTimes();
+  change(times);
+  const entries = [...times];
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const text = entries.map(([id, secs]) => `${secs}\t${id}\n`).join("");
+  if (text !== (files[CREATED_PATH] ?? "")) writeFile(CREATED_PATH, text);
 }
 
 function directFile(path: string) {
@@ -237,9 +268,12 @@ const isU32: Check = (value) =>
   Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 0xffffffff;
 const isStringList: Check = (value) =>
   Array.isArray(value) && value.every(isString);
+const isTimeMap: Check = (value) =>
+  isArgs(value) && Object.values(value).every(Number.isInteger);
 const SETTINGS_FIELDS: Record<keyof BackendSettings, Check> = {
   gitEnabled: optional((value) => typeof value === "boolean"),
   pinnedPageIds: optional(isStringList),
+  pinnedAt: optional(isTimeMap),
   pageOrder: optional(
     (value) => isArgs(value) && Object.values(value).every(isU32),
   ),
@@ -268,12 +302,24 @@ function settingsForUpdate(): Settings {
   }
 }
 
-function readSettings(): Settings {
+const UNREAD = Symbol("unread");
+let lastRaw: string | undefined | typeof UNREAD = UNREAD;
+let lastSettings: Settings = DEFAULT_SETTINGS;
+
+function settingsSnapshot(): Readonly<Settings> {
+  const raw = files[SETTINGS_PATH];
+  if (raw === lastRaw) return lastSettings;
   try {
-    return settingsForUpdate();
+    lastSettings = settingsForUpdate();
   } catch {
-    return structuredClone(DEFAULT_SETTINGS);
+    lastSettings = structuredClone(DEFAULT_SETTINGS);
   }
+  lastRaw = raw;
+  return lastSettings;
+}
+
+function readSettings(): Settings {
+  return structuredClone(settingsSnapshot());
 }
 
 function writeSettings(settings: Settings) {
@@ -301,9 +347,15 @@ function setPagePinned(args: Args): Settings {
   const id = str(args, "id");
   return updateSettings((settings) => {
     let pinned = settings.pinnedPageIds ?? [];
-    if (args.pinned !== true) pinned = pinned.filter((pin) => pin !== id);
-    else if (!pinned.includes(id)) pinned = [...pinned, id];
-    return { ...settings, pinnedPageIds: pinned };
+    const pinnedAt = { ...settings.pinnedAt };
+    if (args.pinned !== true) {
+      pinned = pinned.filter((pin) => pin !== id);
+      delete pinnedAt[id];
+    } else if (!pinned.includes(id)) {
+      pinned = [...pinned, id];
+      pinnedAt[id] = clock += 1;
+    }
+    return { ...settings, pinnedPageIds: pinned, pinnedAt };
   });
 }
 
@@ -488,10 +540,26 @@ function followPins(moves: Move[]) {
       : parentOf(moved) === "";
     return kept ? [[moved, rank]] : [];
   };
+  updateCreated((times) => {
+    const moved = Array.from(
+      times,
+      ([id, secs]) => [follow(id), secs] as const,
+    );
+    times.clear();
+    for (const [id, secs] of moved) times.set(id, secs);
+  });
   try {
     updateSettings((settings) => ({
       ...settings,
       pinnedPageIds: settings.pinnedPageIds?.map(follow) ?? null,
+      pinnedAt: settings.pinnedAt
+        ? Object.fromEntries(
+            Object.entries(settings.pinnedAt).map(([id, at]) => [
+              follow(id),
+              at,
+            ]),
+          )
+        : null,
       pageOrder: settings.pageOrder
         ? Object.fromEntries(
             Object.entries(settings.pageOrder).flatMap(followRank),
@@ -571,6 +639,7 @@ function createPage(args: Args): Page {
   let id = base;
   for (let n = 1; nameTaken(id); n += 1) id = `${base}-${n}`;
   writeFile(`${id}.md`, "");
+  updateCreated((times) => times.set(id, times.get(id) ?? clock));
   return page(id);
 }
 
@@ -580,11 +649,23 @@ function deletePage(args: Args): null {
   for (const path of Object.keys(files)) {
     if (path.startsWith(`${id}/`)) delete files[path];
   }
+  updateCreated((times) => {
+    for (const pageId of times.keys()) {
+      if (isInside(pageId, id)) times.delete(pageId);
+    }
+  });
   try {
     updateSettings((settings) => ({
       ...settings,
       pinnedPageIds:
         settings.pinnedPageIds?.filter((pin) => !isInside(pin, id)) ?? null,
+      pinnedAt: settings.pinnedAt
+        ? Object.fromEntries(
+            Object.entries(settings.pinnedAt).filter(
+              ([pageId]) => !isInside(pageId, id),
+            ),
+          )
+        : null,
       pageOrder: settings.pageOrder
         ? Object.fromEntries(
             Object.entries(settings.pageOrder).filter(
@@ -638,6 +719,80 @@ function searchPages(args: Args): SearchResult[] {
       const meta = metadata(path.slice(0, -3));
       return [{ ...meta, preview: line.trim(), score: 1 }];
     });
+}
+
+const history = {
+  opens: new Map<string, number>(),
+  picks: new Map<string, Map<string, number>>(),
+};
+
+function titleMatch(title: string, query: string): number {
+  const lower = title.toLowerCase();
+  if (lower.startsWith(query)) return 3;
+  if (lower.includes(query)) return 2;
+  const inOrder = (word: string) => {
+    let at = 0;
+    for (const char of word) {
+      at = lower.indexOf(char, at) + 1;
+      if (at === 0) return false;
+    }
+    return true;
+  };
+  return query.split(/\s+/).every(inOrder) ? 1 : 0;
+}
+
+function picksFor(query: string, id: string): number {
+  let picks = 0;
+  for (const [typed, picked] of history.picks) {
+    if (typed.startsWith(query)) picks += picked.get(id) ?? 0;
+  }
+  return picks;
+}
+
+function titleOf(id: string): string {
+  const content = files[`${id}.md`];
+  return content === undefined
+    ? leafOf(id)
+    : displayTitle(extractTitle(content));
+}
+
+function rankPages(args: Args): RankedPage[] {
+  const query = str(args, "query").trim().toLowerCase();
+  const pins = readSettings().pinnedPageIds ?? [];
+  const scored = pageIds().flatMap((id) => {
+    const title = titleOf(id);
+    const opens = history.opens.get(id) ?? 0;
+    const match = query ? titleMatch(title, query) : opens > 0 ? 1 : 0;
+    if (match === 0) return [];
+    const pinned = query && pins.includes(id) ? 1 : 0;
+    const key = [query ? picksFor(query, id) : 0, pinned, match, opens];
+    return [{ id, title, key }];
+  });
+  scored.sort(
+    (a, b) =>
+      b.key[0] - a.key[0] ||
+      b.key[1] - a.key[1] ||
+      b.key[2] - a.key[2] ||
+      b.key[3] - a.key[3] ||
+      a.title.length - b.title.length,
+  );
+  return scored.slice(0, Number(args.limit)).map(({ id, title }) => ({
+    id,
+    title,
+    preview: metadata(id).preview,
+  }));
+}
+
+function recordPageOpen(args: Args): null {
+  const id = str(args, "id");
+  history.opens.set(id, (history.opens.get(id) ?? 0) + 1);
+  const query = optStr(args, "query")?.trim().toLowerCase();
+  if (query) {
+    const picked = history.picks.get(query) ?? new Map<string, number>();
+    picked.set(id, (picked.get(id) ?? 0) + 1);
+    history.picks.set(query, picked);
+  }
+  return null;
 }
 
 const held = new Map<string, (() => void)[]>();
@@ -772,6 +927,13 @@ const handlers: Record<string, Handler> = {
   },
   save_page: savePage,
   search_pages: searchPages,
+  rank_pages: rankPages,
+  record_page_open: recordPageOpen,
+  clear_search_history: () => {
+    history.opens.clear();
+    history.picks.clear();
+    return null;
+  },
   create_page: createPage,
   delete_page: deletePage,
   sub_page_counts: subPageCounts,

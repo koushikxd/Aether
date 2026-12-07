@@ -20,6 +20,11 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   },
   {
     tab: "general",
+    title: "Search history",
+    keywords: "command menu ranking recent frecency clear forget reset",
+  },
+  {
+    tab: "general",
     title: "Export and Import",
     keywords: "zip backup notion",
   },

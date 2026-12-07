@@ -1,5 +1,10 @@
 import { UNTITLED } from "./utils";
-import type { BackendSettings, PageOrder, Settings } from "../types/page";
+import type {
+  BackendSettings,
+  PageOrder,
+  PinnedAt,
+  Settings,
+} from "../types/page";
 
 export const THEME_MODES = ["light", "dark", "system"] as const;
 export const FONT_FAMILIES = ["system-sans", "serif", "monospace"] as const;
@@ -76,6 +81,7 @@ export interface AppSettings {
   defaultPageName: string;
   ollamaModel: string;
   pinnedPageIds: string[];
+  pinnedAt: PinnedAt;
   pageOrder: PageOrder;
   ignoredPatterns: string[] | null;
   gitEnabled: boolean | null;
@@ -158,6 +164,7 @@ const isColorKey = oneOf(THEME_COLOR_KEYS);
 const NO_COLORS: CustomColors = {};
 const NO_PINS: string[] = [];
 const NO_ORDER: PageOrder = {};
+const NO_PIN_DATES: PinnedAt = {};
 
 function resolveEditorFont(stored: unknown): EditorFont {
   if (!isRecord(stored)) return DEFAULT_EDITOR_FONT;
@@ -222,6 +229,7 @@ export function resolveSettings(settings: Partial<Settings>): AppSettings {
       ? settings.ollamaModel
       : DEFAULT_OLLAMA_MODEL,
     pinnedPageIds: settings.pinnedPageIds ?? NO_PINS,
+    pinnedAt: settings.pinnedAt ?? NO_PIN_DATES,
     pageOrder: settings.pageOrder ?? NO_ORDER,
     ignoredPatterns: settings.ignoredPatterns ?? null,
     gitEnabled: settings.gitEnabled ?? null,
