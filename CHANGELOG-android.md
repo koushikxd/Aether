@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/koushikxd/Aether/compare/android-v1.3.1...android-v1.4.0) (2026-12-07)
+
+
+### Features
+
+* **editor:** add breadcrumbs, one page menu for rows, tabs, and pages, and reveal in sidebar ([#79](https://github.com/koushikxd/Aether/issues/79)) ([c2595a5](https://github.com/koushikxd/Aether/commit/c2595a50bc8fe5b5ab61dd1bb90dee4d65d98918))
+* **sidebar:** sort and collapse Pinned and Pages, rank Cmd+K by fuzzy match and use, and open large workspaces fast ([#80](https://github.com/koushikxd/Aether/issues/80)) ([3cc3376](https://github.com/koushikxd/Aether/commit/3cc3376e9f574577dbf24d3aba562aa141e7f7d1))
+
+
+### Bug Fixes
+
+* keep pending edits and private pages safe through renames, commits, and workspace switches ([#74](https://github.com/koushikxd/Aether/issues/74)) ([b368d41](https://github.com/koushikxd/Aether/commit/b368d41dd268c9a7dff2a8a03a8c386998aa1666))
+
 ## [1.3.1](https://github.com/koushikxd/Aether/compare/android-v1.3.0...android-v1.3.1) (2026-12-04)
 
 
