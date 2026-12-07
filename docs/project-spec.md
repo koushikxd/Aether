@@ -18,11 +18,15 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 ## Sidebar
 
 - The sidebar has no title row. Its top row shares the title bar with the window controls and holds Search (opens Search pages) and "+" (new top-level page).
-- The sidebar is a page tree. Sub-pages sit under their page, which expands and collapses. At every level, pages the user has not placed come first, newest first by last modified, then the pages the user placed, in the order they were put. A new page shows at the top of its level.
+- The sidebar is a page tree under a "Pages" header. Sub-pages sit under their page, which expands and collapses. The sidebar draws only the rows near the viewport, so a workspace of 10,000 pages scrolls as fast as one of ten.
+- Manual order (the default): at the top level, pages the user has not placed come first, newest created first, then the pages the user placed, in the order they were put. A new page shows at the top. Under a page, the placed sub-pages come first, then the rest, oldest created first, so a new sub-page shows at the bottom.
+- The sort button on the Pages header orders the top level by Manual, Name, Created, or Last edited, with A to Z or Z to A for Name and Oldest or Newest first for dates. Sub-pages keep Manual order. With a sort other than Manual, dragging a top-level page onto another nests it but cannot reorder the top level; sub-pages still reorder.
+- Clicking the Pinned or Pages header collapses or expands its list. The sort and the collapsed headers are saved per workspace on this device.
+- When a page was created is kept in `.aether/created.tsv`, one `<seconds>\t<page id>` line per page, so it survives clones and syncs. Pages from before this file existed get the earlier of the file's birth time and the commit that first added it.
 - Pages start collapsed. Only the user expands or collapses a page: the chevron, the row's "+" or New sub-page, dropping a page onto it (or moving one there with Move to...), and Reveal in sidebar. Opening a page from a tab, link, or search neither expands nor scrolls the tree, unless Keep sidebar in sync is on; the arrow keys in the tree scroll it to the selected row. A renamed or moved page keeps its expanded state.
 - Reveal in sidebar (`Cmd+Shift+E`, the page menu, a tab's menu, or the command menu) shows the sidebar if it is hidden, expands the page's parents, scrolls its row into view, and flashes it. The parents stay expanded, as if the user had opened them.
 - Keep sidebar in sync (Settings, Workspace; off by default, saved in `.aether/settings.json`) reveals every page you open. A hidden sidebar stays hidden; showing it again shows the page already revealed.
-- A "Pinned" section above the tree lists pinned pages, sub-pages included, in the order they were pinned. Pinned pages also stay in their place in the tree.
+- A "Pinned" section above the tree lists pinned pages, sub-pages included, in the order they were pinned. It shows only when a page is pinned. Its sort button orders it by Date pinned, Name, Created, or Last edited, either way. Pinned pages also stay in their place in the tree.
 - The "+" on a row (shown on hover) creates a sub-page of that page. `Cmd+N`, the "+" at the top of the sidebar, the New page row on the home view, and New page in the command menu create a top-level page.
 - The row menu opens on right-click or from the "..." shown on hover. It has pin, new sub-page, duplicate, copy file path (the page's absolute path), select multiple, make private or public, move to, move to parent page, and delete. The page menu in the page bar and a tab's right-click menu show the same items, without select multiple and with Reveal in sidebar first.
 - Drag a page onto another page to make it a sub-page. Drop it on the empty space below the tree to move it to the top level.
@@ -76,7 +80,8 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 ## Command menu and search
 
 - `Cmd+K` opens the command menu: new page or sub-page, back and forward, parent page, pin, edit with AI, duplicate, move to, delete, copy and export, git commit and sync, focus mode, source mode, open the workspace folder, shortcuts, settings, theme.
-- Typing in the menu also lists up to 10 pages whose title matches, pinned pages first, then newest first.
+- Typing in the menu lists up to 10 pages whose title fuzzy-matches the words ("prj rd" finds "Project roadmap"), then up to 5 more pages whose text has the words, under "In page text".
+- The menu learns. Pinned pages and pages you open often and recently rank higher, and the page you picked for a query ranks first the next time you type that query or the start of it. With nothing typed, the menu lists the pages you open most. Settings, Workspace, "Clear search history" forgets this. The history stays on this device and the CLI does not use it.
 - Sub-views: Search pages, Recent pages, Theme, Edit with AI, and Copy and export (copy as Markdown, plain text, or HTML, print as PDF, export Markdown, zip, or HTML). `Cmd+1` to `Cmd+9` run a row in a sub-view.
 - Command names use sentence case, and a command's name in the menu is the same as in the shortcut lists.
 - Search matches the typed words in order, with the last word as a prefix. Title hits rank first. Results show the matching line with the match highlighted.
@@ -114,7 +119,7 @@ Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcu
 
 The search field above the tabs (`/` focuses it) finds a section by its name, its tab, or the settings in it, such as "git" for Version Control or "line height" for Typography. `Enter` or a click opens the section's tab scrolled to it; `Esc` clears the search.
 
-- Workspace: workspace location, keep sidebar in sync, export and import, version control, private pages, default page name, ignored folders.
+- Workspace: workspace location, keep sidebar in sync, search history, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
 - Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including right to left). Reset appearance shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
 - About: Check for updates. A new version, found here or at launch, shows a toast. Update now installs it and restarts Aether, after saving pending edits. If a page is asking which version to keep, the restart waits for that choice.
@@ -136,8 +141,8 @@ The Android app holds one workspace, a clone of a git repository, and keeps it i
 ### Home
 
 - The header shows "Aether" with the sync state under it, then Sync now and Settings.
-- Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages in sidebar order, or "No pages yet. Select + to create one."). Each row shows a page icon and the title. A page with sub-pages has a chevron before its icon, which shows them indented under it, in sidebar order, without opening the page. To reorder, hold a row in Pages until it lifts, then drag it: a line shows where it goes, above or below the row under the finger. Dropping it next to a sub-page of another page moves it there. A quick swipe still scrolls and a tap still opens. Pinned rows do not drag, and a drop never makes a sub-page: Move does that. Pages start collapsed, and the phone remembers which ones you opened.
-- A bar at the bottom holds Search pages and a round "+", and rides above the keyboard. Search pages searches titles and text as you type, with the matching line under each result, or `No pages match "<query>".` The "+" creates a top-level page and opens it.
+- Pinned (in pin order, a sub-page with its parent pages) and Pages (top-level pages in sidebar order, or "No pages yet. Select + to create one."). Each header collapses its list and has the same sort button as the desktop sidebar. Each row shows a page icon and the title. A page with sub-pages has a chevron before its icon, which shows them indented under it, in sidebar order, without opening the page. To reorder, hold a row in Pages until it lifts, then drag it: a line shows where it goes, above or below the row under the finger. Dropping it next to a sub-page of another page moves it there. A quick swipe still scrolls and a tap still opens. Pinned rows do not drag, top-level rows drag only in Manual order, and a drop never makes a sub-page: Move does that. Pages start collapsed, and the phone remembers which ones you opened.
+- A bar at the bottom holds Search pages and a round "+", and rides above the keyboard. Search pages lists fuzzy title matches first, ranked like the command menu, then pages whose text matches, with the matching line under each result, or `No pages match "<query>".` The "+" creates a top-level page and opens it.
 
 ### Pages
 

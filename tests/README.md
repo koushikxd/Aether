@@ -5,6 +5,8 @@
 | Frontend | `bun run test:e2e`  | `test-results/e2e/<test>/` (trace.zip, screenshots), HTML report in `test-results/e2e-report/` |
 | Backend  | `bun run test:rust` | `src-tauri/target/test-artifacts/<test>.txt` (file tree and contents)                          |
 
+Performance: `bun run test:perf` runs `tests/perf/perf.spec.ts` alone (`playwright.perf.config.ts`, one worker, since parallel tests skew timings), at 2,000 and 10,000 pages. Its budgets are soft assertions; `bun tests/perf/collect.ts <label>` then writes the numbers to `tests/perf/perf-e2e-<label>.json` to compare with `perf-e2e-baseline.json`. Its timings include the fake backend's JavaScript, which runs on the page's main thread: at 10,000 pages the fake's `rank_pages` takes about 17 ms of a command menu keystroke, where the Rust command takes 0.5 ms (`PERF_LABEL=<label> cargo test --release --lib perf_page_list -- --ignored --nocapture` in `src-tauri`).
+
 `bun run test` runs both. Run one E2E file with `bun run test:e2e saving`, and open a trace with `bunx playwright show-trace <trace.zip>`. First run: `bunx playwright install chromium`.
 
 ## Frontend: Playwright with a fake backend
@@ -15,6 +17,8 @@
 - `tests/e2e/fake-backend.ts` calls `mockIPC`, `mockWindows`, and `mockConvertFileSrc("macos")` from `@tauri-apps/api/mocks`. It keeps an in-memory workspace rooted at `/fake/workspace`: a map from relative path (`a/b/Note.md`, `assets/x.png`, `.aether/settings.json`) to content. Events (`listen`, `emit`) use the mock's built-in event bus.
 - Every call is recorded with its args. An unknown command throws `[fake-backend] unhandled command: <name>`, and the `app` fixture (`import { test, expect } from "./app"`) fails the test if any occurred.
 - `app.seed` and `app.reload` wait up to 20 s for the sidebar, since parallel workers can slow the first paint, and the `index.html` fetch retries once on ECONNRESET.
+- The sidebar mounts only the rows near its viewport. To reach an offscreen row, scroll the sidebar first: `app.sidebar.locator("[data-page-list]").locator("..")` is its scroller (see `reveal.spec.ts`).
+- Seed `.aether/created.tsv` (`<unix secs>\t<id>` per line) to fix created times, which order Manual and Created sorts; otherwise a seeded page was created at seed time, and a page written later when it was first written. `rank_pages`, `record_page_open`, and `clear_search_history` keep the search history in memory, and rank by picks for the query, pins, a title match, then opens.
 - `app.bootWithoutWorkspace(files?)` boots on the welcome screen. Until `set_workspace` opens a folder, every command outside `WORKSPACE_FREE` in `fake-backend.ts` rejects with "Open a workspace first.", as `require_workspace` does. Any folder opened holds `files`.
 - `app.bootPreview(files, path)` boots the preview window on `path`, a file inside the fake workspace, which `read_file_direct` and `save_file_direct` read and write.
 

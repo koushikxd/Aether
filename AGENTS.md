@@ -32,7 +32,7 @@ Read the doc for an area before changing it. Update it in the same change when b
 ## Taste
 
 - The workspace belongs to the user, not to Aether. Write the markdown other apps read: relative links, inline HTML (`<mark>`, `<span style>`) only where markdown has no form. Anything that writes pages emits what the editor's serializer writes, so opening and saving changes nothing.
-- Private plaintext never leaves the device. Not in git, not in a CLI reply or error, not in an export the user did not opt into, not in a temp file outside the workspace. Treat every new path that lists, reads, or reports pages as a leak until a test proves it filters the private set.
+- Private plaintext never leaves the device. Not in git, not in a CLI reply or error, not in an export the user did not opt into, not in a temp file outside the workspace. The one exception is this device's own caches in the app data folder (page list cache, search history), which may hold private ids, titles, and previews: see `docs/adr/0005-private-pages.md`. Treat every new path that lists, reads, or reports pages as a leak until a test proves it filters the private set.
 - Thin edges, one core: commands parse and delegate, services wrap `invoke()`, components render. The core in Rust holds the rules.
 - Typing must feel instant. Blocking work runs in `spawn_blocking`. User-triggered work is debounced.
 - No `any`. Type the fields you actually read and narrow from `unknown`.
