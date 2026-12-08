@@ -17,6 +17,7 @@ import { buildPageTree, type PageNode } from "../../lib/pageTree";
 import { cn } from "../../lib/utils";
 import { menuContentClass, menuItemClass } from "../ui/menu";
 import { ChevronRightIcon, PageIcon } from "../icons";
+import { revealInSidebar } from "../pages/revealInSidebar";
 import { editorHandle } from "./editorHandle";
 
 const OPEN_DELAY_MS = 300;
@@ -137,6 +138,13 @@ interface CrumbProps {
   menu: ReactNode;
 }
 
+function crumbClass(current?: boolean) {
+  return cn(
+    "titlebar-no-drag h-7 max-w-50 shrink-0 truncate rounded-md px-1.5 text-sm outline-none hover:bg-bg-muted hover:text-text focus-visible:bg-bg-muted data-[state=open]:bg-bg-muted",
+    current ? "text-text" : "text-text-muted",
+  );
+}
+
 function Crumb({ label, ariaLabel, current, onClick, menu }: CrumbProps) {
   const hover = useHoverOpen();
   const editorHadFocus = useRef(false);
@@ -162,10 +170,7 @@ function Crumb({ label, ariaLabel, current, onClick, menu }: CrumbProps) {
           onPointerLeave={hover.leave}
           onClick={onClick}
           dir="auto"
-          className={cn(
-            "titlebar-no-drag h-7 max-w-50 shrink-0 truncate rounded-md px-1.5 text-sm outline-none hover:bg-bg-muted hover:text-text focus-visible:bg-bg-muted data-[state=open]:bg-bg-muted",
-            current ? "text-text" : "text-text-muted",
-          )}
+          className={crumbClass(current)}
         >
           {label}
         </button>
@@ -257,6 +262,23 @@ export function Breadcrumbs({
     />
   );
 
+  const topCrumb = (id: string) => (
+    <button
+      key={id}
+      type="button"
+      aria-current={id === pageId ? "page" : undefined}
+      onPointerDown={(e) => e.preventDefault()}
+      onClick={(event) => {
+        if (id === pageId) revealInSidebar.current?.(id);
+        else open(id, event);
+      }}
+      dir="auto"
+      className={crumbClass(id === pageId)}
+    >
+      {titleOf(id)}
+    </button>
+  );
+
   const hidden = path.length > MAX_CRUMBS ? path.slice(1, -2) : [];
   const shown = hidden.length ? [path[0], null, ...path.slice(-2)] : path;
 
@@ -281,6 +303,8 @@ export function Breadcrumbs({
                 />
               }
             />
+          ) : i === 0 ? (
+            topCrumb(id)
           ) : (
             crumb(id)
           )}

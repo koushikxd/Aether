@@ -100,10 +100,7 @@ const SortableTab = memo(function SortableTab({
             aria-label={`Close ${title}`}
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => onClose(id)}
-            className={cn(
-              "absolute right-1.5 w-5 h-5 flex items-center justify-center rounded text-text-muted hover:bg-bg-emphasis hover:text-text group-hover:opacity-100 focus-visible:opacity-100",
-              active ? "opacity-100" : "opacity-0",
-            )}
+            className="absolute right-1.5 w-5 h-5 flex items-center justify-center rounded cursor-pointer text-text-muted opacity-0 hover:bg-bg-emphasis hover:text-text group-hover:opacity-100 focus-visible:opacity-100"
           >
             <XIcon className="w-3.5 h-3.5 stroke-[1.8]" />
           </button>
@@ -192,7 +189,7 @@ export function TabStrip({ onNewTab }: { onNewTab: () => void }) {
           role="tablist"
           aria-label="Open pages"
           data-tauri-drag-region
-          className="flex-1 min-w-0 h-full flex items-center overflow-x-auto scrollbar-none border-l border-border"
+          className="flex-1 min-w-0 h-full flex items-center overflow-x-auto scrollbar-none"
         >
           {tabs.map((t, i) => (
             <SortableTab
