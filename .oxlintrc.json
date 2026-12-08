@@ -26,6 +26,7 @@
   "rules": {
     "aether/no-comments": "error",
     "react/react-in-jsx-scope": "off",
+    "typescript/no-explicit-any": "error",
     "import/no-unassigned-import": ["warn", { "allow": ["**/*.css"] }],
     // False positives in bun lint: it calls a dependency read after an
     // `await` or inside `.then` unnecessary, and dropping it goes stale
