@@ -18,7 +18,6 @@ test("new page and search sit in the title bar above the tree", async ({
     const box = await button.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(firstRow!.y);
   }
-  await app.screenshot("sidebar");
 
   await search.click();
   await expect(app.menu.getByRole("textbox")).toHaveAttribute(
@@ -34,12 +33,10 @@ test("home lists recent pages and opens one on click", async ({ app }) => {
   await expect(home.getByRole("button", { name: /^Search/ })).toBeVisible();
   const recent = home.getByRole("list", { name: "Recent pages" });
   await expect(recent.getByRole("listitem")).toHaveCount(4);
-  await app.screenshot("home-light");
   await app.page.emulateMedia({ colorScheme: "dark" });
   await expect
     .poll(() => app.page.evaluate(() => document.getAnimations().length))
     .toBe(0);
-  await app.screenshot("home-dark");
 
   await recent.getByRole("button", { name: /^Plan/ }).click();
   await expect(home).toHaveCount(0);

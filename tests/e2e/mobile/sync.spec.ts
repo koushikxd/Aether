@@ -90,7 +90,6 @@ test("opening the app commits local changes, then pulls and pushes", async ({
   await seedRepo(app, { files: [], uncommitted: ["Inbox.md"] });
   await expect(synced(app)).toBeVisible();
   expect(await gitRuns(app)).toEqual(["git_commit", "git_sync"]);
-  await app.screenshot("synced-on-open");
 });
 
 test("coming back to the app syncs again", async ({ app }) => {
@@ -156,7 +155,6 @@ test("going to the background syncs waiting changes at once, and nothing else", 
   await app.page.clock.runFor(2000);
   await app.page.getByRole("button", { name: "Back" }).tap();
   await expect(app.page.getByText("Changes waiting")).toBeVisible();
-  await app.screenshot("changes-waiting");
 
   await setVisibility(app, "hidden");
   await expect
@@ -179,13 +177,11 @@ test("Sync now runs one sync at a time, and triggers during it make one more", a
 }) => {
   await seedRepo(app);
   await expect(synced(app)).toBeVisible();
-  await app.screenshot("synced");
 
   await app.hold("git_sync");
   await syncNow(app).tap();
   await expect(app.page.getByText("Syncing...", { exact: true })).toBeVisible();
   await expect(syncNow(app)).toBeDisabled();
-  await app.screenshot("syncing");
   await setVisibility(app, "visible");
   await setVisibility(app, "visible");
   expect(await gitRuns(app)).toEqual(["git_sync", "git_sync"]);
@@ -208,12 +204,10 @@ test("a failed sync says so in the header, and a tap shows why", async ({
   await syncNow(app).tap();
   const failed = app.page.getByRole("button", { name: "Sync failed" });
   await expect(failed).toBeVisible();
-  await app.screenshot("sync-failed");
 
   await failed.tap();
   const detail = app.page.getByRole("alertdialog", { name: "Sync failed" });
   await expect(detail).toContainText(REFUSED);
-  await app.screenshot("sync-failed-detail");
   await detail.getByRole("button", { name: "Close" }).tap();
   await expect(detail).toBeHidden();
   await expect(failed).toBeVisible();
@@ -309,7 +303,6 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
 }) => {
   const conflicts = await seedConflicts(app);
   await expect(mergeEditor(app)).toHaveCount(0);
-  await app.screenshot("conflicts-in-header");
 
   await conflicts.tap();
   const editor = mergeEditor(app);
@@ -329,7 +322,6 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
   await expect(changes).toContainText("Ship on Monday.");
   await expect(changes).toContainText("Ship on Friday.");
   await expect(changes).not.toContainText("Owner");
-  await app.screenshotThemes("merge-editor-first-conflict");
   for (const label of ["This device", "Other device", "Both"]) {
     const box = (await pick(label).boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(44);
@@ -358,7 +350,6 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
   await pick("Other device").tap();
   const plan = `# Plan\n\nShip on Friday.\n\n${CONTEXT}\n- Owner: me\n- Owner: Sam\n`;
   await expect(editor.getByLabel("Result")).toHaveValue(plan);
-  await app.screenshot("merge-editor-picked");
   await editor.getByRole("button", { name: "Save" }).tap();
 
   await expect(pages).toContainText("Page 2 of 2");
@@ -370,7 +361,6 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
   await pages.getByRole("button", { name: "Previous page" }).tap();
   await expect(pages).toContainText("Plan");
   await expect(pages).toContainText("Resolved");
-  await app.screenshot("merge-editor-resolved");
 
   await editor.getByRole("button", { name: "Finish sync" }).tap();
   await expect(editor).toBeHidden();
@@ -379,7 +369,6 @@ test("conflicts wait in the header; the merge editor opens full screen, one conf
   await expect(synced(app)).toBeVisible();
   expect(await app.file("Work/Plan.md")).toBe(plan);
   expect(await app.file("Finance/Bank.md")).toBe("# Bank\n\nBalance: 100\n");
-  await app.screenshot("merged");
 });
 
 test("Back leaves the merge for later, no sync runs meanwhile, and Cancel sync aborts it", async ({
@@ -402,7 +391,6 @@ test("Back leaves the merge for later, no sync runs meanwhile, and Cancel sync a
   await editor.getByRole("button", { name: "Cancel sync" }).tap();
   const confirm = app.page.getByRole("alertdialog", { name: "Cancel sync?" });
   await expect(confirm).toBeVisible();
-  await app.screenshot("merge-editor-cancel");
   await confirm.getByRole("button", { name: "Cancel sync" }).tap();
 
   await expect(editor).toBeHidden();

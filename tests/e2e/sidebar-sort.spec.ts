@@ -57,7 +57,6 @@ test("the Pinned header shows only with pins, both headers collapse and stay col
   expect(
     lastPin && header && header.y - (lastPin.y + lastPin.height),
   ).toBeGreaterThanOrEqual(12);
-  await app.screenshot("sidebar-headers");
 
   await pinnedHeader.click();
   await pagesHeader.click();
@@ -67,7 +66,6 @@ test("the Pinned header shows only with pins, both headers collapse and stay col
   await expect(pinnedHeader).toHaveAttribute("aria-expanded", "false");
   await expect(pagesHeader).toHaveAttribute("aria-expanded", "false");
   await expect(app.sidebar.locator("[data-tree-row]")).toHaveCount(0);
-  await app.screenshot("sidebar-headers-collapsed");
 
   await pagesHeader.click();
   await expect(app.sidebar.locator("[data-tree-row]")).toHaveCount(2);
@@ -120,7 +118,6 @@ test("in Manual order, undragged pages come first, newest created first, and new
       (await pageIds(app)).filter((id) => id?.startsWith("Plans/")),
     )
     .toEqual(["Plans/Dragged", "Plans/First", "Plans/Later", "Plans/Untitled"]);
-  await app.screenshot("manual-order-new-sub-page-last");
 });
 
 test("pages sort by name, created, and last edited, both ways, and the sort stays after a reload", async ({
@@ -146,7 +143,6 @@ test("pages sort by name, created, and last edited, both ways, and the sort stay
 
   await sortBy(app, "pages", "Last edited");
   await expect.poll(async () => (await pageIds(app))[0]).toBe("Cherry");
-  await app.screenshot("pages-sorted-by-last-edited");
 
   await sortBy(app, "pages", "Name");
   await app.reload();
@@ -155,7 +151,6 @@ test("pages sort by name, created, and last edited, both ways, and the sort stay
   await expect(
     app.page.getByRole("menuitemradio", { name: "Name", exact: true }),
   ).toHaveAttribute("aria-checked", "true");
-  await app.screenshot("pages-sort-menu");
 });
 
 test("with a sort other than Manual, a top-level page dropped on another's edge nests under it, and sub-pages still reorder", async ({
@@ -196,7 +191,6 @@ test("with a sort other than Manual, a top-level page dropped on another's edge 
 
   await hold("Note 2", "Note 1");
   await expect(app.sidebar.locator("[data-drop-line]")).toHaveCount(0);
-  await app.screenshot("sorted-top-level-no-drop-line");
   await mouse.up();
   await expect.poll(() => app.fileList()).toContain("Note 1/Note 2.md");
 });
@@ -232,7 +226,6 @@ test("pinned pages keep the order they were pinned in, and sort by name, created
   await expect(rows.first()).toHaveText("Zeta");
   await app.reload();
   await expect(rows.first()).toHaveText("Zeta");
-  await app.screenshot("pinned-sorted-by-last-edited");
 });
 
 test("a page edited in the editor moves to the top of Last edited without listing the workspace again", async ({
@@ -274,5 +267,4 @@ test("when the app fills in created dates after the sidebar loaded, Pages reorde
   );
   await app.emit("pages-changed", null);
   await expect.poll(() => pageIds(app)).toEqual(["Alpha", "Beta"]);
-  await app.screenshot("pages-reordered-after-backfill");
 });

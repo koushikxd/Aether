@@ -13,7 +13,6 @@ test("the preview window notices a change made elsewhere after its own save", as
   await app.page.evaluate(() => window.dispatchEvent(new Event("focus")));
 
   await expect(app.editor).toContainText("Changed elsewhere");
-  await app.screenshot("preview-reloads-external-change");
 });
 
 test("the preview window says when the file can no longer be read", async ({
@@ -30,5 +29,4 @@ test("the preview window says when the file can no longer be read", async ({
 
   await expect(app.page.getByText(gone)).toHaveCount(1);
   await expect(app.editor).toContainText("Body");
-  await app.screenshot("preview-file-unreadable");
 });

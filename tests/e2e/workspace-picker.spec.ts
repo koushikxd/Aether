@@ -21,7 +21,6 @@ test("Choose your workspace folder on the welcome screen opens the picked folder
   expect(await app.calls("set_workspace")).toEqual([
     expect.objectContaining({ args: { path: "/Users/me/Notes" } }),
   ]);
-  await app.screenshot("welcome-picked-workspace");
 });
 
 test("Change workspace in Settings starts the picker in the current workspace", async ({
@@ -35,7 +34,6 @@ test("Change workspace in Settings starts the picker in the current workspace", 
     .toEqual([
       expect.objectContaining(folderPicker({ defaultPath: "/fake/workspace" })),
     ]);
-  await app.screenshot("settings-change-workspace");
 });
 
 test("a folder opened from the command line first saves the edit being typed, then switches", async ({

@@ -66,7 +66,6 @@ test("Cmd+Shift+O preselects the previous page, so Enter switches back to it", a
   await expect(
     app.menu.getByText("Recent pages", { exact: true }),
   ).toBeVisible();
-  await app.screenshot("recent-pages-previous-selected");
   await app.page.keyboard.press("Enter");
   await expect(app.menu).toBeHidden();
   await expect(app.editor).toContainText("Alpha body.");
@@ -93,7 +92,6 @@ test("recent pages are listed newest first and survive a reload", async ({
   await app.menu.getByRole("textbox").fill("Recent pages");
   await app.page.keyboard.press("Enter");
   await expect(app.menu.getByRole("button")).toHaveText([/Alpha/, /Gamma/]);
-  await app.screenshot("recent-pages-after-reload");
 });
 
 test("a page moved after it was opened stays in recent pages", async ({
@@ -109,7 +107,6 @@ test("a page moved after it was opened stays in recent pages", async ({
   await app.menu.getByRole("textbox").fill("Recent pages");
   await app.page.keyboard.press("Enter");
   await expect(app.menu.getByRole("button")).toHaveText([/Gamma/, /Alpha/]);
-  await app.screenshot("recent-pages-after-move");
 });
 
 test("Cmd+[ and Cmd+] move back and forward through opened pages", async ({
@@ -136,7 +133,6 @@ test("Cmd+[ and Cmd+] move back and forward through opened pages", async ({
   await app.openMenu();
   await expect(shortcutOf(app, "Go back")).toHaveText(/\[$/);
   await expect(shortcutOf(app, "Go forward")).toHaveText(/]$/);
-  await app.screenshot("back-forward-commands");
   await menuRow(app, "Go back").click();
   await expect(app.editor).toContainText("Alpha body.");
 
@@ -165,7 +161,6 @@ test("Cmd+Shift+N creates and opens a sub-page of the open page", async ({
   await expect(app.editor.locator("h1")).toHaveText("");
   await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
   expect(await app.fileList()).toEqual(["Page.md", "Page/Untitled.md"]);
-  await app.screenshot("new-sub-page-shortcut");
 
   await app.openMenu();
   await expect(shortcutOf(app, "New sub-page")).toHaveText(/N$/);
@@ -187,7 +182,6 @@ test("Cmd+Alt+Up opens the parent page", async ({ app }) => {
   await app.openRow("Child");
   await app.page.keyboard.press("ControlOrMeta+Alt+ArrowUp");
   await expect(app.editor).toContainText("Page body.");
-  await app.screenshot("parent-page");
 
   await app.openRow("Sibling");
   await app.editor.getByText("Sibling body.", { exact: true }).click();
@@ -211,5 +205,4 @@ test("a page opened from Finder or the terminal while the app starts opens once 
   });
   await app.reload();
   await expect(app.editor.locator("h1").first()).toHaveText("Plan");
-  await app.screenshot("launch-page-opened");
 });

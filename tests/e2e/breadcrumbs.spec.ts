@@ -55,7 +55,6 @@ test("breadcrumbs show the page's path; a click opens a parent, Cmd+click opens 
     "Mem0",
   ]);
   await expect(crumb(app, "Mem0")).toHaveAttribute("aria-current", "page");
-  await app.screenshotThemes("breadcrumbs");
 
   await crumb(app, JOBS).click({ modifiers: ["ControlOrMeta"] });
   await expect(title(app)).toHaveText(JOBS);
@@ -95,12 +94,10 @@ test("hovering a crumb lists its siblings with it marked; a page's > lists its s
   await expect(
     menu.getByRole("menuitem", { name: "Cold mail" }),
   ).not.toHaveAttribute("aria-haspopup", "menu");
-  await app.screenshot("breadcrumb-siblings");
 
   await menu.getByRole("menuitem", { name: "Search 2.0" }).hover();
   const boards = app.page.getByRole("menuitem", { name: "Boards" });
   await expect(boards).toBeVisible();
-  await app.screenshot("breadcrumb-sub-pages");
   await boards.click();
   await expect(title(app)).toHaveText("Boards");
   await expect(app.page.getByRole("menu")).toBeHidden();
@@ -151,7 +148,6 @@ test("the top crumb opens no menu on hover; a click opens its page, and a click 
   await expect(app.row(JOBS)).toBeInViewport({ ratio: 1 });
   await expect(title(app)).toHaveText(JOBS);
   await expect(app.page.getByRole("menu")).toBeHidden();
-  await app.screenshot("breadcrumb-top-reveals");
 });
 
 test("a deep path collapses its middle into …, which lists the hidden parents", async ({
@@ -167,7 +163,6 @@ test("a deep path collapses its middle into …, which lists the hidden parents"
     "Five",
     "Six",
   ]);
-  await app.screenshot("breadcrumbs-collapsed");
 
   await crumbs(app)
     .getByRole("button", { name: "Show hidden parent pages" })
@@ -208,7 +203,6 @@ test("the crumbs and page actions share a row under the tabs, and the title star
     (editor) => getComputedStyle(editor).paddingTop,
   );
   expect(gap).toBe("48px");
-  await app.screenshotThemes("page-bar");
 });
 
 test("focus mode hides the breadcrumb row", async ({ app }) => {

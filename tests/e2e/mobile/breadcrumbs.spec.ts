@@ -45,7 +45,6 @@ test("View breadcrumbs lists the page's path from the top, and a tap opens a par
   const current = path.getByRole("listitem").last().getByRole("button");
   await expect(current).toHaveAttribute("aria-current", "page");
   await expect(current).toBeDisabled();
-  await app.screenshotThemes("breadcrumbs");
 
   await path.getByRole("button", { name: "Projects" }).tap();
   await expect(path).toBeHidden();

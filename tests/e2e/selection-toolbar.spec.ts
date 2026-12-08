@@ -47,7 +47,6 @@ test("selecting text shows the toolbar, and its marks save as markdown", async (
   await expect(toolbar.getByRole("button", { name: "Turn into" })).toHaveText(
     "Text",
   );
-  await app.screenshot("selection-toolbar");
 
   await app.select("here");
   await expect(toolbar).toBeHidden();
@@ -94,7 +93,6 @@ test("Turn into in the toolbar changes the selected block's type", async ({
   await expect(
     app.page.getByRole("menuitemradio", { name: "Heading 2" }),
   ).toHaveAttribute("aria-checked", "true");
-  await app.screenshot("selection-toolbar-turn-into");
 });
 
 test("submitting a relative page link unchanged keeps it relative", async ({

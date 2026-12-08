@@ -31,7 +31,6 @@ test("reset unsets every appearance setting, custom colors included", async ({
   for (const key of Object.keys(appearance)) {
     expect(settings).not.toHaveProperty(key);
   }
-  await app.screenshot("appearance-after-reset");
 });
 
 test("a failed appearance write says why", async ({ app }) => {
@@ -43,7 +42,6 @@ test("a failed appearance write says why", async ({ app }) => {
   await expect(
     app.page.getByText("The settings file is read-only."),
   ).toBeVisible();
-  await app.screenshot("appearance-write-failed");
 });
 
 test("a color written by hand in any CSS form keeps its opacity in the picker", async ({
@@ -73,7 +71,6 @@ test("a color written by hand in any CSS form keeps its opacity in the picker", 
 
   await background.click();
   await expect(opacity).toHaveValue("50");
-  await app.screenshot("hsla-color-opacity");
   await background.click();
   await text.click();
   await expect(opacity).toHaveValue("53");

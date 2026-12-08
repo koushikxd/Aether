@@ -44,12 +44,10 @@ test("shows only while the editor has focus, and Close keyboard blurs it", async
     expect(box?.width).toBeGreaterThanOrEqual(44);
     expect(box?.height).toBeGreaterThanOrEqual(44);
   }
-  await app.screenshotThemes("toolbar-shown");
 
   await button(app, "Close keyboard").tap();
   await expect(app.editor).not.toBeFocused();
   await expect(toolbar(app)).toBeHidden();
-  await app.screenshot("toolbar-hidden-after-close");
 });
 
 test("pins to the top of the soft keyboard", async ({ app }) => {
@@ -89,7 +87,6 @@ test("pins to the top of the soft keyboard", async ({ app }) => {
 
   await keyboard(500, 0);
   await expect.poll(bottom).toBe(500);
-  await app.screenshot("toolbar-above-keyboard");
 
   await keyboard(500, 40);
   await expect.poll(bottom).toBe(540);
@@ -117,7 +114,6 @@ test("+ hides the keyboard for a sheet of the slash menu's blocks, and inserts o
   expect(sheetLabels.length).toBeGreaterThan(10);
   expect(sheetLabels).not.toContain("File");
   expect(sheetLabels).not.toContain("Image");
-  await app.screenshot("insert-sheet");
 
   await sheet.getByRole("menuitem", { name: "Heading 2" }).tap();
   await expect(sheet).toBeHidden();
@@ -126,7 +122,6 @@ test("+ hides the keyboard for a sheet of the slash menu's blocks, and inserts o
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
     .toContain("First line\n\n## Section\n\none two");
-  await app.screenshot("insert-sheet-heading");
 
   await app.page.keyboard.press("Enter");
   await app.page.keyboard.type("/");
@@ -157,7 +152,6 @@ test("Aa marks the selection with each mark, and links it", async ({ app }) => {
     ).toHaveAttribute("aria-pressed", "true");
     await expect(app.editor).toBeFocused();
   }
-  await app.screenshot("text-style-marks");
 
   await app.select("six");
   await marks.getByRole("button", { name: "Link", exact: true }).tap();
@@ -171,7 +165,6 @@ test("Aa marks the selection with each mark, and links it", async ({ app }) => {
     .toContain(
       "**one** *two* ~~three~~ `four` <mark>five</mark> [six](https://example.com) seven",
     );
-  await app.screenshot("text-style-link");
 });
 
 test("Turn into converts the block at the caret", async ({ app }) => {
@@ -182,7 +175,6 @@ test("Turn into converts the block at the caret", async ({ app }) => {
   await expect(
     types.getByRole("menuitemradio", { name: "Text" }),
   ).toHaveAttribute("aria-checked", "true");
-  await app.screenshot("turn-into");
 
   await types.getByRole("menuitemradio", { name: "Heading 2" }).tap();
   await expect(types).toBeHidden();
@@ -209,7 +201,6 @@ test("Undo and Redo", async ({ app }) => {
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
     .toContain("First line more");
-  await app.screenshot("undo-redo");
 
   await button(app, "Undo").tap();
   await expect(app.editor).not.toContainText("First line more");
@@ -233,7 +224,6 @@ test("@ searches pages and inserts the relative link desktop writes", async ({
   await search.fill("mob");
   const results = app.page.getByRole("menu", { name: "Pages to link" });
   await expect(results.getByRole("menuitem")).toHaveText(["Mobile App"]);
-  await app.screenshot("link-to-page");
 
   await results.getByRole("menuitem", { name: "Mobile App" }).tap();
   await expect(results).toBeHidden();
@@ -242,7 +232,6 @@ test("@ searches pages and inserts the relative link desktop writes", async ({
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
     .toContain("First line see [Mobile App](Projects/Mobile%20App.md) now");
-  await app.screenshot("link-to-page-inserted");
 });
 
 test("Link to page tells same-title pages apart by their parent", async ({
@@ -265,7 +254,6 @@ test("Link to page tells same-title pages apart by their parent", async ({
   await expect(
     results.getByRole("menuitem", { name: "Meeting notes Archive / 2025" }),
   ).toBeVisible();
-  await app.screenshot("link-to-page-same-titles");
 });
 
 test("Indent and Outdent move list and task items", async ({ app }) => {
@@ -276,7 +264,6 @@ test("Indent and Outdent move list and task items", async ({ app }) => {
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
     .toContain("- One\n  - Two");
-  await app.screenshot("indented");
   await button(app, "Outdent").tap();
   await expect(app.editor.locator("li li")).toHaveCount(0);
   await expect.poll(() => app.savedMarkdown("Inbox")).toContain("- One\n- Two");
@@ -301,7 +288,6 @@ test("Delete block removes the block at the caret", async ({ app }) => {
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
     .toMatch(/^# Inbox\n\none two/);
-  await app.screenshot("deleted-block");
 });
 
 test("a long-press keeps the word it selected", async ({ app }) => {
@@ -322,7 +308,6 @@ test("a long-press keeps the word it selected", async ({ app }) => {
 
   expect(nativeMenuAllowed).toBe(true);
   expect((await app.editorSelection()).text).toBe("three");
-  await app.screenshot("long-press-selection");
 });
 
 test("Image opens the photo picker and adds the photo through the asset flow", async ({
@@ -357,5 +342,4 @@ test("Image opens the photo picker and adds the photo through the asset flow", a
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
     .toContain(`![](${saved})`);
-  await app.screenshot("image-added");
 });

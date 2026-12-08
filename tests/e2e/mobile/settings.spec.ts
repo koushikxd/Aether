@@ -15,19 +15,16 @@ test("replaces and removes the token", async ({ app }) => {
   await openSettings(app);
   const { page } = app;
   await expect(page.getByText("A token is saved on this phone.")).toBeVisible();
-  await app.screenshotThemes("settings");
 
   const row = page.getByRole("button", { name: /^Access token/ });
   await row.tap();
   const sheet = page.getByRole("dialog", { name: "Access token" });
   await sheet.getByLabel("New token").fill("github_pat_new");
-  await app.screenshot("token-sheet");
   await sheet.getByRole("button", { name: "Save token" }).tap();
   await expect
     .poll(async () => (await app.gitAccount()).gitToken)
     .toBe("github_pat_new");
   await expect(sheet).toBeHidden();
-  await app.screenshot("token-replaced");
 
   const confirm = page.getByRole("alertdialog", {
     name: "Remove the access token?",
@@ -38,7 +35,6 @@ test("replaces and removes the token", async ({ app }) => {
   await expect(confirm).toContainText(
     "Sync stops on this phone until you save a token again.",
   );
-  await app.screenshot("token-remove-confirm");
   await confirm.getByRole("button", { name: "Cancel" }).tap();
   await expect(confirm).toBeHidden();
   expect((await app.gitAccount()).gitToken).toBe("github_pat_new");
@@ -55,7 +51,6 @@ test("replaces and removes the token", async ({ app }) => {
   await expect(sheet.getByRole("button", { name: "Remove token" })).toHaveCount(
     0,
   );
-  await app.screenshot("token-removed");
 });
 
 test("changes the commit author", async ({ app }) => {
@@ -80,7 +75,6 @@ test("changes the commit author", async ({ app }) => {
     });
   await expect(sheet).toBeHidden();
   await expect(page.getByText("Grace Hopper, grace@example.com")).toBeVisible();
-  await app.screenshot("author-saved");
 });
 
 const UNPUSHED =
@@ -101,7 +95,6 @@ test("remove workspace shows the refusal and keeps the workspace", async ({
 
   await expect(page.getByText(UNPUSHED)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await app.screenshot("remove-refused");
 });
 
 test("remove workspace goes back to the clone screen", async ({ app }) => {
@@ -109,7 +102,6 @@ test("remove workspace goes back to the clone screen", async ({ app }) => {
   const { page } = app;
 
   await page.getByRole("button", { name: "Remove workspace" }).tap();
-  await app.screenshot("remove-confirm");
   await page
     .getByRole("alertdialog")
     .getByRole("button", { name: "Remove workspace" })
@@ -118,7 +110,6 @@ test("remove workspace goes back to the clone screen", async ({ app }) => {
   await expect(
     page.getByRole("heading", { name: "Clone your workspace" }),
   ).toBeVisible();
-  await app.screenshot("removed");
 });
 
 test("system Back leaves settings for home", async ({ app }) => {
@@ -138,7 +129,6 @@ test("private pages take the key here, as on desktop", async ({ app }) => {
   await page.getByRole("button", { name: "Enter key" }).tap();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByLabel("Key").fill(VAULT_KEY);
-  await app.screenshot("vault-key");
   await dialog.getByRole("button", { name: "Unlock" }).tap();
   await expect(page.getByRole("button", { name: "Show key" })).toBeVisible();
 });
@@ -181,7 +171,6 @@ test("Theme picks the soft-black dark theme on the phone, and saves it as deskto
   await expect
     .poll(() => page.evaluate(() => document.getAnimations().length))
     .toBe(0);
-  await app.screenshot("theme-dark");
 
   await theme.getByText("System", { exact: true }).tap();
   await expect(html).not.toHaveClass(/\bdark\b/);

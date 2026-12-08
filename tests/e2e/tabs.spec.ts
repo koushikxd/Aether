@@ -60,7 +60,6 @@ test.describe("tab state", () => {
     await app.page.keyboard.press("ControlOrMeta+t");
     await expect(app.menu.getByRole("textbox")).toBeFocused();
     await expect(app.menu.getByRole("button")).toHaveText([/Beta/, /Alpha/]);
-    await app.screenshot("cmd-t-recent-pages");
     await app.page.keyboard.press("Escape");
     await expect(app.menu).toBeHidden();
     await expect(app.editor).toBeFocused();
@@ -136,7 +135,6 @@ test.describe("tab state", () => {
     await tab(app, "Alpha").click();
     await tab(app, "Gamma Two").click();
     await expect(app.editor).toContainText("Gamma body.");
-    await app.screenshot("tabs-after-delete-and-rename");
   });
 
   test("a moved page's tab follows it", async ({ app }) => {
@@ -251,7 +249,6 @@ test.describe("tab strip", () => {
     await tab(app, "Alpha").hover();
     await expect(closeAlpha).toHaveCSS("opacity", "1");
     await expect(closeBeta).toHaveCSS("opacity", "0");
-    await app.screenshot("tab-strip-close-on-hover");
   });
 
   test("the first tab starts at the sidebar's edge", async ({ app }) => {
@@ -261,7 +258,6 @@ test.describe("tab strip", () => {
     const first = await tab(app, "Alpha").boundingBox();
     if (!sidebar || !first) throw new Error("The header is not laid out");
     expect(first.x).toBe(sidebar.x + sidebar.width);
-    await app.screenshotThemes("tab-strip-start");
   });
 
   test("the + after the tabs opens a page in a new tab", async ({ app }) => {
@@ -274,7 +270,6 @@ test.describe("tab strip", () => {
       "placeholder",
       "Open a page in a new tab...",
     );
-    await app.screenshot("tab-strip-new-tab");
     await input.fill("Beta");
     await expect(app.menu.getByRole("button").first()).toContainText("Beta");
     await app.page.keyboard.press("Enter");
@@ -327,7 +322,6 @@ test.describe("tab strip", () => {
     await expect(strip(app).getByRole("tab")).toHaveCount(12);
     await expect(tab(app, "Note 1")).not.toBeInViewport();
     await expect(tab(app, "Note 12")).toBeInViewport();
-    await app.screenshot("many-tabs");
 
     await app.page.keyboard.press("ControlOrMeta+1");
     await expect(app.editor).toContainText("Note 1 body.");
@@ -403,7 +397,6 @@ test.describe("tab shortcuts", () => {
     await expect(app.page.locator("[data-home]")).toBeVisible();
     await expect(strip(app)).toHaveCount(0);
     expect(await app.calls("plugin:window|close")).toHaveLength(0);
-    await app.screenshot("last-tab-closed-home");
 
     await app.page.keyboard.press("ControlOrMeta+Shift+t");
     await expectTabs(app, ["Alpha"], "Alpha");
@@ -508,7 +501,6 @@ test.describe("opening in a new tab", () => {
       "true",
     );
     await expect(app.editor).toContainText("Alpha body.");
-    await app.screenshot("created-pages-in-new-tabs");
   });
 });
 
@@ -554,7 +546,6 @@ test.describe("tab menu", () => {
     await expect(
       menu.getByRole("menuitem", { name: "Select multiple" }),
     ).toHaveCount(0);
-    await app.screenshot("tab-menu");
   });
 
   test("page items act on the right-clicked tab's page, not the active one", async ({
@@ -624,6 +615,5 @@ test.describe("tab menu", () => {
     expect(await background("Delta")).toBe(page);
     expect(await background("Alpha")).not.toBe(page);
     expect(await background("Alpha")).toBe(await background("Beta"));
-    await app.screenshotThemes("tab-strip");
   });
 });

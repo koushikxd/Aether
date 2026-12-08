@@ -45,7 +45,6 @@ test("dragging a page onto the bottom edge of another puts it below that page, a
     "data-drop-line",
     "after",
   );
-  await app.screenshot("drop-line-below-note-2");
   await app.page.mouse.up();
 
   await expect.poll(() => rowIds(app)).toEqual(["Note 2", "Note 1", "Note 3"]);
@@ -61,7 +60,6 @@ test("dragging a page onto the bottom edge of another puts it below that page, a
 
   await app.reload();
   await expect.poll(() => rowIds(app)).toEqual(["Note 2", "Note 1", "Note 3"]);
-  await app.screenshot("note-2-on-top-after-reload");
 });
 
 test("dropping a page between the sub-pages of another page moves it there, in that place", async ({
@@ -92,7 +90,6 @@ test("dropping a page between the sub-pages of another page moves it there, in t
     "Plans/Trip": 1,
     "Plans/B": 2,
   });
-  await app.screenshot("trip-placed-between-a-and-b");
 });
 
 test("a page held over its own sub-page shows no drop line", async ({
@@ -143,5 +140,4 @@ test("a page dropped under another parent right after a title edit goes in its p
     "Plans/Vacation": 1,
     "Plans/B": 2,
   });
-  await app.screenshot("renamed-trip-placed-between-a-and-b");
 });

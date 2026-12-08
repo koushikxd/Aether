@@ -36,7 +36,6 @@ test("Cmd+Shift+F opens Search Pages, and Enter on a body match opens the page",
   const rows = app.menu.getByRole("button");
   await expect(rows.filter({ hasText: "Alpha" })).toBeHidden();
   await expect(rows.filter({ hasText: "Beta" })).toContainText("Budget");
-  await app.screenshot("search-pages");
 
   await app.page.keyboard.press("Enter");
   await expect(app.menu).toBeHidden();
@@ -50,7 +49,6 @@ test("Cmd+Shift+L in the editor opens the link editor", async ({ app }) => {
   await app.page.keyboard.press("ControlOrMeta+Shift+l");
   await expect(linkEditor(app)).toBeVisible();
   await expect(app.menu).toBeHidden();
-  await app.screenshot("link-editor");
 });
 
 test("Cmd+K in the editor opens the command menu, not the link editor", async ({
@@ -62,7 +60,6 @@ test("Cmd+K in the editor opens the command menu, not the link editor", async ({
   await app.page.keyboard.press("ControlOrMeta+k");
   await expect(app.menu.getByRole("textbox")).toBeFocused();
   await expect(linkEditor(app)).toHaveCount(0);
-  await app.screenshot("command-menu-from-editor");
 });
 
 test("Cmd+/ opens the shortcuts list; Escape or a click outside closes it and focus goes back", async ({
@@ -76,7 +73,6 @@ test("Cmd+/ opens the shortcuts list; Escape or a click outside closes it and fo
   await expect(list).toBeVisible();
   await expect(list).toContainText("Find and replace");
   await expect(list).toContainText("Duplicate block");
-  await app.screenshot("shortcuts-list");
   await app.page.keyboard.press("Escape");
   await expect(list).toBeHidden();
   await expect(app.editor).toBeFocused();
@@ -95,7 +91,6 @@ test("Cmd+Alt+F (Ctrl+H elsewhere) opens find with replace", async ({
   const mac = await app.page.evaluate(() => /Mac/.test(navigator.userAgent));
   await app.page.keyboard.press(mac ? "Meta+Alt+f" : "Control+h");
   await expect(app.page.getByPlaceholder("Replace with...")).toBeVisible();
-  await app.screenshot("find-replace");
 });
 
 test("an icon button is named without its shortcut, which its tooltip shows", async ({
@@ -110,5 +105,4 @@ test("an icon button is named without its shortcut, which its tooltip shows", as
   await expect(newPage).toBeVisible();
   await newPage.hover();
   await expect(app.page.getByRole("tooltip")).toHaveText(/^New page \(.+N\)$/);
-  await app.screenshot("icon-button-shortcut-tooltip");
 });

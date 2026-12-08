@@ -33,7 +33,6 @@ test("callout from the slash menu holds blocks, changes its icon, and round-trip
   await app.page.getByRole("menuitem", { name: "⚠️" }).click();
   const withIcon = expected.replace("💡", "⚠️");
   await expect.poll(() => app.savedMarkdown(PAGE)).toBe(withIcon);
-  await app.screenshot("callout");
 
   await reopen(app);
   await expect(callout.getByRole("button", { name: "Change icon" })).toHaveText(
@@ -63,12 +62,10 @@ test("toggle from the slash menu opens, closes, and round-trips", async ({
   const expected =
     "# Note\n\nBody\n\n<details><summary>Title</summary>\n\nHidden body\n\n</details>\n\nEnd";
   await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
-  await app.screenshot("toggle-open");
 
   await reopen(app);
   await expect(toggle.locator("summary")).toHaveText("Title");
   await expect(body).toBeHidden();
-  await app.screenshot("toggle-closed");
   await toggle.getByRole("button", { name: "Expand details content" }).click();
   await expect(body).toHaveText("Hidden body");
   await app.resave("End");
@@ -114,14 +111,12 @@ test("hand-written callouts, quotes, toggles, marks, images and files save uncha
   await expect(
     app.editor.getByRole("link", { name: "inline link" }),
   ).toHaveCount(1);
-  await app.screenshot("hand-written-blocks");
 
   await app.page.emulateMedia({ media: "print" });
   await expect(
     callouts.first().getByRole("button", { name: "Change icon" }),
   ).toBeVisible();
   await expect(app.editor.locator("[data-file-card] button")).toBeVisible();
-  await app.screenshot("hand-written-blocks-print");
   await app.page.emulateMedia({ media: "screen" });
 
   await app.resave("End");
@@ -141,7 +136,6 @@ test("hand-written toggles keep their summary HTML, open attribute and entities"
   await openPage(app, markdown);
   const summaries = app.editor.locator("summary");
   await expect(summaries).toHaveText(["Click me", "Open one", "Fish & chips"]);
-  await app.screenshot("hand-written-toggles");
 
   await app.resave("End");
   await expect.poll(() => app.savedMarkdown(PAGE)).toBe(markdown);
@@ -174,7 +168,6 @@ test("hand-written Obsidian callouts keep their titles, and a picked icon goes b
   await expect(icon(1)).toHaveText("🔥");
   await expect(callouts.nth(1)).toContainText("Hot take");
   await expect(icon(2)).toHaveText("ℹ️");
-  await app.screenshot("hand-written-callouts");
 
   await app.resave("End");
   await expect.poll(() => app.savedMarkdown(PAGE)).toBe(markdown);
@@ -217,7 +210,6 @@ test("raw HTML in a page cannot make a file card", async ({ app }) => {
   const cards = app.editor.locator("[data-file-card]");
   await expect(cards).toHaveCount(1);
   await expect(cards).toHaveText("report.pdf");
-  await app.screenshot("raw-html-file-card");
 });
 
 test("a code block holding a fence keeps its longer fence on save", async ({
@@ -235,5 +227,4 @@ test("a code block holding a fence keeps its longer fence on save", async ({
   await expect(app.editor.locator("pre")).toHaveText(
     "```js\nconst a = 1;\n```",
   );
-  await app.screenshot("code-block-with-fence");
 });

@@ -4,7 +4,6 @@ import {
   type Locator,
   type Page,
   type Route,
-  type TestInfo,
 } from "@playwright/test";
 import type { Editor } from "@tiptap/core";
 import type { BackendEvents } from "../../src/types/events";
@@ -60,10 +59,7 @@ export class AetherApp {
   private readonly loaded: Locator;
   private booted = false;
 
-  constructor(
-    readonly page: Page,
-    private readonly testInfo: TestInfo,
-  ) {
+  constructor(readonly page: Page) {
     this.editor = page.locator(".ProseMirror");
     this.sidebar = page.locator("[data-sidebar]");
     this.menu = page.locator("[data-command-menu]");
@@ -394,26 +390,6 @@ export class AetherApp {
     });
   }
 
-  async screenshot(name: string) {
-    const path = this.testInfo.outputPath(`${name}.png`);
-    await this.page.screenshot({ path, fullPage: true });
-    await this.testInfo.attach(name, { path, contentType: "image/png" });
-  }
-
-  async screenshotThemes(name: string) {
-    for (const scheme of ["light", "dark"] as const) {
-      await this.page.emulateMedia({ colorScheme: scheme });
-      await expect(this.page.locator("html")).toHaveClass(
-        scheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
-      );
-      await expect
-        .poll(() => this.page.evaluate(() => document.getAnimations().length))
-        .toBe(0);
-      await this.screenshot(`${name}-${scheme}`);
-    }
-    await this.page.emulateMedia({ colorScheme: "light" });
-  }
-
   async unhandledCommands(): Promise<string[]> {
     return this.booted ? (await this.state()).unhandled : [];
   }
@@ -432,8 +408,8 @@ export class AetherApp {
 }
 
 export const test = base.extend<{ app: AetherApp }>({
-  app: async ({ page }, use, testInfo) => {
-    const app = new AetherApp(page, testInfo);
+  app: async ({ page }, use) => {
+    const app = new AetherApp(page);
     await page.route("https://api.github.com/**", (route) => route.abort());
     await use(app);
     expect(

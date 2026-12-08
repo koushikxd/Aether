@@ -26,7 +26,6 @@ test("home lists pins and top-level pages; pages open full screen with their sub
   await expect(
     pages.getByRole("button", { name: /Aether|Mobile/ }),
   ).toHaveCount(0);
-  await app.screenshot("home");
 
   await pages.getByRole("button", { name: /^Projects/ }).tap();
   await expect(title(app)).toHaveText("Projects");
@@ -34,14 +33,12 @@ test("home lists pins and top-level pages; pages open full screen with their sub
     page.getByRole("list", { name: "Pinned", exact: true }),
   ).toBeHidden();
   await expect(subPages(app).getByRole("button")).toHaveText([/^Aether/]);
-  await app.screenshot("page");
 
   await subPages(app).getByRole("button", { name: "Aether" }).tap();
   await expect(title(app)).toHaveText("Aether");
   await subPages(app).getByRole("button", { name: "Mobile" }).tap();
   await expect(title(app)).toHaveText("Mobile");
   await expect(subPages(app)).toBeHidden();
-  await app.screenshot("sub-page");
 
   await page.getByRole("button", { name: "Back" }).tap();
   await expect(title(app)).toHaveText("Aether");
@@ -72,7 +69,6 @@ test("at home a page's chevron shows its sub-pages under it, and they stay shown
   ).toBeVisible();
   const left = async (name: string) => (await toggle(name).boundingBox())!.x;
   expect(await left("Aether")).toBeGreaterThan(await left("Projects"));
-  await app.screenshotThemes("home-tree");
 
   await row("Mobile").tap();
   await expect(title(app)).toHaveText("Mobile");
@@ -105,7 +101,6 @@ test("a page whose sub-pages are shown at home keeps them shown after it is rena
   await app.page.getByRole("button", { name: "Back" }).tap();
 
   await expect(toggle("Projects Two")).toHaveAttribute("aria-expanded", "true");
-  await app.screenshot("home-expanded-after-rename");
 });
 
 test("the sub-pages scroll away with the page's text", async ({ app }) => {
@@ -122,7 +117,6 @@ test("the sub-pages scroll away with the page's text", async ({ app }) => {
     .locator("[data-editor-scroll]")
     .evaluate((el) => el.scrollTo(0, 600));
   await expect(subPages(app)).not.toBeInViewport();
-  await app.screenshot("sub-pages-scrolled");
 });
 
 test("system Back goes up one level, and leaves the app from home", async ({
@@ -142,7 +136,6 @@ test("system Back goes up one level, and leaves the app from home", async ({
 
   await expect.poll(() => app.pressBack()).toBe(true);
   await expect(title(app)).toHaveText("Aether");
-  await app.screenshot("back-to-parent");
   expect(await app.pressBack()).toBe(true);
   await expect(title(app)).toHaveText("Projects");
   expect(await app.pressBack()).toBe(true);
@@ -150,7 +143,6 @@ test("system Back goes up one level, and leaves the app from home", async ({
     page.getByRole("list", { name: "Pages", exact: true }),
   ).toBeVisible();
   await expect(app.editor).toBeHidden();
-  await app.screenshot("back-to-home");
 
   await expect.poll(() => app.pressBack()).toBe(false);
 });
@@ -175,7 +167,6 @@ test("desktop-only UI is not on the phone", async ({ app }) => {
   await expect(
     page.getByRole("button", { name: "Copy and export" }),
   ).toHaveCount(0);
-  await app.screenshot("page-without-desktop-ui");
 });
 
 test("drilling in slides the screen in from the right, Back from the left, and reduced motion keeps it still", async ({

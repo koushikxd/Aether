@@ -16,7 +16,6 @@ test("cloning a repository opens it as the workspace", async ({ app }) => {
     app.page.getByRole("heading", { name: "Clone your workspace" }),
   ).toBeVisible();
   await fillCloneForm(app);
-  await app.screenshot("clone-form");
 
   await app.page.getByRole("button", { name: "Clone" }).tap();
 
@@ -31,7 +30,6 @@ test("cloning a repository opens it as the workspace", async ({ app }) => {
   });
   const [clone] = await app.calls("git_clone_workspace");
   expect(clone.args.url).toBe(REPO);
-  await app.screenshot("cloned-home");
 });
 
 test("a failed clone shows why and keeps the form", async ({ app }) => {
@@ -48,7 +46,6 @@ test("a failed clone shows why and keeps the form", async ({ app }) => {
     "GitHub refused the token. Check that it has Contents read and write access to this repository.",
   );
   await expect(app.page.getByLabel("Repository URL")).toHaveValue(REPO);
-  await app.screenshot("clone-failed");
 });
 
 test("the form sets each field's keyboard, and Clone sits at the bottom", async ({
@@ -76,5 +73,4 @@ test("the form sets each field's keyboard, and Clone sits at the bottom", async 
     page.viewportSize()!.height - 40,
   );
   await fillCloneForm(app);
-  await app.screenshotThemes("clone");
 });

@@ -24,6 +24,5 @@ test("welcome screen shows a stack of books", async ({ app }) => {
     await app.page.evaluate(() =>
       Promise.all(document.getAnimations().map((a) => a.finished)),
     );
-    await app.screenshot(`welcome-${scheme}`);
   }
 });

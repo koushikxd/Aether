@@ -36,7 +36,6 @@ test("Esc and Backspace in an empty input go back from a sub-view to root", asyn
   await expect(app.menu.getByText("Theme", { exact: true })).toBeVisible();
   await expect(row(app, "Light")).toBeVisible();
   await expect(app.menu).toContainText("Back");
-  await app.screenshot("theme-sub-view");
 
   await app.page.keyboard.press("Escape");
   await expect(app.menu).toBeVisible();
@@ -83,7 +82,6 @@ test("Cmd+1 runs the first visible row of a sub-view, before and after filtering
   await app.page.keyboard.type("dar");
   await expect(row(app, "Light")).toBeHidden();
   await expect(row(app, "Dark")).toContainText("1");
-  await app.screenshot("theme-filtered");
   await app.page.keyboard.press("ControlOrMeta+1");
   await expect(app.menu).toBeHidden();
   await expect.poll(() => themeMode(app)).toBe("dark");
@@ -123,7 +121,6 @@ test("page commands show only while a page is open", async ({ app }) => {
   ]) {
     await expect(row(app, label)).toBeVisible();
   }
-  await app.screenshot("copy-export-sub-view");
 });
 
 test("Search Pages finds a body word, highlights it, and Cmd+1 opens the page", async ({
@@ -144,7 +141,6 @@ test("Search Pages finds a body word, highlights it, and Cmd+1 opens the page", 
   const hit = row(app, "Alpha");
   await expect(hit).toContainText("The quarterly Budget review.");
   await expect(hit.locator("mark")).toHaveText("Budget");
-  await app.screenshot("search-results");
 
   await app.page.keyboard.press("ControlOrMeta+1");
   await expect(app.menu).toBeHidden();
@@ -165,7 +161,6 @@ test("Down then Enter on an empty result list does nothing", async ({
   await app.page.keyboard.press("ArrowDown");
   await app.page.keyboard.press("Enter");
   await expect(app.menu).toBeVisible();
-  await app.screenshot("no-results");
   expect(errors).toEqual([]);
 });
 
@@ -189,7 +184,6 @@ test("opening a page from the menu in Settings leaves Settings", async ({
 
   await runFromSettings("Beta");
   await expect(app.editor).toContainText("Second body.");
-  await app.screenshot("page-from-settings");
 
   await runFromSettings("Beta");
   await expect(app.editor).toContainText("Second body.");
@@ -222,7 +216,6 @@ test("a page pinned or unpinned in the sidebar moves in the menu's matches at on
   await app.openMenu();
   await input(app).fill("Plan");
   await expect(matches).toHaveText([/Plan B/, /Plan A/]);
-  await app.screenshot("pinned-match-first");
   await app.page.keyboard.press("Escape");
 
   await pinMenu("Unpin");
@@ -246,7 +239,6 @@ test("Delete page asks once, shows Deleting… while it runs, then deletes", asy
   await dialog.getByRole("button", { name: "Delete" }).click();
   const deleting = dialog.getByRole("button", { name: "Deleting…" });
   await expect(deleting).toBeDisabled();
-  await app.screenshot("command-menu-deleting");
 
   await app.release("delete_page");
   await expect(dialog).toBeHidden();

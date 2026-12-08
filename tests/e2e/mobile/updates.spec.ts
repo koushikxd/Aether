@@ -46,7 +46,6 @@ test("offers the newest Android release at launch and downloads its APK", async 
 
   const toast = app.page.getByText("Aether 1.10.0 is available");
   await expect(toast).toBeVisible();
-  await app.screenshotThemes("update-toast");
   await app.page.getByRole("button", { name: "Download" }).tap();
   expect((await app.calls("open_url_safe")).map((c) => c.args)).toEqual([
     { url: APK },
@@ -67,7 +66,6 @@ test("Settings shows the version and checks for updates", async ({ app }) => {
 
   await row.tap();
   await expect(page.getByText("Aether is up to date")).toBeVisible();
-  await app.screenshotThemes("updates-up-to-date");
 
   await page.unroute(ANDROID_TAGS);
   await row.tap();
@@ -76,5 +74,4 @@ test("Settings shows the version and checks for updates", async ({ app }) => {
       "Could not reach GitHub to check for updates. Check your connection and try again.",
     ),
   ).toBeVisible();
-  await app.screenshot("updates-offline");
 });

@@ -64,7 +64,6 @@ test("holding a page and dragging it onto the lower half of another puts it belo
       })
       .locator("[data-drop-line]"),
   ).toHaveAttribute("data-drop-line", "after");
-  await app.screenshot("phone-drop-line-below-note-2");
   await lift();
 
   await expect
@@ -77,7 +76,6 @@ test("holding a page and dragging it onto the lower half of another puts it belo
   });
   await expect(pages(app).locator("[data-drop-line]")).toHaveCount(0);
   await expect(pages(app)).toBeInViewport();
-  await app.screenshot("phone-note-2-on-top");
 });
 
 test("a quick swipe over the pages moves none of them", async ({ app }) => {

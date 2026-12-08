@@ -17,7 +17,6 @@ test("a new page starts with an empty title showing Untitled", async ({
   await expect.poll(() => app.file("Untitled.md")).toBe("");
 
   await expectUntitled(app);
-  await app.screenshot("new-page");
 
   await app.page.keyboard.type("Groceries");
   await app.page.keyboard.press("Enter");
@@ -68,7 +67,6 @@ test("a page without a heading shows an empty title and saves without one", asyn
   await expect(app.editor.locator("> p")).toHaveText("Just a line.");
   await app.page.clock.runFor(1000);
   expect(await app.file("Plain.md")).toBe("Just a line.\n");
-  await app.screenshot("headingless-page");
 
   await app.editor.locator("> p").click();
   await app.page.keyboard.press("End");

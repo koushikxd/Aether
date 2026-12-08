@@ -62,7 +62,6 @@ test("an update downloaded while a page asks which version to keep installs and 
   ).toBeVisible();
   expect(await app.calls("plugin:updater|install")).toHaveLength(0);
   expect(await restarts(app)).toBe(0);
-  await app.screenshot("update-waits-for-version-choice");
 
   await conflict.getByRole("button", { name: "Keep my edits" }).click();
   await expect.poll(() => restarts(app)).toBe(1);

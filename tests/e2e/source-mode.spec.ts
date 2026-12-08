@@ -26,6 +26,5 @@ test("leaving source mode shows the block that was at the top", async ({
   await expect(app.page.locator("textarea")).toBeVisible();
   await app.page.keyboard.press("ControlOrMeta+Shift+m");
   await expect(anchor).toBeVisible();
-  await app.screenshot("source-mode-back-at-anchor");
   expect(Math.abs(await offset())).toBeLessThan(30);
 });

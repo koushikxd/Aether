@@ -64,7 +64,6 @@ test("dropping a pinned page on a sub-page nests it, keeping its image, links an
   await app.row("Packing").click();
   await app.editor.getByRole("link", { name: "Back to trip" }).click();
   await expect(app.editor).toContainText("Day one done");
-  await app.screenshot("pinned-page-nested-under-travel");
 });
 
 test("the open page reloads when a move rewrites its links", async ({
@@ -92,7 +91,6 @@ test("the open page reloads when a move rewrites its links", async ({
     .toBe("# Index\n\n[Trip](Plans/Travel/Trip.md)\n\nPlans soon");
   await app.editor.getByRole("link", { name: "Trip" }).click();
   await expect(app.editor).toContainText("Trip body");
-  await app.screenshot("index-after-trip-moved");
 });
 
 test("dropping a sub-page below the tree moves it to the top level", async ({
@@ -115,7 +113,6 @@ test("dropping a sub-page below the tree moves it to the top level", async ({
   await app.row("Index").click();
   await app.editor.getByRole("link", { name: "Trip" }).click();
   await expect(app.editor).toContainText("Trip body");
-  await app.screenshot("sub-page-moved-to-top-level");
 });
 
 test("a page dropped on itself, its own sub-page, or its own parent stays put", async ({
@@ -145,7 +142,6 @@ test("a page dropped on itself, its own sub-page, or its own parent stays put", 
   ]);
   await expect(app.page.getByText(/Cannot move/)).toHaveCount(0);
   expect(await app.indent("Trip")).toBeGreaterThan(await app.indent("Travel"));
-  await app.screenshot("page-dropped-into-itself");
 });
 
 test("clicking a relative link to a page opens that page", async ({ app }) => {
@@ -167,7 +163,6 @@ test("clicking a relative link to a page opens that page", async ({ app }) => {
   await expect(app.editor).toContainText("The other body.");
   expect(popups, "clicking a page link must not open a window").toEqual([]);
   expect(app.page.context().pages()).toHaveLength(1);
-  await app.screenshot("internal-link-opened");
 });
 
 test("pages whose links could not follow a move are named in a warning", async ({
@@ -184,5 +179,4 @@ test("pages whose links could not follow a move are named in a warning", async (
       "Links in Index and Notes/Plan could not be updated and still point to the old place. Check that their files are not read-only, then fix the links.",
     ),
   ).toBeVisible();
-  await app.screenshot("links-not-updated");
 });

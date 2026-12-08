@@ -28,7 +28,6 @@ test("the command menu moves the open page into another page and back to the top
 
   await openPickerFromMenu(app);
   await app.page.keyboard.type("proj");
-  await app.screenshot("picker-filtered");
   await app.page.keyboard.press("Enter");
 
   await expect(picker(app)).toBeHidden();
@@ -40,7 +39,6 @@ test("the command menu moves the open page into another page and back to the top
     await app.indent("Projects"),
   );
   await expect(app.editor).toContainText("Day one");
-  await app.screenshot("trip-under-projects");
 
   await openPickerFromMenu(app);
   await app.page.keyboard.press("Enter");
@@ -49,7 +47,6 @@ test("the command menu moves the open page into another page and back to the top
   await expect(app.row("Trip")).toBeVisible();
   expect(await app.indent("Trip")).toBe(await app.indent("Projects"));
   await expect(app.editor).toContainText("Day one");
-  await app.screenshot("trip-back-at-top-level");
 });
 
 test("the selection bar moves a multi-selection into a page, one after another", async ({
@@ -80,7 +77,6 @@ test("the selection bar moves a multi-selection into a page, one after another",
   expect(await app.indent("Alpha")).toBeGreaterThan(parent);
   expect(await app.indent("Beta")).toBeGreaterThan(parent);
   await expect(app.editor).toContainText("Alpha body");
-  await app.screenshot("alpha-and-beta-under-projects");
 });
 
 test("the picker leaves out the page and its sub-pages, and Esc closes it", async ({
@@ -102,7 +98,6 @@ test("the picker leaves out the page and its sub-pages, and Esc closes it", asyn
   );
   labels.sort();
   expect(labels).toEqual(["Ideas Projects", "Projects", "Tripod"]);
-  await app.screenshot("picker-without-trip");
 
   await app.page.keyboard.type("day");
   await expect(picker(app)).toContainText('No pages match "day".');

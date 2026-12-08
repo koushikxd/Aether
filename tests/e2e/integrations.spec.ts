@@ -24,7 +24,6 @@ test("Install CLI tool and Install agent skill install both, then show them inst
   const cli = section(app.page, "CLI Tool");
   const skill = section(app.page, "Agent Skill");
   await expect(skill).toContainText("Not installed");
-  await app.screenshot("integrations-not-installed");
 
   await cli.getByRole("button", { name: "Install CLI tool" }).click();
   await expect(
@@ -35,7 +34,6 @@ test("Install CLI tool and Install agent skill install both, then show them inst
   await skill.getByRole("button", { name: "Install agent skill" }).click();
   await expect(skill).toContainText("Installed");
   await expect(skill.getByRole("button")).toHaveCount(0);
-  await app.screenshot("integrations-installed");
 });
 
 test("an installed CLI and skill show as installed on open", async ({
@@ -57,7 +55,6 @@ test("a skill that differs from this version offers Update agent skill", async (
   await openIntegrations(app, { skill: "update_available" });
   const skill = section(app.page, "Agent Skill");
   await expect(skill).toContainText("Update available");
-  await app.screenshot("integrations-skill-update-available");
 
   await skill.getByRole("button", { name: "Update agent skill" }).click();
   await expect(skill).toContainText("Installed");
@@ -81,5 +78,4 @@ test("the CLI Tool section stays put while AI providers are detected", async ({
     }),
   ).toBeVisible();
   expect(await heading.boundingBox()).toEqual(before);
-  await app.screenshot("integrations-providers-detected");
 });

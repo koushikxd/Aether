@@ -42,10 +42,8 @@ test("the app bar has only Back and the overflow button while sync is fine; its 
   await expect(buttons.first()).toHaveAccessibleName("Back");
   await expect(buttons.last()).toHaveAccessibleName("More options");
   await expect(appBar.getByText(/^Synced \d/)).toHaveCount(0);
-  await app.screenshotThemes("page");
 
   const sheet = await openActions(app);
-  await app.screenshotThemes("page-actions");
   await sheet.getByRole("button", { name: "Pin" }).tap();
   await expect(sheet).toBeHidden();
   await expect
@@ -101,14 +99,12 @@ test("the overflow sheet adds a sub-page, moves, and deletes the page", async ({
     .getByRole("button", { name: "Move to..." })
     .tap();
   const picker = page.getByRole("alertdialog", { name: "Move to" });
-  await app.screenshotThemes("move-picker");
   await picker.getByRole("button", { name: /^Projects/ }).tap();
   await expect.poll(() => app.file("Projects/Inbox.md")).toBeDefined();
   await expect(title(app)).toHaveText("Inbox");
 
   await (await openActions(app)).getByRole("button", { name: "Delete" }).tap();
   const confirm = page.getByRole("alertdialog");
-  await app.screenshotThemes("delete-confirm");
   await confirm.getByRole("button", { name: "Delete" }).tap();
   await expect.poll(() => app.file("Projects/Inbox.md")).toBeUndefined();
   await expect(app.editor).toBeHidden();
@@ -167,7 +163,6 @@ test("the page title shows in the app bar once its heading scrolls away", async 
   const scroller = page.locator("[data-editor-scroll]");
   await scroller.evaluate((el) => el.scrollTo({ top: el.scrollHeight }));
   await expect(barTitle).toBeVisible();
-  await app.screenshotThemes("page-scrolled");
   await scroller.evaluate((el) => el.scrollTo({ top: 0 }));
   await expect(barTitle).toBeHidden();
 });

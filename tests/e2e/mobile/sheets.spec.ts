@@ -35,7 +35,6 @@ test("the remove-workspace confirmation is a bottom sheet, and system Back close
     name: "Remove this workspace?",
   });
   await expectBottomSheet(app, sheet);
-  await app.screenshotThemes("remove-confirm");
 
   await expect.poll(() => app.pressBack()).toBe(true);
   await expect(sheet).toBeHidden();
@@ -51,5 +50,4 @@ test("the key entry is a bottom sheet", async ({ app }) => {
   await app.page.getByRole("button", { name: /^Enter key/ }).tap();
   const sheet = app.page.getByRole("alertdialog", { name: "Enter key" });
   await expectBottomSheet(app, sheet);
-  await app.screenshotThemes("vault-key-sheet");
 });

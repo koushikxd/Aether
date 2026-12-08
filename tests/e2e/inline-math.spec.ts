@@ -19,7 +19,6 @@ test("inline math renders with KaTeX and saves unchanged", async ({ app }) => {
   );
   await expect(inlineMath(app).locator(".katex")).toBeVisible();
   await expect(app.editor.getByText("$")).toHaveCount(0);
-  await app.screenshot("inline-math");
 
   await app.resave("End");
   await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
@@ -57,7 +56,6 @@ test("the slash menu inserts inline math", async ({ app }) => {
   await expect
     .poll(() => app.savedMarkdown("Note"))
     .toMatch(/^# Note\n\nBody\n\n\$x\^2\$\n*$/);
-  await app.screenshot("slash-inline-math");
 });
 
 test("clicking inline math edits its formula", async ({ app }) => {

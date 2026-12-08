@@ -26,7 +26,6 @@ test("home's title is Aether, with the sync status", async ({ app }) => {
   await expect(
     app.page.getByRole("button", { name: "Sync now" }),
   ).toBeVisible();
-  await app.screenshotThemes("home");
 });
 
 test("search and New page share a bar at the bottom, which rides above the keyboard", async ({
@@ -58,7 +57,6 @@ test("search and New page share a bar at the bottom, which rides above the keybo
   const viewport = page.viewportSize()!;
   expect(await middle(search)).toBeGreaterThan(viewport.height - 60);
   expect(await middle(search)).toBe(await middle(fab));
-  await app.screenshotThemes("bottom-bar");
 
   await search.tap();
   await page.evaluate(() => {
@@ -72,7 +70,6 @@ test("search and New page share a bar at the bottom, which rides above the keybo
     .toBeLessThan(500 - 48);
   expect(await middle(search)).toBeGreaterThan(500 - 60);
   expect(await middle(search)).toBe(await middle(fab));
-  await app.screenshot("bottom-bar-keyboard");
 });
 
 test("the New page button floats bottom-right and creates a page", async ({
@@ -92,7 +89,6 @@ test("the New page button floats bottom-right and creates a page", async ({
   await fab.tap();
   await expect.poll(() => app.file("Untitled.md")).toBe("");
   await expect(app.editor.locator("h1")).toHaveAccessibleName("Untitled");
-  await app.screenshot("new-page");
 });
 
 test("rows are full width, at least 48 px tall, under section headers", async ({

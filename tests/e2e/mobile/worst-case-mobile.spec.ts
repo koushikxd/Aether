@@ -112,7 +112,6 @@ test("a clone error with a long repository URL wraps inside the form", async ({
   await expect(alert).toHaveText(UNREACHABLE);
   await expectNoOverflow(alert);
   await expectInside(alert, page.getByLabel("Repository URL"));
-  await app.screenshot("clone-error-long-url");
 });
 
 test("a sync error with a long remote URL wraps inside its sheet", async ({
@@ -129,7 +128,6 @@ test("a sync error with a long remote URL wraps inside its sheet", async ({
   await settle(app);
   await expectNoOverflow(sheet);
   await expectInside(sheet.getByText(UNREACHABLE), sheet);
-  await app.screenshotThemes("sync-error-long-url");
 });
 
 test("a long commit author email wraps inside its Settings card", async ({
@@ -146,7 +144,6 @@ test("a long commit author email wraps inside its Settings card", async ({
   await expect(row).toContainText(EMAIL);
   await expectNoOverflow(row);
   await settle(app);
-  await app.screenshot("settings-long-author");
 });
 
 test("a sub-page of a private page with a long name explains Make public inside the sheet", async ({
@@ -168,7 +165,6 @@ test("a sub-page of a private page with a long name explains Make public inside 
   await settle(app);
   await expectNoOverflow(sheet);
   await expectInside(makePublic.getByText(/is private/), sheet);
-  await app.screenshot("page-actions-long-private-root");
 });
 
 test("a long right-to-left title cuts off its end, and does not turn the toolbar around", async ({
@@ -180,7 +176,6 @@ test("a long right-to-left title cuts off its end, and does not turn the toolbar
     .getByRole("list", { name: "Pages", exact: true })
     .getByText(ARABIC, { exact: true });
   await expectStartShown(row);
-  await app.screenshot("rtl-title-home");
 
   await page
     .getByRole("list", { name: "Pages", exact: true })
@@ -190,7 +185,6 @@ test("a long right-to-left title cuts off its end, and does not turn the toolbar
     .getByRole("list", { name: "Sub-pages" })
     .getByText(ARABIC, { exact: true });
   await expectStartShown(chip);
-  await app.screenshot("rtl-title-sub-page-chip");
 
   await app.editor.getByText("Intern", { exact: true }).tap();
   const toolbar = page.getByRole("toolbar", { name: "Editor toolbar" });
@@ -205,7 +199,6 @@ test("a long right-to-left title cuts off its end, and does not turn the toolbar
     .first();
   await expectStartShown(match);
   await expectToolbarLeftToRight(app);
-  await app.screenshot("rtl-title-link-to-page");
   await page.getByRole("searchbox", { name: "Link to page" }).press("Escape");
 
   await chip.tap();
@@ -217,5 +210,4 @@ test("a long right-to-left title cuts off its end, and does not turn the toolbar
   const title = page.getByRole("dialog").getByRole("heading", { name: ARABIC });
   await settle(app);
   await expectStartShown(title);
-  await app.screenshot("rtl-title-page-actions");
 });

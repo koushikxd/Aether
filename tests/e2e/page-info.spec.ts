@@ -27,7 +27,6 @@ test("the page menu shows modified, created, and counts, and copies the file pat
   await expect(field(panel, "Created")).toContainText("Mar 15, 2026");
   await expect(field(panel, "Words")).toHaveText("6");
   await expect(field(panel, "Characters")).toHaveText("32");
-  await app.screenshot("page-info-panel");
 
   await panel.getByRole("menuitem", { name: "Copy file path" }).click();
   await expect(app.page.getByText("File path copied")).toBeVisible();
@@ -51,7 +50,6 @@ test("the panel's rows stay put when the created date arrives", async ({
   await app.release("get_page_info");
   await expect(field(panel, "Created")).toContainText("Mar 15, 2026");
   expect(await words.boundingBox()).toEqual(before);
-  await app.screenshot("page-info-created-arrived");
 });
 
 test("word and character counts follow edits", async ({ app }) => {
@@ -62,7 +60,6 @@ test("word and character counts follow edits", async ({ app }) => {
   const panel = await openInfo(app);
   await expect(field(panel, "Words")).toHaveText("8");
   await expect(field(panel, "Characters")).toHaveText("41");
-  await app.screenshot("page-info-counts-after-typing");
 });
 
 test("created row is hidden when the platform has no birth time", async ({
@@ -82,7 +79,6 @@ test("created row is hidden when the platform has no birth time", async ({
     "Words",
     "Characters",
   ]);
-  await app.screenshot("page-info-no-created");
 });
 
 test("switching tabs closes the page menu", async ({ app }) => {
