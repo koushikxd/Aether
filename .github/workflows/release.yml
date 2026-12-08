@@ -3,20 +3,23 @@ name: Release
 # Desktop and Android release apart, each with its own version. Every push to
 # main updates each one's release PR. Merging a release PR creates a draft
 # release, builds that app into it, and publishes it once its builds pass.
+# Running it by hand is a dry run: it builds both apps and releases nothing.
 on:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
   pull-requests: write
 
 concurrency:
-  group: release
+  group: release-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
   release-please:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       desktop_created: ${{ steps.desktop.outputs.release_created }}
@@ -36,7 +39,7 @@ jobs:
 
   desktop:
     needs: release-please
-    if: needs.release-please.outputs.desktop_created == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.desktop_created == 'true') }}
     strategy:
       fail-fast: false
       matrix:
@@ -104,6 +107,7 @@ jobs:
 
       # Uploads into the draft release-please created. The release body also
       # becomes the notes in latest.json, which the in-app update toast shows.
+      # A dry run has no tag, so the action only builds.
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -131,7 +135,7 @@ jobs:
   # Hand-written because tauri-action's Android support is experimental.
   android:
     needs: release-please
-    if: needs.release-please.outputs.android_created == 'true'
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.release-please.outputs.android_created == 'true') }}
     runs-on: ubuntu-latest
 
     steps:
@@ -213,6 +217,7 @@ jobs:
         run: bun run tauri android build --apk --target aarch64
 
       - name: Upload APK to the release
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ needs.release-please.outputs.android_tag }}
