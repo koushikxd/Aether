@@ -129,21 +129,29 @@ test("the popover closes when the pointer leaves it, and clicking a sibling open
   await expect(title(app)).toHaveText("Intro");
 });
 
-test("a top-level page shows one crumb, which lists the top-level pages", async ({
+test("the top crumb opens no menu on hover; a click opens its page, and a click on its own page reveals it in the sidebar", async ({
   app,
 }) => {
   await app.seed(FILES);
-  await app.open("Reading");
-  await expect(title(app)).toHaveText("Reading");
+  await app.open(`${OSS}/Mem0`);
+  await expect(title(app)).toHaveText("Mem0");
 
-  await expect(crumbs(app).getByRole("button")).toHaveText(["Reading"]);
-  await crumb(app, "Reading").hover();
-  const menu = app.page.getByRole("menu");
-  await expect(menu.getByRole("menuitem")).toHaveText([JOBS, "Reading"]);
-  await expect(menu.getByRole("menuitem", { name: JOBS })).toHaveAttribute(
-    "aria-haspopup",
-    "menu",
-  );
+  await crumb(app, JOBS).hover();
+  await app.page.waitForTimeout(600);
+  await expect(app.page.getByRole("menu")).toBeHidden();
+
+  await crumb(app, JOBS).click();
+  await expect(title(app)).toHaveText(JOBS);
+  await expect(crumbs(app).getByRole("button")).toHaveText([JOBS]);
+
+  await app.page.keyboard.press("ControlOrMeta+\\");
+  await expect(app.sidebar).toBeHidden();
+  await crumb(app, JOBS).click();
+  await expect(app.sidebar).toBeVisible();
+  await expect(app.row(JOBS)).toBeInViewport({ ratio: 1 });
+  await expect(title(app)).toHaveText(JOBS);
+  await expect(app.page.getByRole("menu")).toBeHidden();
+  await app.screenshot("breadcrumb-top-reveals");
 });
 
 test("a deep path collapses its middle into …, which lists the hidden parents", async ({
