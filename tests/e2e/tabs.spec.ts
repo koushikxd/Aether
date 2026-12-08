@@ -254,6 +254,16 @@ test.describe("tab strip", () => {
     await app.screenshot("tab-strip-close-on-hover");
   });
 
+  test("the first tab starts at the sidebar's edge", async ({ app }) => {
+    await app.seed(PAGES);
+    await app.openRow("Alpha");
+    const sidebar = await app.sidebar.boundingBox();
+    const first = await tab(app, "Alpha").boundingBox();
+    if (!sidebar || !first) throw new Error("The header is not laid out");
+    expect(first.x).toBe(sidebar.x + sidebar.width);
+    await app.screenshotThemes("tab-strip-start");
+  });
+
   test("the + after the tabs opens a page in a new tab", async ({ app }) => {
     await app.seed(PAGES);
     await app.openRow("Alpha");

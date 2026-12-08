@@ -788,13 +788,18 @@ export function Editor({
         className={cn(
           "h-11 shrink-0 flex items-center justify-between px-3 transition-colors duration-400",
           !isSidebarActive && !mobile && (isWindows ? "pl-11" : "pl-28"),
+          tabs && isSidebarActive && "pl-0",
           mobile && "h-14 px-1",
           tabs && !focusMode && "bg-bg-muted",
         )}
         data-tauri-drag-region
       >
         <div
-          className={cn("flex-1 h-full flex items-center gap-1 min-w-0", fade)}
+          className={cn(
+            "flex-1 h-full flex items-center gap-1 min-w-0",
+            tabs && !isSidebarActive && "border-l border-border",
+            fade,
+          )}
           data-tauri-drag-region
           data-editor-header-start
         >

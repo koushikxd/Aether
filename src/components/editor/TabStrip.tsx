@@ -189,7 +189,7 @@ export function TabStrip({ onNewTab }: { onNewTab: () => void }) {
           role="tablist"
           aria-label="Open pages"
           data-tauri-drag-region
-          className="flex-1 min-w-0 h-full flex items-center overflow-x-auto scrollbar-none border-l border-border"
+          className="flex-1 min-w-0 h-full flex items-center overflow-x-auto scrollbar-none"
         >
           {tabs.map((t, i) => (
             <SortableTab
