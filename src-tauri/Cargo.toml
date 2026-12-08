@@ -1,6 +1,6 @@
 [package]
 name = "Aether"
-version = "1.4.0"
+version = "1.4.1"
 description = "An agent-first, local markdown alternative to Notion"
 edition = "2021"
 default-run = "Aether"
