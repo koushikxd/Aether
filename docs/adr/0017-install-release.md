@@ -31,3 +31,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - fetchLatestRelease in src/components/mobile/apkUpdate.ts treats an Android tag whose release returns 404 as no update, because release-please tags drafts and GitHub hides draft releases from anonymous requests. The updates test fakes this with a tag that has no published release.
 - fetchNewestTag in src/components/mobile/apkUpdate.ts picks the newest android-v tag by version, because GitHub lists matching refs in name order, where 1.9.0 sorts after 1.10.0.
+
+## `.github/workflows/release.yml`
+
+- Running the release workflow by hand is a dry run of both apps' release builds, started before merging a release PR, instead of a build on every PR. Release builds take macOS, Windows, Linux, and Android runners, too slow and costly per PR. PR CI keeps the cheaper Windows clippy job. A dry run runs in its own concurrency group, so it never queues against a real release and can never cancel one waiting behind it.

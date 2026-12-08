@@ -22,11 +22,13 @@ So a fix in the Rust core or the editor releases both apps, a landing page chang
 ## Cutting a release
 
 1. Every push to `main` opens or updates each side's release PR, when it has commits to release. The PR bumps that side's version and adds the commits to its changelog. Which commit types bump which version is in [git-conventions.md](git-conventions.md).
-2. Edit the PR's changelog if a line needs rewording, then merge it. The two PRs merge independently.
-3. The release workflow (`.github/workflows/release.yml`) creates a draft release and its tag for the side that merged, then builds into it:
+2. Edit the PR's changelog if a line needs rewording.
+3. Run the dry run: `gh workflow run release.yml --ref main`, or Actions, Release, Run workflow. It builds every desktop platform and the signed APK with the release's own steps, and releases nothing. The release PR runs no CI of its own, and PR CI builds neither macOS, Android, nor any installer, so this is the first place a break on those shows before it holds a release back. It cannot catch GitHub failing to start a job; rerun those.
+4. Merge the PR once the dry run passes. The two PRs merge independently.
+5. The release workflow (`.github/workflows/release.yml`) creates a draft release and its tag for the side that merged, then builds into it:
    - Desktop: macOS (Apple Silicon and Intel, as separate jobs), Windows, and Linux. It signs the updater artifacts with the `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repo secrets. The changelog section becomes the release body and the `notes` in `latest.json`, which the in-app update toast shows.
    - Android: an arm64 APK (see [Android signing](#android-signing)).
-4. When that side's builds pass, the workflow publishes its release. A failed Android build does not hold desktop back, and the reverse. If a build fails, the release stays a draft: fix the cause on `main` in a new PR, or rerun the failed jobs from the Actions tab if the failure was flaky.
+6. When that side's builds pass, the workflow publishes its release. A failed Android build does not hold desktop back, and the reverse. If a build fails, the release stays a draft: fix the cause on `main` in a new PR, or rerun the failed jobs from the Actions tab if the failure was flaky.
 
 The desktop updater reads `releases/latest/download/latest.json`, so desktop's release must stay GitHub's Latest: `publish-android` passes `--latest=false`. The Android app and the landing page find the newest `android-v` tag and read its release; see [android.md](android.md).
 
