@@ -233,7 +233,7 @@ test.describe("tab strip", () => {
     await expect(app.page.locator("[data-home]")).toBeVisible();
   });
 
-  test("a tab's x shows on the active tab, and on another tab only while hovered", async ({
+  test("a tab's x shows only while its tab is hovered, with a pointer cursor", async ({
     app,
   }) => {
     await app.seed(PAGES);
@@ -242,10 +242,15 @@ test.describe("tab strip", () => {
     const closeAlpha = strip(app).getByRole("button", { name: "Close Alpha" });
     const closeBeta = strip(app).getByRole("button", { name: "Close Beta" });
 
-    await expect(closeBeta).toHaveCSS("opacity", "1");
+    await app.page.mouse.move(5, 600);
+    await expect(closeBeta).toHaveCSS("opacity", "0");
     await expect(closeAlpha).toHaveCSS("opacity", "0");
+    await tab(app, "Beta").hover();
+    await expect(closeBeta).toHaveCSS("opacity", "1");
+    await expect(closeBeta).toHaveCSS("cursor", "pointer");
     await tab(app, "Alpha").hover();
     await expect(closeAlpha).toHaveCSS("opacity", "1");
+    await expect(closeBeta).toHaveCSS("opacity", "0");
     await app.screenshot("tab-strip-close-on-hover");
   });
 

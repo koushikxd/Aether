@@ -32,7 +32,7 @@ Aether opens pages in tabs, like a browser. Each tab shows one page and keeps it
 
 ### Closing and reopening
 
-- The x on a tab closes it. The x shows on the active tab and on hover.
+- The x on a tab closes it. The x shows only while the tab is hovered.
 - Closing the active tab switches to the tab on its right, or to the one on its left if it was last.
 - Closing the last tab shows the home view. `Cmd+Shift+T` brings the tab back.
 - `Cmd+W` closes the active tab. With no tab open, `Cmd+W` closes the window. In Settings and in the preview window, `Cmd+W` closes the window.
