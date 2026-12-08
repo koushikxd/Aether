@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1](https://github.com/koushikxd/Aether/compare/android-v1.4.0...android-v1.4.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **editor:** drop the top breadcrumb's hover menu and tidy the tab strip ([#82](https://github.com/koushikxd/Aether/issues/82)) ([9b82a80](https://github.com/koushikxd/Aether/commit/9b82a80cbe360bdac1eb1f9d63ce33fd2812160f))
+
 ## [1.4.0](https://github.com/koushikxd/Aether/compare/android-v1.3.1...android-v1.4.0) (2026-12-07)
 
 
