@@ -198,7 +198,6 @@ for (const size of SIZES) {
         () => app.page.keyboard.type("2"),
       );
       record(`command menu keystroke to results (${size})`, keystroke);
-      await app.screenshot(`perf-menu-${size}`);
 
       expect.soft(uncached).toBeLessThan(BUDGET.openUncached);
       expect.soft(cached).toBeLessThan(BUDGET.openCached);
@@ -220,7 +219,6 @@ for (const size of SIZES) {
       }
       const scrolling = await longestTask(app);
       record(`sidebar scroll, longest task (${size})`, scrolling);
-      await app.screenshot(`perf-scrolled-${size}`);
 
       await app.open("Project 1/Task 1.1");
       await expect(app.editor.locator("h1")).toHaveText("Task 1.1");

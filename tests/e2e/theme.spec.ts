@@ -7,11 +7,9 @@ test("the app follows the system light or dark appearance", async ({ app }) => {
   await app.open("Welcome");
   await expect(app.editor).toContainText("Readable text.");
   await expect.poll(() => app.isDark()).toBe(true);
-  await app.screenshot("theme-dark");
 
   await app.page.emulateMedia({ colorScheme: "light" });
   await expect.poll(() => app.isDark()).toBe(false);
-  await app.screenshot("theme-light");
 });
 
 test("the color settings show the colors each theme paints by default", async ({
@@ -35,5 +33,4 @@ test("the color settings show the colors each theme paints by default", async ({
     );
     expect(painted).toEqual(DEFAULT_THEME_COLORS[mode]);
   }
-  await app.screenshot("theme-default-colors");
 });

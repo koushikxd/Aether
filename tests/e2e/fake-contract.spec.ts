@@ -23,7 +23,6 @@ test("the fake backend lists pages the way the Rust core does", async ({
   );
 
   expect(byId(listed)).toEqual(byId(contract.pages));
-  await app.screenshot("fake-contract-listing");
 });
 
 test("the fake backend reads settings files the way the Rust core does", async ({

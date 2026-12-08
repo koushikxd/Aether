@@ -16,5 +16,4 @@ test("the bundled text and code fonts load", async ({ app }) => {
   expect(loaded).toEqual(
     expect.arrayContaining(["Geist Variable", "Geist Mono Variable"]),
   );
-  await app.screenshot("fonts");
 });

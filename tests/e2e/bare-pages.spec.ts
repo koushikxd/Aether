@@ -14,7 +14,6 @@ test("a folder without its page file shows as a page that gets its file on the f
 
   await app.open("Work");
   await expect(app.editor.locator("h1")).toHaveText("Work");
-  await app.screenshot("bare-page-open");
   await app.page.clock.runFor(1000);
   expect(await app.file("Work.md")).toBeUndefined();
 
@@ -24,5 +23,4 @@ test("a folder without its page file shows as a page that gets its file on the f
   await app.page.keyboard.type("Plans");
   await expect.poll(() => app.file("Work.md")).toMatch(/^# Work\n\nPlans\s*$/);
   expect(await app.file("Work/a.md")).toBe("# a\n\nInside work.");
-  await app.screenshot("bare-page-saved");
 });

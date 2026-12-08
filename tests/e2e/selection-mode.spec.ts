@@ -35,7 +35,6 @@ test("Select Multiple enters selection mode, clicks toggle, Done exits", async (
   await app.row("Beta").click();
   await expect(bar(app)).toContainText("1 selected");
   await expect(app.row("Beta")).toHaveAttribute("aria-pressed", "false");
-  await app.screenshot("selection-mode");
 
   await bar(app).getByRole("button", { name: "Done" }).click();
   await expect(bar(app)).toBeHidden();
@@ -71,7 +70,6 @@ test("Shift+click selects the range from the open page", async ({ app }) => {
   }
   await expect(rows.nth(3)).toHaveAttribute("aria-pressed", "false");
   expect(await app.editor.textContent()).toBe(openBody);
-  await app.screenshot("shift-click-range");
 });
 
 test("Cmd+click opens the page and selects nothing", async ({ app }) => {
@@ -99,7 +97,6 @@ test("bulk delete counts each sub-page once", async ({ app }) => {
   await bar(app).getByRole("button", { name: "Delete" }).click();
   const dialog = app.page.getByRole("alertdialog");
   await expect(dialog).toContainText("permanently delete 4 pages");
-  await app.screenshot("bulk-delete-dialog");
   await dialog.getByRole("button", { name: "Delete" }).click();
 
   await expect(dialog).toBeHidden();
@@ -127,5 +124,4 @@ test("dragging a selection onto a page moves every selected page", async ({
   await expect.poll(() => app.file("Box/Beta.md")).toBeDefined();
   expect(await app.file("Gamma.md")).toBeDefined();
   await expect(bar(app)).toBeHidden();
-  await app.screenshot("selection-dragged-into-box");
 });

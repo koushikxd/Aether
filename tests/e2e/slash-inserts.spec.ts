@@ -19,7 +19,6 @@ test("the slash menu inserts a table", async ({ app }) => {
     .toContain(
       "| A   | B   |     |\n| --- | --- | --- |\n|     |     |     |\n|     |     |     |",
     );
-  await app.screenshot("slash-table");
 });
 
 test("the slash menu inserts block math", async ({ app }) => {
@@ -32,7 +31,6 @@ test("the slash menu inserts block math", async ({ app }) => {
   await expect
     .poll(() => app.savedMarkdown("Note"))
     .toMatch(/^# Note\n\nBody\n\n\$\$\nx\^2\n\$\$\n*$/);
-  await app.screenshot("slash-block-math");
 });
 
 test("[[ inserts the relative link Link to page writes on the phone", async ({
@@ -55,5 +53,4 @@ test("[[ inserts the relative link Link to page writes on the phone", async ({
     .toBe("# Index\n\nEnd [Beta Plan](../Projects/Beta%20Plan.md) now");
   await app.editor.getByRole("link", { name: "Beta Plan" }).click();
   await expect(app.editor).toContainText("Beta body.");
-  await app.screenshot("wikilink-inserts-relative-link");
 });

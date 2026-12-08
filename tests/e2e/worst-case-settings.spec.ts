@@ -84,7 +84,6 @@ test("a long branch keeps Push & track inside the Version Control card, apart fr
   const labelBox = await box(label);
   expect((await box(value)).x).toBeGreaterThan(labelBox.x + labelBox.width);
   await push.scrollIntoViewIfNeeded();
-  await app.screenshot("version-control-long-branch");
 });
 
 test("a long workspace path keeps its folder name, and every button stays in the column", async ({
@@ -116,14 +115,12 @@ test("a long workspace path keeps its folder name, and every button stays in the
     transfer.getByRole("button", { name: "Import from Notion" }),
     transfer,
   );
-  await app.screenshot("workspace-long-path");
 
   const ignored = section(app, "Ignored Folders");
   await expect(ignored.getByTitle(IGNORED)).toBeVisible();
   const remove = ignored.getByRole("button", { name: `Remove ${IGNORED}` });
   await remove.scrollIntoViewIfNeeded();
   await expectInside(remove, ignored);
-  await app.screenshot("ignored-folders-long-name");
 });
 
 test("thirty long Notion zips keep the dialog on screen, tell the parts apart, and show a long error inside it", async ({
@@ -148,7 +145,6 @@ test("thirty long Notion zips keep the dialog on screen, tell the parts apart, a
   await expectOnScreen(app, importButton);
   await expect(dialog.getByText("-Part-30.zip", { exact: true })).toBeVisible();
   await expect(dialog.getByTitle(zip(30))).toBeVisible();
-  await app.screenshot("notion-thirty-zips");
 
   await app.fail(
     "import_notion",
@@ -158,7 +154,6 @@ test("thirty long Notion zips keep the dialog on screen, tell the parts apart, a
   const error = dialog.getByRole("alert");
   await expect(error).toBeVisible();
   await expectInside(error, dialog);
-  await app.screenshot("notion-long-error");
 });
 
 test("a long skipped reason and 500 long page titles stay inside the Notion dialog", async ({
@@ -212,7 +207,6 @@ test("a long skipped reason and 500 long page titles stay inside the Notion dial
   );
   await expect(dialog).toContainText("Imported 506 pages, 0 images and 1 file");
   await expectInside(dialog.getByRole("button", { name: "Done" }), dialog);
-  await app.screenshot("notion-long-skipped-reason");
 
   await dialog.getByRole("button", { name: "Select private pages" }).click();
   for (const title of nested.slice(0, -1)) {
@@ -227,7 +221,6 @@ test("a long skipped reason and 500 long page titles stay inside the Notion dial
     dialog,
   );
   await expect(dialog.getByTitle(`${LONG_TITLE} 100`)).toBeVisible();
-  await app.screenshot("private-picker-long-titles");
 });
 
 test("Make public on a page with an unbreakable title keeps the title and buttons inside the dialog", async ({
@@ -248,7 +241,6 @@ test("Make public on a page with an unbreakable title keeps the title and button
     dialog.getByRole("button", { name: "Make public" }),
     dialog,
   );
-  await app.screenshotThemes("make-public-unbreakable-title");
 });
 
 test("a long Enter key error keeps Unlock inside the dialog", async ({
@@ -270,7 +262,6 @@ test("a long Enter key error keeps Unlock inside the dialog", async ({
   await expect(dialog.getByRole("alert")).toBeVisible();
   await expectInside(dialog.getByRole("alert"), dialog);
   await expectInside(dialog.getByRole("button", { name: "Unlock" }), dialog);
-  await app.screenshot("enter-key-long-error");
 });
 
 test("a merge conflict's truncated file name can be read in full", async ({
@@ -300,7 +291,6 @@ test("a merge conflict's truncated file name can be read in full", async ({
   await expect(
     editor.getByRole("list", { name: "Conflicting pages" }).getByTitle(path),
   ).toBeVisible();
-  await app.screenshot("merge-long-file-name");
 });
 
 test("the shortcuts list shows every description in full at the narrowest window", async ({
@@ -318,5 +308,4 @@ test("the shortcuts list shows every description in full at the narrowest window
     (el) => el.scrollWidth > el.clientWidth,
   );
   expect(clipped).toBe(false);
-  await app.screenshot("shortcuts-narrow");
 });

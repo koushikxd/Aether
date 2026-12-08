@@ -33,7 +33,6 @@ test("a title rename that rewrites links keeps the cursor and what was typed dur
   await app.page.keyboard.type("!");
   await expect.poll(() => app.file("Page Two.md")).toBe(`${saved}!`);
   expect(await app.fileList()).toEqual(["Page Two.md", "Page Two/Child.md"]);
-  await app.screenshot("renamed-while-typing");
 });
 
 test("a save that comes due during the one in flight goes to the renamed page", async ({
@@ -117,7 +116,6 @@ test("moving a page whose sub-page the open page links to keeps what was just ty
   await expect
     .poll(() => app.file("Index.md"))
     .toBe("# Index\n\n[Trip](Box/Plans/Trip.md)\n\nNotes soon");
-  await app.screenshot("page-moved-after-typing");
 });
 
 test("in source mode, switching pages right after typing saves the typing", async ({
@@ -136,7 +134,6 @@ test("in source mode, switching pages right after typing saves the typing", asyn
 
   await expect(app.editor.locator("h1")).toHaveText("Other");
   await expect.poll(() => app.file("Draft.md")).toMatch(/Body typed/);
-  await app.screenshot("source-edit-saved-on-switch");
 });
 
 test("Quick commit saves the edit being typed before it commits", async ({
@@ -202,5 +199,4 @@ test("an edit made before the next frame after a page opens is saved", async ({
 
   await app.page.clock.runFor(1000);
   await expect.poll(() => app.file("Second.md")).toBe("# Second\n\nTwo more");
-  await app.screenshot("edit-before-first-frame");
 });

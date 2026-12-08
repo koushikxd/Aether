@@ -10,7 +10,6 @@ test("a failed image insert from the slash menu says why", async ({ app }) => {
 
   await expect(app.page.getByText("The disk is full.")).toBeVisible();
   await expect(app.editor.locator("img")).toHaveCount(0);
-  await app.screenshot("image-insert-failed");
 });
 
 test("a failed default name save says why", async ({ app }) => {
@@ -24,7 +23,6 @@ test("a failed default name save says why", async ({ app }) => {
   await expect(
     app.page.getByText("The settings file is read-only."),
   ).toBeVisible();
-  await app.screenshot("default-name-save-failed");
 });
 
 test("a failed private pages status read says why", async ({ app }) => {
@@ -35,7 +33,6 @@ test("a failed private pages status read says why", async ({ app }) => {
   await expect(
     app.page.getByText("The private pages file is damaged."),
   ).toBeVisible();
-  await app.screenshot("vault-status-failed");
 });
 
 test("a page whose edits could not be saved is not moved, and keeps the edits", async ({
@@ -62,7 +59,6 @@ test("a page whose edits could not be saved is not moved, and keeps the edits", 
   await expect(app.page.getByText(/The disk is full/).first()).toBeVisible();
   expect(await app.calls("move_page")).toEqual([]);
   await expect(app.editor).toContainText("Day one and two");
-  await app.screenshot("move-refused-after-failed-save");
 });
 
 test("problems from opening the workspace are shown once it loads", async ({
@@ -78,5 +74,4 @@ test("problems from opening the workspace are shown once it loads", async ({
   for (const problem of problems) {
     await expect(app.page.getByText(problem)).toBeVisible();
   }
-  await app.screenshot("workspace-open-problems");
 });

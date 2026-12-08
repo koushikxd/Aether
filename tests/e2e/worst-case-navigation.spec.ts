@@ -118,7 +118,6 @@ test("a pasted URL as a title keeps Delete page on the delete dialog", async ({
     dialog.getByRole("button", { name: "Delete page" }),
     dialog,
   );
-  await app.screenshotThemes("delete-dialog-url-title");
 });
 
 test("the selection bar keeps Done in the narrowest sidebar", async ({
@@ -140,7 +139,6 @@ test("the selection bar keeps Done in the narrowest sidebar", async ({
       b.x + b.width <= settings.x || b.y + b.height <= settings.y;
     expect(clearOfSettings, `${name} sits under Settings`).toBe(true);
   }
-  await app.screenshot("selection-bar-narrow-sidebar");
 });
 
 test("an emoji-first title shows its whole emoji as the command menu icon", async ({
@@ -154,7 +152,6 @@ test("an emoji-first title shows its whole emoji as the command menu icon", asyn
     app.menu.getByRole("button", { name: /Fox sightings/ }),
   ).toContainText(`🦊${EMOJI}`);
   await settled(app);
-  await app.screenshot("command-menu-emoji-icon");
 });
 
 test("a long title keeps its command menu shortcut on one line", async ({
@@ -175,7 +172,6 @@ test("a long title keeps its command menu shortcut on one line", async ({
   expect((await box(badge)).height).toBeLessThan(lineHeight * 2);
   await expectInside(badge, row);
   await settled(app);
-  await app.screenshot("command-menu-long-title-shortcut");
 });
 
 test("a long pasted link wraps in the no-results lines", async ({ app }) => {
@@ -188,7 +184,6 @@ test("a long pasted link wraps in the no-results lines", async ({ app }) => {
   await expect(noResults).toBeVisible();
   expect(await overflows(noResults)).toBe(false);
   await settled(app);
-  await app.screenshot("command-menu-no-results-link");
   await app.page.keyboard.press("Escape");
 
   await app.rowMenu("Jo", "Move to...");
@@ -197,7 +192,6 @@ test("a long pasted link wraps in the no-results lines", async ({ app }) => {
   await expect(noMatch).toBeVisible();
   expect(await overflows(noMatch)).toBe(false);
   await settled(app);
-  await app.screenshot("move-picker-no-results-link");
 });
 
 test("the move picker fits a window at its minimum height", async ({ app }) => {
@@ -214,7 +208,6 @@ test("the move picker fits a window at its minimum height", async ({ app }) => {
   const last = picker.getByRole("button").last();
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport({ ratio: 1 });
-  await app.screenshot("move-picker-minimum-height");
 });
 
 test("the welcome screen scrolls to its last line in the smallest window", async ({
@@ -233,7 +226,6 @@ test("the welcome screen scrolls to its last line in the smallest window", async
   await expect(
     app.page.getByRole("img", { name: "Stack of books" }),
   ).toBeInViewport({ ratio: 1 });
-  await app.screenshot("welcome-smallest-window");
 });
 
 test("a sync count past 99 fits its badge", async ({ app }) => {
@@ -260,7 +252,6 @@ test("a sync count past 99 fits its badge", async ({ app }) => {
   await expect(app.page.getByRole("tooltip")).toHaveText(
     "1,284 commits to pull, 312 commits to push",
   );
-  await app.screenshot("footer-sync-count");
 });
 
 test("a right-to-left title shows its start when truncated", async ({
@@ -277,7 +268,6 @@ test("a right-to-left title shows its start when truncated", async ({
   expect(await startShows(row)).toBe(true);
   expect(await overflows(recent)).toBe(true);
   expect(await startShows(recent)).toBe(true);
-  await app.screenshot("rtl-title-truncated");
 });
 
 test("a truncated title shows in full on hover", async ({ app }) => {
@@ -288,7 +278,6 @@ test("a truncated title shows in full on hover", async ({ app }) => {
       .getByRole("list", { name: "Recent pages" })
       .getByTitle(LONG, { exact: true }),
   ).toBeVisible();
-  await app.screenshot("long-title-hover");
 });
 
 test("a dragged page shows its title on one line", async ({ app }) => {
@@ -304,7 +293,6 @@ test("a dragged page shows its title on one line", async ({ app }) => {
   const overlay = app.sidebar.getByText(/^Q3 2026 Board Meeting Notes/).last();
   await expect(overlay).toHaveText(LONG);
   expect((await box(overlay)).height).toBeLessThanOrEqual(to.height);
-  await app.screenshot("drag-long-title");
   await mouse.up();
 });
 
@@ -322,5 +310,4 @@ test("the last page row clears the floating Settings button", async ({
     app.page.getByRole("button", { name: /^Settings/ }),
   );
   expect(last.y + last.height).toBeLessThanOrEqual(settings.y);
-  await app.screenshot("last-row-above-settings");
 });

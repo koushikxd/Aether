@@ -20,13 +20,11 @@ test("Find, Markdown source, and the page menu fold behind a chevron that rememb
   for (const gone of ["Page info", "Pin page", "Copy and export"]) {
     await expect(app.page.getByRole("button", { name: gone })).toHaveCount(0);
   }
-  await app.screenshot("header-actions-folded");
 
   await show.click();
   const hide = app.page.getByRole("button", { name: "Hide page actions" });
   await expect(hide).toHaveAttribute("aria-expanded", "true");
   for (const button of [more, find, source]) await expect(button).toBeVisible();
-  await app.screenshot("header-actions-open");
 
   await app.reload();
   await app.open("Plan");
@@ -59,7 +57,6 @@ test("the page menu lists the page's actions with its info at the bottom", async
     "Delete",
   ]);
   await expect(menu.locator('dt:text-is("Words") + dd')).toHaveText("6");
-  await app.screenshot("page-menu");
 
   await menu.getByRole("menuitem", { name: "Pin", exact: true }).click();
   await expect(
@@ -83,7 +80,6 @@ test("the copy and export shortcut opens the page menu on its Copy and export it
   });
   await expect(copyMarkdown).toBeVisible();
   await expect(more).toBeVisible();
-  await app.screenshot("header-actions-shortcut-menu");
 
   await copyMarkdown.click();
   await expect.poll(() => app.clipboard()).toContain("# Plan");
@@ -126,7 +122,6 @@ test("a menu opened while the actions slide in moves with its button", async ({
 
   await app.page.keyboard.press("ControlOrMeta+Shift+C");
   expect(await driftWhileSliding(app, "More page actions")).toBeLessThan(1);
-  await app.screenshot("header-actions-menu-mid-slide");
   await app.page.keyboard.press("Escape");
   await app.page.keyboard.press("Escape");
   await expect(app.page.getByRole("menu")).toHaveCount(0);

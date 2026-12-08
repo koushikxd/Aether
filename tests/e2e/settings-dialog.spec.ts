@@ -26,7 +26,6 @@ test("Settings opens over the page and closes with Esc, a click outside, or Cmd+
   await app.openSettings();
   await expect(settings).toBeVisible();
   await expect(app.sidebar.getByText("Home", { exact: true })).toBeVisible();
-  await app.screenshot("settings-dialog");
   await app.page.keyboard.press("Escape");
   await expect(settings).toBeHidden();
 
@@ -57,7 +56,6 @@ test("/ searches Settings and opens the section picked", async ({ app }) => {
   await expect(
     settings.getByRole("button", { name: /^Appearance/ }),
   ).toHaveCount(0);
-  await app.screenshot("settings-search-results");
   await app.page.keyboard.press("Enter");
   await expectAtTop(
     app,
@@ -204,7 +202,6 @@ test("the command menu opens over Settings, and Esc returns to Settings", async 
   await app.openSettings();
   await app.openMenu();
   await expect(content).toBeVisible();
-  await app.screenshot("command-menu-over-settings");
   await app.page.keyboard.press("Escape");
   await expect(app.menu).toBeHidden();
   await expect(content).toBeVisible();

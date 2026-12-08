@@ -72,7 +72,6 @@ test("Reveal in sidebar shows the hidden sidebar, expands the page's parents, sc
   await expect
     .poll(() => app.row("Leaf").evaluate((row) => row.getAnimations().length))
     .toBeGreaterThan(0);
-  await app.screenshot("revealed");
 
   await app.reload();
   await openLeaf(app);
@@ -128,7 +127,6 @@ test("Keep sidebar in sync reveals each page you open, but leaves a hidden sideb
 
   await app.page.keyboard.press("ControlOrMeta+\\");
   await expectRevealed(app, "Other");
-  await app.screenshot("synced-after-showing");
 });
 
 test("the sync setting turns on from Settings and is saved with the workspace", async ({
@@ -145,7 +143,6 @@ test("the sync setting turns on from Settings and is saved with the workspace", 
   );
   await setting.getByRole("button", { name: "On" }).click();
   await expect.poll(async () => (await app.settings()).syncSidebar).toBe(true);
-  await app.screenshot("sync-setting");
   await app.closeSettings();
 
   await openLeaf(app);

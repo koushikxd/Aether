@@ -8,7 +8,6 @@ test("the phone's editor toolbar is not on desktop", async ({ app }) => {
   await expect(
     app.page.getByRole("toolbar", { name: "Editor toolbar" }),
   ).toHaveCount(0);
-  await app.screenshot("no-phone-toolbar-on-desktop");
 });
 
 test("the link editor takes focus as it opens, without scrolling the page", async ({
@@ -29,5 +28,4 @@ test("the link editor takes focus as it opens, without scrolling the page", asyn
 
   await expect(app.page.getByPlaceholder("Link text...")).toBeFocused();
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(scrolled);
-  await app.screenshot("link-editor-focused");
 });

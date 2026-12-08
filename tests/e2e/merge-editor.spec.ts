@@ -113,7 +113,6 @@ test("a sync whose pull conflicts opens the merge editor with every conflicting 
       .locator("[data-sonner-toast]")
       .filter({ hasText: "Resolve conflicts to finish syncing" }),
   ).toHaveAttribute("data-type", "info");
-  await app.screenshot("merge-editor-open");
 });
 
 test("picks fill the result, an edit is kept, and Finish sync resolves, commits and pushes", async ({
@@ -161,7 +160,6 @@ test("picks fill the result, an edit is kept, and Finish sync resolves, commits 
 
   await items.nth(0).click();
   await expect(result).toHaveValue(planTheirs);
-  await app.screenshot("merge-editor-resolved");
 
   await finish.click();
   await expect(mergeEditor(app)).toBeHidden();
@@ -194,7 +192,6 @@ test("a file that can only keep one side offers both versions, deleted or not", 
     .getByRole("button", { name: /Keep this device's version/ })
     .click();
   await expect(items.nth(1)).toContainText("Resolved");
-  await app.screenshot("merge-editor-pick-only");
 
   await editor.getByRole("button", { name: "Finish sync" }).click();
   await expect(mergeEditor(app)).toBeHidden();
@@ -216,7 +213,6 @@ test("Cancel sync aborts the merge and closes the editor", async ({ app }) => {
   await editor.getByRole("button", { name: "Cancel sync" }).click();
   const confirm = app.page.getByRole("alertdialog", { name: "Cancel sync?" });
   await expect(confirm).toBeVisible();
-  await app.screenshot("merge-editor-cancel");
   await confirm.getByRole("button", { name: "Cancel sync" }).click();
 
   await expect(mergeEditor(app)).toBeHidden();
@@ -232,7 +228,6 @@ test("a workspace that opens mid-merge shows the merge editor", async ({
   await expect(editor).toBeVisible();
   await expect(editor).toContainText("Balance: 100");
   expect(await app.calls("git_sync")).toEqual([]);
-  await app.screenshot("merge-editor-on-open");
 });
 
 test("an agent sync that stops on conflicts refreshes git and opens the merge editor", async ({
@@ -259,5 +254,4 @@ test("an agent sync that stops on conflicts refreshes git and opens the merge ed
   await expect(items.nth(0)).toContainText("Bank");
   await expect(items.nth(0)).toContainText("Private");
   await expect(syncBadge(app)).toHaveText("");
-  await app.screenshot("merge-editor-after-agent-sync");
 });

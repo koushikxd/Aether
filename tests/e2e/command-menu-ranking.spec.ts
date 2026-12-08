@@ -33,7 +33,6 @@ test("the menu ranks titles by a fuzzy match, then lists pages that mention the 
   await expect
     .poll(() => menuPages(app, "In page text"))
     .toEqual(["Prototype review"]);
-  await app.screenshot("menu-titles-then-page-text");
 
   await app.page.keyboard.press("ArrowDown");
   await app.page.keyboard.press("Enter");
@@ -64,7 +63,6 @@ test("the page picked for a query ranks first the next time that query is typed"
 
   await openAndType(app, "dn");
   await expect.poll(async () => (await menuPages(app))[0]).toBe("Dinner notes");
-  await app.screenshot("menu-learned-pick-first");
 });
 
 test("with nothing typed, the menu lists the pages opened most, and Clear search history in Settings forgets them", async ({
@@ -82,7 +80,6 @@ test("with nothing typed, the menu lists the pages opened most, and Clear search
 
   await app.openMenu();
   await expect.poll(() => menuPages(app)).toEqual(["Often", "Mid", "Rare"]);
-  await app.screenshot("menu-most-opened");
   await app.page.keyboard.press("Escape");
 
   await app.openSettings();
@@ -107,7 +104,6 @@ test("while the menu ranks a new query, the last query's pages are gone and Ente
   await app.page.keyboard.press("ControlOrMeta+a");
   await app.page.keyboard.type("zzzz");
   await expect.poll(() => menuPages(app)).toEqual([]);
-  await app.screenshot("menu-no-stale-pages");
 
   await app.page.keyboard.press("Enter");
   await app.release("rank_pages");

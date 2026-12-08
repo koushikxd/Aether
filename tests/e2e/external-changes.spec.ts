@@ -35,7 +35,6 @@ test("an external change to the open page with no pending edits reloads it in pl
   expect((await app.editorSelection()).block).toBe("Body");
   await app.page.clock.runFor(1000);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
-  await app.screenshot("external-change-reloaded");
 });
 
 test("an external change right after the app saves the open page still reloads it", async ({
@@ -51,7 +50,6 @@ test("an external change right after the app saves the open page still reloads i
 
   await expect(app.editor).toContainText("Added by the CLI");
   await expect(conflictDialog(app)).toHaveCount(0);
-  await app.screenshot("external-change-after-own-save");
 
   await app.writeExternally("Page.md", "# Page\n\nBody mine");
   await expect(app.editor).not.toContainText("Added by the CLI");
@@ -63,7 +61,6 @@ test("with pending edits, a dialog asks which version to keep and autosave does 
   await app.page.clock.install();
   await openPage(app);
   await typeThenWriteExternally(app);
-  await app.screenshot("external-change-pending-edits");
 
   await app.page.clock.runFor(1000);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
@@ -108,7 +105,6 @@ test("typing on while the dialog opens neither picks a version nor edits the pag
   await expect(conflictDialog(app)).toBeVisible();
   await expect(app.editor).not.toContainText("more");
   expect(await app.file("Page.md")).toBe(FROM_CLI);
-  await app.screenshot("external-change-dialog");
 });
 
 test("in source mode, an external change with no pending edits reloads the source text", async ({
@@ -147,7 +143,6 @@ test("in source mode, Load the new version right after typing drops the draft in
 
   await app.page.clock.runFor(1000);
   expect(await app.file("Page.md")).toBe(FROM_CLI);
-  await app.screenshot("external-change-source-refresh");
 });
 
 test("a reload that answers after another page is opened does not replace that page", async ({
@@ -173,7 +168,6 @@ test("a reload that answers after another page is opened does not replace that p
   await expect(app.editor.locator("h1")).toHaveText("Other");
   await expect(app.editor).not.toContainText("Added by the CLI");
   expect(await app.file("Other.md")).toBe("# Other\n\nOther body\n");
-  await app.screenshot("stale-reload-dropped");
 
   await app.row("Page").click();
   await expect(app.editor).toContainText("Added by the CLI");

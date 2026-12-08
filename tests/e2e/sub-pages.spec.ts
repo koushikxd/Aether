@@ -25,7 +25,6 @@ test("a page and its sub-page folder show as one item that opens the page", asyn
 
   await app.row("Page").click();
   await expect(app.editor).toContainText("The page body.");
-  await app.screenshot("merged-page-node");
 
   await toggle(app, "Page").click();
   await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
@@ -50,7 +49,6 @@ test("New sub-page in the context menu creates and opens a nested page", async (
   expect(await app.indent("Untitled")).toBeGreaterThan(
     await app.indent("Page"),
   );
-  await app.screenshot("new-sub-page-from-context-menu");
 });
 
 test("New sub-page on a page named like a hidden folder explains why it can't", async ({
@@ -66,7 +64,6 @@ test("New sub-page on a page named like a hidden folder explains why it can't", 
     ),
   ).toBeVisible();
   expect(await app.fileList()).toEqual(["build.md"]);
-  await app.screenshot("new-sub-page-under-hidden-folder-name");
 });
 
 test("the Sub-page slash command creates a sub-page and links to it", async ({
@@ -95,7 +92,6 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
   await app.row("My Page").click();
   await app.editor.getByRole("link", { name: "Untitled" }).click();
   await expect(app.editor.locator("h1")).toHaveText("");
-  await app.screenshot("sub-page-from-slash-command");
 });
 
 test("a line holding only a link that does not open a page stays a plain link", async ({
@@ -124,7 +120,6 @@ test("a line holding only a link to a page shows as a page block that opens it",
   const blocks = app.editor.locator("[data-page-link-block]");
   await expect(blocks).toHaveCount(1);
   await expect(blocks).toHaveText("Child");
-  await app.screenshot("page-link-block");
 
   const box = await blocks.boundingBox();
   if (!box) throw new Error("page block is not visible");
@@ -170,7 +165,6 @@ test("renaming a page through its title moves its sub-pages", async ({
   await app.row("Child").click();
   await app.editor.getByRole("link", { name: "Up" }).click();
   await expect(app.editor.locator("h1")).toHaveText("Page (Two)");
-  await app.screenshot("renamed-page-with-sub-page");
 });
 
 test("opening a sub-page right after renaming its page follows the rename", async ({
@@ -195,7 +189,6 @@ test("opening a sub-page right after renaming its page follows the rename", asyn
     .poll(() => app.file("Renamed/Child.md"))
     .toBe("# Child\n\nChild body edited");
   expect(await app.fileList()).toEqual(["Renamed.md", "Renamed/Child.md"]);
-  await app.screenshot("sub-page-opened-during-rename");
 });
 
 test("deleting a page asks first, counting what goes, then deletes it all", async ({
@@ -221,7 +214,6 @@ test("deleting a page asks first, counting what goes, then deletes it all", asyn
   await expect(dialog).toContainText(
     "This also deletes 3 sub-pages and 1 other file.",
   );
-  await app.screenshot("delete-page-confirmation");
 
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect.poll(() => app.fileList()).toEqual(["Keep.md"]);
@@ -243,7 +235,6 @@ test("Delete stays disabled until the sub-pages are counted", async ({
   const dialog = app.page.getByRole("alertdialog");
   const confirm = dialog.getByRole("button", { name: "Delete" });
   await expect(confirm).toBeDisabled();
-  await app.screenshot("delete-page-counting");
 
   await app.release("sub_page_counts");
   await expect(dialog).toContainText("This also deletes 1 sub-page.");
@@ -264,5 +255,4 @@ test("dropping a page onto a collapsed page expands it to show the moved page", 
   await expect.poll(() => app.file("Archive/Loose.md")).toBe("# Loose\n");
   await expect(app.row("Archive")).toHaveAttribute("aria-expanded", "true");
   await expect(app.row("Loose")).toBeVisible();
-  await app.screenshot("page-dropped-onto-collapsed-page");
 });

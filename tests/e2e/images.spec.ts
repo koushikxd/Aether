@@ -39,7 +39,6 @@ test("file picker image in a nested page saves a path relative to the page", asy
     "src",
     displayUrl("assets/holiday photo.jpg"),
   );
-  await app.screenshot("picked-image-after-reload");
 });
 
 test("a pasted image is saved to assets and linked by a relative path", async ({
@@ -76,7 +75,6 @@ test("a pasted image is saved to assets and linked by a relative path", async ({
   await expect
     .poll(() => app.savedMarkdown(PAGE))
     .toContain(`![](../../${pasted})`);
-  await app.screenshot("pasted-image");
 });
 
 test("legacy asset URLs inside the workspace are rewritten as relative paths on the next save", async ({
@@ -117,7 +115,6 @@ test("legacy asset URLs inside the workspace are rewritten as relative paths on 
   const bytes = exported.args.contents;
   if (!Array.isArray(bytes)) throw new Error("write_file contents not bytes");
   expect(new TextDecoder().decode(new Uint8Array(bytes))).toBe(saved);
-  await app.screenshot("legacy-urls-rewritten");
 });
 
 test("an <img> inside a line of text survives load and save with the text around it", async ({
@@ -135,7 +132,6 @@ test("an <img> inside a line of text survives load and save with the text around
   );
   await expect(app.editor.locator("p").first()).toContainText("Before");
   await expect(app.editor.locator("p").first()).toContainText("after");
-  await app.screenshot("inline-img");
 
   await app.resave("End");
   await expect

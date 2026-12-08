@@ -33,7 +33,6 @@ test("the sidebar toggle sits beside the window dots, open or collapsed", async 
   await app.sidebar.getByText("Welcome").click();
   await expect(app.editor).toContainText("Hello");
   await expectBesideWindowDots(app, /^Hide sidebar/);
-  await app.screenshot("sidebar-toggle-open");
 
   await app.page.getByRole("button", { name: /^Hide sidebar/ }).click();
   await expect(app.sidebar).toBeHidden();
@@ -43,5 +42,4 @@ test("the sidebar toggle sits beside the window dots, open or collapsed", async 
     .first()
     .boundingBox();
   expect(headerText!.x).toBeGreaterThanOrEqual(toggle.x + toggle.width);
-  await app.screenshot("sidebar-toggle-collapsed");
 });

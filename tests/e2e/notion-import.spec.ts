@@ -56,7 +56,6 @@ test("imported Notion pages save back unchanged from the editor", async ({
   const equation = app.editor.locator('[data-type="inline-math"]');
   await expect(equation).toHaveAttribute("data-latex", "a^2 + b^2 = c^2");
   await expect(equation.locator(".katex")).toBeVisible();
-  await app.screenshot("imported-parent-page");
 });
 
 test("Import from Notion imports at the root, shows progress, a summary with skipped items, and offers only the imported pages as private", async ({
@@ -121,7 +120,6 @@ test("Import from Notion imports at the root, shows progress, a summary with ski
   await expect(skipped.nth(1).getByText("Roadmap/Q2")).toBeHidden();
   await skipped.nth(1).getByText("3 pages").click();
   await expect(skipped.nth(1).getByText("Roadmap/Q2")).toBeVisible();
-  await app.screenshot("notion-import-summary");
 
   await dialog.getByRole("button", { name: "Select private pages" }).click();
   await expect(dialog.getByRole("checkbox", { name: "Roadmap" })).toBeVisible();
@@ -155,5 +153,4 @@ test("a long export file name truncates inside the import dialog", async ({
   if (!box || !item || !button) throw new Error("Dialog is not laid out");
   expect(item.x + item.width).toBeLessThanOrEqual(box.x + box.width);
   expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width);
-  await app.screenshot("notion-import-long-name");
 });

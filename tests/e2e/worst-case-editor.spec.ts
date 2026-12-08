@@ -100,7 +100,6 @@ test("a long URL in a table cell wraps inside the editor column", async ({
     .boundingBox();
   if (!box || !owner) throw new Error("The table is not laid out");
   expect(owner.x + owner.width).toBeLessThanOrEqual(box.x + box.width);
-  await app.screenshotThemes("table-long-url");
 });
 
 test("the link suggestion list opens upward at the bottom of the window", async ({
@@ -122,7 +121,6 @@ test("the link suggestion list opens upward at the bottom of the window", async 
       return box !== null && box.y >= 0 && box.y + box.height <= 720;
     })
     .toBe(true);
-  await app.screenshot("wikilink-suggestions-at-bottom");
 });
 
 const repeated = (word: string) =>
@@ -137,7 +135,6 @@ test("find counts and replaces all 1,284 matches", async ({ app }) => {
   await app.page.getByPlaceholder("Find in page...").fill("the");
   await app.page.getByRole("button", { name: "Show replace" }).click();
   await expect(app.page.getByText("1/500+", { exact: true })).toBeVisible();
-  await app.screenshot("find-many-matches");
 
   await app.page.getByPlaceholder("Replace with...").fill("a");
   await app.page.getByRole("button", { name: "Replace all" }).click();
@@ -156,7 +153,6 @@ test("a code block in a language without syntax colors shows that language", asy
     .locator("select");
   await expect(select).toHaveValue("terraform");
   await expect(select.locator("option:checked")).toHaveText("terraform");
-  await app.screenshot("code-block-unknown-language");
 });
 
 test("a long attachment name keeps its extension and size in view", async ({
@@ -171,7 +167,6 @@ test("a long attachment name keeps its extension and size in view", async ({
   const name = await card.locator(".file-card-name").boundingBox();
   if (!size || !name) throw new Error("The card is not laid out");
   expect(size.height).toBeLessThanOrEqual(name.height);
-  await app.screenshotThemes("file-card-long-name");
 });
 
 test("page info shows each date on one line", async ({ app }) => {
@@ -188,7 +183,6 @@ test("page info shows each date on one line", async ({ app }) => {
   const date = await modified.boundingBox();
   if (!words || !date) throw new Error("The panel is not laid out");
   expect(date.height).toBe(words.height);
-  await app.screenshot("page-info-dates");
 });
 
 test("an RTL tab title shows its first words", async ({ app }) => {
@@ -204,7 +198,6 @@ test("an RTL tab title shows its first words", async ({ app }) => {
   await expect(tabs.getByRole("tab")).toHaveCount(4);
   const tab = tabs.getByRole("tab", { name: RTL_TITLE });
   expect(await charShown(tab, "first")).toBe(true);
-  await app.screenshot("tabs-rtl-title");
 });
 
 test("an AI reply keeps the underscores in URLs and names", async ({ app }) => {
@@ -231,7 +224,6 @@ test("an AI reply keeps the underscores in URLs and names", async ({ app }) => {
   await expect
     .poll(() => app.page.evaluate(() => document.getAnimations().length))
     .toBe(0);
-  await app.screenshot("ai-reply-underscores");
 });
 
 test("link suggestions tell same-title pages apart by their parent", async ({
@@ -250,5 +242,4 @@ test("link suggestions tell same-title pages apart by their parent", async ({
   await expect(list).toContainText("Meeting notesProject Alpha");
   await expect(list).toContainText("Meeting notesProject Beta / Q3");
   await expect(list).toContainText("Agenda");
-  await app.screenshot("wikilink-same-titles");
 });

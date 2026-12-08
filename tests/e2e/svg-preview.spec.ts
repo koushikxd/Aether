@@ -86,7 +86,6 @@ test("invalid mermaid shows the parser's message under the error", async ({
   );
   await expect(error).toBeVisible();
   await expect(error.locator("..").getByText(/foo bar/)).toBeVisible();
-  await app.screenshot("mermaid-syntax-error");
 });
 
 test("switching notes opens each svg block in its own default mode", async ({
@@ -108,5 +107,4 @@ test("switching notes opens each svg block in its own default mode", async ({
   await expect(app.editor.locator("h1")).toHaveText("Filled");
   await expectLoaded(app);
   await expect(source(app)).toHaveCount(0);
-  await app.screenshot("svg-preview");
 });

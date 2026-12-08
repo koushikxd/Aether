@@ -21,7 +21,6 @@ test("ignoring a folder in settings hides its pages, and resetting shows them", 
 
   await expect(app.row("Home")).toBeVisible();
   await expect(app.row("Archive")).toHaveCount(0);
-  await app.screenshot("settings-ignored-folder");
 
   await app.openSettings();
   await app.page.getByRole("button", { name: "Reset to defaults" }).click();
@@ -41,7 +40,6 @@ test("a settings file another program writes reaches the editor's zoom", async (
 
   await app.writeExternally(SETTINGS, JSON.stringify({ interfaceZoom: 1.2 }));
   await expect.poll(zoom).toBe("1.2");
-  await app.screenshot("settings-external-zoom");
 });
 
 test("a mistyped appearance setting falls back to its default and leaves pins working", async ({
@@ -55,7 +53,6 @@ test("a mistyped appearance setting falls back to its default and leaves pins wo
   await app.rowMenu("B", "Pin");
 
   await expect(pinned.getByRole("button", { name: "B" })).toBeVisible();
-  await app.screenshot("settings-mistyped-appearance");
 });
 
 test("a settings file with a mistyped workspace field shows the defaults and refuses to write", async ({
@@ -72,5 +69,4 @@ test("a settings file with a mistyped workspace field shows the defaults and ref
   await expect(
     app.page.getByText(/^Aether cannot read \.aether\/settings\.json/),
   ).toBeVisible();
-  await app.screenshot("settings-unreadable");
 });

@@ -33,7 +33,6 @@ test("home sorts pages and pinned pages from their headers, collapses them, and 
 
   await app.page.getByRole("button", { name: "Pinned", exact: true }).tap();
   await expect(pinned).toBeHidden();
-  await app.screenshot("home-sorted-pinned-collapsed");
 
   await app.reload();
   await expect(pinned).toBeHidden();
@@ -66,7 +65,6 @@ test("search from home lists fuzzy title matches first, then pages that mention 
       expect.stringContaining("Project roadmap"),
       expect.stringContaining("Prototype review"),
     ]);
-  await app.screenshot("home-search-titles-then-text");
 
   await results.getByRole("button").first().tap();
   await expect(app.editor.locator("h1").first()).toHaveText("Project roadmap");

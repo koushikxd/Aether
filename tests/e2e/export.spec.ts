@@ -134,9 +134,6 @@ test("self-contained HTML embeds every image and opens on its own", async ({
     .toEqual([160, 8]);
   await page.locator("summary").click();
   await expect(page.getByText("Inside the toggle")).toBeVisible();
-  const path = test.info().outputPath("exported-html.png");
-  await page.screenshot({ path, fullPage: true });
-  await test.info().attach("exported-html", { path, contentType: "image/png" });
   await page.close();
 });
 
@@ -177,7 +174,6 @@ test("HTML export keeps going when an image is missing, and says how many", asyn
   await expect(
     app.page.getByText("1 image could not be embedded"),
   ).toBeVisible();
-  await app.screenshot("html-export-missing-image");
 });
 
 test("HTML export counts a web image as not embedded", async ({ app }) => {
@@ -202,7 +198,6 @@ test("HTML export counts a web image as not embedded", async ({ app }) => {
   await expect(
     app.page.getByText("1 image could not be embedded"),
   ).toBeVisible();
-  await app.screenshot("html-export-web-image");
 });
 
 test("Copy HTML embeds images as data URLs", async ({ app }) => {
@@ -266,7 +261,6 @@ test("print shows relative images and the new blocks", async ({ app }) => {
     "rgb(224, 62, 62)",
   );
   await expect(app.page.locator("[data-sidebar]")).toBeHidden();
-  await app.screenshot("print-media");
 });
 
 test("page Export Zip asks about private pages only when the page or a sub-page is private", async ({
@@ -296,7 +290,6 @@ test("page Export Zip asks about private pages only when the page or a sub-page 
   await exportMenu(app, "Export zip");
   await expect(dialog).toContainText('Export "Plan"');
   await expect(include).not.toBeChecked();
-  await app.screenshot("export-page-dialog");
   await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
   await expect(dialog).toBeHidden();
 
@@ -337,7 +330,6 @@ test("settings export the workspace zip and import one", async ({ app }) => {
       { cmd: "import_zip", args: { path: "/Users/me/Desktop/workspace.zip" } },
     ]);
   await expect(app.page.getByText("Imported 3 files")).toBeVisible();
-  await app.screenshot("settings-export-import");
 });
 
 test("page Export Zip of a private page warns, then exports it with its sub-pages", async ({
@@ -361,7 +353,6 @@ test("page Export Zip of a private page warns, then exports it with its sub-page
   await expect(
     dialog.getByLabel("Include private pages (unencrypted)"),
   ).toHaveCount(0);
-  await app.screenshot("export-private-page-warning");
   await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
 
   await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);
@@ -387,7 +378,6 @@ test("page Export Zip of a bare page inside a private page warns too", async ({
   await expect(app.editor).toContainText("Old");
   await exportMenu(app, "Export zip");
   await expect(dialog).toContainText("This is a private page.");
-  await app.screenshot("export-private-bare-page-warning");
   await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
 
   await expect.poll(() => app.calls("export_page_zip")).toHaveLength(1);

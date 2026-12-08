@@ -29,7 +29,6 @@ test("text typed just before Edit with AI is in the page the AI edits", async ({
   await expect(app.editor).toContainText("Added by AI");
   await expect(app.editor).toContainText("First line typed");
   expect(await app.file("Plan.md")).toMatch(/First line typed\s+Added by AI/);
-  await app.screenshot("ai-edit-keeps-typing");
 });
 
 test("Edit with AI right after a title edit edits the renamed page", async ({

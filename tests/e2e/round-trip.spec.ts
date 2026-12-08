@@ -35,7 +35,6 @@ test("opening and saving keeps every case unchanged", async ({ app }) => {
     await app.resave("End");
     await app.page.clock.runFor(1000);
     await expect.poll(() => app.savedMarkdown(id)).toBeDefined();
-    await app.screenshot(`round-trip-${name.replace(/\W+/g, "-")}`);
     expect.soft(await app.savedMarkdown(id), name).toBe(markdown);
   }
 });
@@ -53,7 +52,6 @@ test("a wikilink to a title with brackets reads and saves whole", async ({
   await app.resave("End");
   await app.page.clock.runFor(1000);
   await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
-  await app.screenshot("wikilink-brackets");
 });
 
 test("a page ending in a block the editor pads with an empty line saves unchanged", async ({
@@ -88,5 +86,4 @@ test("a page ending in a block the editor pads with an empty line saves unchange
       .soft(await app.savedMarkdown(name), name)
       .toBe(`# ${name}\n\nStart\n\n${block}`);
   }
-  await app.screenshot("trailing-blocks");
 });

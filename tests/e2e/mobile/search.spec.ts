@@ -20,11 +20,9 @@ test("search from home finds a sub-page by its text and opens it", async ({
   await expect(
     page.getByRole("list", { name: "Pages", exact: true }),
   ).toBeHidden();
-  await app.screenshot("search-results");
 
   await results.getByRole("button").tap();
   await expect(app.editor.locator("h1").first()).toHaveText("Aether");
-  await app.screenshot("search-opened");
 });
 
 test("a search with no match says so", async ({ app }) => {
@@ -35,5 +33,4 @@ test("a search with no match says so", async ({ app }) => {
   await expect(
     app.page.getByText('No pages match "nothing like this".'),
   ).toBeVisible();
-  await app.screenshot("search-empty");
 });

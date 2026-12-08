@@ -44,12 +44,7 @@ async function expectSaved(app: AetherApp, body: string) {
     .toBe(`# Note\n\n${body}`);
 }
 
-async function dragAbove(
-  app: AetherApp,
-  source: string,
-  target: string,
-  screenshot?: string,
-) {
+async function dragAbove(app: AetherApp, source: string, target: string) {
   await block(app, source).hover();
   const from = await grip(app).boundingBox();
   const to = await block(app, target).boundingBox();
@@ -62,7 +57,6 @@ async function dragAbove(
   });
   await mouse.move(to.x + to.width / 2, to.y + 2, { steps: 10 });
   await expect(app.page.locator("[data-drop-indicator]")).toBeVisible();
-  if (screenshot) await app.screenshot(screenshot);
   await mouse.up();
 }
 
@@ -74,7 +68,6 @@ test("+ adds a block below and opens the slash menu there", async ({ app }) => {
   await expect(
     app.page.getByRole("button", { name: "Heading 2" }),
   ).toBeVisible();
-  await app.screenshot("plus-opens-slash-menu");
   await app.page.keyboard.type("h2");
   await app.page.keyboard.press("Enter");
   await app.page.keyboard.type("new");
@@ -88,7 +81,6 @@ test("the grip menu duplicates, moves and deletes blocks", async ({ app }) => {
   await block(app, "three").hover();
   await grip(app).click();
   await expect(app.page.getByRole("menu")).toBeVisible();
-  await app.screenshot("grip-menu");
   await app.page.getByRole("menuitem", { name: "Move up" }).click();
   await expectSaved(app, "one\n\nthree\n\ntwo");
 
@@ -144,7 +136,6 @@ test("Turn into Toggle keeps a block with inline math whole, in the body", async
     app,
     "<details><summary></summary>\n\nFormula $x^2$\n\n</details>\n\nafter",
   );
-  await app.screenshot("toggle-from-inline-math");
 });
 
 test("list items get their own handle", async ({ app }) => {
@@ -163,7 +154,7 @@ test("list items get their own handle", async ({ app }) => {
 test("dragging the grip moves blocks and list items", async ({ app }) => {
   await openPage(app, "one\n\ntwo\n\nthree\n\n- apple\n- banana");
 
-  await dragAbove(app, "three", "one", "drag-drop-indicator");
+  await dragAbove(app, "three", "one");
   await expectSaved(app, "three\n\none\n\ntwo\n\n- apple\n- banana");
 
   await dragAbove(app, "banana", "apple");
@@ -205,7 +196,6 @@ test("the handle works on tables, code blocks, math and images", async ({
   ).toHaveCount(0);
   await app.page.getByRole("menuitem", { name: "Move up" }).click();
   await expectSaved(app, blocks(table, math, image, math));
-  await app.screenshot("handle-on-atoms");
 });
 
 test("the grip menu closes when the page changes under it", async ({ app }) => {

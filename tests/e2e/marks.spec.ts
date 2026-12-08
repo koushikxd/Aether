@@ -28,7 +28,6 @@ test("highlight, underline and text color from the toolbar save as inline HTML a
     '# Note\n\n<mark>alpha</mark> <span style="color: #d44c47">beta</span> <u>gamma</u> delta';
   await expect.poll(() => app.savedMarkdown("Note")).toBe(expected);
   await app.select("beta");
-  await app.screenshot("marks");
 
   await app.reload();
   await app.open("Note");
@@ -92,7 +91,6 @@ test("Cmd+click opens a web link, a plain click does not, and a script link neve
   expect(await opened()).not.toContainEqual(
     expect.stringMatching(/^javascript:/i),
   );
-  await app.screenshot("link-scheme-refused");
 });
 
 test("only links that open in the browser hint at Cmd+click; page links open on a plain click", async ({
@@ -113,7 +111,6 @@ test("only links that open in the browser hint at Cmd+click; page links open on 
   expect(await hint("Mail")).toMatch(/click to open/);
   expect(await hint("Other")).toBe("none");
   await app.editor.getByRole("link", { name: "Other" }).hover();
-  await app.screenshot("page-link-without-hint");
 
   await app.editor.getByRole("link", { name: "Other" }).click();
   await expect(app.editor).toContainText("Other body.");

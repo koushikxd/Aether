@@ -55,7 +55,6 @@ test("pages nest under their parent, the newest top-level page first and sub-pag
     "Deep",
     "Alpha",
   ]);
-  await app.screenshot("page-tree");
 
   await toggle(app, "Beta").click();
   await expect(app.row("Beta")).toHaveAttribute("aria-expanded", "false");
@@ -67,7 +66,6 @@ test("pages nest under their parent, the newest top-level page first and sub-pag
   await expect(app.row("One")).toBeHidden();
   await toggle(app, "Beta").click();
   await expect(app.row("Deep")).toBeVisible();
-  await app.screenshot("page-tree-expanded-again");
 });
 
 test("a pinned sub-page shows in Pinned and still under its page", async ({
@@ -91,7 +89,6 @@ test("a pinned sub-page shows in Pinned and still under its page", async ({
   await expect(pinned(app).getByRole("button")).toHaveCount(1);
   await expect(app.row("Child")).toBeVisible();
   expect(await app.indent("Child")).toBeGreaterThan(await app.indent("Page"));
-  await app.screenshot("pinned-sub-page");
 
   await pinnedChild.click();
   await expect(app.editor).toContainText("Child body.");
@@ -124,7 +121,6 @@ test("the + on a row creates a sub-page of that page, expanding it", async ({
   expect(await app.indent("Untitled")).toBeGreaterThan(
     await app.indent("Page"),
   );
-  await app.screenshot("new-sub-page-from-row-plus");
 });
 
 test("Cmd+N and the header + create a top-level page while a sub-page is open", async ({
@@ -157,7 +153,6 @@ test("Cmd+N and the header + create a top-level page while a sub-page is open", 
     "Untitled-1.md",
     "Untitled.md",
   ]);
-  await app.screenshot("top-level-pages-created");
 });
 
 test("Move to... in the row menu and the selection bar opens the picker", async ({
@@ -180,7 +175,6 @@ test("Move to... in the row menu and the selection bar opens the picker", async 
   await app.row("Other").click();
   const bar = app.sidebar.locator("[data-selection-bar]");
   await expect(bar).toContainText("3 selected");
-  await app.screenshot("selection-bar-move");
   await bar.getByRole("button", { name: "Move to..." }).click();
 
   await expect(movePickerTitle(app)).toHaveText("Move 2 pages to");
@@ -207,7 +201,6 @@ test("arrow keys outside the tree follow the tree order", async ({ app }) => {
   await app.page.keyboard.press("ArrowDown");
 
   await expect(app.editor).toContainText("Child body.");
-  await app.screenshot("arrow-down-follows-tree");
 });
 
 test("the tree does not follow the open page: it neither expands nor scrolls", async ({
@@ -259,7 +252,6 @@ test("the tree does not follow the open page: it neither expands nor scrolls", a
   );
   await expect(app.row(first)).toBeInViewport();
   expect(await scroller.evaluate((el) => el.scrollTop)).toBe(0);
-  await app.screenshot("tree-ignores-open-page");
 });
 
 test("right-click and the ... on a row open the row menu, the ... below it", async ({
@@ -284,7 +276,6 @@ test("right-click and the ... on a row open the row menu, the ... below it", asy
 
   await app.row("Child").click({ button: "right" });
   await expect(app.page.getByRole("menuitem")).toHaveText(items);
-  await app.screenshot("row-menu");
   await app.page.keyboard.press("Escape");
   await expect(app.page.getByRole("menu")).toHaveCount(0);
 
@@ -295,7 +286,6 @@ test("right-click and the ... on a row open the row menu, the ... below it", asy
   await expect(app.page.getByRole("menuitem")).toHaveText(items);
   const menu = await app.page.getByRole("menu").boundingBox();
   expect(menu!.y).toBeGreaterThanOrEqual(button!.y + button!.height);
-  await app.screenshot("row-more-menu");
 
   await app.page.keyboard.press("Escape");
   await expect(app.editor).toBeHidden();
@@ -321,7 +311,6 @@ test("Delete and Cmd+Backspace in the page list ask before deleting the selected
   await app.row("Alpha").click();
   await app.page.keyboard.press("ControlOrMeta+Backspace");
   await expect(dialog).toContainText('Delete "Alpha"?');
-  await app.screenshot("delete-key-dialog");
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(dialog).toBeHidden();
   await expect.poll(() => app.file("Alpha.md")).toBeUndefined();
@@ -339,7 +328,6 @@ test("the delete dialog shows why it cannot count sub-pages, and Cancel still cl
   await app.page.keyboard.press("Delete");
   await expect(dialog).toContainText("Could not read the sub-pages of Alpha.");
   await expect(dialog.getByRole("button", { name: "Delete" })).toBeDisabled();
-  await app.screenshot("delete-dialog-count-failed");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   expect(await app.file("Alpha.md")).toBeDefined();

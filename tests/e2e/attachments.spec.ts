@@ -39,7 +39,6 @@ test("dragging an image's resize handle saves its width as an img tag", async ({
   await expect(img).toHaveCSS("width", "300px");
   const expected = `# Note\n\n<img src="${PHOTO}" alt="a photo" width="300">\n\nEnd`;
   await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
-  await app.screenshot("resized-image");
 
   await app.reload();
   await app.open(PAGE);
@@ -63,7 +62,6 @@ test("a file from the slash menu becomes a card that shows its size and opens th
   const expected =
     "# Note\n\nBody\n\n[Q3 report.pdf](../../assets/Q3%20report.pdf)\n\nEnd";
   await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
-  await app.screenshot("file-card");
 
   await app.reload();
   await app.open(PAGE);
@@ -106,5 +104,4 @@ test("files dropped from the OS become images and file cards; dropped pages are 
     "assets/diagram.png",
     "assets/manual.pdf",
   ]);
-  await app.screenshot("dropped-files");
 });

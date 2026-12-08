@@ -70,7 +70,6 @@ test("Select private pages: search, parent cascade, and Make private", async ({
   }
   await expect(box("Journal")).not.toBeChecked();
   await expect(box("Journal")).toBeEnabled();
-  await app.screenshot("private-page-picker");
 
   await dialog.getByRole("button", { name: "Make 5 pages private" }).click();
   await expect(dialog).toBeHidden();
@@ -112,7 +111,6 @@ test("sidebar: lock icons, Make private, Make public only on roots with a confir
   await expect(confirm).toContainText(
     "On the next commit, this page and its sub-pages are committed without encryption, and the next sync sends them to the remote. Git history keeps that copy even if you make the page private again.",
   );
-  await app.screenshot("make-public-confirm");
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(lockIcon(app, "Finance")).toBeVisible();
 
@@ -188,7 +186,6 @@ test("Make private without a key generates one first, then marks the page", asyn
   await dialog.getByRole("button", { name: "Generate key" }).click();
   await expect(dialog.locator("[data-vault-key]")).toHaveText(/^aether-key-/);
   await dialog.getByLabel("I saved this key somewhere safe").check();
-  await app.screenshot("inline-generate-key");
   expect(await app.calls("vault_set_private")).toEqual([]);
   await dialog.getByRole("button", { name: "Done" }).click();
 
@@ -218,7 +215,6 @@ test("settings card: Done waits for the saved-key checkbox, then Show key shows 
 
   const done = dialog.getByRole("button", { name: "Done" });
   await expect(done).toBeDisabled();
-  await app.screenshot("generate-key-unconfirmed");
   await dialog.getByLabel("I saved this key somewhere safe").check();
   await done.click();
   await expect(dialog).toBeHidden();
@@ -249,7 +245,6 @@ test("a sync that brings another device's private pages shows the locked banner"
   await expect(banner).toHaveCount(0);
   await sync.click();
   await expect(banner).toBeVisible();
-  await app.screenshot("locked-banner-after-sync");
 });
 
 test("a locked device shows one banner, and entering the key unlocks the pages", async ({
@@ -270,7 +265,6 @@ test("a locked device shows one banner, and entering the key unlocks the pages",
     .filter({ hasText: "Private pages locked" });
   await expect(banner).toBeVisible();
   await expect(app.row("Finance")).toHaveCount(0);
-  await app.screenshot("locked-banner");
   await banner.getByRole("button", { name: "Enter key" }).click();
 
   const dialog = app.page.getByRole("alertdialog");
@@ -307,7 +301,6 @@ test("Export workspace asks whether to include private pages, off by default", a
 
   await exportButton.click();
   await expect(include).not.toBeChecked();
-  await app.screenshot("export-workspace-dialog");
   await dialog.getByRole("button", { name: "Export zip", exact: true }).click();
   await expect(dialog).toBeHidden();
 
@@ -357,7 +350,6 @@ test("Edit with AI is offered on public pages only, since AI tools send the page
     await app.openMenu();
     await expect(app.menu.getByRole("button").first()).toBeVisible();
     await expect(editWithAi).toHaveCount(0);
-    await app.screenshot(`no-ai-on-private-${row}`);
     await app.page.keyboard.press("Escape");
   }
 });
