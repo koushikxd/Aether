@@ -14,7 +14,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "on",
-    screenshot: "on",
+    screenshot: "only-on-failure",
   },
   projects: [
     {
@@ -31,6 +31,6 @@ export default defineConfig({
   webServer: {
     command: "bun run dev",
     url: baseURL,
-    reuseExistingServer: true,
+    reuseExistingServer: false,
   },
 });
