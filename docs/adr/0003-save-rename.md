@@ -24,6 +24,16 @@ Each entry was a comment in the code. It names the file and the function, compon
 - After a rename, `pages::save` re-reads the page from its new path rather than returning the content it was given, because the relink step can rewrite links inside the renamed page itself (links to itself or its sub-pages).
 - `pages::sub_page_counts` walks every file in the sub-page folder, including ignored folders, because deleting the page removes the whole folder and the confirmation must count everything it takes.
 
+## `src-tauri/src/pages/archive.rs`
+
+- A deleted page moves into the workspace's own archive, not the system trash: the trash cannot put back pins, order, created times, or private marks, and it would keep private plaintext outside the workspace. Moving by rename keeps empty folders, other files, and modification times, and costs the same for any size.
+- The archive lives in `.git/aether-archive/`, or in `.aether/archive/` with a `.gitignore` that ignores itself when there is no `.git` folder. `list` reads both, so turning git on later loses nothing.
+- The archive does not sync. Syncing it would put deleted pages into git history, where cleaning could not remove them.
+- `archive::follow_moves` changes only the parent in `restoreAs`. Following moves of the page's own id would drag it along with a new page that took its name. `id` keeps the old place, because the record's pins, order, and created times are stored under it.
+- `archive::restore` rewrites links only in the pages it brings back. When another page took the old name, links to that name elsewhere belong to the new page. Links to the parent follow it when it was renamed in the meantime. It does so after the private marks are in place, so a failed mark returns the files to the archive unchanged.
+- `clean_archive` refuses when `.aether/settings.json` cannot be read, because the app would then fall back to 7 days and delete pages the user chose to keep longer.
+- `archive::clean` dates an entry without a readable record by its folder's modification time, so a damaged entry does not stay forever.
+
 ## `src-tauri/src/pages/layout.rs`
 
 - `pages::layout::rename_page` renames the sub-page folder first and then the page file; if the file rename fails it moves the folder back, so a failure leaves page and folder where they were.

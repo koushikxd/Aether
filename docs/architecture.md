@@ -40,7 +40,8 @@ src-tauri/src/
                     its follow-ups (links, private marks, pins)
   pages/            layout.rs (bare page files, free names, renames with sub-pages), names.rs
                     (file names, name templates, first free name), text.rs (title, preview
-                    line, new page markdown; a leaf module)
+                    line, new page markdown; a leaf module), archive.rs (deleted
+                    pages: keep, list, restore, clean)
   settings.rs       `.aether/settings.json`: load, save, update, patch, pins and the sidebar
                     order, and their split with those of private pages
   workspace.rs      opening a workspace (startup, folder picker, command line) and the app config
@@ -181,6 +182,8 @@ No module cycles. `paths` and `pages::text` import nothing from the crate; `reli
 | `{WORKSPACE}/.git/aether-page-order.json`               | sidebar ranks of private pages                                    | no                        |
 | `{WORKSPACE}/.git/aether-created.tsv`                   | created times of private pages                                    | no                        |
 | `{WORKSPACE}/.git/aether-pinned-at.json`                | when each private page was pinned                                 | no                        |
+| `{WORKSPACE}/.git/aether-archive/<key>/`                | one deleted page each: `entry.json`, `page.md`, `pages/`          | no                        |
+| `{WORKSPACE}/.aether/archive/<key>/`                    | the same, when the workspace has no `.git` folder                 | no, ignores itself        |
 | `{WORKSPACE}/.git/info/attributes`                      | `/.aether/created.tsv merge=union`                                | no                        |
 | `{WORKSPACE}/.git/info/exclude`                         | block between `# aether-private-begin` and `# aether-private-end` | no                        |
 | `{WORKSPACE}/.git/aether-stash/`                        | private plaintext held aside during a pull                        | no                        |

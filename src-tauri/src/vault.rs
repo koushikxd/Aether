@@ -238,6 +238,7 @@ struct Local {
     marks: BTreeSet<String>,
     roots: BTreeMap<String, CachedRoot>,
     files: BTreeMap<String, CachedFile>,
+    held_assets: BTreeSet<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -372,6 +373,17 @@ impl PrivateSet {
         self.in_pages(&page_file(id))
     }
 
+    pub fn roots_within(&self, id: &str) -> Vec<String> {
+        if self.has_page(id) {
+            return vec![id.to_string()];
+        }
+        self.roots
+            .iter()
+            .filter(|r| inside(r, id))
+            .cloned()
+            .collect()
+    }
+
     pub fn contains_dir(&self, dir: &str) -> bool {
         self.roots.iter().any(|r| dir == r || inside(dir, r))
     }
@@ -444,13 +456,14 @@ fn wikilinks(markdown: &str) -> Vec<String> {
 
 fn private_set(root: &Path, local: &Local, ignored: &[String]) -> PrivateSet {
     let mut set = PrivateSet::pages(&local.marks);
-    if local.marks.is_empty() && local.files.is_empty() {
+    if local.marks.is_empty() && local.files.is_empty() && local.held_assets.is_empty() {
         return set;
     }
     let mut private: BTreeSet<String> = local
         .files
         .keys()
         .filter(|p| in_assets(p))
+        .chain(&local.held_assets)
         .cloned()
         .collect();
     let mut public = BTreeSet::new();
@@ -738,6 +751,7 @@ fn update_blobs(
         let cached = write_file_blob(root, key, &id, path, &content)?;
         local.files.insert(path.clone(), cached);
     }
+    local.held_assets.clear();
     let gone: Vec<String> = local
         .files
         .keys()
@@ -786,7 +800,11 @@ fn remove_blob(file: &Path) -> Result<(), String> {
 
 pub fn pending_count(root: &Path, ignored: &[String]) -> Result<usize, String> {
     let local = load(root)?;
-    if local.marks.is_empty() && local.files.is_empty() && local.roots.is_empty() {
+    if local.marks.is_empty()
+        && local.files.is_empty()
+        && local.roots.is_empty()
+        && local.held_assets.is_empty()
+    {
         return Ok(0);
     }
     let files = private_set(root, &local, ignored).files(root);
@@ -1115,6 +1133,24 @@ pub fn show_key(root: &Path, store: &dyn KeyStore) -> Result<String, String> {
         .ok_or_else(|| "This device does not have the key. Enter it first.".to_string())
 }
 
+fn add_mark(marks: &mut BTreeSet<String>, id: &str) {
+    if !marks.iter().any(|m| m == id || inside(id, m)) {
+        marks.retain(|m| !inside(m, id));
+        marks.insert(id.to_string());
+    }
+}
+
+pub fn mark_private(root: &Path, ignored: &[String], ids: &[String]) -> Result<(), String> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    let mut local = load(root)?;
+    for id in ids {
+        add_mark(&mut local.marks, id);
+    }
+    save_and_exclude(root, &local, ignored)
+}
+
 pub fn set_private(
     root: &Path,
     ignored: &[String],
@@ -1132,10 +1168,7 @@ pub fn set_private(
     let mut local = load(root)?;
     for id in ids.iter().filter(|id| !id.is_empty()) {
         if private {
-            if !local.marks.iter().any(|m| m == id || inside(id, m)) {
-                local.marks.retain(|m| !inside(m, id));
-                local.marks.insert(id.clone());
-            }
+            add_mark(&mut local.marks, id);
         } else if local.marks.iter().any(|m| inside(id, m)) {
             return Err(
                 "This page is inside a private page. Make that page public first.".to_string(),
@@ -1158,6 +1191,20 @@ pub fn follow_moves(root: &Path, ignored: &[String], moves: &[Move]) -> Result<(
         .map(|m| paths::moved_id(m, moves))
         .collect();
     save_and_exclude(root, &local, ignored)
+}
+
+pub fn hold_assets(root: &Path, ignored: &[String]) -> Result<(), String> {
+    let mut local = load(root)?;
+    let unsealed: Vec<String> = private_set(root, &local, ignored)
+        .assets
+        .into_iter()
+        .filter(|asset| !local.files.contains_key(asset) && !local.held_assets.contains(asset))
+        .collect();
+    if unsealed.is_empty() {
+        return Ok(());
+    }
+    local.held_assets.extend(unsealed);
+    save(root, &local)
 }
 
 pub fn prune_marks(root: &Path, ignored: &[String]) -> Result<(), String> {

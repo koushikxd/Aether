@@ -1,3 +1,4 @@
+pub mod archive;
 mod layout;
 mod names;
 pub mod text;
@@ -12,9 +13,9 @@ pub use text::{extract_title, generate_preview, new_page_markdown, UNTITLED};
 use crate::key_store::KeyStore;
 use crate::page_cache::{Cached, PageCache, Stamp};
 use crate::paths::{
-    abs_path, abs_path_from_id, bare_page_dir, child_id, has_exact_name, id_from_abs_path,
-    is_hidden_dir, leaf_of, modified_secs, page_files_under, page_moves, parent_of, sub_page_dir,
-    unix_secs, validate_parent_id, InvalidPath, Move,
+    abs_path, abs_path_from_id, bare_page_dir, child_id, id_from_abs_path, is_hidden_dir, leaf_of,
+    modified_secs, page_moves, parent_of, sub_page_dir, unix_secs, validate_parent_id, InvalidPath,
+    Move,
 };
 use crate::relink::{Moved, Retitled};
 use crate::search::{SearchIndex, SearchResult};
@@ -591,6 +592,7 @@ fn after_moves(
     if let Err(e) = crate::created::follow_moves(root, &moves) {
         eprintln!("Failed to move when pages were created after a move: {e}");
     }
+    archive::follow_moves(root, &moves);
     Ok(Renamed {
         moves,
         moved,
@@ -598,29 +600,39 @@ fn after_moves(
     })
 }
 
-pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, PageError> {
-    let file_path = abs_path_from_id(root, id)?;
-    let mut deleted = vec![id.to_string()];
-    if has_exact_name(&file_path) {
-        std::fs::remove_file(&file_path)?;
-    }
-    if let Some(sub_pages) = sub_page_dir(root, id, ignored) {
-        deleted.extend(page_files_under(root, &sub_pages, ignored).map(|(id, _)| id));
-        std::fs::remove_dir_all(&sub_pages)?;
-    }
+pub struct Deleted {
+    pub archive_key: Option<String>,
+    pub ids: Vec<String>,
+}
+
+pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Deleted, PageError> {
+    crate::vault::hold_assets(root, ignored).map_err(PageError::Failed)?;
+    let archive::Taken { mut entry, ids } = archive::take(root, ignored, id)?;
     remove_empty_sub_page_dir(root, parent_of(id));
     crate::vault::prune_marks(root, ignored).map_err(|e| {
         PageError::Failed(format!(
             "The page was deleted, but its private-page marks could not be removed: {e}"
         ))
     })?;
-    if let Err(e) = crate::settings::forget_deleted(root, id) {
+    let settings = crate::settings::forget_deleted(root, id).unwrap_or_else(|e| {
         eprintln!("Failed to unpin deleted pages and drop their sidebar order: {e}");
-    }
-    if let Err(e) = crate::created::forget_deleted(root, id) {
+        Default::default()
+    });
+    let created = crate::created::forget_deleted(root, id).unwrap_or_else(|e| {
         eprintln!("Failed to forget when deleted pages were created: {e}");
+        Default::default()
+    });
+    if let Some(entry) = &mut entry {
+        entry.record.settings = settings;
+        entry.record.created = created;
+        if let Err(e) = entry.save() {
+            eprintln!("Failed to keep the pins and created times of a deleted page: {e}");
+        }
     }
-    Ok(deleted)
+    Ok(Deleted {
+        archive_key: entry.map(|entry| entry.key()),
+        ids,
+    })
 }
 
 pub fn set_private(

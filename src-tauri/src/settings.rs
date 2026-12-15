@@ -158,32 +158,36 @@ fn merge_private_pins(settings: &mut Settings, private: Vec<String>) {
     }
 }
 
-fn merge_private_map<V>(map: &mut Option<BTreeMap<String, V>>, private: BTreeMap<String, V>) {
-    if !private.is_empty() {
-        map.get_or_insert_with(BTreeMap::new).extend(private);
+fn merge_map<V>(map: &mut Option<BTreeMap<String, V>>, added: BTreeMap<String, V>) {
+    if !added.is_empty() {
+        map.get_or_insert_with(BTreeMap::new).extend(added);
     }
 }
 
 fn load_for_update(root: &Path) -> Result<Settings, String> {
     let mut settings = read_file(root)?.unwrap_or_default();
     merge_private_pins(&mut settings, private_pins(root)?);
-    merge_private_map(&mut settings.page_order, private_order(root)?);
-    merge_private_map(&mut settings.pinned_at, private_pinned_at(root)?);
+    merge_map(&mut settings.page_order, private_order(root)?);
+    merge_map(&mut settings.pinned_at, private_pinned_at(root)?);
     Ok(settings)
 }
 
 pub fn load(root: &Path) -> Settings {
     let mut settings = read_file(root).ok().flatten().unwrap_or_default();
     merge_private_pins(&mut settings, private_pins(root).unwrap_or_default());
-    merge_private_map(
+    merge_map(
         &mut settings.page_order,
         private_order(root).unwrap_or_default(),
     );
-    merge_private_map(
+    merge_map(
         &mut settings.pinned_at,
         private_pinned_at(root).unwrap_or_default(),
     );
     settings
+}
+
+pub fn check_readable(root: &Path) -> Result<(), String> {
+    read_file(root).map(drop)
 }
 
 pub fn ignored_dirs(root: &Path) -> Vec<String> {
@@ -322,19 +326,71 @@ pub fn follow_moves(root: &Path, moves: &[Move]) -> Result<(), String> {
     .map(drop)
 }
 
-pub fn forget_deleted(root: &Path, id: &str) -> Result<(), String> {
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Forgotten {
+    pins: Vec<(usize, String)>,
+    pinned_at: BTreeMap<String, i64>,
+    page_order: BTreeMap<String, u32>,
+}
+
+fn take_gone<V>(
+    map: &mut Option<BTreeMap<String, V>>,
+    gone: impl Fn(&str) -> bool,
+) -> BTreeMap<String, V> {
+    let Some(map) = map else {
+        return BTreeMap::new();
+    };
+    let (taken, kept) = std::mem::take(map)
+        .into_iter()
+        .partition(|(page, _)| gone(page));
+    *map = kept;
+    taken
+}
+
+pub fn forget_deleted(root: &Path, id: &str) -> Result<Forgotten, String> {
     let under = format!("{id}/");
     let gone = |page: &str| page == id || page.starts_with(&under);
+    let mut forgotten = Forgotten::default();
     update(root, |settings| {
         if let Some(pins) = settings.pinned_page_ids.as_mut() {
+            forgotten.pins = pins
+                .iter()
+                .cloned()
+                .enumerate()
+                .filter(|(_, pin)| gone(pin))
+                .collect();
             pins.retain(|pin| !gone(pin));
         }
-        if let Some(pinned_at) = settings.pinned_at.as_mut() {
-            pinned_at.retain(|page, _| !gone(page));
+        forgotten.pinned_at = take_gone(&mut settings.pinned_at, gone);
+        forgotten.page_order = take_gone(&mut settings.page_order, gone);
+    })?;
+    Ok(forgotten)
+}
+
+pub fn remember(root: &Path, forgotten: &Forgotten, moves: &[Move]) -> Result<(), String> {
+    let moved = |id: &String| paths::moved_id(id, moves);
+    update(root, |settings| {
+        for (at, pin) in &forgotten.pins {
+            let pins = settings.pinned_page_ids.get_or_insert_with(Vec::new);
+            pins.insert((*at).min(pins.len()), moved(pin));
         }
-        if let Some(order) = settings.page_order.as_mut() {
-            order.retain(|page, _| !gone(page));
-        }
+        merge_map(
+            &mut settings.pinned_at,
+            forgotten
+                .pinned_at
+                .iter()
+                .map(|(id, at)| (moved(id), *at))
+                .collect(),
+        );
+        merge_map(
+            &mut settings.page_order,
+            forgotten
+                .page_order
+                .iter()
+                .map(|(id, rank)| (moved(id), *rank))
+                .collect(),
+        );
     })
     .map(drop)
 }

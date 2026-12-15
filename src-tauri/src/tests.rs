@@ -558,6 +558,266 @@ fn deleting_a_page_deletes_its_sub_pages() {
     assert!(!workspace.root().join("Page").exists());
 }
 
+fn delete_page(workspace: &TestWorkspace, id: &str) -> String {
+    run(crate::commands::pages::delete_page(
+        id.to_string(),
+        workspace.state(),
+    ))
+    .expect("delete_page")
+    .expect("archive key")
+}
+
+fn restore_page(workspace: &TestWorkspace, key: &str) -> Result<String, String> {
+    run(crate::commands::pages::restore_archived_page(
+        key.to_string(),
+        workspace.state(),
+    ))
+}
+
+fn archived(workspace: &TestWorkspace) -> Vec<crate::pages::archive::ArchivedPage> {
+    run(crate::commands::pages::list_archived_pages(
+        workspace.state(),
+    ))
+    .expect("list_archived_pages")
+}
+
+fn archived_titles(workspace: &TestWorkspace) -> Vec<String> {
+    archived(workspace).into_iter().map(|p| p.title).collect()
+}
+
+fn age_archived(workspace: &TestWorkspace, key: &str, days: i64) {
+    let record = format!(".aether/archive/{key}/entry.json");
+    let mut entry: serde_json::Value =
+        serde_json::from_str(&workspace.read(&record)).expect("entry json");
+    entry["archived"] = (crate::created::now() - days * 86_400).into();
+    workspace.write(&record, &entry.to_string());
+}
+
+#[test]
+fn restoring_an_archived_page_brings_back_everything_under_it() {
+    let workspace = TestWorkspace::new();
+    let root = workspace.root();
+    workspace.write("Home.md", "# Home\n");
+    workspace.write("Page.md", "# Page\n\nneedle\n");
+    workspace.write("Page/A.md", "# A\n");
+    workspace.write("Page/Bare/C.md", "# C\n");
+    workspace.write_bytes("Page/spec.pdf", b"\xff\x00pdf");
+    std::fs::create_dir(root.join("Page/Empty")).expect("create empty folder");
+    std::fs::File::options()
+        .write(true)
+        .open(root.join("Page/A.md"))
+        .and_then(|f| f.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(5000)))
+        .expect("set mtime");
+    crate::settings::update(root, |s| {
+        s.pinned_page_ids = Some(["Page/A", "Home", "Page"].map(String::from).to_vec());
+        s.pinned_at = Some([("Page/A".to_string(), 7), ("Home".to_string(), 8)].into());
+        s.page_order = Some([("Page".to_string(), 0), ("Home".to_string(), 1)].into());
+    })
+    .expect("settings");
+    for (id, secs) in [("Home", 10), ("Page", 20), ("Page/A", 30)] {
+        crate::created::record(root, id, secs).expect("record");
+    }
+    index_workspace(&workspace);
+    let before = (
+        workspace.tree(),
+        serde_json::to_value(crate::settings::load(root)).expect("settings json"),
+        crate::created::load(root),
+    );
+
+    let key = delete_page(&workspace, "Page");
+    assert!(!root.join("Page.md").exists() && !root.join("Page").exists());
+    let listed = archived(&workspace);
+    assert_eq!(
+        (listed[0].title.as_str(), listed[0].sub_pages, listed.len()),
+        ("Page", 2, 1)
+    );
+    assert!(search(&workspace, "needle").is_empty());
+    let restored = restore_page(&workspace, &key).expect("restore");
+
+    workspace.save_artifact("restoring_an_archived_page_brings_back_everything_under_it");
+    assert_eq!(restored, "Page");
+    assert_eq!(
+        before,
+        (
+            workspace.tree(),
+            serde_json::to_value(crate::settings::load(root)).expect("settings json"),
+            crate::created::load(root),
+        )
+    );
+    assert_eq!(workspace.read("Page.md"), "# Page\n\nneedle\n");
+    assert_eq!(
+        std::fs::read(root.join("Page/spec.pdf")).expect("read pdf"),
+        b"\xff\x00pdf"
+    );
+    assert!(root.join("Page/Empty").is_dir());
+    assert_eq!(mtime(&workspace, "Page/A.md"), 5000);
+    assert_eq!(search(&workspace, "needle"), ["Page"]);
+    assert!(archived(&workspace).is_empty());
+    assert_eq!(
+        restore_page(&workspace, &key),
+        Err("This page is no longer in the archive.".to_string())
+    );
+}
+
+#[test]
+fn an_archived_page_follows_its_renamed_parent_and_survives_a_restart() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Parent.md", "# Parent\n");
+    workspace.write("Parent/One.md", "# One\n\n[Parent](../Parent.md)\n");
+    workspace.write("Parent/One/Deep.md", "# Deep\n");
+    workspace.pin(&["Parent/One/Deep"]);
+
+    let key = delete_page(&workspace, "Parent/One");
+    run(crate::commands::pages::save_page(
+        workspace.handle().clone(),
+        "Parent".to_string(),
+        "# Renamed\n".to_string(),
+        workspace.state(),
+    ))
+    .expect("rename the parent");
+    let restored = crate::pages::archive::restore(workspace.root(), &[], &key)
+        .map(|restored| restored.id)
+        .map_err(String::from);
+
+    workspace.save_artifact("an_archived_page_follows_its_renamed_parent_and_survives_a_restart");
+    assert_eq!(restored, Ok("Renamed/One".to_string()));
+    assert_eq!(
+        workspace.read("Renamed/One.md"),
+        "# One\n\n[Parent](../Renamed.md)\n"
+    );
+    assert_eq!(workspace.read("Renamed/One/Deep.md"), "# Deep\n");
+    assert_eq!(
+        crate::settings::load(workspace.root()).pinned_page_ids,
+        Some(vec!["Renamed/One/Deep".to_string()])
+    );
+}
+
+#[test]
+fn a_page_whose_parent_is_also_archived_comes_back_at_the_top_level() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Parent.md", "# Parent\n");
+    workspace.write("Parent/Child.md", "# Child\n");
+    let child = delete_page(&workspace, "Parent/Child");
+    let parent = delete_page(&workspace, "Parent");
+
+    assert_eq!(restore_page(&workspace, &child), Ok("Child".to_string()));
+    assert_eq!(restore_page(&workspace, &parent), Ok("Parent".to_string()));
+}
+
+#[test]
+fn an_archived_page_comes_back_beside_a_new_page_that_took_its_name() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Page.md", "# Page\n\nold\n");
+    workspace.write("Page/Sub.md", "# Sub\n");
+    let key = delete_page(&workspace, "Page");
+    workspace.write("Page.md", "# Page\n\nnew\n");
+
+    let restored = restore_page(&workspace, &key).expect("restore");
+
+    workspace.save_artifact("an_archived_page_comes_back_beside_a_new_page_that_took_its_name");
+    assert_eq!(restored, "Page-1");
+    assert_eq!(workspace.read("Page.md"), "# Page\n\nnew\n");
+    assert_eq!(workspace.read("Page-1.md"), "# Page\n\nold\n");
+    assert_eq!(workspace.tree(), ["Page-1.md", "Page-1/Sub.md", "Page.md"]);
+}
+
+#[test]
+fn links_in_an_archived_page_still_work_when_it_comes_back_somewhere_else() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Home.md", "# Home\n\n[Page](Page.md)\n");
+    workspace.write("Page.md", "# Page\n\n[Sub](Page/Sub.md)\n");
+    workspace.write("Page/Sub.md", "# Sub\n\n[Page](../Page.md)\n");
+    workspace.write("Parent.md", "# Parent\n");
+    workspace.write("Parent/Child.md", "# Child\n\n![](../assets/a.png)\n");
+    workspace.write_bytes("assets/a.png", b"png");
+    let page = delete_page(&workspace, "Page");
+    let child = delete_page(&workspace, "Parent/Child");
+    delete_page(&workspace, "Parent");
+    workspace.write("Page.md", "# Page\n");
+
+    let restored = [page, child].map(|key| restore_page(&workspace, &key).expect("restore"));
+
+    workspace
+        .save_artifact("links_in_an_archived_page_still_work_when_it_comes_back_somewhere_else");
+    assert_eq!(restored, ["Page-1", "Child"]);
+    assert_eq!(
+        workspace.read("Page-1.md"),
+        "# Page\n\n[Sub](Page-1/Sub.md)\n"
+    );
+    assert_eq!(
+        workspace.read("Page-1/Sub.md"),
+        "# Sub\n\n[Page](../Page-1.md)\n"
+    );
+    assert_eq!(workspace.read("Child.md"), "# Child\n\n![](assets/a.png)\n");
+    assert_eq!(workspace.read("Home.md"), "# Home\n\n[Page](Page.md)\n");
+}
+
+#[test]
+fn cleaning_the_archive_removes_only_pages_older_than_the_chosen_days() {
+    let workspace = TestWorkspace::new();
+    for name in ["Old", "Recent", "Today"] {
+        workspace.write(&format!("{name}.md"), &format!("# {name}\n"));
+    }
+    for (name, days) in [("Old", 7), ("Recent", 6), ("Today", 0)] {
+        let key = delete_page(&workspace, name);
+        age_archived(&workspace, &key, days);
+    }
+    let clean = |days| {
+        run(crate::commands::pages::clean_archive(
+            days,
+            workspace.state(),
+        ))
+    };
+
+    workspace.write(".aether/settings.json", "{ damaged");
+    assert!(clean(7).is_err());
+    assert_eq!(archived_titles(&workspace), ["Today", "Recent", "Old"]);
+
+    workspace.write(".aether/settings.json", "{}");
+    clean(7).expect("clean");
+    assert_eq!(archived_titles(&workspace), ["Today", "Recent"]);
+
+    let today = archived(&workspace)[0].key.clone();
+    run(crate::commands::pages::delete_archived_pages(
+        vec![today],
+        workspace.state(),
+    ))
+    .expect("delete forever");
+    assert_eq!(archived_titles(&workspace), ["Recent"]);
+}
+
+#[test]
+fn archived_pages_stay_out_of_the_page_list_exports_and_a_later_git_repo() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Keep.md", "# Keep\n");
+    workspace.write("Gone.md", "# Gone\n\narchived-text-5150\n");
+    let key = delete_page(&workspace, "Gone");
+
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git")
+            .args(args)
+            .current_dir(workspace.root())
+            .output()
+            .expect("git");
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    git(&["init"]);
+    git(&["add", "-A"]);
+
+    assert_eq!(git(&["ls-files"]), "Keep.md\n");
+    let ids: Vec<String> = crate::pages::list(workspace.root(), &[])
+        .into_iter()
+        .map(|page| page.id)
+        .collect();
+    assert_eq!(ids, ["Keep"]);
+    let (_out, zip) = export_workspace(&workspace);
+    let exported = TestWorkspace::new();
+    import(&exported, &zip).expect("import_zip");
+    assert!(exported.root().join("Keep.md").exists());
+    assert!(!exported.root().join(".aether/archive").exists());
+    assert_eq!(restore_page(&workspace, &key), Ok("Gone".to_string()));
+}
+
 fn mtime(workspace: &TestWorkspace, rel: &str) -> i64 {
     std::fs::metadata(workspace.root().join(rel))
         .and_then(|m| m.modified())
