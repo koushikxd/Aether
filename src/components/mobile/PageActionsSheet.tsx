@@ -4,6 +4,8 @@ import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { leafOf, parentOf } from "../../lib/pageIds";
 import { cn } from "../../lib/utils";
 import { editorHandle } from "../editor/editorHandle";
+import { scrollToCurrent } from "../editor/Outline";
+import { MIN_HEADINGS, type PageOutline } from "../editor/pageOutline";
 import { confirmDeletePages } from "../pages/DeletePagesDialog";
 import { openMovePicker } from "../pages/MovePageDialog";
 import { usePrivacyAction } from "../vault/privacyAction";
@@ -13,6 +15,7 @@ import {
   ArrowRightIcon,
   CornerDownRightIcon,
   GitCommitIcon,
+  ListIcon,
   LockIcon,
   MarkdownIcon,
   MarkdownOffIcon,
@@ -124,6 +127,57 @@ function PathSheet({ pageId, title, open, onOpenChange }: PathSheetProps) {
   );
 }
 
+interface OutlineSheetProps {
+  outline: PageOutline;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+function OutlineSheet({ outline, open, onOpenChange }: OutlineSheetProps) {
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <BottomSheetContent
+        aria-describedby={undefined}
+        onOverlayClick={() => onOpenChange(false)}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        className="gap-0 px-0 overflow-hidden"
+      >
+        <AlertDialogTitle className="px-5 pt-1 pb-3 text-center text-base font-medium text-text">
+          Outline
+        </AlertDialogTitle>
+        <ul
+          ref={scrollToCurrent}
+          className="relative min-h-0 px-2 overflow-y-auto overscroll-contain"
+        >
+          {outline.headings.map(({ text, depth }, i) => (
+            <li key={i} className={cn(depth === 0 && "not-first:mt-2")}>
+              <button
+                type="button"
+                aria-current={i === outline.current ? "location" : undefined}
+                onClick={() => {
+                  onOpenChange(false);
+                  editorHandle.current?.outline.show(i);
+                }}
+                className={cn(
+                  "w-full px-3 rounded-xl text-left cursor-pointer",
+                  depth === 0
+                    ? "min-h-12 text-base font-semibold text-text"
+                    : "min-h-11 text-sm text-text-muted",
+                  i === outline.current && "bg-bg-muted text-text",
+                )}
+              >
+                <span dir="auto" className="block truncate">
+                  {text}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </BottomSheetContent>
+    </AlertDialog>
+  );
+}
+
 function Divider() {
   return <li aria-hidden className="mx-5 my-1 h-px bg-border" />;
 }
@@ -141,6 +195,8 @@ export function PageActionsSheet({
 }: PageActionsSheetProps) {
   const [open, setOpen] = useState(false);
   const [pathOpen, setPathOpen] = useState(false);
+  const [outline, setOutline] = useState<PageOutline | null>(null);
+  const [outlineOpen, setOutlineOpen] = useState(false);
   const { pinnedIds } = usePagesData();
   const { pinPage, unpinPage, createSubPage } = usePagesActions();
   const pinned = pinnedIds.has(pageId);
@@ -153,7 +209,15 @@ export function PageActionsSheet({
 
   return (
     <>
-      <AppBarButton aria-label="More options" onClick={() => setOpen(true)}>
+      <AppBarButton
+        aria-label="More options"
+        onClick={() => {
+          setOutline(
+            sourceMode ? null : (editorHandle.current?.outline.read() ?? null),
+          );
+          setOpen(true);
+        }}
+      >
         <MoreHorizontalIcon className="w-5.5 h-5.5 rotate-90" />
       </AppBarButton>
       <AlertDialog open={open} onOpenChange={setOpen}>
@@ -186,6 +250,13 @@ export function PageActionsSheet({
                 icon={GitCommitIcon}
                 label="View breadcrumbs"
                 onClick={run(() => setPathOpen(true))}
+              />
+            )}
+            {outline && outline.headings.length >= MIN_HEADINGS && (
+              <Item
+                icon={ListIcon}
+                label="Outline"
+                onClick={run(() => setOutlineOpen(true))}
               />
             )}
             {!sourceMode && (
@@ -237,6 +308,13 @@ export function PageActionsSheet({
         open={pathOpen}
         onOpenChange={setPathOpen}
       />
+      {outline && (
+        <OutlineSheet
+          outline={outline}
+          open={outlineOpen}
+          onOpenChange={setOutlineOpen}
+        />
+      )}
     </>
   );
 }

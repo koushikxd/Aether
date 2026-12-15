@@ -1,5 +1,6 @@
 import { createHandle } from "../../lib/handle";
 import type { PageExportId } from "./pageExport";
+import type { OutlineReader } from "./pageOutline";
 
 export interface EditorHandle {
   focus: () => void;
@@ -8,6 +9,7 @@ export interface EditorHandle {
   find: (replace: boolean) => void;
   openLink: () => void;
   toggleSourceMode: () => void;
+  outline: OutlineReader;
   openExportMenu: () => void;
   runExport: (id: PageExportId) => Promise<boolean>;
 }

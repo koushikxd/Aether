@@ -36,7 +36,7 @@ function leafText(node: PMNode): string {
   return typeof text === "string" ? text : "";
 }
 
-function blockText(node: PMNode): string {
+export function blockText(node: PMNode): string {
   if (node.isTextblock) {
     return node.textBetween(0, node.content.size, "", leafText);
   }
