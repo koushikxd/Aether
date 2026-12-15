@@ -678,7 +678,7 @@ export function Editor({
   const openFind = find.open;
   const openLink = popups.openLink;
   const handle = useMemo((): EditorHandle | null => {
-    if (!editor || !currentPage) return null;
+    if (!editor || !currentPage || !outline) return null;
     return {
       focus: () => {
         if (editor.view?.dom?.isConnected) editor.view.focus();
@@ -688,13 +688,22 @@ export function Editor({
       find: openFind,
       openLink,
       toggleSourceMode,
+      outline,
       openExportMenu: () => {
         setMenuOpen(true);
         requestAnimationFrame(() => setExportOpen(true));
       },
       runExport,
     };
-  }, [editor, currentPage, openFind, openLink, toggleSourceMode, runExport]);
+  }, [
+    editor,
+    currentPage,
+    openFind,
+    openLink,
+    toggleSourceMode,
+    outline,
+    runExport,
+  ]);
   useEffect(
     () => (handle ? editorHandle.provide(handle) : undefined),
     [handle],
