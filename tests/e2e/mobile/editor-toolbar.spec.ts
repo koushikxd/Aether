@@ -204,7 +204,7 @@ test("Undo and Redo", async ({ app }) => {
 
   await button(app, "Undo").tap();
   await expect(app.editor).not.toContainText("First line more");
-  await button(app, "Undo").tap();
+  await expect(button(app, "Undo")).toBeDisabled();
   await expect(app.editor).toContainText("First line");
   await expect
     .poll(() => app.savedMarkdown("Inbox"))

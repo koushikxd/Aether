@@ -456,7 +456,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     const now = editorSave.current?.undoPoint();
     if (!last || !now) return false;
     const { at } = last;
-    const depthThen = at && at.editor === now.editor ? at.depth : 0;
+    const depthThen = at && at.history === now.history ? at.depth : 0;
     return now.depth <= depthThen;
   }, []);
 

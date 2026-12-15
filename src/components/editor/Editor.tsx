@@ -15,6 +15,7 @@ import {
 import type { Content } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
 import { closeHistory, undoDepth } from "@tiptap/pm/history";
+import { EditorState } from "@tiptap/pm/state";
 import type { EditorProps as ViewProps } from "@tiptap/pm/view";
 import { isWindows } from "../../lib/platform";
 import { matchesShortcut, shortcutHint } from "../../lib/shortcuts";
@@ -167,6 +168,7 @@ export function Editor({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const editorAreaRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<TiptapEditor | null>(null);
+  const undoHistoryRef = useRef({});
   const loadedPageIdRef = useRef<string | null>(null);
   const heldRef = useRef(false);
   const [held, setHeld] = useState(false);
@@ -371,7 +373,7 @@ export function Editor({
       },
       undoPoint: () =>
         editorRef.current && {
-          editor: editorRef.current,
+          history: undoHistoryRef.current,
           depth: undoDepth(editorRef.current.state),
           doc: editorRef.current.state.doc,
         },
@@ -539,6 +541,9 @@ export function Editor({
     loadedPageIdRef.current = loadingPageId;
 
     editor.commands.blur();
+    const { doc, plugins } = editor.state;
+    editor.view.updateState(EditorState.create({ doc, plugins }));
+    undoHistoryRef.current = {};
     showMarkdown(editor, currentPage.content);
 
     const scrollTop = tabsRef.current?.takeScrollRestore(loadingPageId) ?? 0;
