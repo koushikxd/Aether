@@ -66,7 +66,7 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - Highlight and text color are stored as inline HTML (`<mark>`, `<span style="color: ...">`) so other markdown apps keep them.
 - Code blocks have syntax highlighting. Mermaid blocks render as diagrams. KaTeX renders math.
 - SVG code blocks show a preview with an Edit toggle.
-- Links to pages: type `[[` to pick a page with autocomplete. It inserts a relative markdown link, which renames and moves keep up to date. Pages that share a title show their parent pages under it. `[[wikilinks]]` already in a page still open the page they name.
+- Links to pages: type `[[` to pick a page with autocomplete. It inserts a relative markdown link, which renames and moves keep up to date. Pages that share a title show their parent pages under it. A link that shows the page's title gets the new title when the page is renamed; a link with its own words keeps them. `[[wikilinks]]` already in a page still open the page they name.
 - A line holding only a link to a page shows as a page block: a page icon and the title. A click anywhere on it opens the page. The markdown stays a plain link.
 - Images can be pasted, dropped in, and resized. Other files show as file cards.
 - When the open page changes on disk (the CLI or another app), the editor reloads it and keeps the cursor. If the editor has unsaved edits, it saves nothing and asks "This page changed elsewhere": Load the new version drops your edits, Keep my edits saves them over the change. Keys typed while it opens pick nothing.

@@ -18,6 +18,7 @@ import type {
   PageMetadata,
   Settings,
 } from "../../src/types/page";
+import { escapeMarkdownText } from "../../src/components/editor/markdown";
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
 import {
   IMAGE_EXTENSIONS,
@@ -477,7 +478,26 @@ function relocate(path: string, from: string, to: string): string | null {
   return path.startsWith(`${from}/`) ? to + path.slice(from.length) : null;
 }
 
-function relink(moves: Move[]) {
+interface Retitled {
+  path: string;
+  shownBefore: string[];
+  title: string;
+}
+
+function retitleLinks(path: string, content: string, retitled: Retitled) {
+  return content.replace(
+    /\[((?:\\.|[^\]\\])*)\]\(([^\s)#]+)/g,
+    (match, label: string, dest: string) =>
+      retitled.shownBefore.includes(displayTitle(label)) &&
+      pagePath(dest, { workspace: WORKSPACE_ROOT, pageId: path }) ===
+        retitled.path
+        ? `[${escapeMarkdownText(retitled.title)}](${dest}`
+        : match,
+  );
+}
+
+function relink(moves: Move[], retitled?: Retitled): string[] {
+  const changed: string[] = [];
   const moved = (path: string, back = false) =>
     moves
       .map(([from, to]) =>
@@ -486,7 +506,7 @@ function relink(moves: Move[]) {
       .find((p) => p !== null) ?? path;
   for (const path of Object.keys(files).filter(isPageFile)) {
     const oldPath = moved(path, true);
-    const content = files[path].replace(
+    const relinked = files[path].replace(
       /(\]\(|src=")([^\s)"]+)/g,
       (match, lead: string, dest: string) => {
         const hash = dest.indexOf("#");
@@ -503,8 +523,15 @@ function relink(moves: Move[]) {
         return `${lead}${relativeLink(path, next)}${fragment}`;
       },
     );
-    if (content !== files[path]) writeFile(path, content);
+    const content =
+      retitled && retitled.path !== path
+        ? retitleLinks(path, relinked, retitled)
+        : relinked;
+    if (content === files[path]) continue;
+    writeFile(path, content);
+    changed.push(path.slice(0, -3));
   }
+  return changed;
 }
 
 function hasFolder(path: string): boolean {
@@ -610,22 +637,32 @@ function savePage(args: Args): Page {
   const leaf = sanitizeFilename(extractTitle(content));
   const prefix = parentOf(id) ? `${parentOf(id)}/` : "";
   const subPages = hasFolder(id);
+  const before = titleOf(id);
   let newId = `${prefix}${leaf}`;
   for (let n = 1; newId !== id && nameTaken(newId); n += 1) {
     newId = `${prefix}${leaf}-${n}`;
   }
   writeFile(`${newId}.md`, content);
+  const moves: Move[] = [];
   if (id !== newId) {
     delete files[`${id}.md`];
-    const moves: Move[] = [[`${id}.md`, `${newId}.md`]];
+    moves.push([`${id}.md`, `${newId}.md`]);
     if (subPages) {
       moveFiles(id, newId);
       moves.push([id, newId]);
     }
     followPins(moves);
-    relink(moves);
   }
-  void emit("file-change", { changedIds: [newId] });
+  const title = titleOf(newId);
+  const relinked = relink(
+    moves,
+    title === before
+      ? undefined
+      : { path: `${newId}.md`, shownBefore: [before, leafOf(id)], title },
+  );
+  void emit("file-change", {
+    changedIds: [newId, ...relinked.filter((other) => other !== newId)],
+  });
   return page(newId);
 }
 

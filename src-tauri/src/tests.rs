@@ -245,6 +245,40 @@ fn move_page_rewrites_its_links_and_links_to_it() {
 }
 
 #[test]
+fn a_new_title_replaces_the_old_one_in_links_that_show_it() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Index/Untitled-1.md", "");
+    workspace.write(
+        "Index.md",
+        "# Index\n\n[Untitled-1](Index/Untitled-1.md)\n[see this](Index/Untitled-1.md)\n`[Untitled](Index/Untitled-1.md)`\n[Untitled](Other.md)\n\n| [Untitled](Index/Untitled-1.md#top) |\n| --- |\n",
+    );
+    let save = |id: &str, title: &str| {
+        let content = format!("# {title}\n\n[{title}](#here)\n");
+        tauri::async_runtime::block_on(crate::commands::pages::save_page(
+            workspace.handle().clone(),
+            id.to_string(),
+            content,
+            workspace.state(),
+        ))
+        .expect("save_page")
+        .id
+    };
+
+    let id = save("Index/Untitled-1", "Colors \\[v2\\] | a?");
+    assert_eq!(id, "Index/Colors -[v2-] - a-");
+    assert_eq!(
+        workspace.read("Index.md"),
+        "# Index\n\n[Colors \\[v2\\] | a?](Index/Colors%20-[v2-]%20-%20a-.md)\n[see this](Index/Colors%20-[v2-]%20-%20a-.md)\n`[Untitled](Index/Untitled-1.md)`\n[Untitled](Other.md)\n\n| [Colors \\[v2\\] \\| a?](Index/Colors%20-[v2-]%20-%20a-.md#top) |\n| --- |\n"
+    );
+
+    let same_file = save(&id, "Colors \\[v2\\] | a:");
+    assert_eq!(same_file, id);
+    assert!(workspace
+        .read("Index.md")
+        .contains("[Colors \\[v2\\] | a:](Index/Colors%20-[v2-]%20-%20a-.md)"));
+}
+
+#[test]
 fn save_page_title_rename_rewrites_links_to_the_page() {
     let workspace = TestWorkspace::new();
     workspace.write("a/Draft.md", "# Draft\n\n[Self](Draft.md)\n");
@@ -267,7 +301,7 @@ fn save_page_title_rename_rewrites_links_to_the_page() {
     assert_eq!(workspace.read("a/Final Plan.md"), saved.content);
     assert_eq!(
         workspace.read("Index.md"),
-        "# Index\n\n[Draft](a/Final%20Plan.md#intro) [Kept](a/Draft.mdx)\n"
+        "# Index\n\n[Final Plan](a/Final%20Plan.md#intro) [Kept](a/Draft.mdx)\n"
     );
     assert_eq!(workspace.tree(), ["Index.md", "a/Final Plan.md"]);
 }
@@ -431,7 +465,7 @@ fn renaming_a_page_through_its_title_moves_its_sub_pages() {
     );
     assert_eq!(
         workspace.read("Index.md"),
-        "# Index\n\n[Page](New%20Name.md) [Leaf](New%20Name/Deep/Leaf.md)\n"
+        "# Index\n\n[New Name](New%20Name.md) [Leaf](New%20Name/Deep/Leaf.md)\n"
     );
     assert_eq!(
         pinned(&workspace),

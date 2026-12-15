@@ -1,5 +1,6 @@
+use crate::pages::text::escape_markdown;
 use crate::paths::{after_moves, page_file, page_files, relocate, Move};
-use pulldown_cmark::{Event, Options, Parser, Tag};
+use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use regex::Regex;
 use std::ops::Range;
 use std::path::Path;
@@ -190,11 +191,14 @@ pub fn escape_attribute(value: &str) -> String {
         .replace('<', "&lt;")
 }
 
-fn code_ranges(markdown: &str) -> Vec<Range<usize>> {
+fn events(markdown: &str) -> impl Iterator<Item = (Event<'_>, Range<usize>)> {
     let options =
         Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH | Options::ENABLE_TASKLISTS;
-    Parser::new_ext(markdown, options)
-        .into_offset_iter()
+    Parser::new_ext(markdown, options).into_offset_iter()
+}
+
+fn code_ranges(markdown: &str) -> Vec<Range<usize>> {
+    events(markdown)
         .filter_map(|(event, range)| match event {
             Event::Start(Tag::CodeBlock(_)) | Event::Code(_) => Some(range),
             _ => None,
@@ -277,6 +281,65 @@ pub fn rewrite_links(
     })
 }
 
+pub struct Retitled<'a> {
+    pub path: &'a str,
+    pub shown_before: [&'a str; 2],
+    pub title: &'a str,
+}
+
+fn retitle_links(markdown: &str, page_path: &str, retitled: &Retitled) -> String {
+    struct OpenLink {
+        label: Range<usize>,
+        shown: String,
+    }
+    let dir = parent_dir(page_path);
+    let mut out = String::with_capacity(markdown.len());
+    let mut cursor = 0;
+    let mut in_cell = false;
+    let mut open: Option<OpenLink> = None;
+    for (event, range) in events(markdown) {
+        match event {
+            Event::Start(Tag::TableCell) => in_cell = true,
+            Event::End(TagEnd::TableCell) => in_cell = false,
+            Event::Start(Tag::Link {
+                link_type: LinkType::Inline,
+                dest_url,
+                ..
+            }) => {
+                let to_page =
+                    link_target(&dir, &dest_url).is_some_and(|(path, _)| path == retitled.path);
+                open = to_page.then(|| OpenLink {
+                    label: range.start + 1..range.start + 1,
+                    shown: String::new(),
+                });
+            }
+            Event::Text(text) => {
+                if let Some(link) = open.as_mut() {
+                    link.shown.push_str(&text);
+                    link.label.end = range.end;
+                }
+            }
+            Event::End(TagEnd::Link) => {
+                let Some(link) = open.take() else { continue };
+                if !retitled.shown_before.contains(&link.shown.as_str()) {
+                    continue;
+                }
+                let title = escape_markdown(retitled.title);
+                out.push_str(&markdown[cursor..link.label.start]);
+                out.push_str(&if in_cell {
+                    title.replace('|', "\\|")
+                } else {
+                    title
+                });
+                cursor = link.label.end;
+            }
+            _ => open = None,
+        }
+    }
+    out.push_str(&markdown[cursor..]);
+    out
+}
+
 pub fn linked_paths(markdown: &str, page_path: &str) -> Vec<String> {
     let dir = parent_dir(page_path);
     let mut paths = Vec::new();
@@ -290,6 +353,7 @@ pub fn linked_paths(markdown: &str, page_path: &str) -> Vec<String> {
 pub fn relink_pages(
     root: &Path,
     moves: &[Move],
+    retitled: Option<&Retitled>,
     ignored_dirs: &[String],
 ) -> (Vec<Moved>, Vec<String>) {
     let mut moved = Vec::new();
@@ -303,7 +367,10 @@ pub fn relink_pages(
             .iter()
             .find_map(|(from, to)| relocate(&new_path, to, from))
             .unwrap_or_else(|| new_path.clone());
-        let rewritten = rewrite_links(root, &markdown, &old_path, &new_path, moves);
+        let mut rewritten = rewrite_links(root, &markdown, &old_path, &new_path, moves);
+        if let Some(retitled) = retitled.filter(|r| r.path != new_path) {
+            rewritten = retitle_links(&rewritten, &new_path, retitled);
+        }
         let markdown = if rewritten == markdown {
             markdown
         } else {

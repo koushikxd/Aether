@@ -16,7 +16,7 @@ use crate::paths::{
     is_hidden_dir, leaf_of, modified_secs, page_files_under, page_moves, parent_of, sub_page_dir,
     unix_secs, validate_parent_id, InvalidPath, Move,
 };
-use crate::relink::Moved;
+use crate::relink::{Moved, Retitled};
 use crate::search::{SearchIndex, SearchResult};
 use layout::{create_bare_page_file, page_name_taken, remove_empty_sub_page_dir};
 use serde::{Deserialize, Serialize};
@@ -449,13 +449,23 @@ pub fn save(
     let target = rename_target(root, ignored, id, content, forbidden)?
         .map(|new_id| abs_path_from_id(root, &new_id).map(|path| (new_id, path)))
         .transpose()?;
+    let title_before = std::fs::read_to_string(&old_path)
+        .map_or_else(|_| leaf_of(id).to_string(), |content| shown_title(&content));
+    let title = shown_title(content);
+    let new_file = crate::paths::page_file(target.as_ref().map_or(id, |(new_id, _)| new_id));
+    let retitled = (title != title_before).then(|| Retitled {
+        path: &new_file,
+        shown_before: [&title_before, leaf_of(id)],
+        title: &title,
+    });
     std::fs::write(&old_path, content)?;
     let Some((new_id, new_path)) = target else {
+        let renamed = match &retitled {
+            Some(_) => after_moves(root, ignored, Vec::new(), retitled.as_ref())?,
+            None => Renamed::default(),
+        };
         let page = saved_page(root, ignored, id, content.to_string(), &old_path)?;
-        return Ok(Saved {
-            page,
-            renamed: Renamed::default(),
-        });
+        return Ok(Saved { page, renamed });
     };
     let sub_pages = sub_page_dir(root, id, ignored);
     let new_dir = abs_path(root, &new_id);
@@ -469,7 +479,12 @@ pub fn save(
             "Could not rename the page: {e}. Check that you can write to the workspace folder, then change the title again."
         ))
     })?;
-    let renamed = after_moves(root, ignored, page_moves(id, &new_id, sub_pages.is_some()))?;
+    let renamed = after_moves(
+        root,
+        ignored,
+        page_moves(id, &new_id, sub_pages.is_some()),
+        retitled.as_ref(),
+    )?;
     let content = std::fs::read_to_string(&new_path)?;
     let page = saved_page(root, ignored, &new_id, content, &new_path)?;
     Ok(Saved { page, renamed })
@@ -548,12 +563,22 @@ pub fn move_page(
             .map(|dir| (dir, sub_pages_dest.as_path())),
     )?;
     remove_empty_sub_page_dir(root, parent_of(id));
-    let renamed = after_moves(root, ignored, page_moves(id, &new_id, sub_pages.is_some()))?;
+    let renamed = after_moves(
+        root,
+        ignored,
+        page_moves(id, &new_id, sub_pages.is_some()),
+        None,
+    )?;
     Ok((new_id, renamed))
 }
 
-fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Renamed, PageError> {
-    let (moved, stale_links) = crate::relink::relink_pages(root, &moves, ignored);
+fn after_moves(
+    root: &Path,
+    ignored: &[String],
+    moves: Vec<Move>,
+    retitled: Option<&Retitled>,
+) -> Result<Renamed, PageError> {
+    let (moved, stale_links) = crate::relink::relink_pages(root, &moves, retitled, ignored);
     crate::vault::follow_moves(root, ignored, &moves).map_err(|e| {
         PageError::Failed(format!(
             "The page moved, but its private-page marks could not follow it: {}. If this page or its sub-pages were private, mark them private again before you commit.",
