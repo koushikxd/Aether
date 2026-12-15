@@ -181,6 +181,12 @@ fn strip_markdown(text: &str) -> String {
         .to_string()
 }
 
+pub(crate) fn plain_line(line: &str) -> String {
+    strip_markdown(line.trim())
+        .replace("[[", "")
+        .replace("]]", "")
+}
+
 pub fn escape_markdown(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut before = None;

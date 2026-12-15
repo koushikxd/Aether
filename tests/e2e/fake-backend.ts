@@ -7,6 +7,7 @@ import type {
 } from "../../src/services/git";
 import type {
   ArchivedPage,
+  Backlinks,
   RankedPage,
   SearchResult,
   SubPageCounts,
@@ -845,6 +846,32 @@ function searchPages(args: Args): SearchResult[] {
     });
 }
 
+function listBacklinks(args: Args): Backlinks {
+  const id = str(args, "id");
+  const title = titleOf(id).toLowerCase();
+  const linksHere = (line: string, pageId: string) =>
+    [...line.matchAll(/(!?)\[[^\]]*\]\(([^\s)#]+)/g)].some(
+      ([, image, dest]) =>
+        !image &&
+        pagePath(dest, { workspace: WORKSPACE_ROOT, pageId }) === `${id}.md`,
+    ) ||
+    [...line.matchAll(/\[\[(.+?)\]\]/g)].some(
+      ([, named]) => named.toLowerCase() === title,
+    );
+  const pages = Object.keys(files)
+    .filter((path) => isPageFile(path) && path !== `${id}.md`)
+    .flatMap((path) => {
+      if (!/\]\(|\[\[/.test(files[path])) return [];
+      const from = path.slice(0, -3);
+      const line = files[path].split("\n").find((l) => linksHere(l, from));
+      if (line === undefined) return [];
+      const shown = displayTitle(line).replace(/\[\[|\]\]/g, "");
+      return [{ id: from, title: titleOf(from), line: shown }];
+    });
+  pages.sort((a, b) => a.title.localeCompare(b.title));
+  return { total: pages.length, pages: pages.slice(0, 200) };
+}
+
 const history = {
   opens: new Map<string, number>(),
   picks: new Map<string, Map<string, number>>(),
@@ -1049,6 +1076,7 @@ const handlers: Record<string, Handler> = {
     }
     return { created: fake.pageCreated };
   },
+  list_backlinks: listBacklinks,
   save_page: savePage,
   search_pages: searchPages,
   rank_pages: rankPages,

@@ -10,6 +10,7 @@ import {
 } from "../ui/menu";
 import { MoreHorizontalIcon } from "../icons";
 import { PageMenuItems } from "../pages/PageMenuItems";
+import { BacklinksMenu } from "./BacklinksMenu";
 import { PageInfo } from "./PageInfo";
 import { PAGE_EXPORT_IDS, PAGE_EXPORTS, type PageExportId } from "./pageExport";
 
@@ -85,6 +86,7 @@ export function PageActionsMenu({
                 onExportOpenChange={onExportOpenChange}
               />
               <DropdownMenu.Separator className={menuSeparatorClass} />
+              <BacklinksMenu pageId={page.id} />
               <PageInfo
                 pageId={page.id}
                 modified={page.modified}

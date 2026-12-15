@@ -78,6 +78,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - The page list cache (`page-cache.json`) and the search history (`search-history.json`) hold private pages' ids and titles, and the cache their preview lines. They live in the app data folder, under `workspaces/<hash of the workspace path>/`, never in the workspace, so git, exports, and the CLI never see them. Leaving private pages out would make the sidebar list them slowly and the command menu forget them, and a file already readable on this device as plaintext gains nothing from being hidden from Aether's own cache. This narrows the rule "private plaintext never leaves the device" to what it protects: nothing private leaves the device or enters the workspace's committed files. A new file of this kind goes in the same folder and needs a test that it stays out of the workspace.
 
+## `src-tauri/src/pages/backlinks.rs`
+
+- `backlinks` lists private pages with their linking lines, because only the app calls it, on the device that can already read them. The index stays in memory and is never written to disk. The CLI has no backlinks command; one would have to leave private pages out, with a test that proves it.
+
 ## `src-tauri/src/created.rs`
 
 - `.aether/created.tsv` is committed, so created times of private pages go to `.git/aether-created.tsv`, split on save and re-split before each commit like pins (`created::resplit_private`). The same holds for `pinnedAt`, whose private entries go to `.git/aether-pinned-at.json`.

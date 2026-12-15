@@ -436,24 +436,6 @@ fn page_files(root: &Path, ignored: &[String]) -> Vec<String> {
         .collect()
 }
 
-fn wikilinks(markdown: &str) -> Vec<String> {
-    let mut links = Vec::new();
-    let mut rest = markdown;
-    while let Some(start) = rest.find("[[") {
-        rest = &rest[start + 2..];
-        let line = rest.lines().next().unwrap_or_default();
-        let end = line
-            .char_indices()
-            .map(|(i, _)| i)
-            .find(|&i| i > 0 && line[i..].starts_with("]]") && !line[i + 2..].starts_with(']'));
-        if let Some(end) = end {
-            links.push(line[..end].to_lowercase());
-            rest = &rest[end + 2..];
-        }
-    }
-    links
-}
-
 fn private_set(root: &Path, local: &Local, ignored: &[String]) -> PrivateSet {
     let mut set = PrivateSet::pages(&local.marks);
     if local.marks.is_empty() && local.files.is_empty() && local.held_assets.is_empty() {
@@ -485,7 +467,11 @@ fn private_set(root: &Path, local: &Local, ignored: &[String]) -> PrivateSet {
             if links.iter().any(|p| set.in_pages(p)) {
                 set.linked_from_public.insert(path);
             } else {
-                public_wikilinks.push((path, wikilinks(&markdown)));
+                let titles: Vec<String> = relink::wikilinks(&markdown)
+                    .into_iter()
+                    .map(|at| markdown[at].to_lowercase())
+                    .collect();
+                public_wikilinks.push((path, titles));
             }
         }
     }
