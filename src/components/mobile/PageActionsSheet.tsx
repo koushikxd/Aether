@@ -4,6 +4,8 @@ import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { leafOf, parentOf } from "../../lib/pageIds";
 import { cn } from "../../lib/utils";
 import type { Backlinks } from "../../services/pages";
+import { useGit } from "../../context/GitContext";
+import { NO_HISTORY, PageHistoryDialog } from "../editor/PageHistoryDialog";
 import { editorHandle } from "../editor/editorHandle";
 import { scrollToCurrent } from "../editor/Outline";
 import { MIN_HEADINGS, type PageOutline } from "../editor/pageOutline";
@@ -17,6 +19,7 @@ import {
   ArrowRightIcon,
   CornerDownRightIcon,
   GitCommitIcon,
+  HistoryIcon,
   LinkIcon,
   ListIcon,
   LockIcon,
@@ -262,6 +265,8 @@ export function PageActionsSheet({
   const [pathOpen, setPathOpen] = useState(false);
   const [outline, setOutline] = useState<PageOutline | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const { repo } = useGit();
   const [backlinksOpen, setBacklinksOpen] = useState(false);
   const backlinks = useBacklinks(pageId);
   const { pinnedIds } = usePagesData();
@@ -326,6 +331,13 @@ export function PageActionsSheet({
                 onClick={run(() => setOutlineOpen(true))}
               />
             )}
+            <Item
+              icon={HistoryIcon}
+              label="Page history"
+              detail={repo ? null : NO_HISTORY}
+              disabled={!repo}
+              onClick={run(() => setHistoryOpen(true))}
+            />
             {backlinks.total > 0 && (
               <Item
                 icon={LinkIcon}
@@ -382,6 +394,13 @@ export function PageActionsSheet({
         open={pathOpen}
         onOpenChange={setPathOpen}
       />
+      {historyOpen && (
+        <PageHistoryDialog
+          pageId={pageId}
+          title={title}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
       <BacklinksSheet
         backlinks={backlinks}
         open={backlinksOpen}

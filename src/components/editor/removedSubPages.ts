@@ -23,7 +23,10 @@ export function removedSubPages(
   tr: Transaction,
   pageId: string,
 ): { ids: string[]; pos: number } | null {
-  if (tr.getMeta("uiEvent") === "cut" || isHistoryTransaction(tr)) return null;
+  const uiEvent: unknown = tr.getMeta("uiEvent");
+  if (uiEvent === "cut" || uiEvent === "restore" || isHistoryTransaction(tr)) {
+    return null;
+  }
   const removed = new Set<string>();
   let pos = 0;
   tr.mapping.maps.forEach((map, step) => {

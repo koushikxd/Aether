@@ -679,6 +679,23 @@ export function Editor({
     return () => cancelAnimationFrame(frame);
   }, [sourceMode, editor]);
 
+  const restore = useCallback(
+    (markdown: string) => {
+      if (!editor) return;
+      if (sourceMode) toggleSourceMode();
+      const manager = editor.storage.markdown?.manager;
+      editor
+        .chain()
+        .command(({ tr }) => {
+          closeHistory(tr).setMeta("uiEvent", "restore");
+          return true;
+        })
+        .setContent(manager ? parseMarkdown(manager, markdown) : markdown)
+        .run();
+    },
+    [editor, sourceMode, toggleSourceMode, parseMarkdown],
+  );
+
   const findBarRef = useRef<HTMLDivElement>(null);
   const openFind = find.open;
   const openLink = popups.openLink;
@@ -693,6 +710,7 @@ export function Editor({
       find: openFind,
       openLink,
       toggleSourceMode,
+      restore,
       outline,
       openExportMenu: () => {
         setMenuOpen(true);
@@ -706,6 +724,7 @@ export function Editor({
     openFind,
     openLink,
     toggleSourceMode,
+    restore,
     outline,
     runExport,
   ]);
