@@ -80,6 +80,11 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
     keywords: `keyboard keys ${category.rows.map((row) => row.description).join(" ")}`,
   })),
   {
+    tab: "archive",
+    title: "Archive",
+    keywords: "deleted pages trash bin restore undo delete days empty",
+  },
+  {
     tab: "about",
     title: "Version",
     keywords: "update check for updates release",

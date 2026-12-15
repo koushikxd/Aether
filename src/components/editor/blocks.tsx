@@ -6,11 +6,7 @@ import {
   type Editor,
 } from "@tiptap/core";
 import type { Node as PMNode, ResolvedPos } from "@tiptap/pm/model";
-import {
-  TextSelection,
-  type EditorState,
-  type Selection,
-} from "@tiptap/pm/state";
+import { Selection, TextSelection, type EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import {
@@ -199,7 +195,7 @@ export interface DomBlock extends Block {
   dom: HTMLElement;
 }
 
-const isList = (node: PMNode) => node.type.isInGroup("list");
+export const isList = (node: PMNode) => node.type.isInGroup("list");
 const isFixed = (node: PMNode) => node.type.name === "frontmatter";
 
 export function canTurnInto(node: PMNode): boolean {
@@ -347,7 +343,12 @@ export function duplicateBlock(editor: Editor, block: Block) {
 export function deleteBlock(editor: Editor, block: Block) {
   const { state, view } = editor;
   const range = ownRange(state.doc, block);
-  view.dispatch(state.tr.delete(range.pos, range.pos + range.node.nodeSize));
+  const tr = state.tr.delete(range.pos, range.pos + range.node.nodeSize);
+  view.dispatch(
+    tr.setSelection(
+      Selection.near(tr.doc.resolve(Math.min(range.pos, tr.doc.content.size))),
+    ),
+  );
 }
 
 export function insertBlockBelow(editor: Editor, block: Block, text = "") {

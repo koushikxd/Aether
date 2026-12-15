@@ -132,6 +132,7 @@ export function useAppActions(ui: AppUi): AppActions {
     createPage,
     createSubPage,
     duplicatePage,
+    undoDelete,
     reloadCurrentPage,
     pinnedIds,
     pinPage,
@@ -302,6 +303,11 @@ export function useAppActions(ui: AppUi): AppActions {
       run: () => {
         if (pageId) void confirmDeletePages([pageId]);
       },
+    },
+    undoDelete: {
+      shortcut: "undoDelete",
+      takesKey: (at) => !at.inInput && !at.inEditor,
+      run: () => void undoDelete(),
     },
     copyExport: {
       label: SUB_VIEWS.copy,

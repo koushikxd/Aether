@@ -97,6 +97,7 @@ impl TestWorkspace {
                     .to_string_lossy()
                     .replace('\\', "/")
             })
+            .filter(|rel| !rel.starts_with(".aether/archive/"))
             .collect();
         files.sort();
         files

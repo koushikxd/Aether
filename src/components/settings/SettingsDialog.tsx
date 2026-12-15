@@ -8,6 +8,7 @@ import {
   Button,
 } from "../ui";
 import { KeyboardKey } from "../shortcuts/KeyboardKey";
+import { ArchiveSection } from "./ArchiveSection";
 import { GeneralSettingsSection } from "./GeneralSettingsSection";
 import { AppearanceSettingsSection } from "./EditorSettingsSection";
 import { ShortcutsSettingsSection } from "./ShortcutsSettingsSection";
@@ -204,6 +205,7 @@ function SettingsBody() {
             {activeTab === "tools" && <ToolsSettingsSection />}
             {activeTab === "editor" && <AppearanceSettingsSection />}
             {activeTab === "shortcuts" && <ShortcutsSettingsSection />}
+            {activeTab === "archive" && <ArchiveSection />}
             {activeTab === "about" && <AboutSettingsSection />}
           </div>
         </div>

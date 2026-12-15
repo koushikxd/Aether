@@ -60,6 +60,12 @@ Each entry was a comment in the code. It names the file and the function, compon
 - `pages::after_moves` runs `relink::relink_pages` before `vault::follow_moves`, because the vault finds a private page's assets through its links, which must already point at the new locations.
 - `pages::set_private` writes a file for a bare page before marking it private, so the git exclude block can list that file, then calls `settings::resplit_private` so pins and sidebar ranks of private pages move between the committed settings file and device-only files.
 
+## `src-tauri/src/pages/archive.rs`
+
+- Deleted private pages wait in `.git/aether-archive/`, because git never commits what is inside `.git`, not even with `git add -f`, and the plaintext stays in the workspace, where it was before. An exclude rule on a folder outside `.git` could be bypassed. Private pages need git, so the archive in `.aether/archive/` never holds them.
+- `archive::restore` marks private pages before it moves their files back, so no commit can see them in plaintext, and again after, because their assets are found through the links in those files. If the second mark fails, the files go back to the archive. A page that was private through its parent gets its own mark when that parent is public by now.
+- `pages::delete` calls `vault::hold_assets` before it moves the page. An attachment added since the last commit is private only through the link in that page, so without the hold the next commit would store it in plaintext while the page waits in the archive. The hold is `heldAssets` in `.git/aether-vault.json`, and ends when a commit encrypts the attachment or a public page uses it. It cannot be an entry in `files`, because `vault::sync_plaintext` drops entries that have no blob each time a workspace opens.
+
 ## `src-tauri/src/paths.rs`
 
 - `paths::spelled_as_on_disk` requires each existing part of a relative path to be spelled exactly as its entry on disk, because a case-insensitive file system, `//`, or `.` would otherwise reach a private page by another name and slip past its private mark.

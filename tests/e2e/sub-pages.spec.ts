@@ -94,6 +94,42 @@ test("the Sub-page slash command creates a sub-page and links to it", async ({
   await expect(app.editor.locator("h1")).toHaveText("");
 });
 
+test("naming a new sub-page names its link in the parent too", async ({
+  app,
+}) => {
+  await app.seed({ "Index.md": "# Index\n\nIntro\n" });
+  await app.open("Index");
+  await app.slash("Intro", "sub-page");
+  await expect(app.editor.locator("h1")).toHaveText("");
+  await app.page.keyboard.type("Colors [v2] && Motion");
+  await app.row("Index").click();
+
+  await expect(app.editor.locator("h1")).toHaveText("Index");
+  await expect(app.editor.locator("[data-page-link-block]")).toHaveText(
+    "Colors [v2] && Motion",
+  );
+  await expect
+    .poll(() => app.file("Index.md"))
+    .toBe(
+      "# Index\n\nIntro\n\n[Colors \\[v2\\] && Motion](Index/Colors%20-[v2-]%20&&%20Motion.md)",
+    );
+});
+
+test("a link with its own words keeps them when its page is renamed", async ({
+  app,
+}) => {
+  await app.seed({
+    "Index.md": "# Index\n\n[Plan](Plan.md) and [the plan](Plan.md)\n",
+    "Plan.md": "# Plan\n",
+  });
+  await app.openRow("Plan");
+  await app.typeAtEnd("Plan", " B");
+
+  await expect
+    .poll(() => app.file("Index.md"))
+    .toBe("# Index\n\n[Plan B](Plan%20B.md) and [the plan](Plan%20B.md)\n");
+});
+
 test("a line holding only a link that does not open a page stays a plain link", async ({
   app,
 }) => {
@@ -212,7 +248,7 @@ test("deleting a page asks first, counting what goes, then deletes it all", asyn
   await app.rowMenu("Page", "Delete");
   const dialog = app.page.getByRole("alertdialog");
   await expect(dialog).toContainText(
-    "This also deletes 3 sub-pages and 1 other file.",
+    "This also deletes 3 sub-pages and 1 other file. Archive in Settings keeps it for 7 days.",
   );
 
   await dialog.getByRole("button", { name: "Delete" }).click();

@@ -41,6 +41,7 @@ Aether opens pages in tabs, like a browser. Each tab shows one page and keeps it
 ### Pages that change
 
 - Deleting a page closes its tab and the tabs of its sub-pages. Deletes from outside the app, picked up by the file watcher, close the tabs of other pages. The open page keeps its tab.
+- `Cmd+Z` brings a deleted page back, and opens it in a new tab if it was the open page.
 - Renaming or moving a page keeps its tab. The tab, its history, and the closed-tab list follow the new path. Sub-pages of a renamed or moved page follow too.
 
 ### Scroll position
@@ -80,7 +81,7 @@ Open tabs, their order, and the active tab are saved per workspace and restored 
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab, wrapping around               |
 | `Cmd+[` / `Cmd+]`             | Back / forward in the active tab                   |
 
-While the command menu is open, `Cmd+1` to `Cmd+9` run its rows instead, and `Cmd+T`, `Cmd+Shift+T`, `Ctrl+Tab`, and `Ctrl+Shift+Tab` are off. In Settings, `Cmd+1` to `Cmd+5` switch settings sections.
+While the command menu is open, `Cmd+1` to `Cmd+9` run its rows instead, and `Cmd+T`, `Cmd+Shift+T`, `Ctrl+Tab`, and `Ctrl+Shift+Tab` are off. In Settings, `Cmd+1` to `Cmd+6` switch settings sections.
 
 ## Implementation
 

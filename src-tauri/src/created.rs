@@ -125,10 +125,22 @@ pub fn follow_moves(root: &Path, moves: &[Move]) -> Result<(), String> {
     })
 }
 
-pub fn forget_deleted(root: &Path, id: &str) -> Result<(), String> {
+pub fn forget_deleted(root: &Path, id: &str) -> Result<Times, String> {
     let under = format!("{id}/");
+    let mut forgotten = Times::new();
     update(root, |times| {
-        times.retain(|page, _| page != id && !page.starts_with(&under));
+        (forgotten, *times) = std::mem::take(times)
+            .into_iter()
+            .partition(|(page, _)| page == id || page.starts_with(&under));
+    })?;
+    Ok(forgotten)
+}
+
+pub fn remember(root: &Path, forgotten: &Times, moves: &[Move]) -> Result<(), String> {
+    update(root, |times| {
+        for (id, secs) in forgotten {
+            times.insert(paths::moved_id(id, moves), *secs);
+        }
     })
 }
 

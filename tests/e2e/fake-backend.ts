@@ -6,6 +6,7 @@ import type {
   GitStatus,
 } from "../../src/services/git";
 import type {
+  ArchivedPage,
   RankedPage,
   SearchResult,
   SubPageCounts,
@@ -18,6 +19,7 @@ import type {
   PageMetadata,
   Settings,
 } from "../../src/types/page";
+import { escapeMarkdownText } from "../../src/components/editor/markdown";
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
 import {
   IMAGE_EXTENSIONS,
@@ -477,7 +479,26 @@ function relocate(path: string, from: string, to: string): string | null {
   return path.startsWith(`${from}/`) ? to + path.slice(from.length) : null;
 }
 
-function relink(moves: Move[]) {
+interface Retitled {
+  path: string;
+  shownBefore: string[];
+  title: string;
+}
+
+function retitleLinks(path: string, content: string, retitled: Retitled) {
+  return content.replace(
+    /\[((?:\\.|[^\]\\])*)\]\(([^\s)#]+)/g,
+    (match, label: string, dest: string) =>
+      retitled.shownBefore.includes(displayTitle(label)) &&
+      pagePath(dest, { workspace: WORKSPACE_ROOT, pageId: path }) ===
+        retitled.path
+        ? `[${escapeMarkdownText(retitled.title)}](${dest}`
+        : match,
+  );
+}
+
+function relink(moves: Move[], retitled?: Retitled): string[] {
+  const changed: string[] = [];
   const moved = (path: string, back = false) =>
     moves
       .map(([from, to]) =>
@@ -486,7 +507,7 @@ function relink(moves: Move[]) {
       .find((p) => p !== null) ?? path;
   for (const path of Object.keys(files).filter(isPageFile)) {
     const oldPath = moved(path, true);
-    const content = files[path].replace(
+    const relinked = files[path].replace(
       /(\]\(|src=")([^\s)"]+)/g,
       (match, lead: string, dest: string) => {
         const hash = dest.indexOf("#");
@@ -503,8 +524,15 @@ function relink(moves: Move[]) {
         return `${lead}${relativeLink(path, next)}${fragment}`;
       },
     );
-    if (content !== files[path]) writeFile(path, content);
+    const content =
+      retitled && retitled.path !== path
+        ? retitleLinks(path, relinked, retitled)
+        : relinked;
+    if (content === files[path]) continue;
+    writeFile(path, content);
+    changed.push(path.slice(0, -3));
   }
+  return changed;
 }
 
 function hasFolder(path: string): boolean {
@@ -610,22 +638,32 @@ function savePage(args: Args): Page {
   const leaf = sanitizeFilename(extractTitle(content));
   const prefix = parentOf(id) ? `${parentOf(id)}/` : "";
   const subPages = hasFolder(id);
+  const before = titleOf(id);
   let newId = `${prefix}${leaf}`;
   for (let n = 1; newId !== id && nameTaken(newId); n += 1) {
     newId = `${prefix}${leaf}-${n}`;
   }
   writeFile(`${newId}.md`, content);
+  const moves: Move[] = [];
   if (id !== newId) {
     delete files[`${id}.md`];
-    const moves: Move[] = [[`${id}.md`, `${newId}.md`]];
+    moves.push([`${id}.md`, `${newId}.md`]);
     if (subPages) {
       moveFiles(id, newId);
       moves.push([id, newId]);
     }
     followPins(moves);
-    relink(moves);
   }
-  void emit("file-change", { changedIds: [newId] });
+  const title = titleOf(newId);
+  const relinked = relink(
+    moves,
+    title === before
+      ? undefined
+      : { path: `${newId}.md`, shownBefore: [before, leafOf(id)], title },
+  );
+  void emit("file-change", {
+    changedIds: [newId, ...relinked.filter((other) => other !== newId)],
+  });
   return page(newId);
 }
 
@@ -643,12 +681,39 @@ function createPage(args: Args): Page {
   return page(id);
 }
 
-function deletePage(args: Args): null {
+interface FakeArchived extends ArchivedPage {
+  files: [string, string][];
+  created: [string, number][];
+  settings: Settings;
+}
+
+let archive: FakeArchived[] = [];
+
+function deletePage(args: Args): string | null {
   const id = str(args, "id");
-  delete files[`${id}.md`];
-  for (const path of Object.keys(files)) {
-    if (path.startsWith(`${id}/`)) delete files[path];
+  const inPage = (path: string) =>
+    path === `${id}.md` || path.startsWith(`${id}/`);
+  const deleted = Object.entries(files).filter(([path]) => inPage(path));
+  const key = deleted.length ? `archived-${calls.length}` : null;
+  if (key) {
+    const markdown = files[`${id}.md`];
+    archive.unshift({
+      key,
+      id,
+      title:
+        markdown === undefined
+          ? leafOf(id)
+          : displayTitle(extractTitle(markdown)),
+      subPages: deleted.filter(
+        ([path]) => path !== `${id}.md` && isPageFile(path),
+      ).length,
+      archived: Math.floor(Date.now() / 1000),
+      files: deleted,
+      created: [...createdTimes()].filter(([pageId]) => isInside(pageId, id)),
+      settings: readSettings(),
+    });
   }
+  for (const [path] of deleted) delete files[path];
   updateCreated((times) => {
     for (const pageId of times.keys()) {
       if (isInside(pageId, id)) times.delete(pageId);
@@ -675,7 +740,66 @@ function deletePage(args: Args): null {
         : null,
     }));
   } catch {}
+  return key;
+}
+
+function listArchivedPages(): ArchivedPage[] {
+  return archive.map(({ key, id, title, subPages, archived }) => ({
+    key,
+    id,
+    title,
+    subPages,
+    archived,
+  }));
+}
+
+function deleteArchivedPages(args: Args): null {
+  const { keys } = args;
+  if (!Array.isArray(keys)) throw "keys must be a list";
+  archive = archive.filter((entry) => !keys.includes(entry.key));
   return null;
+}
+
+function restoreArchivedPage(args: Args): string {
+  const key = str(args, "key");
+  const deleted = archive.find((entry) => entry.key === key);
+  if (!deleted) throw "This page is no longer in the archive.";
+  archive = archive.filter((entry) => entry !== deleted);
+  const { id, settings: before } = deleted;
+  let newId = id;
+  for (let n = 1; nameTaken(newId); n += 1) newId = `${id}-${n}`;
+  const moved = (path: string) => newId + path.slice(id.length);
+  for (const [path, content] of deleted.files) writeFile(moved(path), content);
+  updateCreated((times) => {
+    for (const [pageId, secs] of deleted.created) {
+      times.set(moved(pageId), secs);
+    }
+  });
+  const within = <T>(map: Record<string, T> | null | undefined) =>
+    Object.fromEntries(
+      Object.entries(map ?? {})
+        .filter(([pageId]) => isInside(pageId, id))
+        .map(([pageId, value]) => [moved(pageId), value]),
+    );
+  updateSettings((settings) => {
+    const pinnedPageIds = [...(settings.pinnedPageIds ?? [])];
+    before.pinnedPageIds?.forEach((pin, at) => {
+      if (isInside(pin, id)) pinnedPageIds.splice(at, 0, moved(pin));
+    });
+    return {
+      ...settings,
+      pinnedPageIds: before.pinnedPageIds && pinnedPageIds,
+      pinnedAt: before.pinnedAt && {
+        ...settings.pinnedAt,
+        ...within(before.pinnedAt),
+      },
+      pageOrder: before.pageOrder && {
+        ...settings.pageOrder,
+        ...within(before.pageOrder),
+      },
+    };
+  });
+  return newId;
 }
 
 function duplicatePage(args: Args): Promise<PageMetadata> | PageMetadata {
@@ -936,6 +1060,10 @@ const handlers: Record<string, Handler> = {
   },
   create_page: createPage,
   delete_page: deletePage,
+  list_archived_pages: listArchivedPages,
+  restore_archived_page: restoreArchivedPage,
+  delete_archived_pages: deleteArchivedPages,
+  clean_archive: () => null,
   sub_page_counts: subPageCounts,
   move_page: movePage,
   get_settings: () =>

@@ -12,7 +12,7 @@ function isTitle(node: PMNode | null): boolean {
   return node?.type.name === "heading" && node.attrs.level === 1;
 }
 
-function titleAt(doc: PMNode): { node: PMNode | null; pos: number } {
+export function titleAt(doc: PMNode): { node: PMNode | null; pos: number } {
   const index = titleIndex(doc);
   return {
     node: index < doc.childCount ? doc.child(index) : null,

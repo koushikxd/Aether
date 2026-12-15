@@ -85,6 +85,12 @@ const CalloutView = memo(function CalloutView({
   );
 });
 
+const dataAttribute = (name: string, fallback: string) => ({
+  default: fallback,
+  rendered: false,
+  parseHTML: (element: HTMLElement) => element.getAttribute(`data-${name}`),
+});
+
 export const Callout = Node.create({
   name: "callout",
   group: "block",
@@ -93,21 +99,41 @@ export const Callout = Node.create({
 
   addAttributes() {
     return {
-      kind: { default: "note", rendered: false },
-      fold: { default: "", rendered: false },
-      icon: { default: DEFAULT_ICON, rendered: false },
-      title: { default: "", rendered: false },
+      kind: dataAttribute("kind", "note"),
+      fold: dataAttribute("fold", ""),
+      icon: dataAttribute("icon", DEFAULT_ICON),
+      title: dataAttribute("title", ""),
     };
   },
 
   parseHTML() {
-    return [{ tag: "div[data-callout]" }];
+    return [
+      {
+        tag: "div[data-callout]",
+        contentElement: (element) =>
+          element.querySelector<HTMLElement>(
+            ":scope > div[data-callout-body]",
+          ) ?? element,
+      },
+    ];
   },
 
   renderHTML({ node }) {
-    const attrs = { "data-callout": "", "data-icon": node.attrs.icon };
-    return node.attrs.title
-      ? ["div", attrs, ["p", ["strong", node.attrs.title]], ["div", 0]]
+    const { kind, fold, icon, title } = node.attrs;
+    const attrs = {
+      "data-callout": "",
+      "data-kind": kind,
+      "data-fold": fold,
+      "data-icon": icon,
+      "data-title": title,
+    };
+    return title
+      ? [
+          "div",
+          attrs,
+          ["p", ["strong", title]],
+          ["div", { "data-callout-body": "" }, 0],
+        ]
       : ["div", attrs, 0];
   },
 

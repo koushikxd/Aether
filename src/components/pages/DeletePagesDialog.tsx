@@ -26,7 +26,7 @@ export function confirmDeletePages(ids: string[]): Promise<boolean> {
 }
 
 export function DeletePagesDialog() {
-  const { deletePage } = usePagesActions();
+  const { deletePages } = usePagesActions();
   const [request, setRequest] = useState<Request | null>(null);
   const [deleting, setDeleting] = useState(false);
   const warning = useDeleteWarning(request?.ids ?? null);
@@ -53,7 +53,7 @@ export function DeletePagesDialog() {
   const handleDelete = async () => {
     if (!request || deleting) return;
     setDeleting(true);
-    for (const id of request.ids) await deletePage(id);
+    await deletePages(request.ids);
     setDeleting(false);
     if (pendingRef.current === request) finish(true);
   };

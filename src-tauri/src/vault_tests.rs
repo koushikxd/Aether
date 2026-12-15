@@ -474,6 +474,120 @@ fn a_marked_page_keeps_its_mark_through_moves_and_renames() {
 }
 
 #[test]
+fn an_archived_private_page_never_reaches_git_in_plaintext() {
+    let workspace = repo();
+    finance_pages(&workspace);
+    workspace.write("Work.md", "# Work\n");
+    workspace.write("Work/Plan.md", "# Plan\n\nsecret-plan-7731\n");
+    generate(&workspace);
+    set_private(&workspace, &["Finance", "Work"], true).expect("mark");
+    commit(&workspace);
+
+    let keys = ["Finance", "Work/Plan"].map(|id| {
+        block_on(crate::commands::pages::delete_page(
+            id.to_string(),
+            workspace.state(),
+        ))
+        .expect("delete_page")
+        .expect("archive key")
+    });
+    git(workspace.root(), &["add", "-A", "-f"]);
+    let staged_while_archived = git(workspace.root(), &["ls-files"]);
+    git(workspace.root(), &["reset"]);
+    commit(&workspace);
+    let tree_while_archived = committed_tree(workspace.root());
+    set_private(&workspace, &["Work"], false).expect("make the parent public");
+    let restored = keys.map(|key| {
+        block_on(crate::commands::pages::restore_archived_page(
+            key,
+            workspace.state(),
+        ))
+        .expect("restore")
+    });
+    git(workspace.root(), &["add", "-A"]);
+    let staged = git(workspace.root(), &["ls-files"]);
+    commit(&workspace);
+    let tree = committed_tree(workspace.root());
+
+    artifact(
+        "an_archived_private_page_never_reaches_git_in_plaintext",
+        &[("workspace", &workspace)],
+    );
+    assert_eq!(restored, ["Finance", "Work/Plan"]);
+    for hidden in [&staged_while_archived, &tree_while_archived] {
+        assert_holds_none(hidden, &["Finance", "Bank", "secret-balance-4242", "Plan"]);
+    }
+    assert_eq!(status(&workspace).private_roots, ["Finance", "Work/Plan"]);
+    assert_eq!(
+        workspace.read("Finance.md"),
+        "# Finance\n\nsecret-balance-4242\n"
+    );
+    assert_holds_none(&staged, &["Finance", "Bank", "Plan", "card"]);
+    assert_holds_none(
+        &tree,
+        &[
+            "Finance",
+            "Bank",
+            "card",
+            "Plan",
+            "secret-balance-4242",
+            "secret-plan-7731",
+        ],
+    );
+}
+
+#[test]
+fn an_attachment_stays_private_after_its_page_is_archived_before_a_commit() {
+    let workspace = repo();
+    workspace.write("Work.md", "# Work\n");
+    generate(&workspace);
+    set_private(&workspace, &["Work"], true).expect("mark");
+    commit(&workspace);
+    for (page, asset) in [("Diary", "diary.png"), ("Work/Plan", "plan.png")] {
+        let up = "../".repeat(page.matches('/').count());
+        workspace.write(
+            &format!("{page}.md"),
+            &format!("# Page\n\n![]({up}assets/{asset})\n"),
+        );
+        workspace.write_bytes(&format!("assets/{asset}"), b"secret-image-6060");
+    }
+    set_private(&workspace, &["Diary"], true).expect("mark");
+
+    let keys = ["Diary", "Work/Plan"].map(|id| {
+        block_on(crate::commands::pages::delete_page(
+            id.to_string(),
+            workspace.state(),
+        ))
+        .expect("delete_page")
+        .expect("archive key")
+    });
+    vault::decrypt(workspace.root(), &[], workspace.state().key_store.as_ref()).expect("reopen");
+    commit(&workspace);
+    let while_archived = committed_tree(workspace.root());
+    for key in keys {
+        block_on(crate::commands::pages::restore_archived_page(
+            key,
+            workspace.state(),
+        ))
+        .expect("restore");
+    }
+    set_private(&workspace, &["Diary"], false).expect("make public");
+    commit(&workspace);
+    let made_public = committed_tree(workspace.root());
+
+    artifact(
+        "an_attachment_stays_private_after_its_page_is_archived_before_a_commit",
+        &[("workspace", &workspace)],
+    );
+    assert_holds_none(
+        &while_archived,
+        &["diary.png", "plan.png", "secret-image-6060"],
+    );
+    assert!(made_public.contains("assets/diary.png"));
+    assert_holds_none(&made_public, &["plan.png"]);
+}
+
+#[test]
 fn an_asset_is_private_only_when_only_private_pages_use_it() {
     let workspace = repo();
     workspace.write("Finance.md", "# Finance\n\n![](assets/card.png)\n");

@@ -100,8 +100,8 @@ const SHORTCUTS = {
   zoomReset: { description: "Reset zoom", keys: [{ mod: true, key: "0" }] },
   settingsTab: {
     description: "Go to a Settings tab",
-    keys: digits(1, 5),
-    caps: [mod, "1-5"],
+    keys: digits(1, 6),
+    caps: [mod, "1-6"],
   },
   searchSettings: { description: "Search Settings", keys: [{ key: "/" }] },
 
@@ -118,6 +118,10 @@ const SHORTCUTS = {
   deletePage: {
     description: "Delete page",
     keys: [{ key: "Delete" }, { mod: true, key: "Backspace" }],
+  },
+  undoDelete: {
+    description: "Bring back the last deleted page",
+    keys: [{ mod: true, key: "z" }],
   },
   stepPages: {
     description: "Navigate pages",
@@ -299,6 +303,7 @@ export const shortcutCategories: ShortcutCategory[] = [
     "duplicatePage",
     "reloadPage",
     "deletePage",
+    "undoDelete",
     "stepPages",
     "focusEditor",
     "backToPageList",

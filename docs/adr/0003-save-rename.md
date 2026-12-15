@@ -24,6 +24,16 @@ Each entry was a comment in the code. It names the file and the function, compon
 - After a rename, `pages::save` re-reads the page from its new path rather than returning the content it was given, because the relink step can rewrite links inside the renamed page itself (links to itself or its sub-pages).
 - `pages::sub_page_counts` walks every file in the sub-page folder, including ignored folders, because deleting the page removes the whole folder and the confirmation must count everything it takes.
 
+## `src-tauri/src/pages/archive.rs`
+
+- A deleted page moves into the workspace's own archive, not the system trash: the trash cannot put back pins, order, created times, or private marks, and it would keep private plaintext outside the workspace. Moving by rename keeps empty folders, other files, and modification times, and costs the same for any size.
+- The archive lives in `.git/aether-archive/`, or in `.aether/archive/` with a `.gitignore` that ignores itself when there is no `.git` folder. `list` reads both, so turning git on later loses nothing.
+- The archive does not sync. Syncing it would put deleted pages into git history, where cleaning could not remove them.
+- `archive::follow_moves` changes only the parent in `restoreAs`. Following moves of the page's own id would drag it along with a new page that took its name. `id` keeps the old place, because the record's pins, order, and created times are stored under it.
+- `archive::restore` rewrites links only in the pages it brings back. When another page took the old name, links to that name elsewhere belong to the new page. Links to the parent follow it when it was renamed in the meantime. It does so after the private marks are in place, so a failed mark returns the files to the archive unchanged.
+- `clean_archive` refuses when `.aether/settings.json` cannot be read, because the app would then fall back to 7 days and delete pages the user chose to keep longer.
+- `archive::clean` dates an entry without a readable record by its folder's modification time, so a damaged entry does not stay forever.
+
 ## `src-tauri/src/pages/layout.rs`
 
 - `pages::layout::rename_page` renames the sub-page folder first and then the page file; if the file rename fails it moves the folder back, so a failure leaves page and folder where they were.
@@ -47,6 +57,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - `relink::rewrite_links` rewrites relative destinations in a page so they point at the same files after a move: links into a moved file or folder follow it, and a moved page's links to other existing files under the workspace keep pointing at them. URLs without a scheme, missing files, absolute paths, anchors, wikilinks, and code are left alone, and `?query#fragment` suffixes are kept as written.
 - `relink::map_destinations` finds code (fenced and indented blocks, code spans) with pulldown-cmark's source ranges, then scans the rest line by line for destinations. A hand-rolled guess at indented code misread nested lists, block quotes, and code spans that cross a line, and rewrote links inside that code.
+- `relink::retitle_links` changes a link's text only when it reads exactly as the old title or the old file name, because any other text is the user's own words. Links inside the retitled page itself are left alone, because the editor that just saved that page still has its text open.
 - `relink::relink_pages` skips `.md` files that are not valid UTF-8, because Aether cannot edit them as pages, so their links are left untouched.
 - `relink::relink_pages` returns the ids of pages it could not write, and the move still succeeds, because the files have already moved and failing would hide where the page went. The app emits them as `links-not-updated`; the CLI names only the public ones and counts the private ones, and nothing is printed to stderr, which an agent reads.
 
@@ -117,6 +128,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 - In src/context/PagesContext.tsx, `savePage` only emits a `moved` page event on a rename and does not move pins itself, because the backend (src-tauri/src/pages.rs) already moved the page's pins and its sub-pages' pins.
 - In src/context/PagesContext.tsx, `savePage` updates `currentPage` and the selected id only if the selection is still the page it started saving, so a user who switched pages during the save is not pulled back.
 - In src/context/PagesContext.tsx, `savePage` calls `followSelectedPage` when a renamed page's sub-page is open, because a rename moves the page's `Page/` folder of sub-pages along and changes their ids.
+- In src/context/PagesContext.tsx, `deletedSinceLastEdit` compares the editor's undo depth with the depth right after the delete, so `Cmd+Z` in the editor undoes typing and deletes in the order they happened. `deletePages` ends the current undo step first, because the editor joins quick typing into the step before it, and the depth would not show it. Undo steps outlive a page switch, so a different depth, not a different page, means there are newer edits.
+- In src/context/PagesContext.tsx, `undoDelete` also undoes the removed line only when the document is the same object as when Delete page was pressed. After any other edit or a page switch, the top undo step may be something else.
+- In src/context/PagesContext.tsx, `loadArchive` drops pages that left the archive from the `Cmd+Z` list. Otherwise `Cmd+Z` in the editor would keep failing on a page that was already restored or deleted forever, and typing could not be undone.
+- Changing the number of days does not clean at once, so a wrong pick can be corrected. The next cleaning uses the new number.
 - In src/context/PagesContext.tsx, `deletePage` treats every id inside the deleted page (`isInside`) as deleted, because a page's sub-pages are removed with it and the backend drops their pins too.
 
 ## `src/context/TabsContext.tsx`

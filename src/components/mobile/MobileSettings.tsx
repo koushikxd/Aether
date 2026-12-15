@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { getVersion } from "@tauri-apps/api/app";
 import { usePagesActions } from "../../context/PagesContext";
+import { useSettings } from "../../context/SettingsContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useVault } from "../../context/VaultContext";
 import {
@@ -28,6 +29,9 @@ import {
   Input,
 } from "../ui";
 import { ArrowLeftIcon } from "../icons";
+import { DeleteForeverDialog } from "../settings/DeleteForeverDialog";
+import { archivedDetail, useArchive } from "../settings/useArchive";
+import type { ArchivedPage } from "../../services/pages";
 import { AppBarButton } from "./AppBarButton";
 import { showApkUpdateToast } from "./apkUpdate";
 import { Field, TokenHint } from "./CloneScreen";
@@ -50,6 +54,7 @@ export function MobileSettings({ onBack }: { onBack: () => void }) {
           </Group>
         )}
         <PrivatePagesGroup />
+        <ArchiveGroup />
         {isAndroid && (
           <Group title="Workspace">
             <RemoveWorkspaceRow onRemoved={onBack} />
@@ -408,6 +413,65 @@ function PrivatePagesGroup() {
   );
 }
 
+function ArchiveGroup() {
+  const { archiveDays } = useSettings().settings;
+  const { pages, restore, deleteForever } = useArchive();
+  const [open, setOpen] = useState<ArchivedPage | null>(null);
+  const [deleting, setDeleting] = useState<ArchivedPage[] | null>(null);
+  return (
+    <Group
+      title="Archive"
+      footer={
+        pages?.length === 0
+          ? "The archive is empty. Deleted pages wait here until you need them back or their time is up."
+          : "Deleted pages stay on this device only."
+      }
+    >
+      {pages?.map((page) => (
+        <Row
+          key={page.key}
+          title={page.title}
+          detail={archivedDetail(page, archiveDays)}
+          onClick={() => setOpen(page)}
+        />
+      ))}
+      <AlertDialog
+        open={open !== null}
+        onOpenChange={(next) => !next && setOpen(null)}
+      >
+        <AlertDialogContent onOverlayClick={() => setOpen(null)}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{open?.title}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {open && archivedDetail(open, archiveDays)}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <Button
+              variant="ghost"
+              className="text-red-500 hover:text-red-500"
+              onClick={() => {
+                setDeleting(open && [open]);
+                setOpen(null);
+              }}
+            >
+              Delete forever
+            </Button>
+            <AlertDialogAction onClick={() => open && void restore(open)}>
+              Restore
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      <DeleteForeverDialog
+        pages={deleting}
+        onClose={() => setDeleting(null)}
+        onConfirm={(confirmed) => void deleteForever(confirmed)}
+      />
+    </Group>
+  );
+}
+
 function UpdateRow() {
   const [version, setVersion] = useState("");
   const [checking, setChecking] = useState(false);
@@ -462,10 +526,10 @@ function RemoveWorkspaceRow({ onRemoved }: { onRemoved: () => void }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Remove this workspace?</AlertDialogTitle>
             <AlertDialogDescription>
-              Aether deletes the pages and the access token from this phone.
-              Your repository keeps every page. To use the workspace here again,
-              clone it with a token. The private pages key stays, so private
-              pages unlock when you do.
+              Aether deletes the pages, the archive, and the access token from
+              this phone. Your repository keeps every page that is not in the
+              archive. To use the workspace here again, clone it with a token.
+              The private pages key stays, so private pages unlock when you do.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

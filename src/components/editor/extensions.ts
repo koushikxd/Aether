@@ -133,6 +133,7 @@ export interface EditorExtensionOptions {
   hrefTo: PageLinkSuggestionOptions["hrefTo"];
   onEditMath: (pos: number) => void;
   isLoading: () => boolean;
+  isFileAsset: (href: string) => boolean;
 }
 
 export function useEditorExtensions(options: EditorExtensionOptions) {
@@ -146,6 +147,7 @@ function editorExtensions({
   hrefTo,
   onEditMath,
   isLoading,
+  isFileAsset,
 }: EditorExtensionOptions): Extensions {
   return [
     StarterKit.configure({
@@ -163,7 +165,7 @@ function editorExtensions({
     MarkdownLinkInputRule,
     PageLinkBlocks,
     ResizableImage,
-    FileCard,
+    FileCard.configure({ isFileAsset }),
     Callout,
     Toggle,
     ToggleSummary,

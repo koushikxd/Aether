@@ -1,3 +1,4 @@
+use crate::pages::text::escape_markdown as escape;
 use crate::paths::{child_id, leaf_of, page_file, parent_of};
 use crate::relink::resolve_link;
 use crate::{export, pages, paths, relink};
@@ -91,51 +92,6 @@ fn describe(el: ElementRef) -> String {
         out.push_str(class);
     }
     out
-}
-
-fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut before = None;
-    for (i, c) in text.char_indices() {
-        let rest = &text[i + c.len_utf8()..];
-        let after = rest.chars().next();
-        let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
-        match c {
-            '_' if word(before) && word(after) => out.push(c),
-            '\\' if after.is_some_and(|a| !a.is_ascii_punctuation()) => out.push(c),
-            '&' if !starts_entity(rest) => out.push(c),
-            '&' => out.push_str("&amp;"),
-            '<' if after
-                .is_some_and(|a| !a.is_ascii_alphabetic() && !matches!(a, '/' | '!' | '?')) =>
-            {
-                out.push(c)
-            }
-            '<' => out.push_str("&lt;"),
-            '>' if before.is_some_and(|b| b != '\n') => out.push(c),
-            '>' => out.push_str("&gt;"),
-            '\\' | '`' | '*' | '_' | '[' | ']' | '~' => {
-                out.push('\\');
-                out.push(c);
-            }
-            _ => out.push(c),
-        }
-        before = Some(c);
-    }
-    out
-}
-
-fn starts_entity(rest: &str) -> bool {
-    let Some((name, _)) = rest.split_once(';') else {
-        return false;
-    };
-    let all = |s: &str, f: fn(&char) -> bool| !s.is_empty() && s.chars().all(|c| f(&c));
-    match name.strip_prefix('#') {
-        Some(num) => match num.strip_prefix(['x', 'X']) {
-            Some(hex) => all(hex, char::is_ascii_hexdigit),
-            None => all(num, char::is_ascii_digit),
-        },
-        None => all(name, |c| c.is_ascii_alphanumeric() || *c == '_'),
-    }
 }
 
 fn is_autolink(text: &str, href: &str) -> bool {

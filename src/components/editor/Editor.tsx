@@ -14,9 +14,10 @@ import {
 } from "@tiptap/react";
 import type { Content } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
+import { closeHistory, undoDepth } from "@tiptap/pm/history";
 import type { EditorProps as ViewProps } from "@tiptap/pm/view";
 import { isWindows } from "../../lib/platform";
-import { shortcutHint } from "../../lib/shortcuts";
+import { matchesShortcut, shortcutHint } from "../../lib/shortcuts";
 import { useOptionalPages } from "../../context/PagesContext";
 import { useOptionalTabs } from "../../context/TabsContext";
 import { useOptionalVault } from "../../context/VaultContext";
@@ -33,8 +34,15 @@ import { useLatest } from "./useLatest";
 import { useFindReplace } from "./findReplace";
 import { useEditorPopups } from "./useEditorPopups";
 import { useAssets } from "./assets";
-import { clipboardMarkdown, handlePaste } from "./clipboard";
+import {
+  allowLineCut,
+  clipboardText,
+  cutLine,
+  handlePaste,
+  selectSourceLineToCut,
+} from "./clipboard";
 import { useLinkClicks, type LinkTargets } from "./links";
+import { removedSubPages } from "./removedSubPages";
 import { showTableMenu } from "./tableMenu";
 import {
   editorAnchors,
@@ -51,6 +59,7 @@ import { leafOf, parentOf } from "../../lib/pageIds";
 import { PageActionsMenu } from "./PageActionsMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
 import {
+  isFileAsset,
   pageHref,
   PATH_ATTRS,
   withDisplaySrcs,
@@ -358,6 +367,17 @@ export function Editor({
         await flushPendingSave();
         await lastSaveRef.current;
       },
+      undoPoint: () =>
+        editorRef.current && {
+          editor: editorRef.current,
+          depth: undoDepth(editorRef.current.state),
+          doc: editorRef.current.state.doc,
+        },
+      undo: () => editorRef.current?.commands.undo(),
+      endUndoStep: () => {
+        const view = editorRef.current?.view;
+        view?.dispatch(closeHistory(view.state.tr));
+      },
     }),
     [flushPendingSave],
   );
@@ -404,6 +424,10 @@ export function Editor({
     },
     onEditMath: popups.editMath,
     isLoading: () => isLoadingRef.current,
+    isFileAsset: (href) => {
+      const location = loadedPageLocation();
+      return !!location && isFileAsset(href, location);
+    },
   });
 
   const { pasteImage } = assets;
@@ -416,15 +440,22 @@ export function Editor({
         autocorrect: "on",
         autocapitalize: "sentences",
       },
-      clipboardTextSerializer: (slice) =>
-        clipboardMarkdown(editorRef.current, slice),
+      clipboardTextSerializer: clipboardText,
+      handleDOMEvents: { beforecut: allowLineCut, cut: cutLine },
+      handleKeyDown: (_view, event) => {
+        const pagesNow = pagesCtxRef.current;
+        if (!matchesShortcut(event, "undoDelete")) return false;
+        if (!pagesNow?.deletedSinceLastEdit()) return false;
+        void pagesNow.undoDelete();
+        return true;
+      },
       handlePaste: (_view, event) =>
         handlePaste(editorRef.current, event, pasteImage, (markdown) => {
           const manager = editorRef.current?.storage.markdown?.manager;
           return manager ? parseMarkdown(manager, markdown) : null;
         }),
     }),
-    [pasteImage, parseMarkdown, titleGap],
+    [pasteImage, parseMarkdown, titleGap, pagesCtxRef],
   );
 
   const editor = useEditor({
@@ -437,6 +468,12 @@ export function Editor({
     onUpdate: ({ transaction }) => {
       if (transaction.getMeta(NOT_AN_EDIT)) return;
       scheduleSave(null);
+      const pageId = loadedPageIdRef.current;
+      const removed = pageId && removedSubPages(transaction, pageId);
+      if (!removed) return;
+      const listed = new Set(pagesCtxRef.current?.pages.map(({ id }) => id));
+      const ids = removed.ids.filter((id) => listed.has(id));
+      if (ids.length > 0) popups.askToDelete(ids, removed.pos);
     },
     immediatelyRender: false,
   });
@@ -854,6 +891,7 @@ export function Editor({
               <textarea
                 value={sourceContent}
                 onChange={(e) => handleSourceChange(e.target.value)}
+                onKeyDown={selectSourceLineToCut}
                 wrap="off"
                 dir={textDirection}
                 className={cn(

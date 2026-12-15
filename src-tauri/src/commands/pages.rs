@@ -1,6 +1,7 @@
 use super::blocking;
 use super::git::with_git;
 use crate::history::{RankedPage, Titled};
+use crate::pages::archive::{self, ArchivedPage};
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
@@ -194,13 +195,56 @@ pub(crate) async fn duplicate_page(
 }
 
 #[tauri::command]
-pub(crate) async fn delete_page(id: String, state: State<'_, AppState>) -> Result<(), String> {
+pub(crate) async fn delete_page(
+    id: String,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, String> {
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     let deleted = with_git(&state, move || pages::delete(&root, &ignored, &id)).await??;
-    state.unindex_pages(&deleted);
-    state.change_history(|history| history.forget(&deleted));
-    Ok(())
+    state.unindex_pages(&deleted.ids);
+    state.change_history(|history| history.forget(&deleted.ids));
+    Ok(deleted.archive_key)
+}
+
+#[tauri::command]
+pub(crate) async fn list_archived_pages(
+    state: State<'_, AppState>,
+) -> Result<Vec<ArchivedPage>, String> {
+    let root = state.require_workspace()?;
+    with_git(&state, move || archive::list(&root)).await
+}
+
+#[tauri::command]
+pub(crate) async fn restore_archived_page(
+    key: String,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    let root = state.require_workspace()?;
+    let ignored = state.ignored_dirs();
+    let workspace = root.clone();
+    let restored = with_git(&state, move || archive::restore(&workspace, &ignored, &key)).await??;
+    state.reindex_moved(&root, &restored.pages);
+    Ok(restored.id)
+}
+
+#[tauri::command]
+pub(crate) async fn delete_archived_pages(
+    keys: Vec<String>,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let root = state.require_workspace()?;
+    Ok(with_git(&state, move || archive::remove(&root, &keys)).await??)
+}
+
+#[tauri::command]
+pub(crate) async fn clean_archive(days: u32, state: State<'_, AppState>) -> Result<(), String> {
+    let root = state.require_workspace()?;
+    with_git(&state, move || {
+        crate::settings::check_readable(&root)?;
+        Ok(archive::clean(&root, days)?)
+    })
+    .await?
 }
 
 #[tauri::command]

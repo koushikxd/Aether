@@ -5,6 +5,8 @@ import {
   ReactNodeViewRenderer,
   type ReactNodeViewProps,
 } from "@tiptap/react";
+import { DOMParser, type TagParseRule } from "@tiptap/pm/model";
+import { Plugin } from "@tiptap/pm/state";
 import { toast } from "sonner";
 import { PaperclipIcon } from "../icons";
 import { TruncateMiddle } from "../ui";
@@ -87,11 +89,39 @@ const FileCardView = memo(function FileCardView({ node }: ReactNodeViewProps) {
   );
 });
 
-export const FileCard = Node.create({
+interface FileCardOptions {
+  isFileAsset: (href: string) => boolean;
+}
+
+export const FileCard = Node.create<FileCardOptions>({
   name: "fileCard",
   group: "block",
   atom: true,
   draggable: true,
+
+  addOptions: () => ({ isFileAsset: () => false }),
+
+  addProseMirrorPlugins() {
+    const { schema } = this.editor;
+    const { isFileAsset } = this.options;
+    const pastedCard: TagParseRule = {
+      tag: "div[data-file-card]",
+      node: "fileCard",
+      getAttrs: (card) => {
+        const href = card.getAttribute("data-href") ?? "";
+        const name = card.getAttribute("data-name");
+        return isFileAsset(href) && { href, name };
+      },
+    };
+    const { rules } = DOMParser.fromSchema(schema);
+    return [
+      new Plugin({
+        props: {
+          clipboardParser: new DOMParser(schema, [pastedCard, ...rules]),
+        },
+      }),
+    ];
+  },
 
   addAttributes() {
     return {

@@ -1,3 +1,4 @@
+pub mod archive;
 mod layout;
 mod names;
 pub mod text;
@@ -12,11 +13,11 @@ pub use text::{extract_title, generate_preview, new_page_markdown, UNTITLED};
 use crate::key_store::KeyStore;
 use crate::page_cache::{Cached, PageCache, Stamp};
 use crate::paths::{
-    abs_path, abs_path_from_id, bare_page_dir, child_id, has_exact_name, id_from_abs_path,
-    is_hidden_dir, leaf_of, modified_secs, page_files_under, page_moves, parent_of, sub_page_dir,
-    unix_secs, validate_parent_id, InvalidPath, Move,
+    abs_path, abs_path_from_id, bare_page_dir, child_id, id_from_abs_path, is_hidden_dir, leaf_of,
+    modified_secs, page_moves, parent_of, sub_page_dir, unix_secs, validate_parent_id, InvalidPath,
+    Move,
 };
-use crate::relink::Moved;
+use crate::relink::{Moved, Retitled};
 use crate::search::{SearchIndex, SearchResult};
 use layout::{create_bare_page_file, page_name_taken, remove_empty_sub_page_dir};
 use serde::{Deserialize, Serialize};
@@ -449,13 +450,23 @@ pub fn save(
     let target = rename_target(root, ignored, id, content, forbidden)?
         .map(|new_id| abs_path_from_id(root, &new_id).map(|path| (new_id, path)))
         .transpose()?;
+    let title_before = std::fs::read_to_string(&old_path)
+        .map_or_else(|_| leaf_of(id).to_string(), |content| shown_title(&content));
+    let title = shown_title(content);
+    let new_file = crate::paths::page_file(target.as_ref().map_or(id, |(new_id, _)| new_id));
+    let retitled = (title != title_before).then(|| Retitled {
+        path: &new_file,
+        shown_before: [&title_before, leaf_of(id)],
+        title: &title,
+    });
     std::fs::write(&old_path, content)?;
     let Some((new_id, new_path)) = target else {
+        let renamed = match &retitled {
+            Some(_) => after_moves(root, ignored, Vec::new(), retitled.as_ref())?,
+            None => Renamed::default(),
+        };
         let page = saved_page(root, ignored, id, content.to_string(), &old_path)?;
-        return Ok(Saved {
-            page,
-            renamed: Renamed::default(),
-        });
+        return Ok(Saved { page, renamed });
     };
     let sub_pages = sub_page_dir(root, id, ignored);
     let new_dir = abs_path(root, &new_id);
@@ -469,7 +480,12 @@ pub fn save(
             "Could not rename the page: {e}. Check that you can write to the workspace folder, then change the title again."
         ))
     })?;
-    let renamed = after_moves(root, ignored, page_moves(id, &new_id, sub_pages.is_some()))?;
+    let renamed = after_moves(
+        root,
+        ignored,
+        page_moves(id, &new_id, sub_pages.is_some()),
+        retitled.as_ref(),
+    )?;
     let content = std::fs::read_to_string(&new_path)?;
     let page = saved_page(root, ignored, &new_id, content, &new_path)?;
     Ok(Saved { page, renamed })
@@ -548,12 +564,22 @@ pub fn move_page(
             .map(|dir| (dir, sub_pages_dest.as_path())),
     )?;
     remove_empty_sub_page_dir(root, parent_of(id));
-    let renamed = after_moves(root, ignored, page_moves(id, &new_id, sub_pages.is_some()))?;
+    let renamed = after_moves(
+        root,
+        ignored,
+        page_moves(id, &new_id, sub_pages.is_some()),
+        None,
+    )?;
     Ok((new_id, renamed))
 }
 
-fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Renamed, PageError> {
-    let (moved, stale_links) = crate::relink::relink_pages(root, &moves, ignored);
+fn after_moves(
+    root: &Path,
+    ignored: &[String],
+    moves: Vec<Move>,
+    retitled: Option<&Retitled>,
+) -> Result<Renamed, PageError> {
+    let (moved, stale_links) = crate::relink::relink_pages(root, &moves, retitled, ignored);
     crate::vault::follow_moves(root, ignored, &moves).map_err(|e| {
         PageError::Failed(format!(
             "The page moved, but its private-page marks could not follow it: {}. If this page or its sub-pages were private, mark them private again before you commit.",
@@ -566,6 +592,7 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
     if let Err(e) = crate::created::follow_moves(root, &moves) {
         eprintln!("Failed to move when pages were created after a move: {e}");
     }
+    archive::follow_moves(root, &moves);
     Ok(Renamed {
         moves,
         moved,
@@ -573,29 +600,39 @@ fn after_moves(root: &Path, ignored: &[String], moves: Vec<Move>) -> Result<Rena
     })
 }
 
-pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Vec<String>, PageError> {
-    let file_path = abs_path_from_id(root, id)?;
-    let mut deleted = vec![id.to_string()];
-    if has_exact_name(&file_path) {
-        std::fs::remove_file(&file_path)?;
-    }
-    if let Some(sub_pages) = sub_page_dir(root, id, ignored) {
-        deleted.extend(page_files_under(root, &sub_pages, ignored).map(|(id, _)| id));
-        std::fs::remove_dir_all(&sub_pages)?;
-    }
+pub struct Deleted {
+    pub archive_key: Option<String>,
+    pub ids: Vec<String>,
+}
+
+pub fn delete(root: &Path, ignored: &[String], id: &str) -> Result<Deleted, PageError> {
+    crate::vault::hold_assets(root, ignored).map_err(PageError::Failed)?;
+    let archive::Taken { mut entry, ids } = archive::take(root, ignored, id)?;
     remove_empty_sub_page_dir(root, parent_of(id));
     crate::vault::prune_marks(root, ignored).map_err(|e| {
         PageError::Failed(format!(
             "The page was deleted, but its private-page marks could not be removed: {e}"
         ))
     })?;
-    if let Err(e) = crate::settings::forget_deleted(root, id) {
+    let settings = crate::settings::forget_deleted(root, id).unwrap_or_else(|e| {
         eprintln!("Failed to unpin deleted pages and drop their sidebar order: {e}");
-    }
-    if let Err(e) = crate::created::forget_deleted(root, id) {
+        Default::default()
+    });
+    let created = crate::created::forget_deleted(root, id).unwrap_or_else(|e| {
         eprintln!("Failed to forget when deleted pages were created: {e}");
+        Default::default()
+    });
+    if let Some(entry) = &mut entry {
+        entry.record.settings = settings;
+        entry.record.created = created;
+        if let Err(e) = entry.save() {
+            eprintln!("Failed to keep the pins and created times of a deleted page: {e}");
+        }
     }
-    Ok(deleted)
+    Ok(Deleted {
+        archive_key: entry.map(|entry| entry.key()),
+        ids,
+    })
 }
 
 pub fn set_private(

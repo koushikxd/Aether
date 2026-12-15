@@ -28,10 +28,35 @@ function unwrapPairs(text: string, marker: string, nonEmpty: boolean) {
   }
 }
 
+const LITERALS = 0xe000;
+
+function hideEscaped(text: string): string {
+  return text.replace(/\\([!-/:-@[-`{-~])/g, (_, char: string) =>
+    String.fromCodePoint(LITERALS + (char.codePointAt(0) ?? 0)),
+  );
+}
+
+function showEscaped(text: string): string {
+  return text.replace(/[\uE000-\uE07F]/g, (char) =>
+    String.fromCodePoint((char.codePointAt(0) ?? 0) - LITERALS),
+  );
+}
+
+function decodeEntities(text: string): string {
+  return text
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, "&");
+}
+
 function stripMarkdown(text: string): string {
-  let result = text.trimStart().startsWith("#")
-    ? text.trimStart().replace(/^#+/, "").trimStart()
-    : text;
+  let result = hideEscaped(
+    text.trimStart().startsWith("#")
+      ? text.trimStart().replace(/^#+/, "").trimStart()
+      : text,
+  );
   for (const marker of ["~~", "**", "__", "`"]) {
     result = unwrapPairs(result, marker, false);
   }
@@ -44,9 +69,8 @@ function stripMarkdown(text: string): string {
     .replace(/- \[[ xX]\] /g, "")
     .replace(/^(\s*[-+*]|\s*\d+\.)\s+/, "")
     .replace(/&nbsp;|\u00A0/g, " ")
-    .replace(/\u200B/g, "")
-    .trim();
-  return result;
+    .replace(/\u200B/g, "");
+  return showEscaped(decodeEntities(result)).trim();
 }
 
 export function displayTitle(title: string): string {

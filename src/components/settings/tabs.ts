@@ -1,5 +1,6 @@
 import { createHandle } from "../../lib/handle";
 import {
+  ArchiveIcon,
   FolderIcon,
   InfoIcon,
   IntegrationsIcon,
@@ -12,6 +13,7 @@ export type SettingsTab =
   | "tools"
   | "editor"
   | "shortcuts"
+  | "archive"
   | "about";
 
 export const SETTINGS_TABS: {
@@ -23,6 +25,7 @@ export const SETTINGS_TABS: {
   { id: "tools", label: "Integrations", icon: IntegrationsIcon },
   { id: "editor", label: "Appearance", icon: SwatchIcon },
   { id: "shortcuts", label: "Shortcuts", icon: KeyboardIcon },
+  { id: "archive", label: "Archive", icon: ArchiveIcon },
   { id: "about", label: "About", icon: InfoIcon },
 ];
 
