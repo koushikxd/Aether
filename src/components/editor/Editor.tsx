@@ -33,7 +33,13 @@ import { useLatest } from "./useLatest";
 import { useFindReplace } from "./findReplace";
 import { useEditorPopups } from "./useEditorPopups";
 import { useAssets } from "./assets";
-import { clipboardText, handlePaste } from "./clipboard";
+import {
+  allowLineCut,
+  clipboardText,
+  cutLine,
+  handlePaste,
+  selectSourceLineToCut,
+} from "./clipboard";
 import { useLinkClicks, type LinkTargets } from "./links";
 import { showTableMenu } from "./tableMenu";
 import {
@@ -422,6 +428,7 @@ export function Editor({
         autocapitalize: "sentences",
       },
       clipboardTextSerializer: clipboardText,
+      handleDOMEvents: { beforecut: allowLineCut, cut: cutLine },
       handlePaste: (_view, event) =>
         handlePaste(editorRef.current, event, pasteImage, (markdown) => {
           const manager = editorRef.current?.storage.markdown?.manager;
@@ -858,6 +865,7 @@ export function Editor({
               <textarea
                 value={sourceContent}
                 onChange={(e) => handleSourceChange(e.target.value)}
+                onKeyDown={selectSourceLineToCut}
                 wrap="off"
                 dir={textDirection}
                 className={cn(

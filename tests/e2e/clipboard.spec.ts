@@ -6,17 +6,19 @@ async function openNote(app: AetherApp, body: string) {
   await expect(app.editor.locator("h1")).toHaveText("Note");
 }
 
-async function copied(app: AetherApp): Promise<string> {
-  const text = await app.page.evaluateHandle(() => {
+async function taken(app: AetherApp, action: "copy" | "cut"): Promise<string> {
+  const text = await app.page.evaluateHandle((type) => {
     const clipboard = { text: "" };
     document.addEventListener(
-      "copy",
+      type,
       (e) => (clipboard.text = e.clipboardData?.getData("text/plain") ?? ""),
       { once: true },
     );
     return clipboard;
-  });
-  await app.page.keyboard.press("ControlOrMeta+c");
+  }, action);
+  await app.page.keyboard.press(
+    `ControlOrMeta+${action === "cut" ? "x" : "c"}`,
+  );
   return text.evaluate((clipboard) => clipboard.text);
 }
 
@@ -52,7 +54,7 @@ test("copying from the formatted view gives the selected text without markdown",
   );
   await selectAll(app);
 
-  expect(await copied(app)).toBe(
+  expect(await taken(app, "copy")).toBe(
     [
       "Note",
       "Some bold and a link.",
@@ -134,4 +136,71 @@ test("a pasted file card opens only files in the workspace's assets", async ({
   await expect(app.editor.locator("[data-file-card]")).toHaveText([
     "/fake/workspace/assets/a.pdf",
   ]);
+});
+
+test("cut with nothing selected cuts the line the caret is on", async ({
+  app,
+}) => {
+  await openNote(
+    app,
+    "first\n\nsecond **line**\n\n- one\n- two\n\n```\nlet a;\nlet b;\n```\n\nlast",
+  );
+  const body = () => app.savedMarkdown("Note");
+
+  await app.caretAtEnd("second line");
+  expect(await taken(app, "cut")).toBe("second line");
+  await expect
+    .poll(body)
+    .toBe(
+      "# Note\n\nfirst\n\n- one\n- two\n\n```\nlet a;\nlet b;\n```\n\nlast",
+    );
+
+  await app.caretAtEnd("two");
+  expect(await taken(app, "cut")).toBe("two");
+  await expect
+    .poll(body)
+    .toBe("# Note\n\nfirst\n\n- one\n\n```\nlet a;\nlet b;\n```\n\nlast");
+
+  await app.editor.locator("pre code").click({ position: { x: 5, y: 8 } });
+  expect((await taken(app, "cut")).trim()).toBe("let a;");
+  await expect
+    .poll(body)
+    .toBe("# Note\n\nfirst\n\n- one\n\n```\nlet b;\n```\n\nlast");
+
+  await app.caretAtEnd("last");
+  await app.page.keyboard.press("ControlOrMeta+x");
+  await app.caretAtEnd("first");
+  await app.page.keyboard.press("ControlOrMeta+v");
+  await expect
+    .poll(body)
+    .toBe("# Note\n\nfirst\n\nlast\n\n- one\n\n```\nlet b;\n```");
+});
+
+test("cutting the title's line keeps the title in place, and undo brings it back", async ({
+  app,
+}) => {
+  await openNote(app, "Body");
+  await app.caretAtEnd("Note");
+
+  expect(await taken(app, "cut")).toBe("Note");
+  await expect(app.editor.locator("h1")).toHaveText("");
+  await expect(app.editor.locator("p").first()).toHaveText("Body");
+  await app.page.keyboard.press("ControlOrMeta+z");
+  await expect(app.editor.locator("h1")).toHaveText(["Note"]);
+});
+
+test("cut with nothing selected cuts the line in the Markdown source", async ({
+  app,
+}) => {
+  await openNote(app, "first\n\nsecond\n\nlast");
+  await app.page.keyboard.press("ControlOrMeta+Shift+m");
+  const source = app.page.locator("textarea");
+  await source.evaluate((el: HTMLTextAreaElement) => {
+    el.focus();
+    const caret = el.value.indexOf("second") + 3;
+    el.setSelectionRange(caret, caret);
+  });
+
+  await app.page.keyboard.press("ControlOrMeta+x");
+  await expect(source).toHaveValue(/^# Note\n\nfirst\n\n\nlast\n?$/);
 });

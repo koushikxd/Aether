@@ -199,7 +199,7 @@ export interface DomBlock extends Block {
   dom: HTMLElement;
 }
 
-const isList = (node: PMNode) => node.type.isInGroup("list");
+export const isList = (node: PMNode) => node.type.isInGroup("list");
 const isFixed = (node: PMNode) => node.type.name === "frontmatter";
 
 export function canTurnInto(node: PMNode): boolean {
