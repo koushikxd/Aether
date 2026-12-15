@@ -8,5 +8,9 @@
   ["1. First step", "First step"],
   ["Tom&nbsp;and\u00a0Jerry\u200b", "Tom and Jerry"],
   ["2 * 3 = 6", "2 * 3 = 6"],
+  ["Gradients &amp;&amp; Colors", "Gradients && Colors"],
+  ["&lt;b&gt; &quot;it&#39;s&quot; &amp;lt;", "<b> \"it's\" &lt;"],
+  ["2 \\* 3 \\* 4 and \\[x\\](y)", "2 * 3 * 4 and [x](y)"],
+  ["**Bold\\*** snake\\_case\\_name", "Bold* snake_case_name"],
   ["****", "Untitled"]
 ]

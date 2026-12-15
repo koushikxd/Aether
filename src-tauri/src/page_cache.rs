@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Stamp {
@@ -135,7 +135,7 @@ mod tests {
         let text = std::fs::read_to_string(file(data.path())).expect("read");
         std::fs::write(
             file(data.path()),
-            text.replace("\"version\":1", "\"version\":0"),
+            text.replace("\"version\":2", "\"version\":1"),
         )
         .expect("rewrite");
 

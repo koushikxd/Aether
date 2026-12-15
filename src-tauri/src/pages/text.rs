@@ -120,8 +120,39 @@ fn unwrap_pairs(mut result: String, marker: &str, non_empty: bool) -> String {
     result
 }
 
+const LITERALS: u32 = 0xE000;
+
+fn hide_escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        match chars.next_if(|next| c == '\\' && next.is_ascii_punctuation()) {
+            Some(escaped) => out.extend(char::from_u32(LITERALS + escaped as u32)),
+            None => out.push(c),
+        }
+    }
+    out
+}
+
+fn show_escaped(text: &str) -> String {
+    text.chars()
+        .map(|c| match (c as u32).checked_sub(LITERALS) {
+            Some(code @ 0..=0x7F) => char::from(code as u8),
+            _ => c,
+        })
+        .collect()
+}
+
+fn decode_entities(text: &str) -> String {
+    text.replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
 fn strip_markdown(text: &str) -> String {
-    let mut result = text.to_string();
+    let mut result = hide_escaped(text);
 
     let trimmed = result.trim_start();
     if trimmed.starts_with('#') {
@@ -145,7 +176,54 @@ fn strip_markdown(text: &str) -> String {
         .replace("- [X] ", "");
     result = LIST_MARKER_RE.replace(&result, "").to_string();
 
-    plain_spaces(&result).trim().to_string()
+    show_escaped(&decode_entities(&plain_spaces(&result)))
+        .trim()
+        .to_string()
+}
+
+pub fn escape_markdown(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut before = None;
+    for (i, c) in text.char_indices() {
+        let rest = &text[i + c.len_utf8()..];
+        let after = rest.chars().next();
+        let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+        match c {
+            '_' if word(before) && word(after) => out.push(c),
+            '\\' if after.is_some_and(|a| !a.is_ascii_punctuation()) => out.push(c),
+            '&' if !starts_entity(rest) => out.push(c),
+            '&' => out.push_str("&amp;"),
+            '<' if after
+                .is_some_and(|a| !a.is_ascii_alphabetic() && !matches!(a, '/' | '!' | '?')) =>
+            {
+                out.push(c)
+            }
+            '<' => out.push_str("&lt;"),
+            '>' if before.is_some_and(|b| b != '\n') => out.push(c),
+            '>' => out.push_str("&gt;"),
+            '\\' | '`' | '*' | '_' | '[' | ']' | '~' => {
+                out.push('\\');
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
+        before = Some(c);
+    }
+    out
+}
+
+fn starts_entity(rest: &str) -> bool {
+    let Some((name, _)) = rest.split_once(';') else {
+        return false;
+    };
+    let all = |s: &str, f: fn(&char) -> bool| !s.is_empty() && s.chars().all(|c| f(&c));
+    match name.strip_prefix('#') {
+        Some(num) => match num.strip_prefix(['x', 'X']) {
+            Some(hex) => all(hex, char::is_ascii_hexdigit),
+            None => all(num, char::is_ascii_digit),
+        },
+        None => all(name, |c| c.is_ascii_alphanumeric() || *c == '_'),
+    }
 }
 
 pub(crate) fn plain_spaces(text: &str) -> String {

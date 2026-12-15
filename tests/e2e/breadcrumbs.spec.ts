@@ -213,3 +213,18 @@ test("focus mode hides the breadcrumb row", async ({ app }) => {
   await app.page.keyboard.press("ControlOrMeta+Shift+Enter");
   await expect(app.page.locator("[data-page-bar]")).toHaveCSS("opacity", "0");
 });
+
+test("a title with && reads the same in the breadcrumbs, the tab, and the sidebar", async ({
+  app,
+}) => {
+  await app.seed({ "Page.md": "# Gradients &amp;&amp; Colors\n" });
+  await app.open("Page");
+
+  const name = "Gradients && Colors";
+  await expect(app.editor.locator("h1")).toHaveText(name);
+  await expect(
+    app.page.getByRole("navigation", { name: "Breadcrumb" }),
+  ).toHaveText(name);
+  await expect(app.page.getByRole("tab", { name })).toBeVisible();
+  await expect(app.row(name)).toBeVisible();
+});
