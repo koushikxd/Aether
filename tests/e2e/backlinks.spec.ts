@@ -72,3 +72,25 @@ test("backlinks follow outside edits, deletes, and a link typed in another page"
   await openPage(app, "Road map");
   await expect(button(app)).toHaveText("1 backlink");
 });
+
+test("in a narrow window the breadcrumbs shorten instead of running under the backlinks button", async ({
+  app,
+}) => {
+  const deep =
+    "Projects for this year/Homepage copy/Second draft/Headline ideas";
+  await app.page.setViewportSize({ width: 760, height: 480 });
+  await app.seed({
+    [`${deep}.md`]: "# Headline ideas\n\nSome ideas.\n",
+    "Home.md": `# Home\n\n[ideas](${encodeURI(deep)}.md)\n`,
+  });
+  await app.open(deep);
+  await expect(button(app)).toHaveText("1 backlink");
+
+  const last = app.page
+    .getByRole("navigation", { name: "Breadcrumb" })
+    .getByRole("button", { name: "Headline ideas" });
+  const crumb = await last.boundingBox();
+  const backlinks = await button(app).boundingBox();
+  if (!crumb || !backlinks) throw new Error("the page bar is not on screen");
+  expect(crumb.x + crumb.width).toBeLessThanOrEqual(backlinks.x);
+});

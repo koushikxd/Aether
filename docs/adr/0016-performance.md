@@ -45,6 +45,11 @@ Each entry was a comment in the code. It names the file and the function, compon
 - `list_pages` reads a page's file only when its modification time (in nanoseconds) or size differs from the cached stamp, and keeps titles and previews in `page-cache.json` in the app data folder, so a new launch lists 10,000 pages in about 46 ms instead of 238 ms. A stamp is not a hash: an edit that keeps the size within the same nanosecond would show a stale title until the next change, which no editor does.
 - `AppState::last_listed` keeps the last list, and a plain save patches its entry, so `rank_pages` ranks the list in memory (0.5 ms at 10,000 pages) instead of walking the workspace per keystroke.
 
+## `src-tauri/src/pages/backlinks.rs`
+
+- `LinkIndex` lives in memory and is brought up to date when backlinks are asked for, by comparing each file's modification time and size, instead of being patched by every save, rename, move, delete, and watcher event. One missed event would leave a wrong list; a walk cannot miss one. At 10,000 pages the first call takes about 300 ms and later ones about 40 ms, off the UI thread.
+- Backlinks return at most 200 rows with the full count, so a page that thousands of others link to does not mount thousands of menu rows.
+
 ## `src/context/PagesContext.tsx`
 
 - In src/context/PagesContext.tsx, `savePage` patches the saved page's title, preview, and modified time into the list from the save's reply (`patchSaved`) instead of listing the workspace again; only a rename, which moves ids, schedules the debounced refresh.

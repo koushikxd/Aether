@@ -140,7 +140,7 @@ interface CrumbProps {
 
 function crumbClass(current?: boolean) {
   return cn(
-    "titlebar-no-drag h-7 max-w-50 shrink-0 truncate rounded-md px-1.5 text-sm outline-none hover:bg-bg-muted hover:text-text focus-visible:bg-bg-muted data-[state=open]:bg-bg-muted",
+    "titlebar-no-drag h-7 min-w-6 max-w-50 truncate rounded-md px-1.5 text-sm outline-none hover:bg-bg-muted hover:text-text focus-visible:bg-bg-muted data-[state=open]:bg-bg-muted",
     current ? "text-text" : "text-text-muted",
   );
 }

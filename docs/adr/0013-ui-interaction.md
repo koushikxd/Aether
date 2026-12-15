@@ -92,6 +92,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - In src/components/editor/MobileToolbar.tsx, each page title in LinkPagePanel is wrapped in a span with its own dir="auto", so an Arabic or other right-to-left title does not flip the toolbar row through the editor's dir="auto".
 
+## `src/components/editor/BacklinksMenu.tsx`
+
+- Backlinks are a count in the page bar, not a section under the page. The page's end is where people type, and a list there would move as they do; the count is visible without scrolling.
+
 ## `src/components/editor/Breadcrumbs.tsx`
 
 - Each crumb's sibling menu is a controlled, non-modal Radix DropdownMenu that opens on hover after 300 ms and closes 200 ms after the pointer leaves both the crumb and the menu, so passing over the bar opens nothing and the pointer can cross the gap into the menu.
