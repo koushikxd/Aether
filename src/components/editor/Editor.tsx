@@ -27,6 +27,8 @@ import { focusAndSelectTitle } from "./Title";
 import { SearchToolbar } from "./SearchToolbar";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { BlockHandle } from "./BlockHandle";
+import { Outline } from "./Outline";
+import { usePageOutline } from "./pageOutline";
 import { MobileToolbar } from "./MobileToolbar";
 import type { SlashCommandOptions } from "./SlashCommand";
 import { useEditorExtensions } from "./extensions";
@@ -498,6 +500,7 @@ export function Editor({
   useLinkClicks(editor, linkTargets);
 
   const find = useFindReplace(editor, currentPage?.id ?? null);
+  const outline = usePageOutline(editor, scrollContainerRef);
 
   useEffect(() => {
     if (!currentPage || !editor) {
@@ -916,6 +919,13 @@ export function Editor({
                     <SearchToolbar {...find.toolbar} />
                   </div>
                 </div>
+              )}
+              {editor && outline && !mobile && !focusMode && (
+                <Outline
+                  editor={editor}
+                  outline={outline}
+                  containerRef={scrollContainerRef}
+                />
               )}
               <div
                 ref={editorAreaRef}

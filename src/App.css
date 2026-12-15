@@ -447,6 +447,11 @@ html.dark {
   color: var(--color-text);
 }
 
+/* The gap above a heading the outline jumps to */
+.prose :is(h1, h2, h3, h4, h5, h6) {
+  scroll-margin-top: 1.5rem;
+}
+
 .prose h1 {
   font-family: var(--editor-font-family);
   font-size: var(--editor-h1-size);

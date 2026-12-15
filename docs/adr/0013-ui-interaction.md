@@ -108,6 +108,15 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - The sidebar row menu, a tab's menu, and the page menu render the same PageMenuItems, given a ContextMenu or DropdownMenu kit (`MenuKit` in src/components/ui/menu.ts), so a page action added once shows in all three. Each caller adds only what is its own: Select multiple in the sidebar, Close tab items on a tab, Copy and export and page info in the page menu.
 
+## `src/components/editor/Outline.tsx` and `pageOutline.ts`
+
+- The outline rests as short lines at the page's right edge and opens its list on hover. At the default window size only about 50 px is free beside the text, so a list that is always open would not fit, and a button in the page bar would not show which section is in view.
+- The outline leaves out the page's title. Every page has one, so counting it would show the outline on pages with a single section.
+- Outline is a sticky element inside the editor's scroller, not an overlay beside it, so a classic scrollbar on Windows does not cover it.
+- The outline opens on hover only while no mouse button is down, so dragging a text selection to the right edge does not open it.
+- `usePageOutline` remembers the picked heading with the scroll position it left. A section near the end of the page cannot reach the top, so without it the mark would land on another section until the next scroll.
+- `show` uses scrollIntoView and a CSS scroll margin instead of computing scrollTop, because interface zoom scales getBoundingClientRect but not scrollTop.
+
 ## `src/components/editor/SearchToolbar.tsx`
 
 - In src/components/editor/SearchToolbar.tsx, the find input's keydown handler stops propagation of Tab so focus moves within the find bar. The app registers a window-level Tab shortcut (tab in src/lib/shortcuts.ts) that would otherwise swallow it.
