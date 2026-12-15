@@ -62,6 +62,7 @@ interface DeletedPages {
   pages: { id: string; key: string }[];
   openId: string | null;
   at: UndoPoint | null;
+  withoutLine: unknown;
 }
 
 const CLEAN_ARCHIVE_EVERY_MS = 3_600_000;
@@ -92,7 +93,10 @@ interface PagesActionsContextValue {
     pageId: string,
     onSaved?: (page: Page) => void,
   ) => Promise<void>;
-  deletePages: (ids: string[]) => Promise<void>;
+  deletePages: (
+    ids: string[],
+    options?: { lineRemoved: boolean },
+  ) => Promise<void>;
   undoDelete: () => Promise<boolean>;
   deletedSinceLastEdit: () => boolean;
   loadArchive: () => Promise<ArchivedPage[]>;
@@ -430,8 +434,15 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   );
 
   const deletePages = useCallback(
-    async (ids: string[]) => {
-      const batch: DeletedPages = { pages: [], openId: null, at: null };
+    async (ids: string[], options?: { lineRemoved: boolean }) => {
+      const batch: DeletedPages = {
+        pages: [],
+        openId: null,
+        at: null,
+        withoutLine: options?.lineRemoved
+          ? editorSave.current?.undoPoint()?.doc
+          : null,
+      };
       for (const id of ids) await deletePage(id, batch);
       editorSave.current?.endUndoStep();
       batch.at = editorSave.current?.undoPoint() ?? null;
@@ -470,6 +481,8 @@ export function PagesProvider({ children }: { children: ReactNode }) {
           } else {
             await refreshPages();
           }
+          const doc = editorSave.current?.undoPoint()?.doc;
+          if (doc && doc === batch.withoutLine) editorSave.current?.undo();
         },
       );
       if (!restored && batch.pages.length > 0) deletedRef.current.push(batch);

@@ -42,6 +42,7 @@ import {
   selectSourceLineToCut,
 } from "./clipboard";
 import { useLinkClicks, type LinkTargets } from "./links";
+import { removedSubPages } from "./removedSubPages";
 import { showTableMenu } from "./tableMenu";
 import {
   editorAnchors,
@@ -370,7 +371,9 @@ export function Editor({
         editorRef.current && {
           editor: editorRef.current,
           depth: undoDepth(editorRef.current.state),
+          doc: editorRef.current.state.doc,
         },
+      undo: () => editorRef.current?.commands.undo(),
       endUndoStep: () => {
         const view = editorRef.current?.view;
         view?.dispatch(closeHistory(view.state.tr));
@@ -465,6 +468,12 @@ export function Editor({
     onUpdate: ({ transaction }) => {
       if (transaction.getMeta(NOT_AN_EDIT)) return;
       scheduleSave(null);
+      const pageId = loadedPageIdRef.current;
+      const removed = pageId && removedSubPages(transaction, pageId);
+      if (!removed) return;
+      const listed = new Set(pagesCtxRef.current?.pages.map(({ id }) => id));
+      const ids = removed.ids.filter((id) => listed.has(id));
+      if (ids.length > 0) popups.askToDelete(ids, removed.pos);
     },
     immediatelyRender: false,
   });

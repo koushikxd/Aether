@@ -8,6 +8,7 @@ import { BlockMathEditor } from "./BlockMathEditor";
 import { LinkEditor } from "./LinkEditor";
 import { normalizeBlockMath } from "./MathExtensions";
 import { normalizeUrl } from "./links";
+import { RemovedSubPagesPrompt } from "./RemovedSubPagesPrompt";
 import { popupAt, selectionRect } from "./popups";
 
 function nodeRect(editor: Editor, pos: number, nodeSize: number): DOMRect {
@@ -267,7 +268,21 @@ export function useEditorPopups(editorRef: RefObject<Editor | null>) {
     show(() => selectionRect(editor, pos, pos), component);
   }, [editorRef, close, show]);
 
+  const askToDelete = useCallback(
+    (ids: string[], pos: number) => {
+      const editor = editorRef.current;
+      if (!editor) return;
+      close();
+      const component = new ReactRenderer(RemovedSubPagesPrompt, {
+        props: { editor, ids, onClose: close },
+        editor,
+      });
+      show(() => selectionRect(editor, pos, pos), component);
+    },
+    [editorRef, close, show],
+  );
+
   useEffect(() => close, [close]);
 
-  return { openLink, editMath, addBlockMath, addInlineMath };
+  return { openLink, editMath, addBlockMath, addInlineMath, askToDelete };
 }

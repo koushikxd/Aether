@@ -193,6 +193,11 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - SyncStatus's `alertClass` extends the alert text's tap target with a pseudo-element to about 44 px, the touch target size.
 
+## `src/components/editor/RemovedSubPagesPrompt.tsx`
+
+- The question about a removed sub-page line does not take focus, because the user may have removed it while typing. It listens on the document instead: `Tab` enters it, `Escape` closes it, and any edit or outside click closes it. It keeps `Enter` on its buttons from App, whose `focusEditor` shortcut would move focus to the editor instead of pressing the button.
+- `removedSubPages` skips transactions marked `cut`, because a cut line is usually pasted somewhere else. `cutLine` in clipboard.ts sets the same mark that ProseMirror sets on its own cuts.
+
 ## `src/components/pages/DeletePagesDialog.tsx`
 
 - DeletePagesDialog resolves a pending confirmation when a new request replaces it, so no caller awaits forever.

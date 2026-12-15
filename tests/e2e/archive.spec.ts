@@ -11,8 +11,22 @@ const seed = {
 
 const SEEDED = Object.keys(seed);
 
+const prompt = (app: AetherApp) =>
+  app.page.getByRole("region", { name: 'Delete "Plans"?' });
+
 const settings = (app: AetherApp) =>
   app.page.getByRole("dialog", { name: "Settings" });
+
+function tabs(app: AetherApp) {
+  return app.page.getByRole("tablist", { name: "Open pages" }).getByRole("tab");
+}
+
+async function removeLine(app: AetherApp) {
+  await app.editor.locator("[data-page-link-block]").hover();
+  await app.page.getByRole("button", { name: "Block actions" }).click();
+  await app.page.getByRole("menuitem", { name: "Delete" }).click();
+  await expect(app.editor).not.toContainText("Plans");
+}
 
 async function deleteFromMenu(app: AetherApp, name: string) {
   await app.rowMenu(name, "Delete");
@@ -27,6 +41,114 @@ async function openArchive(app: AetherApp) {
     .getByRole("button", { name: /^Archive/ })
     .click();
 }
+
+test("removing a sub-page's line offers to delete the page, and one Cmd+Z brings back both", async ({
+  app,
+}) => {
+  await app.seed(seed);
+  await app.openRow("Home");
+  await app.expand("Home");
+  await app.row("Plans").click({ modifiers: ["ControlOrMeta"] });
+  await tabs(app).filter({ hasText: "Home" }).click();
+  await expect(app.editor).toContainText("Outro");
+
+  await removeLine(app);
+  await expect(prompt(app)).toContainText("This also deletes 1 sub-page.");
+  await prompt(app).getByRole("button", { name: "Delete page" }).click();
+
+  await expect(prompt(app)).toHaveCount(0);
+  await expect(app.row("Plans")).toHaveCount(0);
+  await expect(tabs(app)).toHaveText(["Home"]);
+  expect(await app.fileList()).toEqual(["Home.md", "Other.md"]);
+
+  await app.page.keyboard.press("ControlOrMeta+z");
+  await expect(app.editor).toContainText("Plans");
+  await expect.poll(() => app.fileList()).toEqual(SEEDED);
+  await expect
+    .poll(() => app.file("Home.md"))
+    .toContain("[Plans](Home/Plans.md)");
+});
+
+test("keeping the page leaves it in the sidebar without its line", async ({
+  app,
+}) => {
+  await app.seed(seed);
+  await app.openRow("Home");
+  await app.expand("Home");
+  await removeLine(app);
+  await prompt(app).getByRole("button", { name: "Keep page" }).click();
+
+  await expect(prompt(app)).toHaveCount(0);
+  await expect(app.row("Plans")).toBeVisible();
+  await expect.poll(() => app.file("Home.md")).not.toContain("Plans");
+});
+
+test("the question goes away with Escape or by typing on, and Tab reaches its buttons", async ({
+  app,
+}) => {
+  await app.seed(seed);
+  await app.openRow("Home");
+  await removeLine(app);
+  await app.page.keyboard.press("Escape");
+  await expect(prompt(app)).toHaveCount(0);
+
+  await app.page.keyboard.press("ControlOrMeta+z");
+  await expect(app.editor).toContainText("Plans");
+  await removeLine(app);
+  await expect(prompt(app)).toBeVisible();
+  await app.page.keyboard.type("x");
+  await expect(prompt(app)).toHaveCount(0);
+
+  await expect(async () => {
+    await app.page.keyboard.press("ControlOrMeta+z");
+    await expect(app.editor).toContainText("Plans", { timeout: 300 });
+  }).toPass();
+  await removeLine(app);
+  await expect(
+    prompt(app).getByRole("button", { name: "Delete page" }),
+  ).toBeEnabled();
+  await app.page.keyboard.press("Tab");
+  await expect(
+    prompt(app).getByRole("button", { name: "Keep page" }),
+  ).toBeFocused();
+  await app.page.keyboard.press("Tab");
+  await app.page.keyboard.press("Enter");
+  await expect.poll(() => app.fileList()).toEqual(["Home.md", "Other.md"]);
+});
+
+test("nothing is asked when the page is only moved, cut, or still linked, or lives elsewhere", async ({
+  app,
+}) => {
+  await app.seed({
+    ...seed,
+    "Home.md":
+      "# Home\n\n[Plans](Home/Plans.md)\n\nAlso [Plans](Home/Plans.md) here\n\n[Other](Other.md)\n\nEnd\n",
+  });
+  await app.openRow("Home");
+  const questions = app.page.getByRole("region", { name: /^Delete / });
+  const lines = app.editor.locator("[data-page-link-block]");
+
+  const deleteLine = async (text: string) => {
+    await lines.filter({ hasText: text }).hover();
+    await app.page.getByRole("button", { name: "Block actions" }).click();
+    await app.page.getByRole("menuitem", { name: "Delete" }).click();
+    await expect(lines.filter({ hasText: text })).toHaveCount(0);
+    await app.page.waitForTimeout(200);
+    await expect(questions).toHaveCount(0);
+  };
+  await deleteLine("Plans");
+  await deleteLine("Other");
+  await app.page.keyboard.press("ControlOrMeta+z");
+  await app.page.keyboard.press("ControlOrMeta+z");
+  await expect(lines).toHaveCount(2);
+
+  await app.select("Plans");
+  await app.page.keyboard.press("ControlOrMeta+x");
+  await expect(lines).toHaveCount(1);
+  await app.page.waitForTimeout(200);
+  await expect(questions).toHaveCount(0);
+  expect(await app.file("Home/Plans.md")).toBeDefined();
+});
 
 test("a deleted page waits in Settings, Archive, and comes back whole", async ({
   app,
