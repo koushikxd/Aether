@@ -17,6 +17,7 @@ export const EDITOR_WIDTHS = [
   "custom",
 ] as const;
 export const BOLD_WEIGHTS = [500, 600, 700, 800] as const;
+export const ARCHIVE_DAYS = [1, 7, 14, 30, 90] as const;
 export const THEME_COLOR_KEYS = [
   "bg",
   "bg-secondary",
@@ -53,6 +54,7 @@ interface FrontendSettings {
   syncSidebar: boolean;
   interfaceZoom: number;
   ollamaModel: string;
+  archiveDays: number;
   customColorsLight: CustomColors;
   customColorsDark: CustomColors;
 }
@@ -80,6 +82,7 @@ export interface AppSettings {
   customColorsDark: CustomColors;
   defaultPageName: string;
   ollamaModel: string;
+  archiveDays: number;
   pinnedPageIds: string[];
   pinnedAt: PinnedAt;
   pageOrder: PageOrder;
@@ -97,6 +100,8 @@ export const EDITOR_WIDTH_PX = { min: 480, max: 3840, default: 768 } as const;
 export const SIDEBAR_WIDTH_PX = { min: 180, max: 800, default: 256 } as const;
 export const FONT_SIZE_PX = { min: 12, max: 24 } as const;
 export const LINE_HEIGHT = { min: 1, max: 2.5 } as const;
+
+const DEFAULT_ARCHIVE_DAYS = 7;
 
 export const DEFAULT_OLLAMA_MODEL = "qwen3:8b";
 
@@ -159,6 +164,7 @@ const isFontFamily = oneOf(FONT_FAMILIES);
 const isTextDirection = oneOf(TEXT_DIRECTIONS);
 const isEditorWidth = oneOf(EDITOR_WIDTHS);
 const isBoldWeight = oneOf(BOLD_WEIGHTS);
+const isArchiveDays = oneOf(ARCHIVE_DAYS);
 const isColorKey = oneOf(THEME_COLOR_KEYS);
 
 const NO_COLORS: CustomColors = {};
@@ -228,6 +234,9 @@ export function resolveSettings(settings: Partial<Settings>): AppSettings {
     ollamaModel: nonEmptyString(settings.ollamaModel)
       ? settings.ollamaModel
       : DEFAULT_OLLAMA_MODEL,
+    archiveDays: isArchiveDays(settings.archiveDays)
+      ? settings.archiveDays
+      : DEFAULT_ARCHIVE_DAYS,
     pinnedPageIds: settings.pinnedPageIds ?? NO_PINS,
     pinnedAt: settings.pinnedAt ?? NO_PIN_DATES,
     pageOrder: settings.pageOrder ?? NO_ORDER,

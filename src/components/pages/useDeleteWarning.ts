@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { usePagesData } from "../../context/PagesContext";
+import { useSettings } from "../../context/SettingsContext";
 import { errorMessage } from "../../lib/errors";
 import { leafOf } from "../../lib/pageIds";
 import { plural } from "../../lib/utils";
@@ -48,12 +49,14 @@ export function useDeleteWarning(ids: readonly string[] | null): {
   error: string | null;
 } {
   const { pages: listed } = usePagesData();
+  const { archiveDays } = useSettings().settings;
   const counted = useSubPageCounts(ids);
   const counts = counted && "counts" in counted ? counted.counts : null;
   const error = counted && "error" in counted ? counted.error : null;
   const ready = counts !== null;
   const subPages = counts?.subPages ?? 0;
   const otherFiles = counts?.otherFiles ?? 0;
+  const days = plural(archiveDays, "day");
 
   if (ids?.length === 1) {
     const parts: string[] = [];
@@ -61,8 +64,8 @@ export function useDeleteWarning(ids: readonly string[] | null): {
     if (otherFiles) parts.push(plural(otherFiles, "other file"));
     const text =
       parts.length === 0
-        ? "This will permanently delete the page and all its content. This action cannot be undone."
-        : `This will permanently delete the page. This also deletes ${parts.join(" and ")}. This action cannot be undone.`;
+        ? `This will delete the page and all its content. Archive in Settings keeps it for ${days}.`
+        : `This will delete the page. This also deletes ${parts.join(" and ")}. Archive in Settings keeps it for ${days}.`;
     const pageTitle =
       listed.find((p) => p.id === ids[0])?.title ?? leafOf(ids[0]);
     return {
@@ -81,7 +84,7 @@ export function useDeleteWarning(ids: readonly string[] | null): {
   if (otherFiles) detail += `, and ${plural(otherFiles, "other file")}`;
   return {
     title: `Delete ${plural(pages, "page")}?`,
-    text: `This will permanently delete ${plural(pages, "page")}${detail}. This action cannot be undone.`,
+    text: `This will delete ${plural(pages, "page")}${detail}. Archive in Settings keeps them for ${days}.`,
     action: `Delete ${plural(pages, "page")}`,
     ready,
     error,

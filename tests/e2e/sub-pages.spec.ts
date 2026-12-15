@@ -248,7 +248,7 @@ test("deleting a page asks first, counting what goes, then deletes it all", asyn
   await app.rowMenu("Page", "Delete");
   const dialog = app.page.getByRole("alertdialog");
   await expect(dialog).toContainText(
-    "This also deletes 3 sub-pages and 1 other file.",
+    "This also deletes 3 sub-pages and 1 other file. Archive in Settings keeps it for 7 days.",
   );
 
   await dialog.getByRole("button", { name: "Delete" }).click();

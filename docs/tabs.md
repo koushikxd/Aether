@@ -81,7 +81,7 @@ Open tabs, their order, and the active tab are saved per workspace and restored 
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab, wrapping around               |
 | `Cmd+[` / `Cmd+]`             | Back / forward in the active tab                   |
 
-While the command menu is open, `Cmd+1` to `Cmd+9` run its rows instead, and `Cmd+T`, `Cmd+Shift+T`, `Ctrl+Tab`, and `Ctrl+Shift+Tab` are off. In Settings, `Cmd+1` to `Cmd+5` switch settings sections.
+While the command menu is open, `Cmd+1` to `Cmd+9` run its rows instead, and `Cmd+T`, `Cmd+Shift+T`, `Ctrl+Tab`, and `Ctrl+Shift+Tab` are off. In Settings, `Cmd+1` to `Cmd+6` switch settings sections.
 
 ## Implementation
 

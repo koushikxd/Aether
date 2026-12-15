@@ -96,7 +96,7 @@ test("bulk delete counts each sub-page once", async ({ app }) => {
 
   await bar(app).getByRole("button", { name: "Delete" }).click();
   const dialog = app.page.getByRole("alertdialog");
-  await expect(dialog).toContainText("permanently delete 4 pages");
+  await expect(dialog).toContainText("delete 4 pages");
   await dialog.getByRole("button", { name: "Delete" }).click();
 
   await expect(dialog).toBeHidden();

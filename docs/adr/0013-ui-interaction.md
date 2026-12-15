@@ -47,7 +47,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - When CommandPalette opens in Recent Pages (Cmd+Shift+O) and the first recent page is the open one, it preselects the second row, so pressing Enter switches back to the previous page.
 - CommandPalette remembers the element that had focus when it opened (openerRef) so it can give focus back to it when the menu closes over Settings.
 - CommandPalette focuses its input when it opens and again whenever the view changes, because clicking a row to enter a sub-view moves focus off the input; `view` is a deliberate dependency of that effect.
-- In CommandPalette's handleKeyDown, Cmd+1-9 in a sub-view runs the row in that slot and stops the event, so App and Settings (whose settingsTab shortcut binds Cmd+1-5 to tabs) do not also handle it.
+- In CommandPalette's handleKeyDown, Cmd+1-9 in a sub-view runs the row in that slot and stops the event, so App and Settings (whose settingsTab shortcut binds Cmd+1-6 to tabs) do not also handle it.
 - CommandPalette renders as a Radix dialog so it stacks over the Settings dialog: Escape, focus and clicks go to the menu while it is open and return to Settings when it closes.
 - CommandPalette restores focus in Radix's onCloseAutoFocus, because only then is the menu's focus trap gone; focusing earlier would be pulled back into the menu.
 - When the command menu closes while Settings is open, CommandPalette refocuses the element inside the open Settings dialog that opened it, because the editor behind Settings cannot take focus. It does so only while focus is still on the body: Radix runs `onCloseAutoFocus` in a timeout after the menu unmounts, and a key pressed before then (`/` to search Settings) may already have moved focus.

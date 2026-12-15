@@ -175,3 +175,45 @@ test("Theme picks the soft-black dark theme on the phone, and saves it as deskto
   await theme.getByText("System", { exact: true }).tap();
   await expect(html).not.toHaveClass(/\bdark\b/);
 });
+
+test("a deleted page can be restored or deleted forever from Archive", async ({
+  app,
+}) => {
+  await app.seed({ "Inbox.md": "# Inbox\n\nTo sort" });
+  const { page } = app;
+  const row = page.getByRole("button", { name: /^Inbox/ });
+  const sheet = page.getByRole("dialog", { name: "Inbox" });
+  const deleteInbox = async () => {
+    await row.tap();
+    await page.getByRole("button", { name: "More options" }).tap();
+    await page
+      .getByRole("dialog", { name: "Inbox" })
+      .getByRole("button", { name: "Delete" })
+      .tap();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Delete page" })
+      .tap();
+    await expect.poll(() => app.fileList()).toEqual([]);
+    await page.getByRole("button", { name: "Settings" }).tap();
+    await expect(row).toContainText("Deletes in 7 days");
+  };
+
+  await deleteInbox();
+  await row.tap();
+  await sheet.getByRole("button", { name: "Restore" }).tap();
+  await expect.poll(() => app.fileList()).toEqual(["Inbox.md"]);
+  await expect(row).toHaveCount(0);
+  await page.getByRole("button", { name: "Back" }).tap();
+
+  await deleteInbox();
+  await row.tap();
+  await sheet.getByRole("button", { name: "Delete forever" }).tap();
+  await page
+    .getByRole("alertdialog", { name: 'Delete "Inbox" forever?' })
+    .getByRole("button", { name: "Delete forever" })
+    .tap();
+  await expect(row).toHaveCount(0);
+  await expect(page.getByText("The archive is empty.")).toBeVisible();
+  expect(await app.fileList()).toEqual([]);
+});

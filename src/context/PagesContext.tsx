@@ -12,6 +12,7 @@ import {
 import { toast } from "sonner";
 import type { Page, PageMetadata } from "../types/page";
 import * as pagesService from "../services/pages";
+import type { ArchivedPage } from "../services/pages";
 import { errorMessage } from "../lib/errors";
 import { emitPageEvent, followMoves } from "../lib/pageEvents";
 import { isInside } from "../lib/pageIds";
@@ -63,6 +64,8 @@ interface DeletedPages {
   at: UndoPoint | null;
 }
 
+const CLEAN_ARCHIVE_EVERY_MS = 3_600_000;
+
 interface PagesDataContextValue {
   pages: PageMetadata[];
   pinnedIds: Set<string>;
@@ -92,6 +95,7 @@ interface PagesActionsContextValue {
   deletePages: (ids: string[]) => Promise<void>;
   undoDelete: () => Promise<boolean>;
   deletedSinceLastEdit: () => boolean;
+  loadArchive: () => Promise<ArchivedPage[]>;
   duplicatePage: (id: string) => Promise<boolean>;
   refreshPages: () => Promise<void>;
   reloadCurrentPage: () => Promise<void>;
@@ -115,6 +119,7 @@ const PagesActionsContext = createContext<PagesActionsContextValue | null>(
 export function PagesProvider({ children }: { children: ReactNode }) {
   const {
     settings,
+    current: currentSettings,
     reload: reloadSettings,
     setPinned,
     setPageOrder,
@@ -513,6 +518,37 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     [mutate, refreshPages, followSelectedPage, whileMoving],
   );
 
+  const loadArchive = useCallback(async () => {
+    const batches = [...deletedRef.current];
+    const archived = await pagesService.listArchivedPages();
+    const keys = new Set(archived.map(({ key }) => key));
+    for (const batch of batches) {
+      batch.pages = batch.pages.filter(({ key }) => keys.has(key));
+    }
+    deletedRef.current = deletedRef.current.filter(
+      ({ pages: deleted }) => deleted.length > 0,
+    );
+    return archived;
+  }, []);
+
+  const cleanArchive = useCallback(async () => {
+    try {
+      await pagesService.cleanArchive(currentSettings().archiveDays);
+      await loadArchive();
+    } catch (err) {
+      console.error("Could not clean the archive.", err);
+    }
+  }, [currentSettings, loadArchive]);
+
+  useEffect(() => {
+    if (!workspace) return undefined;
+    const timer = setInterval(
+      () => void cleanArchive(),
+      CLEAN_ARCHIVE_EVERY_MS,
+    );
+    return () => clearInterval(timer);
+  }, [workspace, cleanArchive]);
+
   const loadWorkspace = useCallback(
     async (path: string) => {
       deletedRef.current = [];
@@ -526,8 +562,9 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       ]);
       setListed(pagesList);
       for (const problem of problems) toast.error(problem, { id: problem });
+      void cleanArchive();
     },
-    [reloadSettings],
+    [reloadSettings, cleanArchive],
   );
 
   const setWorkspace = useCallback(
@@ -666,6 +703,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       deletePages,
       undoDelete,
       deletedSinceLastEdit,
+      loadArchive,
       duplicatePage,
       refreshPages,
       reloadCurrentPage,
@@ -688,6 +726,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       deletePages,
       undoDelete,
       deletedSinceLastEdit,
+      loadArchive,
       duplicatePage,
       refreshPages,
       reloadCurrentPage,

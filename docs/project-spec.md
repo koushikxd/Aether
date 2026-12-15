@@ -49,7 +49,9 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 - Create one with the "+" on a row, "New sub-page" in the row menu, `Cmd+Shift+N`, the "New sub-page" command, or the "Sub-page" slash command.
 - A page's file stays where it is when the page gains or loses sub-pages. When its last sub-page is deleted or moved away, the empty `Page/` folder is removed.
 - `Cmd+Z` brings back the last deleted page with everything under it: sub-pages, other files, pins, sidebar order, created dates, and private marks. It opens again if it was open. Pages deleted together come back together, and each further `Cmd+Z` brings back the delete before. In the editor, typing done after the delete is undone first. If another page took the name, the page comes back with a `-1`, `-2` suffix. This works until Aether closes or another workspace opens; after that, restore the page from the archive. Not on a phone, which has the archive only.
+- A deleted page goes to the archive, with everything under it. It stays there for 7 days, or the time picked in Settings, Archive, then Aether deletes it for good: when a workspace opens, and once an hour while Aether runs. The archive is on the device that deleted the page. It is never committed, synced, exported, or searched.
 - Removing a line that only links to a sub-page of the open page asks, in a popover at that place, whether to delete the sub-page too: Keep page or Delete page. Several lines removed at once are asked about together. `Tab` moves into the popover; `Esc`, a click elsewhere, or typing on keeps the page. After Delete page, one `Cmd+Z` brings back the page and its line. Nothing is asked when the line is cut, when an undo or redo removes it, when the page still links to the sub-page elsewhere, when the linked page is not a sub-page of the open page, or in the Markdown source.
+- Deleting a page from anywhere else leaves the links to it in other pages. They work again once the page is restored to the same place.
 - Deleting a page deletes its sub-pages. The delete dialog says how many. If the sub-pages cannot be counted, the dialog says why and Delete page stays off; Cancel closes it.
 - A folder with no matching `.md` (such as `Work/` with no `Work.md`, left by a git clone or Finder) shows as a page that holds only its title. Opening it writes nothing. `Work.md` is created on the first save, or when the page is made private or moved. Its last modified time is the folder's. Deleting it deletes the folder. A folder whose name starts with a dot (`.github/`, `.vscode/`) is never a bare page, though `.Page.md` with its `.Page/` folder is a page with sub-pages.
 
@@ -119,13 +121,14 @@ Edit the current page with a local CLI: Claude Code, OpenAI Codex, OpenCode, or 
 
 Settings (`Cmd+,`) opens as a dialog over the page. `Esc`, a click outside it, its close button, or `Cmd+,` again closes it; `Esc` in a field first leaves the field. The command menu opens over Settings, and `Esc` returns to it; opening a page or Edit with AI from the menu closes Settings.
 
-Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcuts (`Cmd+4`), About (`Cmd+5`).
+Tabs: Workspace (`Cmd+1`), Integrations (`Cmd+2`), Appearance (`Cmd+3`), Shortcuts (`Cmd+4`), Archive (`Cmd+5`), About (`Cmd+6`).
 
 The search field above the tabs (`/` focuses it) finds a section by its name, its tab, or the settings in it, such as "git" for Version Control or "line height" for Typography. `Enter` or a click opens the section's tab scrolled to it; `Esc` clears the search.
 
 - Workspace: workspace location, keep sidebar in sync, search history, export and import, version control, private pages, default page name, ignored folders.
 - Integrations: AI providers, the CLI tool, and the agent skill.
 - Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including right to left). Reset appearance shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
+- Archive: the deleted pages, newest first, with where each was, its number of sub-pages, and when it will be deleted for good. Restore puts a page back under its parent, or under the nearest parent that still exists, with a `-1`, `-2` suffix if the name is taken. Delete forever and Empty archive ask first. "Keep deleted pages for" sets the time: 1, 7, 14, 30, or 90 days. It is saved in the workspace, so it syncs; a shorter time takes effect at the next cleaning.
 - About: Check for updates. A new version, found here or at launch, shows a toast. Update now installs it and restarts Aether, after saving pending edits. If a page is asking which version to keep, the restart waits for that choice.
 
 ## Window
@@ -188,8 +191,9 @@ Settings are grouped rows, each opening a sheet.
 - Appearance: Theme picks System, Light, or Dark in place. It is the desktop's Theme setting, saved in the workspace, so it syncs both ways; System follows each device's own dark mode. Dark is the desktop's dark theme, custom colors included.
 - Sync (Android only): Access token says whether one is saved, and its sheet saves a new token or removes the saved one after a confirmation. Commit author sets the name and email on this phone's commits.
 - Private pages: Generate key, Show key, or Enter key, whichever applies. To make a page private, use the page's three-dots sheet.
+- Archive: the deleted pages. Tap one to Restore it or Delete it forever. The number of days is set on desktop.
 - About (Android only): Check for updates shows the installed version. Tapping it checks GitHub's latest release and says "Aether is up to date", or shows the update toast.
-- Workspace (Android only): Remove workspace deletes the clone and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes your repository does not have yet. Sync, then remove it."
+- Workspace (Android only): Remove workspace deletes the clone, its archive, and the saved token from the phone, after a confirmation, and goes back to the clone screen. The private pages key stays. It is refused while the remote lacks something, uncommitted or unpushed changes included: "This workspace has changes your repository does not have yet. Sync, then remove it."
 
 ### Updates on a phone
 
@@ -221,7 +225,7 @@ The `aether` CLI and the agent request mailbox, the agent skill, Notion import, 
 | `Cmd+/`                                     | Keyboard shortcuts                                              |
 | `Cmd+W`                                     | Close tab (with no tab open, close the window)                  |
 | `Cmd+=` / `Cmd+-` / `Cmd+0`                 | Zoom in / out / reset                                           |
-| `Cmd+1` to `Cmd+5` in Settings              | Go to a Settings tab                                            |
+| `Cmd+1` to `Cmd+6` in Settings              | Go to a Settings tab                                            |
 | `/` in Settings                             | Search Settings                                                 |
 | `Cmd+N`                                     | New top-level page                                              |
 | `Cmd+Shift+N`                               | New sub-page                                                    |
