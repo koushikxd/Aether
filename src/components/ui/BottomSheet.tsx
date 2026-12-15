@@ -25,7 +25,7 @@ export function closeTopSheet() {
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 }
 
-function OpenMarker() {
+export function OpenSheetMarker() {
   useEffect(() => {
     countOpen(1);
     return () => countOpen(-1);
@@ -62,7 +62,7 @@ export const BottomSheetContent = React.forwardRef<
         }}
         {...props}
       >
-        <OpenMarker />
+        <OpenSheetMarker />
         <div
           data-sheet-handle
           aria-hidden

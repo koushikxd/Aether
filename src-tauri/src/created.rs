@@ -1,4 +1,4 @@
-use crate::paths::{self, Move, APP_DIR, GIT_DIR};
+use crate::paths::{self, Move, GIT_DIR};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -7,10 +7,12 @@ pub type Times = BTreeMap<String, i64>;
 
 pub const MERGE_ATTRIBUTE: &str = "/.aether/created.tsv merge=union";
 
+pub const TRACKED: &str = ".aether/created.tsv";
+
 static WRITE: Mutex<()> = Mutex::new(());
 
 pub fn path(root: &Path) -> PathBuf {
-    root.join(APP_DIR).join("created.tsv")
+    root.join(TRACKED)
 }
 
 fn private_path(root: &Path) -> PathBuf {

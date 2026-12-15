@@ -55,6 +55,7 @@ test("the page menu lists the page's actions with its info at the bottom", async
     /^Make private/,
     "Move to...",
     "Delete",
+    /^Page history/,
   ]);
   await expect(menu.locator('dt:text-is("Words") + dd')).toHaveText("6");
 

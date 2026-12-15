@@ -10,7 +10,11 @@ import { CodeCopyButton } from "./CodeCopyButton";
 const btnClass =
   "code-block-mermaid-btn inline-flex items-center gap-1 text-xs h-6 px-1.5 text-text-muted rounded cursor-pointer transition-colors hover:text-text hover:bg-bg-emphasis";
 
-export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
+export function CodeBlockView({
+  node,
+  updateAttributes,
+  editor,
+}: ReactNodeViewProps) {
   const language: string = node.attrs.language || "";
   const hasPreview = language === "mermaid" || language === "svg";
   const [showSource, setShowSource] = useState(!node.textContent.trim());
@@ -41,7 +45,7 @@ export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
           ) : (
             <>
               <PencilIcon className="w-4 h-4 stroke-[1.6]" />
-              Edit
+              {editor.isEditable ? "Edit" : "Source"}
             </>
           )}
         </button>
@@ -50,6 +54,7 @@ export function CodeBlockView({ node, updateAttributes }: ReactNodeViewProps) {
         <select
           value={language}
           onChange={handleLanguageChange}
+          disabled={!editor.isEditable}
           className="appearance-none bg-transparent text-text-muted text-xs h-6 cursor-pointer outline-none pr-4 pl-1.5 rounded hover:bg-bg-emphasis transition-colors"
         >
           {SUPPORTED_LANGUAGES.map((lang) => (

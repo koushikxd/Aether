@@ -3,6 +3,7 @@ pub mod backlinks;
 mod layout;
 mod names;
 pub mod text;
+pub mod versions;
 
 pub(crate) use layout::rename_page;
 pub use names::{

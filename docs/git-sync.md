@@ -9,6 +9,7 @@ Optional git sync moves a workspace between devices. Aether commits, pulls with 
 - Commit stages everything and commits. It is refused while a sync is stopped on conflicts: finish it in the merge editor, or cancel it.
 - Sync pulls, then pushes when the local branch is ahead. A toast says what happened: "Synced: pulled and pushed", "Pulled latest changes", "Pushed to remote", or "Already up to date". When the pull landed but the push failed: "Changes pulled, but not pushed. <error>".
 - With a remote set, Aether fetches every 60 seconds to show incoming changes.
+- Every commit that changed a page is a version in that page's history, in the page menu. Commits that arrive with a pull count too. See [project-spec.md](project-spec.md).
 
 ### On a phone
 

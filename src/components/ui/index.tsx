@@ -9,7 +9,12 @@ export { Button } from "./Button";
 export { Input } from "./Input";
 export { Select } from "./Select";
 export { TruncateMiddle } from "./TruncateMiddle";
-export { BottomSheetContent, closeTopSheet, useSheetOpen } from "./BottomSheet";
+export {
+  BottomSheetContent,
+  closeTopSheet,
+  OpenSheetMarker,
+  useSheetOpen,
+} from "./BottomSheet";
 export {
   AlertDialog,
   AlertDialogContent,

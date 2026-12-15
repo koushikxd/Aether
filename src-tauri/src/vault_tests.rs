@@ -2828,3 +2828,232 @@ fn created_times_from_two_devices_merge_without_a_conflict_and_the_earlier_time_
     assert_eq!(times["Home"], 300);
     assert!(times.contains_key("Alpha") && times.contains_key("Beta"));
 }
+
+fn versions(workspace: &TestWorkspace, id: &str) -> crate::pages::versions::PageVersions {
+    block_on(crate::commands::pages::list_page_versions(
+        id.to_string(),
+        workspace.state(),
+    ))
+    .expect("list_page_versions")
+}
+
+fn version_texts(workspace: &TestWorkspace, id: &str) -> Vec<String> {
+    versions(workspace, id)
+        .versions
+        .into_iter()
+        .map(|version| {
+            block_on(crate::commands::pages::read_page_version(
+                id.to_string(),
+                version.commit,
+                version.file,
+                workspace.state(),
+            ))
+            .expect("read_page_version")
+        })
+        .collect()
+}
+
+fn save(workspace: &TestWorkspace, id: &str, markdown: &str) -> String {
+    block_on(crate::commands::pages::save_page(
+        workspace.handle().clone(),
+        id.to_string(),
+        markdown.to_string(),
+        workspace.state(),
+    ))
+    .expect("save_page")
+    .id
+}
+
+fn move_to(workspace: &TestWorkspace, id: &str, parent: &str) -> String {
+    block_on(crate::commands::pages::move_page(
+        workspace.handle().clone(),
+        id.to_string(),
+        parent.to_string(),
+        workspace.state(),
+    ))
+    .expect("move_page")
+}
+
+#[test]
+fn a_page_lists_its_older_texts_newest_first() {
+    let a = repo();
+    a.write("Plan.md", "# Plan\n\none\n");
+    a.write("Other.md", "# Other\n");
+    commit(&a);
+    a.write("Plan.md", "# Plan\n\ntwo\n");
+    commit(&a);
+    a.write("Other.md", "# Other\n\nedited\n");
+    commit(&a);
+
+    let committed = versions(&a, "Plan");
+    a.write("Plan.md", "# Plan\n\nthree\n");
+    let edited = versions(&a, "Plan");
+
+    assert!(committed.current_committed);
+    assert_eq!(committed.versions.len(), 1);
+    assert_eq!(committed.versions[0].title, "Plan");
+    assert!(committed.versions[0].committed > 1_700_000_000);
+    assert!(!edited.current_committed);
+    assert_eq!(
+        version_texts(&a, "Plan"),
+        ["# Plan\n\ntwo\n", "# Plan\n\none\n"]
+    );
+}
+
+#[test]
+fn a_page_without_commits_has_no_versions() {
+    let a = repo();
+    a.write("Plan.md", "# Plan\n");
+
+    let before_any_commit = versions(&a, "Plan");
+    commit(&a);
+    a.write("New.md", "# New\n\nnot in git yet\n");
+
+    assert!(!before_any_commit.current_committed);
+    assert!(before_any_commit.versions.is_empty());
+    assert!(versions(&a, "New").versions.is_empty());
+}
+
+#[test]
+fn versions_continue_across_renames_and_moves_and_their_links_still_lead_there() {
+    let a = repo();
+    a.write("Home.md", "# Home\n\nsome words of its own\n");
+    a.write("Trips.md", "# Trips\n");
+    let first = "# Alps\n\n[home](Home.md) and [gone](Gone.md) ![](assets/map.png)\n";
+    a.write("Alps.md", first);
+    a.write_bytes("assets/map.png", b"png");
+    commit(&a);
+
+    let id = move_to(&a, "Alps", "Trips");
+    assert_eq!(id, "Trips/Alps");
+    let moved = version_texts(&a, &id);
+    commit(&a);
+    let id = save(
+        &a,
+        &id,
+        "# Dolomites\n\n[home](../Home.md) and [gone](Gone.md) ![](../assets/map.png)\n\nmore\n",
+    );
+    assert_eq!(id, "Trips/Dolomites");
+    let renamed = version_texts(&a, &id);
+    commit(&a);
+
+    let rebased = "# Alps\n\n[home](../Home.md) and [gone](Gone.md) ![](../assets/map.png)\n";
+    assert!(moved.is_empty(), "{moved:?}");
+    assert_eq!(renamed, [rebased]);
+    assert_eq!(version_texts(&a, &id), renamed);
+}
+
+#[test]
+fn versions_continue_across_a_rename_that_also_rewrote_the_page() {
+    let a = repo();
+    a.write("Draft.md", "# Draft\n\nfirst thoughts\n");
+    a.write("Other.md", "# Other\n\nstays\n");
+    crate::created::record(a.root(), "Draft", 100).expect("record");
+    crate::created::record(a.root(), "Other", 200).expect("record");
+    commit(&a);
+
+    let id = save(&a, "Draft", "# Essay\n\nnothing alike\n");
+    let before_commit = version_texts(&a, &id);
+    commit(&a);
+
+    assert_eq!(before_commit, ["# Draft\n\nfirst thoughts\n"]);
+    assert_eq!(version_texts(&a, &id), before_commit);
+}
+
+#[test]
+fn a_new_page_takes_no_versions_from_an_unrelated_deleted_one() {
+    let a = repo();
+    a.write("Old.md", "# Old\n\nshopping list with milk and bread\n");
+    commit(&a);
+    std::fs::remove_file(a.root().join("Old.md")).expect("remove");
+    a.write("New.md", "# New\n\nquarterly revenue forecast\n");
+
+    assert!(versions(&a, "New").versions.is_empty());
+    commit(&a);
+    assert!(versions(&a, "New").versions.is_empty());
+}
+
+#[test]
+fn versions_of_a_private_page_are_decrypted_and_written_nowhere() {
+    let a = repo();
+    a.write("Diary.md", "# Diary\n\npublic beginnings of it\n");
+    a.write("Box.md", "# Box\n");
+    commit(&a);
+    generate(&a);
+    set_private(&a, &["Diary", "Box"], true).expect("set private");
+    commit(&a);
+    a.write(
+        "Diary.md",
+        "# Diary\n\npublic beginnings of it, then secret-one\n",
+    );
+    commit(&a);
+    let id = move_to(&a, "Diary", "Box");
+    let id = save(
+        &a,
+        &id,
+        "# Journal\n\npublic beginnings of it, then secret-two\n",
+    );
+    commit(&a);
+    a.write(
+        "Box/Journal.md",
+        "# Journal\n\npublic beginnings of it, then secret-three\n",
+    );
+    commit(&a);
+
+    let before = a.tree();
+    let texts = version_texts(&a, &id);
+    let listed = versions(&a, &id);
+
+    assert_eq!(
+        texts,
+        [
+            "# Journal\n\npublic beginnings of it, then secret-two\n",
+            "# Diary\n\npublic beginnings of it, then secret-one\n",
+            "# Diary\n\npublic beginnings of it\n",
+        ]
+    );
+    assert_eq!(listed.versions[0].title, "Journal");
+    assert_eq!(listed.versions[1].title, "Diary");
+    assert_eq!(a.tree(), before);
+    for rel in before.iter().filter(|rel| *rel != "Box/Journal.md") {
+        let bytes = std::fs::read(a.root().join(rel)).expect("read file");
+        let text = String::from_utf8_lossy(&bytes);
+        assert!(!text.contains("secret-"), "{rel} holds private text");
+    }
+}
+
+#[test]
+fn a_page_made_public_again_keeps_its_private_versions() {
+    let a = repo();
+    a.write("Diary.md", "# Diary\n\none\n");
+    generate(&a);
+    set_private(&a, &["Diary"], true).expect("set private");
+    commit(&a);
+    a.write("Diary.md", "# Diary\n\ntwo\n");
+    set_private(&a, &["Diary"], false).expect("set public");
+
+    let before_commit = version_texts(&a, "Diary");
+    commit(&a);
+
+    assert_eq!(before_commit, ["# Diary\n\none\n"]);
+    assert_eq!(version_texts(&a, "Diary"), before_commit);
+}
+
+#[test]
+fn versions_include_the_text_another_device_lost_in_a_conflict() {
+    let c = public_conflict();
+    let theirs = c.a.read("Home.md");
+    let ours = c.b.read("Home.md");
+    pull(&c.b);
+    resolve(
+        &c.b,
+        "Home.md",
+        ConflictResolution::Text {
+            content: ours.clone(),
+        },
+    );
+    finish(&c.b);
+
+    assert_eq!(c.b.read("Home.md"), ours);
+    assert!(version_texts(&c.b, "Home").contains(&theirs));
+}

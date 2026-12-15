@@ -1,7 +1,7 @@
 import { createHandle } from "../lib/handle";
 
 export interface UndoPoint {
-  editor: unknown;
+  history: unknown;
   depth: number;
   doc: unknown;
 }

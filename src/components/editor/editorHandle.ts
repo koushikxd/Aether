@@ -9,6 +9,7 @@ export interface EditorHandle {
   find: (replace: boolean) => void;
   openLink: () => void;
   toggleSourceMode: () => void;
+  restore: (markdown: string) => void;
   outline: OutlineReader;
   openExportMenu: () => void;
   runExport: (id: PageExportId) => Promise<boolean>;

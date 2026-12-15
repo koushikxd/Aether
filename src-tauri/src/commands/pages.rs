@@ -1,8 +1,9 @@
 use super::blocking;
-use super::git::with_git;
+use super::git::{with_git, with_vault};
 use crate::history::{RankedPage, Titled};
 use crate::pages::archive::{self, ArchivedPage};
 use crate::pages::backlinks::Backlinks;
+use crate::pages::versions::{self, PageVersions};
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
@@ -100,6 +101,30 @@ pub(crate) async fn list_backlinks<R: Runtime>(
         pages::backlinks::backlinks(&root, &ignored, &mut index, &id)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn list_page_versions(
+    id: String,
+    state: State<'_, AppState>,
+) -> Result<PageVersions, String> {
+    with_vault(&state, move |root, ignored, store| {
+        versions::list(root, ignored, store, &id)
+    })
+    .await?
+}
+
+#[tauri::command]
+pub(crate) async fn read_page_version(
+    id: String,
+    commit: String,
+    file: String,
+    state: State<'_, AppState>,
+) -> Result<String, String> {
+    with_vault(&state, move |root, _, store| {
+        versions::read(root, store, &id, &commit, &file)
+    })
+    .await?
 }
 
 #[tauri::command]

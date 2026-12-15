@@ -496,6 +496,14 @@ pub fn private_pages(root: &Path) -> Result<PrivateSet, String> {
     Ok(PrivateSet::pages(&load(root)?.marks))
 }
 
+pub fn encrypted_files(root: &Path) -> Result<BTreeMap<String, String>, String> {
+    Ok(load(root)?
+        .files
+        .into_iter()
+        .map(|(path, cached)| (path, file_blob_path(&cached.blob)))
+        .collect())
+}
+
 fn escape_pattern(path: &str) -> String {
     let mut out = String::with_capacity(path.len());
     for c in path.chars() {

@@ -104,6 +104,12 @@ Each entry was a comment in the code. It names the file and the function, compon
 - A crumb remembers whether the editor had focus when its menu opened and gives it back on close, because hovering a crumb should not take the caret away from the page.
 - A long path collapses by count (more than four crumbs shows the first, "…", and the last two), not by measuring overflow, which keeps the row's layout free of measurement.
 
+## `src/components/editor/PageHistoryDialog.tsx`
+
+- Page history is in the page menu only, with no shortcut and no button in the page bar, for the same reason as backlinks: it is needed rarely.
+- Without a git repository the item stays in the menu, disabled, with what to turn on. Hidden, nobody would learn that the app can do it.
+- The note that the current text is not in a commit shows before Restore, not as a confirmation after it: Undo already brings the text back.
+
 ## `src/components/editor/PageInfo.tsx`
 
 - In src/components/editor/PageInfo.tsx, created is undefined until getPageInfo answers and null when there is no creation time, so the Created row keeps its place while loading instead of shifting the menu.

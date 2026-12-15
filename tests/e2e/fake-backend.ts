@@ -6,6 +6,8 @@ import type {
   GitStatus,
 } from "../../src/services/git";
 import type {
+  PageVersion,
+  PageVersions,
   ArchivedPage,
   Backlinks,
   RankedPage,
@@ -90,6 +92,7 @@ export interface FakeBackend {
 declare global {
   interface Window {
     aetherFakeSeed?: FakeFiles;
+    aetherFakeVersions?: (PageVersion & { text: string })[];
     aetherFake?: FakeBackend;
     aetherFakeWindowsUrls?: boolean;
     aetherFakeNoWorkspace?: boolean;
@@ -1077,6 +1080,25 @@ const handlers: Record<string, Handler> = {
     return { created: fake.pageCreated };
   },
   list_backlinks: listBacklinks,
+  list_page_versions: (args): PageVersions => {
+    const current = files[`${str(args, "id")}.md`];
+    const committed = window.aetherFakeVersions ?? [];
+    return {
+      currentCommitted: committed.some(({ text }) => text === current),
+      versions: committed
+        .filter(({ text }) => text !== current)
+        .map(({ commit, file, title, committed: at }) => ({
+          commit,
+          file,
+          title,
+          committed: at,
+        })),
+    };
+  },
+  read_page_version: (args) =>
+    window.aetherFakeVersions?.find(
+      ({ commit }) => commit === str(args, "commit"),
+    )?.text,
   save_page: savePage,
   search_pages: searchPages,
   rank_pages: rankPages,

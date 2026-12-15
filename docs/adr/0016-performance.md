@@ -50,6 +50,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 - `LinkIndex` lives in memory and is brought up to date when backlinks are asked for, by comparing each file's modification time and size, instead of being patched by every save, rename, move, delete, and watcher event. One missed event would leave a wrong list; a walk cannot miss one. At 10,000 pages the first call takes about 300 ms and later ones about 40 ms, off the UI thread.
 - Backlinks return at most 200 rows with the full count, so a page that thousands of others link to does not mount thousands of menu rows.
 
+## `src-tauri/src/pages/versions.rs`
+
+- The list has no limit and no index. 10,000 commits with 2,010 versions of one page took 1.2 s in a debug build, and a commit that left the page's file alone costs one tree lookup.
+
 ## `src/context/PagesContext.tsx`
 
 - In src/context/PagesContext.tsx, `savePage` patches the saved page's title, preview, and modified time into the list from the save's reply (`patchSaved`) instead of listing the workspace again; only a rename, which moves ids, schedules the debounced refresh.
