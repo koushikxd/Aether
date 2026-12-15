@@ -157,6 +157,9 @@ export const BlockHandle = memo(function BlockHandle({
     };
   }, [editor, containerRef]);
 
+  const focusInPlace = () =>
+    editor.commands.focus(null, { scrollIntoView: false });
+
   const openMenu = (open: boolean) => {
     lockedRef.current = open;
     setMenuOpen(open);
@@ -198,7 +201,7 @@ export const BlockHandle = memo(function BlockHandle({
     lockedRef.current = false;
     setHovered(null);
     if (drag.drop) moveBlock(editor, hovered, drag.drop.target);
-    editor.commands.focus();
+    focusInPlace();
   };
 
   const onGripCancel = () => {
@@ -213,7 +216,7 @@ export const BlockHandle = memo(function BlockHandle({
   const turnable = hovered !== null && canTurnInto(hovered.node);
   const run = (action: () => void) => () => {
     action();
-    editor.commands.focus();
+    focusInPlace();
   };
 
   return (

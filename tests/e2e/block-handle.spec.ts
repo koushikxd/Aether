@@ -101,6 +101,25 @@ test("the grip menu duplicates, moves and deletes blocks", async ({ app }) => {
   await expectSaved(app, "three\n\nthree\n\none\n\none");
 });
 
+test("the grip menu leaves the page where it is scrolled", async ({ app }) => {
+  const lines = Array.from({ length: 120 }, (_, i) => `line ${i}`);
+  await openPage(app, lines.join("\n\n"));
+  const scroller = app.page.locator("[data-editor-scroll]");
+  const top = () => scroller.evaluate((el) => el.scrollTop);
+  await block(app, "line 30").scrollIntoViewIfNeeded();
+
+  for (const [item, target] of [
+    ["Delete", "line 28"],
+    ["Move up", "line 30"],
+    ["Duplicate", "line 29"],
+  ]) {
+    const before = await top();
+    await blockMenu(app, target, item);
+    await expect(app.editor).toBeFocused();
+    expect(Math.abs((await top()) - before), item).toBeLessThan(5);
+  }
+});
+
 test("Turn into in the grip menu changes the block's type", async ({ app }) => {
   await openPage(
     app,
