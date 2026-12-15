@@ -56,9 +56,14 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - In src/components/editor/Editor.tsx, the editor reads the current page id, workspace, pages context, and tabs through useLatest refs because TipTap extensions and listeners are set up once when the editor is created. Reading props directly would see stale values.
 
+## `src/components/editor/clipboard.ts`
+
+- `clipboardText` puts plain text on the clipboard, not markdown, because other apps show the syntax as is. Markdown comes from the Markdown source, or from Copy as Markdown.
+- `handlePaste` leaves HTML with `data-pm-slice`, which the editor itself copied, to ProseMirror. The plain text beside it no longer holds the formatting.
+
 ## `src/components/editor/FileCard.tsx`
 
-- In src/components/editor/FileCard.tsx, a FileCard is stored in markdown as a paragraph holding only a link into assets/, and href holds the display URL that assetPaths maps to and from the stored path. Cards are created only from such links, which assetPaths checks point into assets/; the node deliberately has no parseHTML, because a data-href in pasted HTML could otherwise open any file on disk.
+- In src/components/editor/FileCard.tsx, a FileCard is stored in markdown as a paragraph holding only a link into assets/, and href holds the display URL that assetPaths maps to and from the stored path. Cards are created only from such links, which assetPaths checks point into assets/; the node deliberately has no parseHTML, because a data-href in HTML could otherwise open any file on disk. The one exception is a paste: its clipboardParser accepts a card only when `isFileAsset` says the href points into this workspace's assets/.
 
 ## `src/components/editor/MathExtensions.ts`
 

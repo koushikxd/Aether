@@ -1,19 +1,52 @@
 import type { Editor, JSONContent } from "@tiptap/core";
-import type { Slice } from "@tiptap/pm/model";
+import type { Fragment, Node as PMNode, Slice } from "@tiptap/pm/model";
 
 const MARKDOWN =
   /^#{1,6}\s|^\s*[-*+]\s|^\s*\d+\.\s|^\s*>\s|```|^\s*\[.*\]\(.*\)|^\s*!\[|\*\*.*\*\*|__.*__|~~.*~~|^\s*[-*_]{3,}\s*$|^\|.+\||\$\$[\s\S]+?\$\$/m;
 
-export function clipboardMarkdown(editor: Editor | null, slice: Slice): string {
-  const fallback = slice.content.textBetween(0, slice.content.size, "\n\n");
-  const manager = editor?.storage.markdown?.manager;
-  if (!editor || !manager) return fallback;
-  try {
-    const doc = editor.schema.topNodeType.create(null, slice.content);
-    return manager.serialize(doc.toJSON());
-  } catch {
-    return fallback;
+const SEPARATORS: Record<string, string> = {
+  bulletList: "\n",
+  orderedList: "\n",
+  taskList: "\n",
+  listItem: "\n",
+  taskItem: "\n",
+  details: "\n",
+  table: "\n",
+  tableRow: "\t",
+  tableCell: " ",
+  tableHeader: " ",
+};
+
+const LEAF_TEXT: Record<string, string> = {
+  wikilink: "pageTitle",
+  fileCard: "name",
+  image: "alt",
+  inlineMath: "latex",
+  blockMath: "latex",
+};
+
+function leafText(node: PMNode): string {
+  if (node.type.name === "hardBreak") return "\n";
+  const text: unknown = node.attrs[LEAF_TEXT[node.type.name]];
+  return typeof text === "string" ? text : "";
+}
+
+function blockText(node: PMNode): string {
+  if (node.isTextblock) {
+    return node.textBetween(0, node.content.size, "", leafText);
   }
+  if (node.isLeaf) return leafText(node);
+  return joinBlocks(node.content, SEPARATORS[node.type.name] ?? "\n\n");
+}
+
+function joinBlocks(blocks: Fragment, separator: string): string {
+  const texts = blocks.content.map(blockText);
+  return (separator === "\t" ? texts : texts.filter(Boolean)).join(separator);
+}
+
+export function clipboardText({ content }: Slice): string {
+  const rows = content.firstChild?.type.name === "tableRow";
+  return joinBlocks(content, rows ? "\n" : "\n\n");
 }
 
 export function handlePaste(
@@ -32,6 +65,8 @@ export function handlePaste(
     pasteImage(image);
     return true;
   }
+
+  if (data.getData("text/html").includes("data-pm-slice")) return false;
 
   const text = data.getData("text/plain");
   if (!text || !MARKDOWN.test(text) || !editor) return false;

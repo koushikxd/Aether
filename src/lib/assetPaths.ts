@@ -147,6 +147,11 @@ export function mapAssetSrcs(
   };
 }
 
+export function isFileAsset(href: string, location: PageLocation): boolean {
+  const path = pagePath(href, location)?.split("/");
+  return path?.length === 2 && path[0] === "assets" && !isImagePath(path[1]);
+}
+
 function withFileCards(node: JSONContent, location: PageLocation): JSONContent {
   const [only, ...rest] = node.content ?? [];
   const link = only?.marks?.length === 1 ? only.marks[0] : undefined;
@@ -157,12 +162,10 @@ function withFileCards(node: JSONContent, location: PageLocation): JSONContent {
     only?.type === "text" &&
     only.text &&
     typeof href === "string" &&
-    !link?.attrs?.title
+    !link?.attrs?.title &&
+    isFileAsset(href, location)
   ) {
-    const path = pagePath(href, location)?.split("/");
-    if (path?.length === 2 && path[0] === "assets" && !isImagePath(path[1])) {
-      return { type: "fileCard", attrs: { href, name: only.text } };
-    }
+    return { type: "fileCard", attrs: { href, name: only.text } };
   }
   return node.content
     ? {

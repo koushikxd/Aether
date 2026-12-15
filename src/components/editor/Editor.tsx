@@ -33,7 +33,7 @@ import { useLatest } from "./useLatest";
 import { useFindReplace } from "./findReplace";
 import { useEditorPopups } from "./useEditorPopups";
 import { useAssets } from "./assets";
-import { clipboardMarkdown, handlePaste } from "./clipboard";
+import { clipboardText, handlePaste } from "./clipboard";
 import { useLinkClicks, type LinkTargets } from "./links";
 import { showTableMenu } from "./tableMenu";
 import {
@@ -51,6 +51,7 @@ import { leafOf, parentOf } from "../../lib/pageIds";
 import { PageActionsMenu } from "./PageActionsMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
 import {
+  isFileAsset,
   pageHref,
   PATH_ATTRS,
   withDisplaySrcs,
@@ -404,6 +405,10 @@ export function Editor({
     },
     onEditMath: popups.editMath,
     isLoading: () => isLoadingRef.current,
+    isFileAsset: (href) => {
+      const location = loadedPageLocation();
+      return !!location && isFileAsset(href, location);
+    },
   });
 
   const { pasteImage } = assets;
@@ -416,8 +421,7 @@ export function Editor({
         autocorrect: "on",
         autocapitalize: "sentences",
       },
-      clipboardTextSerializer: (slice) =>
-        clipboardMarkdown(editorRef.current, slice),
+      clipboardTextSerializer: clipboardText,
       handlePaste: (_view, event) =>
         handlePaste(editorRef.current, event, pasteImage, (markdown) => {
           const manager = editorRef.current?.storage.markdown?.manager;

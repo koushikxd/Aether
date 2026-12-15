@@ -50,7 +50,12 @@ export const Toggle = Details.extend({
     return {
       ...this.parent?.(),
       summaryHtml: { default: null, rendered: false },
-      openInSource: { default: false, rendered: false },
+      openInSource: {
+        default: false,
+        parseHTML: (element) => element.hasAttribute("data-open-in-source"),
+        renderHTML: ({ openInSource }) =>
+          openInSource ? { "data-open-in-source": "" } : {},
+      },
     };
   },
 
