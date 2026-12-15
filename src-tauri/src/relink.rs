@@ -350,6 +350,68 @@ pub fn linked_paths(markdown: &str, page_path: &str) -> Vec<String> {
     paths
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub enum LinkTo {
+    Path(String),
+    Title(String),
+}
+
+pub struct Link {
+    pub to: LinkTo,
+    pub at: Range<usize>,
+}
+
+pub fn wikilinks(markdown: &str) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    let mut from = 0;
+    while let Some(open) = markdown[from..].find("[[") {
+        let title = from + open + 2;
+        from = title;
+        let line = markdown[title..].lines().next().unwrap_or_default();
+        let end = line
+            .char_indices()
+            .map(|(i, _)| i)
+            .find(|&i| i > 0 && line[i..].starts_with("]]") && !line[i + 2..].starts_with(']'));
+        if let Some(end) = end {
+            found.push(title..title + end);
+            from = title + end + 2;
+        }
+    }
+    found
+}
+
+pub fn links(markdown: &str, page_path: &str) -> Vec<Link> {
+    if !markdown.contains('[') {
+        return Vec::new();
+    }
+    let dir = parent_dir(page_path);
+    let mut code = Vec::new();
+    let mut found = Vec::new();
+    for (event, at) in events(markdown) {
+        match event {
+            Event::Start(Tag::CodeBlock(_)) | Event::Code(_) => code.push(at),
+            Event::Start(Tag::Link { dest_url, .. }) => {
+                found.extend(link_target(&dir, &dest_url).map(|(path, _)| Link {
+                    to: LinkTo::Path(path),
+                    at,
+                }));
+            }
+            _ => {}
+        }
+    }
+    found.extend(
+        wikilinks(markdown)
+            .into_iter()
+            .filter(|at| !code.iter().any(|code| code.contains(&at.start)))
+            .map(|at| Link {
+                to: LinkTo::Title(markdown[at.clone()].to_lowercase()),
+                at,
+            }),
+    );
+    found.sort_by_key(|link| link.at.start);
+    found
+}
+
 pub fn relink_pages(
     root: &Path,
     moves: &[Move],

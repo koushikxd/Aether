@@ -1,6 +1,7 @@
 use crate::history::History;
 use crate::key_store::KeyStore;
 use crate::page_cache::PageCache;
+use crate::pages::backlinks::LinkIndex;
 use crate::pages::{Page, PageMetadata};
 use crate::paths::Move;
 use crate::relink::Moved;
@@ -35,6 +36,7 @@ pub struct AppState {
     pub(crate) workspace_problems: Mutex<Vec<String>>,
     pub(crate) workspace_data: RwLock<Option<PathBuf>>,
     pub(crate) page_cache: Mutex<PageCache>,
+    pub(crate) link_index: Mutex<LinkIndex>,
     pub(crate) last_listed: RwLock<Arc<Vec<PageMetadata>>>,
     pub(crate) history: Mutex<History>,
 }
@@ -61,6 +63,7 @@ impl AppState {
             workspace_problems: Mutex::default(),
             workspace_data: RwLock::default(),
             page_cache: Mutex::default(),
+            link_index: Mutex::default(),
             last_listed: RwLock::default(),
             history: Mutex::default(),
         }

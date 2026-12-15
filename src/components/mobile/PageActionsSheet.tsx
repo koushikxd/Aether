@@ -3,11 +3,13 @@ import { toast } from "sonner";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { leafOf, parentOf } from "../../lib/pageIds";
 import { cn } from "../../lib/utils";
+import type { Backlinks } from "../../services/pages";
 import { editorHandle } from "../editor/editorHandle";
 import { scrollToCurrent } from "../editor/Outline";
 import { MIN_HEADINGS, type PageOutline } from "../editor/pageOutline";
 import { confirmDeletePages } from "../pages/DeletePagesDialog";
 import { openMovePicker } from "../pages/MovePageDialog";
+import { backlinksLabel, useBacklinks } from "../pages/useBacklinks";
 import { usePrivacyAction } from "../vault/privacyAction";
 import { AlertDialog, AlertDialogTitle, BottomSheetContent } from "../ui";
 import {
@@ -15,6 +17,7 @@ import {
   ArrowRightIcon,
   CornerDownRightIcon,
   GitCommitIcon,
+  LinkIcon,
   ListIcon,
   LockIcon,
   MarkdownIcon,
@@ -178,6 +181,68 @@ function OutlineSheet({ outline, open, onOpenChange }: OutlineSheetProps) {
   );
 }
 
+interface BacklinksSheetProps {
+  backlinks: Backlinks;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+function BacklinksSheet({
+  backlinks,
+  open,
+  onOpenChange,
+}: BacklinksSheetProps) {
+  const { selectPage } = usePagesActions();
+  const { total, pages } = backlinks;
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <BottomSheetContent
+        aria-describedby={undefined}
+        onOverlayClick={() => onOpenChange(false)}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+        className="gap-0 px-0 overflow-hidden"
+      >
+        <AlertDialogTitle className="px-5 pt-1 pb-3 text-center text-base font-medium text-text">
+          {backlinksLabel(total)}
+        </AlertDialogTitle>
+        <ul className="min-h-0 px-2 overflow-y-auto overscroll-contain">
+          {pages.map(({ id, title, line }) => (
+            <li key={id}>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  slideTo(id);
+                  void selectPage(id);
+                }}
+                className="w-full min-h-14 flex items-start gap-3 px-3 py-2 text-left text-base text-text cursor-pointer"
+              >
+                <PageIcon className="mt-0.5 w-5 h-5 stroke-[1.5] text-text-muted shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span dir="auto" className="block truncate">
+                    {title}
+                  </span>
+                  <span
+                    dir="auto"
+                    className="text-sm text-text-muted line-clamp-2 wrap-anywhere"
+                  >
+                    {line}
+                  </span>
+                </span>
+              </button>
+            </li>
+          ))}
+          {total > pages.length && (
+            <li className="px-3 py-2 text-sm text-text-muted">
+              and {total - pages.length} more
+            </li>
+          )}
+        </ul>
+      </BottomSheetContent>
+    </AlertDialog>
+  );
+}
+
 function Divider() {
   return <li aria-hidden className="mx-5 my-1 h-px bg-border" />;
 }
@@ -197,6 +262,8 @@ export function PageActionsSheet({
   const [pathOpen, setPathOpen] = useState(false);
   const [outline, setOutline] = useState<PageOutline | null>(null);
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [backlinksOpen, setBacklinksOpen] = useState(false);
+  const backlinks = useBacklinks(pageId);
   const { pinnedIds } = usePagesData();
   const { pinPage, unpinPage, createSubPage } = usePagesActions();
   const pinned = pinnedIds.has(pageId);
@@ -259,6 +326,13 @@ export function PageActionsSheet({
                 onClick={run(() => setOutlineOpen(true))}
               />
             )}
+            {backlinks.total > 0 && (
+              <Item
+                icon={LinkIcon}
+                label={backlinksLabel(backlinks.total)}
+                onClick={run(() => setBacklinksOpen(true))}
+              />
+            )}
             {!sourceMode && (
               <Item
                 icon={SearchIcon}
@@ -307,6 +381,11 @@ export function PageActionsSheet({
         title={title}
         open={pathOpen}
         onOpenChange={setPathOpen}
+      />
+      <BacklinksSheet
+        backlinks={backlinks}
+        open={backlinksOpen}
+        onOpenChange={setBacklinksOpen}
       />
       {outline && (
         <OutlineSheet

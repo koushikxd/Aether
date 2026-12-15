@@ -214,6 +214,7 @@ pub fn run() {
             commands::pages::list_pages,
             commands::pages::read_page,
             commands::pages::get_page_info,
+            commands::pages::list_backlinks,
             commands::pages::page_path,
             commands::pages::save_page,
             commands::pages::delete_page,

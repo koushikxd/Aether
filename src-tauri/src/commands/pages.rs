@@ -2,6 +2,7 @@ use super::blocking;
 use super::git::with_git;
 use crate::history::{RankedPage, Titled};
 use crate::pages::archive::{self, ArchivedPage};
+use crate::pages::backlinks::Backlinks;
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::search::SearchResult;
 use crate::state::AppState;
@@ -83,6 +84,22 @@ pub(crate) async fn get_page_info(
     let ignored = state.ignored_dirs();
     let created = blocking(move || pages::created(&root, &ignored, &id)).await??;
     Ok(PageInfo { created })
+}
+
+#[tauri::command]
+pub(crate) async fn list_backlinks<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
+    state: State<'_, AppState>,
+) -> Result<Backlinks, String> {
+    let root = state.require_workspace()?;
+    let ignored = state.ignored_dirs();
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let mut index = state.link_index.lock().expect("link index lock");
+        pages::backlinks::backlinks(&root, &ignored, &mut index, &id)
+    })
+    .await
 }
 
 #[tauri::command]

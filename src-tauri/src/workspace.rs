@@ -89,6 +89,7 @@ pub fn close<R: Runtime>(app: &AppHandle<R>, state: &AppState) -> Result<(), Str
     *state.workspace.write().expect("workspace write lock") = None;
     *state.workspace_data.write().expect("workspace data lock") = None;
     *state.page_cache.lock().expect("page cache lock") = Default::default();
+    *state.link_index.lock().expect("link index lock") = Default::default();
     *state.last_listed.write().expect("last listed lock") = Default::default();
     *state.history.lock().expect("history lock") = Default::default();
     Ok(())
@@ -127,6 +128,7 @@ fn open_device_data<R: Runtime>(app: &AppHandle<R>, state: &AppState, root: &Pat
     let data = app_data(app).ok().map(|dir| data_dir(&dir, root));
     *state.page_cache.lock().expect("page cache lock") =
         data.as_deref().map(page_cache::load).unwrap_or_default();
+    *state.link_index.lock().expect("link index lock") = Default::default();
     *state.last_listed.write().expect("last listed lock") = Default::default();
     *state.history.lock().expect("history lock") =
         data.as_deref().map(history::load).unwrap_or_default();

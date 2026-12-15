@@ -59,6 +59,7 @@ import { plainTextFromMarkdown } from "../../lib/plainText";
 import { formatDateTime } from "../../lib/dates";
 import { leafOf, parentOf } from "../../lib/pageIds";
 import { PageActionsMenu } from "./PageActionsMenu";
+import { BacklinksMenu } from "./BacklinksMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
 import {
   isFileAsset,
@@ -882,7 +883,10 @@ export function Editor({
           )}
         >
           <Breadcrumbs pageId={currentPage.id} title={currentPage.title} />
-          <div className="ml-auto">{pageActions}</div>
+          <div className="ml-auto flex items-center gap-1">
+            <BacklinksMenu pageId={currentPage.id} />
+            {pageActions}
+          </div>
         </div>
       )}
 

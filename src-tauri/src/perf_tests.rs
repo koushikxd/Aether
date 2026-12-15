@@ -30,7 +30,11 @@ pub fn seed_workspace(workspace: &TestWorkspace, pages: usize) {
             let title = format!("Task {p}.{c}");
             workspace.write(
                 &format!("{parent}/{title}.md"),
-                &format!("# {title}\n\n{}\n\n{}\n", paragraph(p + c), paragraph(c)),
+                &format!(
+                    "# {title}\n\n{} [{parent}](../Project%20{p}.md)\n\n{}\n",
+                    paragraph(p + c),
+                    paragraph(c)
+                ),
             );
             written += 1;
         }
@@ -138,6 +142,16 @@ fn measure(pages: usize) -> Vec<(String, f64)> {
             .unwrap()
         }),
     );
+    let backlinks = || {
+        block_on(crate::commands::pages::list_backlinks(
+            workspace.handle().clone(),
+            "Project 7".into(),
+            state(),
+        ))
+        .unwrap()
+    };
+    record("list_backlinks, first call", once(backlinks));
+    record("list_backlinks, again", time(backlinks));
     record(
         "read_page, 50 KB page",
         time(|| block_on(crate::commands::pages::read_page(BIG_PAGE.into(), state())).unwrap()),
