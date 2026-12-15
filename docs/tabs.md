@@ -41,6 +41,7 @@ Aether opens pages in tabs, like a browser. Each tab shows one page and keeps it
 ### Pages that change
 
 - Deleting a page closes its tab and the tabs of its sub-pages. Deletes from outside the app, picked up by the file watcher, close the tabs of other pages. The open page keeps its tab.
+- `Cmd+Z` brings a deleted page back, and opens it in a new tab if it was the open page.
 - Renaming or moving a page keeps its tab. The tab, its history, and the closed-tab list follow the new path. Sub-pages of a renamed or moved page follow too.
 
 ### Scroll position

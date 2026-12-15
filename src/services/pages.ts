@@ -2,10 +2,11 @@ import { invoke } from "@tauri-apps/api/core";
 import type { Page, PageInfo, PageMetadata } from "../types/page";
 import type { SubPageCounts } from "../types/generated/SubPageCounts";
 import type { SearchResult } from "../types/generated/SearchResult";
+import type { ArchivedPage } from "../types/generated/ArchivedPage";
 import type { RankedPage } from "../types/generated/RankedPage";
 import type { MainWindowStart } from "../types/generated/MainWindowStart";
 
-export type { SubPageCounts, SearchResult, RankedPage };
+export type { ArchivedPage, SubPageCounts, SearchResult, RankedPage };
 
 export async function getWorkspace(): Promise<string | null> {
   return invoke("get_workspace");
@@ -43,8 +44,12 @@ export async function savePage(id: string, content: string): Promise<Page> {
   return invoke("save_page", { id, content });
 }
 
-export async function deletePage(id: string): Promise<void> {
+export async function deletePage(id: string): Promise<string | null> {
   return invoke("delete_page", { id });
+}
+
+export async function restoreArchivedPage(key: string): Promise<string> {
+  return invoke("restore_archived_page", { key });
 }
 
 export async function createPage(parentId?: string): Promise<Page> {

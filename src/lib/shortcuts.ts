@@ -119,6 +119,10 @@ const SHORTCUTS = {
     description: "Delete page",
     keys: [{ key: "Delete" }, { mod: true, key: "Backspace" }],
   },
+  undoDelete: {
+    description: "Bring back the last deleted page",
+    keys: [{ mod: true, key: "z" }],
+  },
   stepPages: {
     description: "Navigate pages",
     keys: [{ key: "ArrowDown" }, { key: "ArrowUp" }],
@@ -299,6 +303,7 @@ export const shortcutCategories: ShortcutCategory[] = [
     "duplicatePage",
     "reloadPage",
     "deletePage",
+    "undoDelete",
     "stepPages",
     "focusEditor",
     "backToPageList",

@@ -128,6 +128,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - In src/context/PagesContext.tsx, `savePage` only emits a `moved` page event on a rename and does not move pins itself, because the backend (src-tauri/src/pages.rs) already moved the page's pins and its sub-pages' pins.
 - In src/context/PagesContext.tsx, `savePage` updates `currentPage` and the selected id only if the selection is still the page it started saving, so a user who switched pages during the save is not pulled back.
 - In src/context/PagesContext.tsx, `savePage` calls `followSelectedPage` when a renamed page's sub-page is open, because a rename moves the page's `Page/` folder of sub-pages along and changes their ids.
+- In src/context/PagesContext.tsx, `deletedSinceLastEdit` compares the editor's undo depth with the depth right after the delete, so `Cmd+Z` in the editor undoes typing and deletes in the order they happened. `deletePages` ends the current undo step first, because the editor joins quick typing into the step before it, and the depth would not show it. Undo steps outlive a page switch, so a different depth, not a different page, means there are newer edits.
 - In src/context/PagesContext.tsx, `deletePage` treats every id inside the deleted page (`isInside`) as deleted, because a page's sub-pages are removed with it and the backend drops their pins too.
 
 ## `src/context/TabsContext.tsx`

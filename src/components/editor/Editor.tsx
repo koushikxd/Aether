@@ -14,9 +14,10 @@ import {
 } from "@tiptap/react";
 import type { Content } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
+import { closeHistory, undoDepth } from "@tiptap/pm/history";
 import type { EditorProps as ViewProps } from "@tiptap/pm/view";
 import { isWindows } from "../../lib/platform";
-import { shortcutHint } from "../../lib/shortcuts";
+import { matchesShortcut, shortcutHint } from "../../lib/shortcuts";
 import { useOptionalPages } from "../../context/PagesContext";
 import { useOptionalTabs } from "../../context/TabsContext";
 import { useOptionalVault } from "../../context/VaultContext";
@@ -365,6 +366,15 @@ export function Editor({
         await flushPendingSave();
         await lastSaveRef.current;
       },
+      undoPoint: () =>
+        editorRef.current && {
+          editor: editorRef.current,
+          depth: undoDepth(editorRef.current.state),
+        },
+      endUndoStep: () => {
+        const view = editorRef.current?.view;
+        view?.dispatch(closeHistory(view.state.tr));
+      },
     }),
     [flushPendingSave],
   );
@@ -429,13 +439,20 @@ export function Editor({
       },
       clipboardTextSerializer: clipboardText,
       handleDOMEvents: { beforecut: allowLineCut, cut: cutLine },
+      handleKeyDown: (_view, event) => {
+        const pagesNow = pagesCtxRef.current;
+        if (!matchesShortcut(event, "undoDelete")) return false;
+        if (!pagesNow?.deletedSinceLastEdit()) return false;
+        void pagesNow.undoDelete();
+        return true;
+      },
       handlePaste: (_view, event) =>
         handlePaste(editorRef.current, event, pasteImage, (markdown) => {
           const manager = editorRef.current?.storage.markdown?.manager;
           return manager ? parseMarkdown(manager, markdown) : null;
         }),
     }),
-    [pasteImage, parseMarkdown, titleGap],
+    [pasteImage, parseMarkdown, titleGap, pagesCtxRef],
   );
 
   const editor = useEditor({

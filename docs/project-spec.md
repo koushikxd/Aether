@@ -48,6 +48,8 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 - A page can hold sub-pages: `Page.md` plus a `Page/` folder next to it. The sidebar shows them as one node.
 - Create one with the "+" on a row, "New sub-page" in the row menu, `Cmd+Shift+N`, the "New sub-page" command, or the "Sub-page" slash command.
 - A page's file stays where it is when the page gains or loses sub-pages. When its last sub-page is deleted or moved away, the empty `Page/` folder is removed.
+- `Cmd+Z` brings back the last deleted page with everything under it: sub-pages, other files, pins, sidebar order, created dates, and private marks. It opens again if it was open. Pages deleted together come back together, and each further `Cmd+Z` brings back the delete before. In the editor, typing done after the delete is undone first. If another page took the name, the page comes back with a `-1`, `-2` suffix. This works until Aether closes or another workspace opens; after that, restore the page from the archive. Not on a phone, which has the archive only.
+- Removing a line that only links to a sub-page of the open page asks, in a popover at that place, whether to delete the sub-page too: Keep page or Delete page. Several lines removed at once are asked about together. `Tab` moves into the popover; `Esc`, a click elsewhere, or typing on keeps the page. After Delete page, one `Cmd+Z` brings back the page and its line. Nothing is asked when the line is cut, when an undo or redo removes it, when the page still links to the sub-page elsewhere, when the linked page is not a sub-page of the open page, or in the Markdown source.
 - Deleting a page deletes its sub-pages. The delete dialog says how many. If the sub-pages cannot be counted, the dialog says why and Delete page stays off; Cancel closes it.
 - A folder with no matching `.md` (such as `Work/` with no `Work.md`, left by a git clone or Finder) shows as a page that holds only its title. Opening it writes nothing. `Work.md` is created on the first save, or when the page is made private or moved. Its last modified time is the folder's. Deleting it deletes the folder. A folder whose name starts with a dot (`.github/`, `.vscode/`) is never a bare page, though `.Page.md` with its `.Page/` folder is a page with sub-pages.
 
@@ -226,6 +228,7 @@ The `aether` CLI and the agent request mailbox, the agent skill, Notion import, 
 | `Cmd+D`                                     | Duplicate page (duplicates the block when the editor has focus) |
 | `Cmd+R`                                     | Reload page                                                     |
 | `Delete` or `Cmd+Backspace`                 | Delete page                                                     |
+| `Cmd+Z`                                     | Bring back the last deleted page                                |
 | `Up` / `Down`                               | Move through pages in sidebar order                             |
 | `Enter` / `Esc`                             | Focus editor / back to page list                                |
 | `Esc` in the page list                      | Leave the page list                                             |

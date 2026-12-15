@@ -17,7 +17,7 @@ import { emitPageEvent, followMoves } from "../lib/pageEvents";
 import { isInside } from "../lib/pageIds";
 import { useSettings } from "./SettingsContext";
 import { useTauriEvent } from "./useTauriEvent";
-import { editorSave } from "./editorSave";
+import { editorSave, type UndoPoint } from "./editorSave";
 
 const movedFrom = (from: string, to: string) => (id: string) =>
   isInside(id, from) ? to + id.slice(from.length) : id;
@@ -57,6 +57,12 @@ function keepUnchanged(
   });
 }
 
+interface DeletedPages {
+  pages: { id: string; key: string }[];
+  openId: string | null;
+  at: UndoPoint | null;
+}
+
 interface PagesDataContextValue {
   pages: PageMetadata[];
   pinnedIds: Set<string>;
@@ -83,7 +89,9 @@ interface PagesActionsContextValue {
     pageId: string,
     onSaved?: (page: Page) => void,
   ) => Promise<void>;
-  deletePage: (id: string) => Promise<boolean>;
+  deletePages: (ids: string[]) => Promise<void>;
+  undoDelete: () => Promise<boolean>;
+  deletedSinceLastEdit: () => boolean;
   duplicatePage: (id: string) => Promise<boolean>;
   refreshPages: () => Promise<void>;
   reloadCurrentPage: () => Promise<void>;
@@ -145,6 +153,8 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   }, [selectedPageId, currentPage]);
   const selectRequestIdRef = useRef(0);
   const pendingNewPageIdRef = useRef<string | null>(null);
+  const deletedRef = useRef<DeletedPages[]>([]);
+  const undoQueueRef = useRef<Promise<boolean>>(Promise.resolve(true));
   const pickRef = useRef<{ id: string; query: string } | null>(null);
 
   const refreshPages = useCallback(async () => {
@@ -393,11 +403,14 @@ export function PagesProvider({ children }: { children: ReactNode }) {
   );
 
   const deletePage = useCallback(
-    (id: string) =>
+    (id: string, batch: DeletedPages) =>
       mutate("Could not delete the page. Try again.", async (current) => {
         const deleted = current(id);
         const isDeleted = (pageId: string) => isInside(pageId, deleted);
-        await pagesService.deletePage(deleted);
+        const key = await pagesService.deletePage(deleted);
+        if (key) batch.pages.push({ id: deleted, key });
+        const openId = selectedPageIdRef.current;
+        if (openId && isDeleted(openId)) batch.openId = openId;
         emitPageEvent({ type: "deleted", isDeleted });
         setSelectedPageId((prevId) => {
           if (prevId && isDeleted(prevId)) {
@@ -410,6 +423,56 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       }),
     [mutate, refreshPages],
   );
+
+  const deletePages = useCallback(
+    async (ids: string[]) => {
+      const batch: DeletedPages = { pages: [], openId: null, at: null };
+      for (const id of ids) await deletePage(id, batch);
+      editorSave.current?.endUndoStep();
+      batch.at = editorSave.current?.undoPoint() ?? null;
+      if (batch.pages.length > 0) deletedRef.current.push(batch);
+    },
+    [deletePage],
+  );
+
+  const deletedSinceLastEdit = useCallback(() => {
+    const last = deletedRef.current[deletedRef.current.length - 1];
+    const now = editorSave.current?.undoPoint();
+    if (!last || !now) return false;
+    const { at } = last;
+    const depthThen = at && at.editor === now.editor ? at.depth : 0;
+    return now.depth <= depthThen;
+  }, []);
+
+  const undoDelete = useCallback(() => {
+    const restoreLast = async () => {
+      const batch = deletedRef.current.pop();
+      if (!batch) return false;
+      const restored = await mutate(
+        "Could not bring back the deleted page. Try again.",
+        async () => {
+          let reopenId: string | null = null;
+          while (batch.pages.length > 0) {
+            const page = batch.pages[batch.pages.length - 1];
+            const id = await pagesService.restoreArchivedPage(page.key);
+            batch.pages.pop();
+            if (batch.openId && isInside(batch.openId, page.id)) {
+              reopenId = movedFrom(page.id, id)(batch.openId);
+            }
+          }
+          if (reopenId) {
+            await openCreated(await pagesService.readPage(reopenId), false);
+          } else {
+            await refreshPages();
+          }
+        },
+      );
+      if (!restored && batch.pages.length > 0) deletedRef.current.push(batch);
+      return restored;
+    };
+    undoQueueRef.current = undoQueueRef.current.then(restoreLast);
+    return undoQueueRef.current;
+  }, [mutate, openCreated, refreshPages]);
 
   const pinPage = useCallback(
     (id: string) =>
@@ -452,6 +515,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
 
   const loadWorkspace = useCallback(
     async (path: string) => {
+      deletedRef.current = [];
       setWorkspaceState(path);
       setSelectedPageId(null);
       setCurrentPage(null);
@@ -482,6 +546,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
     () =>
       mutate("Could not remove the workspace. Try again.", async () => {
         await pagesService.removeWorkspace();
+        deletedRef.current = [];
         closePage();
         setListed([]);
         setWorkspaceState(null);
@@ -598,7 +663,9 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       createSubPage,
       consumePendingNewPage,
       savePage,
-      deletePage,
+      deletePages,
+      undoDelete,
+      deletedSinceLastEdit,
       duplicatePage,
       refreshPages,
       reloadCurrentPage,
@@ -618,7 +685,9 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       createSubPage,
       consumePendingNewPage,
       savePage,
-      deletePage,
+      deletePages,
+      undoDelete,
+      deletedSinceLastEdit,
       duplicatePage,
       refreshPages,
       reloadCurrentPage,
