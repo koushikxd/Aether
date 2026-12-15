@@ -114,6 +114,8 @@ Each entry was a comment in the code. It names the file and the function, compon
 - The outline leaves out the page's title. Every page has one, so counting it would show the outline on pages with a single section.
 - Outline is a sticky element inside the editor's scroller, not an overlay beside it, so a classic scrollbar on Windows does not cover it.
 - The outline opens on hover only while no mouse button is down, so dragging a text selection to the right edge does not open it.
+- The open outline shows level by the length of each heading's line, not by indenting. Indented names left a ragged gap that looked like a mistake, and guide lines in the gap did not fix it. The phone's sheet has no lines, so it shows main headings bold and deeper ones smaller; there all deeper levels look the same.
+- The outline's rows spread out from the resting lines only when the whole list fits. A longer list is scrolled to the section in view, so its rows do not line up with the resting lines.
 - `usePageOutline` remembers the picked heading with the scroll position it left. A section near the end of the page cannot reach the top, so without it the mark would land on another section until the next scroll.
 - `show` uses scrollIntoView and a CSS scroll margin instead of computing scrollTop, because interface zoom scales getBoundingClientRect but not scrollTop.
 

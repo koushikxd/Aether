@@ -48,7 +48,7 @@ async function distanceFromTop(app: AetherApp, name: string) {
   return (box?.y ?? 0) - (view?.y ?? 0);
 }
 
-test("the outline lists the page's sections by level, and a click scrolls to one", async ({
+test("the outline lists the page's sections, and a click scrolls to one", async ({
   app,
 }) => {
   await app.seed({ "Guide.md": GUIDE });
@@ -61,12 +61,6 @@ test("the outline lists the page's sections by level, and a click scrolls to one
     "Notes",
     "Credits",
   ]);
-  const textStart = (name: string) =>
-    outline(app)
-      .getByText(name, { exact: true })
-      .evaluate((el) => el.getBoundingClientRect().left);
-  expect(await textStart("Install")).toBeGreaterThan(await textStart("Setup"));
-  expect(await textStart("Usage")).toBe(await textStart("Setup"));
 
   await items(app).getByText("Usage").click();
   await expect(current(app)).toHaveText("Usage");

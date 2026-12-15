@@ -4,6 +4,7 @@ import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { leafOf, parentOf } from "../../lib/pageIds";
 import { cn } from "../../lib/utils";
 import { editorHandle } from "../editor/editorHandle";
+import { scrollToCurrent } from "../editor/Outline";
 import { MIN_HEADINGS, type PageOutline } from "../editor/pageOutline";
 import { confirmDeletePages } from "../pages/DeletePagesDialog";
 import { openMovePicker } from "../pages/MovePageDialog";
@@ -139,14 +140,17 @@ function OutlineSheet({ outline, open, onOpenChange }: OutlineSheetProps) {
         aria-describedby={undefined}
         onOverlayClick={() => onOpenChange(false)}
         onCloseAutoFocus={(e) => e.preventDefault()}
-        className="gap-0 px-0"
+        className="gap-0 px-0 overflow-hidden"
       >
         <AlertDialogTitle className="px-5 pt-1 pb-3 text-center text-base font-medium text-text">
           Outline
         </AlertDialogTitle>
-        <ul>
+        <ul
+          ref={scrollToCurrent}
+          className="relative min-h-0 px-2 overflow-y-auto overscroll-contain"
+        >
           {outline.headings.map(({ text, depth }, i) => (
-            <li key={i}>
+            <li key={i} className={cn(depth === 0 && "not-first:mt-2")}>
               <button
                 type="button"
                 aria-current={i === outline.current ? "location" : undefined}
@@ -155,12 +159,12 @@ function OutlineSheet({ outline, open, onOpenChange }: OutlineSheetProps) {
                   editorHandle.current?.outline.show(i);
                 }}
                 className={cn(
-                  "w-full min-h-12 py-2 pr-5 text-left text-base cursor-pointer",
-                  i === outline.current
-                    ? "text-text font-medium"
-                    : "text-text-muted",
+                  "w-full px-3 rounded-xl text-left cursor-pointer",
+                  depth === 0
+                    ? "min-h-12 text-base font-semibold text-text"
+                    : "min-h-11 text-sm text-text-muted",
+                  i === outline.current && "bg-bg-muted text-text",
                 )}
-                style={{ paddingLeft: 20 + depth * 16 }}
               >
                 <span dir="auto" className="block truncate">
                   {text}
