@@ -82,6 +82,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - `backlinks` lists private pages with their linking lines, because only the app calls it, on the device that can already read them. The index stays in memory and is never written to disk. The CLI has no backlinks command; one would have to leave private pages out, with a test that proves it.
 
+## `src-tauri/src/pages/versions.rs`
+
+- Older versions of private pages are decrypted in memory and returned to the window. Nothing is cached or written, inside the workspace or out. Only the app calls it; the CLI has no history command, and one would have to leave private pages out, with a test that proves it.
+
 ## `src-tauri/src/created.rs`
 
 - `.aether/created.tsv` is committed, so created times of private pages go to `.git/aether-created.tsv`, split on save and re-split before each commit like pins (`created::resplit_private`). The same holds for `pinnedAt`, whose private entries go to `.git/aether-pinned-at.json`.

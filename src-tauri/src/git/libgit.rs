@@ -17,11 +17,11 @@ const BRANCH: &str = "main";
 const NO_TOKEN: &str = "This remote needs an access token. Add one in Settings, then sync again.";
 const AUTH_FAILED: &str = "Authentication failed. Check your access token.";
 
-fn err(e: git2::Error) -> String {
+pub(crate) fn err(e: git2::Error) -> String {
     e.message().to_string()
 }
 
-fn open(root: &Path) -> Result<Repository, String> {
+pub(crate) fn open(root: &Path) -> Result<Repository, String> {
     Repository::open(root).map_err(err)
 }
 

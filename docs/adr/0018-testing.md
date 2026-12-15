@@ -106,6 +106,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - FakeFiles in tests/e2e/fake-backend.ts maps a path relative to the workspace root, with its extension and / separators (for example a/b/Note.md), to the file's content. Specs seed and read files with keys in exactly this form.
 - window.aetherFakeWindowsUrls in tests/e2e/fake-backend.ts makes mockConvertFileSrc produce Windows display URLs (http://asset.localhost/...), which a spec can serve with page.route. The default macOS asset:// URLs are used otherwise.
+- window.aetherFakeVersions in tests/e2e/fake-backend.ts is the list of older versions each page has, with their texts. Without it a page has none.
 - DEFAULT_SETTINGS in tests/e2e/fake-backend.ts is Rust's Settings::default() serialized, with every Option null. It is typed as the app's Settings so TypeScript fails when a field is added to Settings and not to the fake.
 - The fake backend in tests/e2e/fake-backend.ts has one in-memory set of files. Any folder the app opens holds those files, and file paths stay under /fake/workspace.
 - seededAt in tests/e2e/fake-backend.ts is the fake clock value when seeded files were written. Every later write increments the clock, so seeded files are always older than anything a test saves and recency ordering is predictable.

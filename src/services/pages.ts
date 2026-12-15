@@ -3,6 +3,8 @@ import type { Page, PageInfo, PageMetadata } from "../types/page";
 import type { SubPageCounts } from "../types/generated/SubPageCounts";
 import type { SearchResult } from "../types/generated/SearchResult";
 import type { Backlinks } from "../types/generated/Backlinks";
+import type { PageVersion } from "../types/generated/PageVersion";
+import type { PageVersions } from "../types/generated/PageVersions";
 import type { ArchivedPage } from "../types/generated/ArchivedPage";
 import type { RankedPage } from "../types/generated/RankedPage";
 import type { MainWindowStart } from "../types/generated/MainWindowStart";
@@ -10,6 +12,8 @@ import type { MainWindowStart } from "../types/generated/MainWindowStart";
 export type {
   ArchivedPage,
   Backlinks,
+  PageVersion,
+  PageVersions,
   SubPageCounts,
   SearchResult,
   RankedPage,
@@ -49,6 +53,17 @@ export async function getPageInfo(id: string): Promise<PageInfo> {
 
 export async function listBacklinks(id: string): Promise<Backlinks> {
   return invoke("list_backlinks", { id });
+}
+
+export async function listPageVersions(id: string): Promise<PageVersions> {
+  return invoke("list_page_versions", { id });
+}
+
+export async function readPageVersion(
+  id: string,
+  { commit, file }: PageVersion,
+): Promise<string> {
+  return invoke("read_page_version", { id, commit, file });
 }
 
 export async function savePage(id: string, content: string): Promise<Page> {

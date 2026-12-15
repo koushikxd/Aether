@@ -76,6 +76,16 @@ Each entry was a comment in the code. It names the file and the function, compon
 - libgit.rs clone of an empty remote removes the tracking config libgit2 writes for its fallback branch and points HEAD at main, because an empty remote names no branch and libgit2 would fall back to init.defaultBranch or master.
 - libgit.rs author reads user.name and user.email from the repository's own local config, not the device's global config, so the author shown is the one set for this workspace.
 
+## `src-tauri/src/pages/versions.rs`
+
+- Page history reads the repository through libgit2 on every platform, not through `git log` on desktop. The walk has to open encrypted blobs and compare texts at each commit, which `git log --follow` cannot do, and with two paths the phone and the desktop would disagree on which versions exist.
+- The walk follows every parent of a merge, not only the first. When a conflict was resolved by keeping one side, the text of the other side is only on its own branch, and that is a text someone looks for.
+- A commit counts as a version when its text differs from the text in each of its parents, after links are rewritten to the page's current place. So a move alone, which only changes relative links, adds no version, and neither does a merge that took one side as it was.
+- A renamed page is looked for only among the files its commit removed: first the same path (a change of case, or Make private and Make public, which swap the page for its encrypted file), then the one page with the same created time in `.aether/created.tsv`, then the most similar text, if at least half of it is shared. Git's own rename detection cannot compare encrypted files, and a rename here also changes the first line. A page is never matched to one that still exists.
+- Known limit: when a page is renamed and a new page takes its old name within one commit, the new page gets the old history. Telling them apart would need an id inside each page.
+- Known limit: when a private page is renamed and more than about half of its text is replaced within one commit, its older versions are not found. Created times of private pages never reach git, so only the text is left to compare. Keeping the encrypted file's id across a rename would fix it, but `vault::sync_plaintext` on the other devices would then keep the page under its old name too.
+- A link whose target is at neither place is left as written. Rewriting it would break the links between two pages that moved together, which work as they are, and would list a move as a new version.
+
 ## `src-tauri/src/git/sync.rs`
 
 - git/sync.rs is the single place for git work on a workspace with private pages, used by both app commands and agent requests; each step keeps the vault and pins in step with git so no caller has to.
