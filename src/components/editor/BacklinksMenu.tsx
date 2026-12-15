@@ -2,7 +2,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { usePagesActions } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
 import { cn } from "../../lib/utils";
-import { PageIcon } from "../icons";
+import { ChevronRightIcon, LinkIcon, PageIcon } from "../icons";
 import { backlinksLabel, useBacklinks } from "../pages/useBacklinks";
 import { menuContentClass, menuItemClass } from "../ui/menu";
 
@@ -13,24 +13,22 @@ export function BacklinksMenu({ pageId }: { pageId: string }) {
   if (total === 0) return null;
 
   return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger className="titlebar-no-drag h-7 shrink-0 rounded-md px-1.5 text-sm tabular-nums whitespace-nowrap text-text-muted cursor-pointer outline-none hover:bg-bg-muted hover:text-text focus-visible:bg-bg-muted data-[state=open]:bg-bg-muted data-[state=open]:text-text">
-        {backlinksLabel(total)}
-      </DropdownMenu.Trigger>
+    <DropdownMenu.Sub>
+      <DropdownMenu.SubTrigger
+        className={`${menuItemClass} data-[state=open]:bg-bg-muted`}
+      >
+        <LinkIcon className="w-4 h-4 stroke-[1.6]" />
+        <span className="flex-1 tabular-nums">{backlinksLabel(total)}</span>
+        <ChevronRightIcon className="w-4 h-4 stroke-[1.6] text-text-muted" />
+      </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
+        <DropdownMenu.SubContent
           className={cn(
             menuContentClass,
             "w-84 px-1 max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto overscroll-contain",
           )}
-          align="end"
           sideOffset={4}
-          onCloseAutoFocus={(e) => e.preventDefault()}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-              e.stopPropagation();
-            }
-          }}
+          collisionPadding={8}
         >
           {pages.map(({ id, title, line }) => (
             <DropdownMenu.Item
@@ -61,8 +59,8 @@ export function BacklinksMenu({ pageId }: { pageId: string }) {
               and {total - pages.length} more
             </DropdownMenu.Label>
           )}
-        </DropdownMenu.Content>
+        </DropdownMenu.SubContent>
       </DropdownMenu.Portal>
-    </DropdownMenu.Root>
+    </DropdownMenu.Sub>
   );
 }

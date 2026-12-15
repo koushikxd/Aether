@@ -94,7 +94,8 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/editor/BacklinksMenu.tsx`
 
-- Backlinks are a count in the page bar, not a section under the page. The page's end is where people type, and a list there would move as they do; the count is visible without scrolling.
+- Backlinks are a submenu of the page menu, not a count in the page bar: few pages need them often enough to earn a permanent place there.
+- The backlinks item sits below Delete, right above the page info. It appears once the lookup answers, after the menu has opened, and there it moves only text, never an item someone is about to click.
 
 ## `src/components/editor/Breadcrumbs.tsx`
 
