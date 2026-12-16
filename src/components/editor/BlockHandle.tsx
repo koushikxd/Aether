@@ -13,6 +13,7 @@ import {
   ArrowUpIcon,
   CopyIcon,
   GripVerticalIcon,
+  LinkIcon,
   PlusIcon,
   TrashIcon,
 } from "../icons";
@@ -35,6 +36,7 @@ import {
   TurnIntoItems,
   type DomBlock,
 } from "./blocks";
+import { headingSlugAt } from "./headingLinks";
 import { menuSeparatorClass } from "../ui/menu";
 
 interface Hovered extends DomBlock {
@@ -106,11 +108,13 @@ function dropLineAt(
 interface BlockHandleProps {
   editor: TiptapEditor;
   containerRef: RefObject<HTMLDivElement | null>;
+  onCopyHeadingLink?: (pos: number) => void;
 }
 
 export const BlockHandle = memo(function BlockHandle({
   editor,
   containerRef,
+  onCopyHeadingLink,
 }: BlockHandleProps) {
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -214,6 +218,10 @@ export const BlockHandle = memo(function BlockHandle({
   const up = hovered && siblingTarget(doc, hovered, -1);
   const down = hovered && siblingTarget(doc, hovered, 1);
   const turnable = hovered !== null && canTurnInto(hovered.node);
+  const linkable =
+    onCopyHeadingLink &&
+    hovered?.node.type.name === "heading" &&
+    headingSlugAt(doc, hovered.pos) !== null;
   const run = (action: () => void) => () => {
     action();
     focusInPlace();
@@ -300,6 +308,15 @@ export const BlockHandle = memo(function BlockHandle({
                     {shortcutHint("duplicateBlock")}
                   </span>
                 </DropdownMenu.Item>
+                {linkable && (
+                  <DropdownMenu.Item
+                    className={MENU_ITEM_CLASS}
+                    onSelect={run(() => onCopyHeadingLink(hovered.pos))}
+                  >
+                    <LinkIcon className="w-4 h-4 stroke-[1.6]" />
+                    Copy link to heading
+                  </DropdownMenu.Item>
+                )}
                 <DropdownMenu.Item
                   className={MENU_ITEM_CLASS}
                   disabled={up === null}

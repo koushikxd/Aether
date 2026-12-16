@@ -19,7 +19,7 @@ use crate::paths::{
     modified_secs, page_moves, parent_of, sub_page_dir, unix_secs, validate_parent_id, InvalidPath,
     Move,
 };
-use crate::relink::{Moved, Retitled};
+use crate::relink::{HeadingRename, Moved, Retitled};
 use crate::search::{SearchIndex, SearchResult};
 use layout::{create_bare_page_file, page_name_taken, remove_empty_sub_page_dir};
 use serde::{Deserialize, Serialize};
@@ -501,6 +501,20 @@ pub fn save(
     let content = std::fs::read_to_string(&new_path)?;
     let page = saved_page(root, ignored, &new_id, content, &new_path)?;
     Ok(Saved { page, renamed })
+}
+
+pub fn rename_headings(
+    root: &Path,
+    ignored: &[String],
+    id: &str,
+    renamed: &[HeadingRename],
+    own_links: bool,
+) -> Result<Vec<String>, PageError> {
+    abs_path_from_id(root, id)?;
+    let path = crate::paths::page_file(id);
+    Ok(crate::relink::relink_headings(
+        root, &path, renamed, own_links, ignored,
+    ))
 }
 
 fn saved_page(

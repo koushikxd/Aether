@@ -1,3 +1,4 @@
+use crate::relink::HeadingRename;
 use crate::test_support::TestWorkspace;
 
 #[test]
@@ -276,6 +277,63 @@ fn a_new_title_replaces_the_old_one_in_links_that_show_it() {
     assert!(workspace
         .read("Index.md")
         .contains("[Colors \\[v2\\] | a:](Index/Colors%20-[v2-]%20-%20a-.md)"));
+}
+
+#[test]
+fn links_follow_renamed_headings() {
+    let workspace = TestWorkspace::new();
+    let guide = "# Guide\n\n[Setup](#setup) [me](Guide.md#setup)\n";
+    workspace.write("Docs/Guide.md", guide);
+    workspace.write(
+        "Docs/Near.md",
+        "# Near\n\n[Setup](Guide.md#setup) [how to](<./Guide.md#setup>) [Setup](#setup)\n[second](Guide.md#setup-1) [Guide](Guide.md) [café](Guide.md#caf%C3%A9)\n`[Setup](Guide.md#setup)`\n",
+    );
+    workspace.write(
+        "Far.md",
+        "# Far\n\n| [Setup](Docs/Guide.md#setup \"tip\") |\n| --- |\n\n[Setup](Other.md#setup)\n",
+    );
+    let rename = |from: &str, to: &str, from_text: &str, to_text: &str| HeadingRename {
+        from: from.to_string(),
+        to: to.to_string(),
+        from_text: from_text.to_string(),
+        to_text: to_text.to_string(),
+    };
+    let rename_headings = |renamed: Vec<HeadingRename>, own_links: bool| {
+        tauri::async_runtime::block_on(crate::commands::pages::rename_headings(
+            workspace.handle().clone(),
+            "Docs/Guide".to_string(),
+            renamed,
+            own_links,
+            workspace.state(),
+        ))
+        .expect("rename_headings");
+    };
+
+    rename_headings(
+        vec![
+            rename("setup", "install--run", "Setup", "Install | *run*"),
+            rename("setup-1", "setup", "Setup", "Setup"),
+            rename("café", "bar", "café", "bar"),
+        ],
+        false,
+    );
+
+    workspace.save_artifact("links_follow_renamed_headings");
+    assert_eq!(
+        workspace.read("Docs/Near.md"),
+        "# Near\n\n[Install | \\*run\\*](Guide.md#install--run) [how to](<./Guide.md#install--run>) [Setup](#setup)\n[second](Guide.md#setup) [Guide](Guide.md) [bar](Guide.md#bar)\n`[Setup](Guide.md#setup)`\n"
+    );
+    assert_eq!(
+        workspace.read("Far.md"),
+        "# Far\n\n| [Install \\| \\*run\\*](Docs/Guide.md#install--run \"tip\") |\n| --- |\n\n[Setup](Other.md#setup)\n"
+    );
+    assert_eq!(workspace.read("Docs/Guide.md"), guide);
+
+    rename_headings(vec![rename("setup", "start", "Setup", "Start")], true);
+    assert_eq!(
+        workspace.read("Docs/Guide.md"),
+        "# Guide\n\n[Start](#start) [me](Guide.md#start)\n"
+    );
 }
 
 #[test]

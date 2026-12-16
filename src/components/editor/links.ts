@@ -4,7 +4,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { toast } from "sonner";
-import { isPageHref, linkedPageId } from "../../lib/assetPaths";
+import { isPageHref, linkedHeading, linkedPageId } from "../../lib/assetPaths";
 import { errorMessage } from "../../lib/errors";
 import { openUrl } from "../../services/system";
 import type { PageMetadata } from "../../types/page";
@@ -96,12 +96,13 @@ export const PageLinkBlocks = Extension.create({
 export interface LinkTargets {
   pages: PageMetadata[];
   fromId: string | null;
-  open: (id: string, inNewTab: boolean) => void;
+  open: (id: string, inNewTab: boolean, heading?: string | null) => void;
 }
 
 export function useLinkClicks(
   editor: Editor | null,
   targets: () => LinkTargets | null,
+  showHeading: (slug: string) => boolean,
 ) {
   useEffect(() => {
     if (!editor) return undefined;
@@ -136,10 +137,19 @@ export function useLinkClicks(
       if (!link) return;
       e.preventDefault();
       const href = link.getAttribute("href") ?? "";
+      const heading = linkedHeading(href);
       const linkedId = pages?.fromId && linkedPageId(href, pages.fromId);
+      if (href.startsWith("#") || (heading && linkedId === pages?.fromId)) {
+        if (heading && !showHeading(heading)) {
+          toast.info(
+            `No heading at "#${heading}" in this page. Fix the link or add the heading.`,
+          );
+        }
+        return;
+      }
       if (pages && linkedId) {
         if (pages.pages.some((p) => p.id === linkedId)) {
-          pages.open(linkedId, withModifier);
+          pages.open(linkedId, withModifier, heading);
         } else {
           toast.info(
             `No page at "${linkedId}". Fix the link or create the page.`,
@@ -153,5 +163,5 @@ export function useLinkClicks(
     const dom = editor.view.dom;
     dom.addEventListener("click", handleClick);
     return () => dom.removeEventListener("click", handleClick);
-  }, [editor, targets]);
+  }, [editor, targets, showHeading]);
 }

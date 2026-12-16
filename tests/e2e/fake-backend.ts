@@ -23,9 +23,11 @@ import type {
   Settings,
 } from "../../src/types/page";
 import { escapeMarkdownText } from "../../src/components/editor/markdown";
+import type { HeadingRename } from "../../src/types/generated/HeadingRename";
 import { isInside, leafOf, parentOf } from "../../src/lib/pageIds";
 import {
   IMAGE_EXTENSIONS,
+  linkedHeading,
   pagePath,
   relativeLink,
 } from "../../src/lib/assetPaths";
@@ -672,6 +674,43 @@ function savePage(args: Args): Page {
   return page(newId);
 }
 
+function isHeadingRename(value: unknown): value is HeadingRename {
+  return typeof value === "object" && value !== null && "fromText" in value;
+}
+
+function renameHeadings(args: Args): null {
+  const own = `${str(args, "id")}.md`;
+  const renamed = Array.isArray(args.renamed)
+    ? args.renamed.filter(isHeadingRename)
+    : [];
+  const changedIds: string[] = [];
+  for (const path of Object.keys(files).filter(isPageFile)) {
+    if (path === own && !args.ownLinks) continue;
+    const relinked = files[path].replace(
+      /\[((?:\\.|[^\]\\])*)\]\(([^\s)#]*)(#[^\s)]+)/g,
+      (match, label: string, dest: string, hash: string) => {
+        const target = dest
+          ? pagePath(dest, { workspace: WORKSPACE_ROOT, pageId: path })
+          : path;
+        const heading = renamed.find(
+          ({ from }) => target === own && from === linkedHeading(hash),
+        );
+        if (!heading) return match;
+        const shown =
+          displayTitle(label) === heading.fromText
+            ? escapeMarkdownText(heading.toText)
+            : label;
+        return `[${shown}](${dest}#${heading.to}`;
+      },
+    );
+    if (relinked === files[path]) continue;
+    writeFile(path, relinked);
+    changedIds.push(path.slice(0, -3));
+  }
+  void emit("file-change", { changedIds });
+  return null;
+}
+
 function createPage(args: Args): Page {
   const folder = optStr(args, "parentId");
   const hidden = folder?.split("/").find(isHiddenDir);
@@ -1105,6 +1144,7 @@ const handlers: Record<string, Handler> = {
       ({ commit }) => commit === str(args, "commit"),
     )?.text,
   save_page: savePage,
+  rename_headings: renameHeadings,
   search_pages: searchPages,
   rank_pages: rankPages,
   record_page_open: recordPageOpen,

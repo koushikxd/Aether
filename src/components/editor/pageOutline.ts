@@ -2,6 +2,7 @@ import { useMemo, useRef, type RefObject } from "react";
 import type { Editor } from "@tiptap/core";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { blockText } from "./clipboard";
+import { headingPos } from "./headingLinks";
 import { titleAt } from "./Title";
 
 export interface OutlineHeading {
@@ -17,6 +18,7 @@ export interface PageOutline {
 export interface OutlineReader {
   read: () => PageOutline;
   show: (index: number) => void;
+  showHeading: (slug: string) => boolean;
 }
 
 export const MIN_HEADINGS = 2;
@@ -78,6 +80,15 @@ function openTogglesAround(element: HTMLElement) {
   }
 }
 
+export function scrollToHeading(editor: Editor, slug: string): boolean {
+  const pos = headingPos(editor.state.doc, slug);
+  const element = pos === null ? null : elementAt(editor, pos);
+  if (!element) return false;
+  openTogglesAround(element);
+  element.scrollIntoView({ block: "start" });
+  return true;
+}
+
 export function usePageOutline(
   editor: Editor | null,
   containerRef: RefObject<HTMLElement | null>,
@@ -86,6 +97,15 @@ export function usePageOutline(
 
   return useMemo(() => {
     if (!editor) return null;
+    const showAt = (pos: number) => {
+      const container = containerRef.current;
+      const element = elementAt(editor, pos);
+      if (!container || !element) return;
+      openTogglesAround(element);
+      if (pos === titleAt(editor.state.doc).pos) container.scrollTo(0, 0);
+      else element.scrollIntoView({ block: "start" });
+      pickedRef.current = { element, scrollTop: container.scrollTop };
+    };
     return {
       read: () => {
         const container = containerRef.current;
@@ -109,15 +129,32 @@ export function usePageOutline(
         };
       },
       show: (index) => {
-        const container = containerRef.current;
         const section: Section | undefined = sectionsIn(editor.state.doc)[
           index
         ];
-        const element = section && elementAt(editor, section.pos);
-        if (!container || !element) return;
-        openTogglesAround(element);
-        element.scrollIntoView({ block: "start" });
-        pickedRef.current = { element, scrollTop: container.scrollTop };
+        if (section) showAt(section.pos);
+      },
+      showHeading: (slug) => {
+        const pos = headingPos(editor.state.doc, slug);
+        if (pos === null) return false;
+        showAt(pos);
+        const shown = pickedRef.current;
+        for (const image of editor.view.dom.querySelectorAll("img")) {
+          if (image.complete) continue;
+          image.addEventListener(
+            "load",
+            () => {
+              const isUntouched =
+                pickedRef.current === shown &&
+                containerRef.current?.scrollTop === shown?.scrollTop;
+              if (!isUntouched || !shown?.element.isConnected) return;
+              shown.element.scrollIntoView({ block: "start" });
+              shown.scrollTop = containerRef.current?.scrollTop ?? 0;
+            },
+            { once: true },
+          );
+        }
+        return true;
       },
     };
   }, [editor, containerRef]);

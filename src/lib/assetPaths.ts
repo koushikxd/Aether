@@ -9,6 +9,7 @@ export interface PageLocation {
 
 const ASSET_URL = /^(?:asset:\/\/localhost|https?:\/\/asset\.localhost)\/(.+)$/;
 const NOT_RELATIVE = /^(?:[a-z][a-z\d+.-]*:|[/\\#])/i;
+const HEADING_LINK_URL = /\]\(file:\/\/\/([^\s()#]+\.md)#([^\s()]+)\)/g;
 const UNSAFE_IN_LINK = /[\s%<>()#?]/g;
 
 function segments(path: string): string[] {
@@ -40,8 +41,10 @@ function pageDir(pageId: string): string[] {
   return segments(pageId).slice(0, -1);
 }
 
-function fromAssetUrl(src: string, workspace: string): string[] | null {
-  const encoded = ASSET_URL.exec(src)?.[1];
+function inWorkspace(
+  encoded: string | undefined,
+  workspace: string,
+): string[] | null {
   const absolute = encoded && decode(encoded);
   const file = absolute ? normalize(segments(absolute)) : null;
   const root = segments(workspace);
@@ -49,6 +52,10 @@ function fromAssetUrl(src: string, workspace: string): string[] | null {
   return root.every((part, i) => part === file[i])
     ? file.slice(root.length)
     : null;
+}
+
+function fromAssetUrl(src: string, workspace: string): string[] | null {
+  return inWorkspace(ASSET_URL.exec(src)?.[1], workspace);
 }
 
 function fromRelative(src: string, pageId: string): string[] | null {
@@ -82,10 +89,23 @@ export function linkedPageId(href: string, pageId: string): string | null {
   return path?.endsWith(".md") ? path.slice(0, -3) : null;
 }
 
+export function linkedHeading(href: string): string | null {
+  const at = href.indexOf("#");
+  return at === -1 ? null : decode(href.slice(at + 1)) || null;
+}
+
 export function assetUrl(workspace: string, path: string): string {
   const sep = workspace.includes("\\") ? "\\" : "/";
   const root = workspace.replace(/[\\/]+$/, "");
   return convertFileSrc([root, ...segments(path)].join(sep));
+}
+
+function encodePath(path: string[]): string {
+  return path
+    .join("/")
+    .replace(UNSAFE_IN_LINK, (c) =>
+      c === "(" ? "%28" : c === ")" ? "%29" : encodeURIComponent(c),
+    );
 }
 
 function relativeTo(pageId: string, path: string[]): string {
@@ -98,11 +118,10 @@ function relativeTo(pageId: string, path: string[]): string {
   ) {
     shared += 1;
   }
-  return [...dir.slice(shared).map(() => ".."), ...path.slice(shared)]
-    .join("/")
-    .replace(UNSAFE_IN_LINK, (c) =>
-      c === "(" ? "%28" : c === ")" ? "%29" : encodeURIComponent(c),
-    );
+  return encodePath([
+    ...dir.slice(shared).map(() => ".."),
+    ...path.slice(shared),
+  ]);
 }
 
 export function relativeLink(fromPath: string, toPath: string): string {
@@ -111,6 +130,25 @@ export function relativeLink(fromPath: string, toPath: string): string {
 
 export function pageHref(fromId: string, toId: string): string {
   return relativeLink(fromId, `${toId}.md`);
+}
+
+export function headingLinkUrl(
+  { workspace, pageId }: PageLocation,
+  slug: string,
+): string {
+  return `file:///${encodePath(segments(`${workspace}/${pageId}.md`))}#${slug}`;
+}
+
+export function withRelativeHeadingLinks(
+  markdown: string,
+  { workspace, pageId }: PageLocation,
+): string {
+  return markdown.replace(HEADING_LINK_URL, (link, encoded: string, slug) => {
+    const path = inWorkspace(encoded, workspace);
+    if (!path) return link;
+    const isOwn = path.join("/") === `${pageId}.md`;
+    return `](${isOwn ? "" : relativeTo(pageId, path)}#${slug})`;
+  });
 }
 
 export { IMAGE_EXTENSIONS };

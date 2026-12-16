@@ -140,6 +140,8 @@ Each entry was a comment in the code. It names the file and the function, compon
 - In src/lib/assetPaths.ts, `UNSAFE_IN_LINK` lists the characters that end or break a markdown link destination (whitespace, `%`, `<`, `>`, parentheses, `#`, `?`), and `relativeTo` percent-encodes them so written links parse in other markdown apps.
 - In src/lib/assetPaths.ts, `withFileCards` turns a paragraph holding only a link, without a title, to a non-image file directly in `assets/` into a file card node. File cards are stored as that plain markdown link so other apps read them as ordinary links.
 
+- Copy link to heading puts `[Setup](file:///.../Page.md#setup)` on the clipboard, and `withRelativeHeadingLinks` makes it relative on paste. A relative link would only work in pages of one folder, and the copying page cannot know where it will be pasted. The file URL also opens outside Aether. A link to another workspace is left as it is.
+
 ## `src/lib/shortcuts.ts`
 
 - In src/lib/shortcuts.ts, `duplicateBlock` has no keys and only appears in the shortcut list, because the editor's own TipTap `Mod-d` keyboard binding in src/components/editor/blocks.tsx handles it.

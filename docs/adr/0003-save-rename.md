@@ -150,6 +150,16 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - `placedOrder` in src/lib/pageTree.ts returns the target level's ids with the dropped pages inserted, using the ids they have before any move; the caller must map them through the move's new ids before saving the order.
 
+## `src/components/editor/headingLinks.ts` and `src/lib/headings.ts`
+
+- Links follow a renamed heading when the user leaves the heading, not on each save. Saves run half a second after a pause in typing, so following them would rewrite other pages for every half-typed name.
+- The editor decides which heading was renamed, because only it knows when the user is done. `pages::save` sees every pause, and an outside edit gives no before and after. So the CLI and other editors do not update heading links.
+- Headings are matched by position between two lists of texts: what is equal at the start and end is kept, and the rest is a rename only when both sides have the same length and share no text. A moved heading is therefore never taken for a rename.
+- A heading left empty holds the update back, so clearing a heading and typing the new name later still carries its links over.
+- Two headings with the same text are told apart by GitHub's numbering (`setup`, `setup-1`), so GitHub and VS Code follow the same links. Markdown has nowhere to keep an id. When an edit changes a heading's number, its links follow. Swapping two headings with the same text swaps what their links reach.
+- When a save is pending, the update waits for it instead of saving at once. A save can rename the page, and one that ran as the editor lost focus moved the sidebar row under the pointer and swallowed the click.
+- Entering a heading does not trigger the update: the browser can report a click's caret together with the first keystroke, which would count a half-typed name as final.
+
 ## `src/services/pages.ts`
 
 - In src/services/pages.ts, movePage takes "" as parentId to move a page to the top level, while createPage takes undefined (sent as null). The Rust move_page command expects a string, so callers must pass "" rather than null.

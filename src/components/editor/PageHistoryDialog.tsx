@@ -26,6 +26,7 @@ import {
   IconButton,
   OpenSheetMarker,
 } from "../ui";
+import { scrollToHeading } from "./pageOutline";
 import { clipboardText } from "./clipboard";
 import { editorHandle } from "./editorHandle";
 import { useEditorExtensions } from "./extensions";
@@ -96,7 +97,11 @@ function VersionText({ pageId, markdown, onLeave }: VersionTextProps) {
     },
   });
   const linkTargets = useCallback(() => targetsRef.current, [targetsRef]);
-  useLinkClicks(editor, linkTargets);
+  const showHeading = useCallback(
+    (slug: string) => !!editor && scrollToHeading(editor, slug),
+    [editor],
+  );
+  useLinkClicks(editor, linkTargets, showHeading);
 
   return (
     <EditorContent

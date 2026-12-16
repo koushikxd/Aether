@@ -2,6 +2,7 @@ use crate::pages::text::escape_markdown;
 use crate::paths::{after_moves, page_file, page_files, relocate, Move};
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 use regex::Regex;
+use serde::Deserialize;
 use std::ops::Range;
 use std::path::Path;
 use std::sync::LazyLock;
@@ -287,12 +288,12 @@ pub struct Retitled<'a> {
     pub title: &'a str,
 }
 
-fn retitle_links(markdown: &str, page_path: &str, retitled: &Retitled) -> String {
+fn relabel_links<'a>(markdown: &str, new_label: impl Fn(&str, &str) -> Option<&'a str>) -> String {
     struct OpenLink {
+        dest: String,
         label: Range<usize>,
         shown: String,
     }
-    let dir = parent_dir(page_path);
     let mut out = String::with_capacity(markdown.len());
     let mut cursor = 0;
     let mut in_cell = false;
@@ -306,9 +307,8 @@ fn retitle_links(markdown: &str, page_path: &str, retitled: &Retitled) -> String
                 dest_url,
                 ..
             }) => {
-                let to_page =
-                    link_target(&dir, &dest_url).is_some_and(|(path, _)| path == retitled.path);
-                open = to_page.then(|| OpenLink {
+                open = Some(OpenLink {
+                    dest: dest_url.into_string(),
                     label: range.start + 1..range.start + 1,
                     shown: String::new(),
                 });
@@ -321,15 +321,15 @@ fn retitle_links(markdown: &str, page_path: &str, retitled: &Retitled) -> String
             }
             Event::End(TagEnd::Link) => {
                 let Some(link) = open.take() else { continue };
-                if !retitled.shown_before.contains(&link.shown.as_str()) {
+                let Some(label) = new_label(&link.dest, &link.shown) else {
                     continue;
-                }
-                let title = escape_markdown(retitled.title);
+                };
+                let label = escape_markdown(label);
                 out.push_str(&markdown[cursor..link.label.start]);
                 out.push_str(&if in_cell {
-                    title.replace('|', "\\|")
+                    label.replace('|', "\\|")
                 } else {
-                    title
+                    label
                 });
                 cursor = link.label.end;
             }
@@ -338,6 +338,55 @@ fn retitle_links(markdown: &str, page_path: &str, retitled: &Retitled) -> String
     }
     out.push_str(&markdown[cursor..]);
     out
+}
+
+fn retitle_links(markdown: &str, page_path: &str, retitled: &Retitled) -> String {
+    let dir = parent_dir(page_path);
+    relabel_links(markdown, |dest, shown| {
+        let (path, _) = link_target(&dir, dest)?;
+        (path == retitled.path && retitled.shown_before.contains(&shown)).then_some(retitled.title)
+    })
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct HeadingRename {
+    pub from: String,
+    pub to: String,
+    pub from_text: String,
+    pub to_text: String,
+}
+
+fn rename_headings(
+    markdown: &str,
+    page_path: &str,
+    heading_path: &str,
+    renamed: &[HeadingRename],
+) -> String {
+    let dir = parent_dir(page_path);
+    let find = |dest: &str| {
+        let (path, fragment) = if dest.starts_with('#') {
+            (page_path.to_string(), dest)
+        } else {
+            link_target(&dir, dest)?
+        };
+        let slug = urlencoding::decode(fragment.strip_prefix('#')?).ok()?;
+        renamed
+            .iter()
+            .find(|heading| path == heading_path && heading.from == slug)
+    };
+    let relabeled = relabel_links(markdown, |dest, shown| {
+        find(dest)
+            .filter(|heading| heading.from_text == shown)
+            .map(|heading| heading.to_text.as_str())
+    });
+    map_destinations(&relabeled, |dest| {
+        let heading = find(dest)?;
+        let (path, _) = dest.split_once('#')?;
+        let close = if dest.starts_with('<') { ">" } else { "" };
+        Some(format!("{path}#{}{close}", encode(&heading.to)))
+    })
 }
 
 pub fn linked_paths(markdown: &str, page_path: &str) -> Vec<String> {
@@ -412,6 +461,47 @@ pub fn links(markdown: &str, page_path: &str) -> Vec<Link> {
     found
 }
 
+fn write_links(
+    file: &Path,
+    id: String,
+    markdown: String,
+    rewritten: String,
+    stale: &mut Vec<String>,
+) -> String {
+    if rewritten == markdown {
+        return markdown;
+    }
+    match std::fs::write(file, &rewritten) {
+        Ok(()) => rewritten,
+        Err(_) => {
+            stale.push(id);
+            markdown
+        }
+    }
+}
+
+pub fn relink_headings(
+    root: &Path,
+    heading_path: &str,
+    renamed: &[HeadingRename],
+    own_links: bool,
+    ignored_dirs: &[String],
+) -> Vec<String> {
+    let mut stale = Vec::new();
+    for (id, entry) in page_files(root, ignored_dirs) {
+        let path = page_file(&id);
+        if path == heading_path && !own_links {
+            continue;
+        }
+        let Ok(markdown) = std::fs::read_to_string(entry.path()) else {
+            continue;
+        };
+        let rewritten = rename_headings(&markdown, &path, heading_path, renamed);
+        write_links(entry.path(), id, markdown, rewritten, &mut stale);
+    }
+    stale
+}
+
 pub fn relink_pages(
     root: &Path,
     moves: &[Move],
@@ -433,17 +523,7 @@ pub fn relink_pages(
         if let Some(retitled) = retitled.filter(|r| r.path != new_path) {
             rewritten = retitle_links(&rewritten, &new_path, retitled);
         }
-        let markdown = if rewritten == markdown {
-            markdown
-        } else {
-            match std::fs::write(entry.path(), &rewritten) {
-                Ok(()) => rewritten,
-                Err(_) => {
-                    stale.push(id);
-                    markdown
-                }
-            }
-        };
+        let markdown = write_links(entry.path(), id, markdown, rewritten, &mut stale);
         if old_path != new_path {
             moved.push(Moved {
                 old_path,

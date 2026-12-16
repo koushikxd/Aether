@@ -1,8 +1,15 @@
-import type { KeyboardEvent } from "react";
+import type {
+  ClipboardEvent as ReactClipboardEvent,
+  KeyboardEvent,
+} from "react";
 import type { Editor, JSONContent } from "@tiptap/core";
 import type { Fragment, Node as PMNode, Slice } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
+import {
+  withRelativeHeadingLinks,
+  type PageLocation,
+} from "../../lib/assetPaths";
 import { isList } from "./blocks";
 import { titleAt } from "./Title";
 
@@ -128,11 +135,22 @@ export function selectSourceLineToCut(
   );
 }
 
+export function pasteHeadingLinkInSource(
+  event: ReactClipboardEvent<HTMLTextAreaElement>,
+  location: PageLocation | null,
+) {
+  const text = event.clipboardData.getData("text/plain");
+  const relative = location ? withRelativeHeadingLinks(text, location) : text;
+  if (relative === text) return;
+  event.preventDefault();
+  document.execCommand("insertText", false, relative);
+}
+
 export function handlePaste(
   editor: Editor | null,
   event: ClipboardEvent,
   pasteImage: (blob: Blob) => void,
-  parse: (markdown: string) => JSONContent | null,
+  parse: (markdown: string) => JSONContent | JSONContent[] | null,
 ): boolean {
   const data = event.clipboardData;
   if (!data) return false;
@@ -152,7 +170,8 @@ export function handlePaste(
   try {
     const content = parse(text);
     if (!content) return false;
-    editor.commands.insertContent(content);
+    const chain = editor.chain().insertContent(content);
+    (Array.isArray(content) ? chain.unsetMark("link") : chain).run();
     return true;
   } catch {
     return false;
