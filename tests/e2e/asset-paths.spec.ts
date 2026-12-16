@@ -2,8 +2,10 @@ import { expect, test } from "@playwright/test";
 import { mockConvertFileSrc } from "@tauri-apps/api/mocks";
 import type { JSONContent } from "@tiptap/core";
 import {
+  headingLinkUrl,
   type PageLocation,
   withDisplaySrcs,
+  withRelativeHeadingLinks,
   withRelativeSrcs,
 } from "../../src/lib/assetPaths";
 
@@ -107,4 +109,20 @@ test.describe("macOS and Linux", () => {
       "x.png",
     );
   });
+});
+
+test("a copied heading link becomes relative to the page it is pasted in", () => {
+  for (const at of [MAC, WIN]) {
+    const url = headingLinkUrl({ ...at, pageId: "a/My (old) #1" }, "setup");
+    const link = `[Setup](${url})`;
+    expect(withRelativeHeadingLinks(link, at)).toBe(
+      "[Setup](../My%20%28old%29%20%231.md#setup)",
+    );
+    expect(
+      withRelativeHeadingLinks(link, { ...at, pageId: "a/My (old) #1" }),
+    ).toBe("[Setup](#setup)");
+    expect(withRelativeHeadingLinks(link, { ...at, workspace: "/Other" })).toBe(
+      link,
+    );
+  }
 });

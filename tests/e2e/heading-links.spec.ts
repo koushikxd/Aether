@@ -14,6 +14,8 @@ const GUIDE = [
   filler("Second"),
 ].join("\n\n");
 
+const GUIDE_URL = "file:///fake/workspace/Docs/Guide.md";
+
 const heading = (app: AetherApp, name: string, nth = 0) =>
   app.editor.getByRole("heading", { name, exact: true }).nth(nth);
 
@@ -36,6 +38,28 @@ async function expectAtTop(app: AetherApp, name: string, nth = 0) {
       return distance >= 0 && distance < 60;
     })
     .toBe(true);
+}
+
+async function copyHeadingLink(app: AetherApp, name: string, nth = 0) {
+  await heading(app, name, nth).hover();
+  await app.page.getByRole("button", { name: "Block actions" }).click();
+  await app.page
+    .getByRole("menuitem", { name: "Copy link to heading" })
+    .click();
+}
+
+async function paste(app: AetherApp, target: string, text: unknown) {
+  await app.page.locator(target).evaluate((el, value) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", String(value));
+    el.dispatchEvent(
+      new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }, text);
 }
 
 test("a link with a heading opens the page at that heading", async ({
@@ -66,6 +90,46 @@ test("a link to a heading in the same page scrolls without reading the page agai
   await app.editor.getByText("Jump").click();
   await expectAtTop(app, "Usage");
   expect((await app.calls("read_page")).length).toBe(reads);
+});
+
+test("a copied heading link works in the same page, another folder, and the source view", async ({
+  app,
+}) => {
+  await app.seed({
+    "Docs/Guide.md": GUIDE,
+    "Work/Log.md": "# Log\n\nRead this: \n\nEnd\n",
+  });
+  await openPage(app, "Docs/Guide", "Guide");
+  await copyHeadingLink(app, "Setup", 1);
+  await expect
+    .poll(() => app.clipboard())
+    .toBe(`[Setup](${GUIDE_URL}#setup-1)`);
+  const copied = await app.clipboard();
+
+  await app.caretAtEnd("First line 0");
+  await paste(app, ".ProseMirror", copied);
+  await app.page.keyboard.type(" first");
+  await expect
+    .poll(() => app.file("Docs/Guide.md"))
+    .toContain("First line 0[Setup](#setup-1) first\n");
+
+  await openPage(app, "Work/Log", "Log");
+  await app.caretAtEnd("End");
+  await paste(app, ".ProseMirror", copied);
+  await expect
+    .poll(() => app.file("Work/Log.md"))
+    .toContain("End[Setup](../Docs/Guide.md#setup-1)");
+
+  await app.page.keyboard.press("ControlOrMeta+Shift+m");
+  const source = app.page.locator("[data-editor-scroll] textarea");
+  await source.evaluate((el: HTMLTextAreaElement) => {
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  });
+  await paste(app, "[data-editor-scroll] textarea", copied);
+  await expect(source).toHaveValue(
+    /End\[Setup\]\(\.\.\/Docs\/Guide\.md#setup-1\)\s*\[Setup\]\(\.\.\/Docs\/Guide\.md#setup-1\)/,
+  );
 });
 
 test("an image that loads above a linked heading does not push it away", async ({

@@ -42,9 +42,11 @@ import {
   clipboardText,
   cutLine,
   handlePaste,
+  pasteHeadingLinkInSource,
   selectSourceLineToCut,
 } from "./clipboard";
 import { useLinkClicks, type LinkTargets } from "./links";
+import { copyHeadingLink } from "./headingLinks";
 import { removedSubPages } from "./removedSubPages";
 import { showTableMenu } from "./tableMenu";
 import {
@@ -66,6 +68,7 @@ import {
   pageHref,
   PATH_ATTRS,
   withDisplaySrcs,
+  withRelativeHeadingLinks,
   type PageLocation,
 } from "../../lib/assetPaths";
 import { changedTargets, editorMarkdown, withChangedTargets } from "./markdown";
@@ -503,10 +506,21 @@ export function Editor({
       handlePaste: (_view, event) =>
         handlePaste(editorRef.current, event, pasteImage, (markdown) => {
           const manager = editorRef.current?.storage.markdown?.manager;
-          return manager ? parseMarkdown(manager, markdown) : null;
+          const location = loadedPageLocation();
+          const pasted = location
+            ? withRelativeHeadingLinks(markdown, location)
+            : markdown;
+          if (!manager) return null;
+          const doc = parseMarkdown(manager, pasted);
+          const [only, ...rest] = doc.content ?? [];
+          const isInline =
+            pasted !== markdown &&
+            rest.length === 0 &&
+            only?.type === "paragraph";
+          return isInline ? (only.content ?? []) : doc;
         }),
     }),
-    [pasteImage, parseMarkdown, titleGap, pagesCtxRef],
+    [pasteImage, parseMarkdown, titleGap, pagesCtxRef, loadedPageLocation],
   );
 
   const editor = useEditor({
@@ -554,6 +568,15 @@ export function Editor({
     [outline],
   );
   useLinkClicks(editor, linkTargets, showHeading);
+
+  const copyLinkToHeading = useCallback(
+    (pos: number) => {
+      const location = loadedPageLocation();
+      if (!editor || !location) return;
+      void copyHeadingLink(editor.state.doc, pos, location);
+    },
+    [editor, loadedPageLocation],
+  );
 
   useEffect(() => {
     if (!currentPage || !editor) {
@@ -985,6 +1008,9 @@ export function Editor({
                 value={sourceContent}
                 onChange={(e) => handleSourceChange(e.target.value)}
                 onKeyDown={selectSourceLineToCut}
+                onPaste={(e) =>
+                  pasteHeadingLinkInSource(e, loadedPageLocation())
+                }
                 wrap="off"
                 dir={textDirection}
                 className={cn(
@@ -1045,6 +1071,9 @@ export function Editor({
                       <BlockHandle
                         editor={editor}
                         containerRef={editorAreaRef}
+                        onCopyHeadingLink={
+                          previewMode ? undefined : copyLinkToHeading
+                        }
                       />
                       <SelectionToolbar
                         editor={editor}
