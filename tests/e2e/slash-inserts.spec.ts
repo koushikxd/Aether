@@ -197,6 +197,26 @@ test("a divider picked in a list item stays in that item, and one picked in a ta
   expect(await app.savedMarkdown("Note")).toContain(list);
 });
 
+for (const { list, item } of [
+  { list: "numbered", item: "1. One" },
+  { list: "to-do", item: "- [ ] One" },
+]) {
+  test(`a table picked in a ${list} item is still a table after reopening`, async ({
+    app,
+  }) => {
+    await app.seed({ "Note.md": `# Note\n\n${item}\n\nEnd\n` });
+    await app.open("Note");
+    await app.typeAtEnd("One", " /table");
+    await app.page.keyboard.press("Enter");
+    await expect(app.editor.locator("li table")).toHaveCount(1);
+    await expect.poll(() => app.savedMarkdown("Note")).toContain("| --- |");
+
+    await app.reload();
+    await app.open("Note");
+    await expect(app.editor.locator("li table")).toHaveCount(1);
+  });
+}
+
 test("Esc closes the slash menu and leaves the / in the line", async ({
   app,
 }) => {
