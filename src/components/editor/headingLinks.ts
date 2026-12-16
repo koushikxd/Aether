@@ -1,9 +1,16 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
+import type { EditorState, Transaction } from "@tiptap/pm/state";
 import { toast } from "sonner";
-import { headingLinkUrl, type PageLocation } from "../../lib/assetPaths";
+import {
+  headingLinkUrl,
+  linkedHeading,
+  linkedPageId,
+  type PageLocation,
+} from "../../lib/assetPaths";
 import { errorMessage } from "../../lib/errors";
 import { headingSlugs } from "../../lib/headings";
 import { copyToClipboard } from "../../services/system";
+import type { HeadingRename } from "../../types/generated/HeadingRename";
 import { blockText } from "./clipboard";
 import { escapeMarkdownText } from "./markdown";
 
@@ -25,6 +32,11 @@ export function headingsIn(doc: PMNode): Heading[] {
 
 export const headingTexts = (doc: PMNode) =>
   headingsIn(doc).map(({ text }) => text);
+
+export function headingAtCaret({ selection }: EditorState): number | null {
+  const { $from } = selection;
+  return $from.parent.type.name === "heading" ? $from.before() : null;
+}
 
 export function headingPos(doc: PMNode, slug: string): number | null {
   const at = headingSlugs(headingTexts(doc)).indexOf(slug);
@@ -52,4 +64,35 @@ export async function copyHeadingLink(
   } catch (error) {
     toast.error(errorMessage(error, "Could not copy the link. Try again."));
   }
+}
+
+export function renameOwnLinks(
+  tr: Transaction,
+  pageId: string,
+  renamed: HeadingRename[],
+) {
+  tr.doc.descendants((node, pos) => {
+    const link = node.marks.find((mark) => mark.type.name === "link");
+    const href: unknown = link?.attrs.href;
+    if (!link || typeof href !== "string") return;
+    const slug = linkedHeading(href);
+    const isOwn = href.startsWith("#") || linkedPageId(href, pageId) === pageId;
+    const heading = isOwn && renamed.find(({ from }) => from === slug);
+    if (!heading) return;
+    const marks = link.removeFromSet(node.marks).concat(
+      link.type.create({
+        ...link.attrs,
+        href: `${href.split("#")[0]}#${heading.to}`,
+      }),
+    );
+    const relinked =
+      node.text === heading.fromText
+        ? node.type.schema.text(heading.toText, marks)
+        : node.mark(marks);
+    tr.replaceWith(
+      tr.mapping.map(pos),
+      tr.mapping.map(pos + node.nodeSize),
+      relinked,
+    );
+  });
 }

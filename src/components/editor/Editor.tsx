@@ -15,6 +15,7 @@ import {
 import type { Content, EditorEvents, Range } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
 import { closeHistory, undoDepth } from "@tiptap/pm/history";
+import { toast } from "sonner";
 import { EditorState } from "@tiptap/pm/state";
 import type { EditorProps as ViewProps } from "@tiptap/pm/view";
 import { isWindows } from "../../lib/platform";
@@ -46,7 +47,12 @@ import {
   selectSourceLineToCut,
 } from "./clipboard";
 import { useLinkClicks, type LinkTargets } from "./links";
-import { copyHeadingLink } from "./headingLinks";
+import {
+  copyHeadingLink,
+  headingAtCaret,
+  headingTexts,
+  renameOwnLinks,
+} from "./headingLinks";
 import { removedSubPages } from "./removedSubPages";
 import { showTableMenu } from "./tableMenu";
 import {
@@ -60,7 +66,10 @@ import { usePageSource, type PreviewModeData } from "./pageSource";
 import { cn, fileName } from "../../lib/utils";
 import { plainTextFromMarkdown } from "../../lib/plainText";
 import { formatDateTime } from "../../lib/dates";
+import { errorMessage } from "../../lib/errors";
+import { renamedHeadings } from "../../lib/headings";
 import { leafOf, parentOf } from "../../lib/pageIds";
+import { renameHeadings } from "../../services/pages";
 import { PageActionsMenu } from "./PageActionsMenu";
 import { Breadcrumbs } from "./Breadcrumbs";
 import {
@@ -173,6 +182,8 @@ export function Editor({
   const editorRef = useRef<TiptapEditor | null>(null);
   const undoHistoryRef = useRef({});
   const loadedPageIdRef = useRef<string | null>(null);
+  const headingsRef = useRef<string[]>([]);
+  const caretHeadingRef = useRef<number | null>(null);
   const headingToShowRef = useRef<{ pageId: string; slug: string } | null>(
     null,
   );
@@ -188,6 +199,7 @@ export function Editor({
   const vault = useOptionalVault();
   const currentPageIdRef = useLatest(currentPage?.id ?? null);
   const workspaceRef = useLatest(source.workspace);
+  const sourceTextRef = useLatest(sourceMode ? sourceContent : null);
   const pagesCtxRef = useLatest(pagesCtx);
   const tabsRef = useLatest(tabs);
 
@@ -285,13 +297,13 @@ export function Editor({
     [relinkEditor, workspaceRef],
   );
 
-  const queueSave = useCallback(
+  const queue = useCallback(
     (
       pageId: string,
-      content: (id: string, changes: Map<string, string>[]) => string,
+      write: (id: string, changes: Map<string, string>[]) => Promise<void>,
     ) => {
       const since = renamesRef.current.length;
-      const save = saveChainRef.current.then(async () => {
+      const written = saveChainRef.current.then(() => {
         let id = pageId;
         const changes: Map<string, string>[] = [];
         for (const rename of renamesRef.current.slice(since)) {
@@ -299,6 +311,20 @@ export function Editor({
           id = rename.to;
           changes.push(rename.changes);
         }
+        return write(id, changes);
+      });
+      saveChainRef.current = written.catch(() => undefined);
+      return written;
+    },
+    [],
+  );
+
+  const queueSave = useCallback(
+    (
+      pageId: string,
+      content: (id: string, changes: Map<string, string>[]) => string,
+    ) => {
+      const save = queue(pageId, async (id, changes) => {
         const markdown = content(id, changes);
         setIsSaving(true);
         try {
@@ -310,10 +336,9 @@ export function Editor({
         }
       });
       lastSaveRef.current = save;
-      saveChainRef.current = save.catch(() => undefined);
       return save;
     },
-    [savePage, followRename],
+    [queue, savePage, followRename],
   );
 
   const discardPendingSave = useCallback(() => {
@@ -349,6 +374,47 @@ export function Editor({
     return saveChainRef.current;
   }, [queueSave, workspaceRef, discardPendingSave]);
 
+  const updateHeadingLinks = useCallback(() => {
+    const editorInstance = editorRef.current;
+    const pageId = loadedPageIdRef.current;
+    if (!editorInstance || !pageId || !workspaceRef.current) return;
+    if (isLoadingRef.current || heldRef.current) return;
+    const sourceText = sourceTextRef.current;
+    const manager = editorInstance.storage.markdown?.manager;
+    let { doc } = editorInstance.state;
+    if (sourceText !== null && manager) {
+      try {
+        doc = editorInstance.schema.nodeFromJSON(manager.parse(sourceText));
+      } catch {
+        return;
+      }
+    }
+    const headings = headingTexts(doc);
+    const renamed = renamedHeadings(headingsRef.current, headings);
+    if (!renamed) return;
+    headingsRef.current = headings;
+    if (renamed.length === 0) return;
+    if (sourceText === null) {
+      const { tr } = editorInstance.state;
+      renameOwnLinks(tr, pageId, renamed);
+      if (tr.docChanged) {
+        editorInstance.view.dispatch(tr.setMeta("addToHistory", false));
+        headingsRef.current = headingTexts(editorInstance.state.doc);
+      }
+    }
+    void flushPendingSave();
+    queue(pageId, (id) =>
+      renameHeadings(id, renamed, sourceText !== null),
+    ).catch((error: unknown) =>
+      toast.error(
+        errorMessage(
+          error,
+          "Could not update the links to the renamed heading. Fix them by hand.",
+        ),
+      ),
+    );
+  }, [queue, flushPendingSave, workspaceRef, sourceTextRef]);
+
   const scheduleSave = useCallback(
     (sourceText: string | null) => {
       if (!loadedPageIdRef.current) return;
@@ -357,15 +423,21 @@ export function Editor({
       }
       pendingSaveRef.current = { sourceText };
       saveTimeoutRef.current = window.setTimeout(() => {
+        const editorInstance = editorRef.current;
+        const isInHeading =
+          editorInstance?.isFocused &&
+          headingAtCaret(editorInstance.state) !== null;
+        if (sourceText === null && !isInHeading) updateHeadingLinks();
         void flushPendingSave();
       }, SAVE_DELAY_MS);
     },
-    [flushPendingSave],
+    [flushPendingSave, updateHeadingLinks],
   );
 
   const save = useMemo(
     (): EditorSave => ({
       flush: async () => {
+        if (sourceTextRef.current === null) updateHeadingLinks();
         await flushPendingSave();
         await lastSaveRef.current;
       },
@@ -389,7 +461,7 @@ export function Editor({
         view?.dispatch(closeHistory(view.state.tr));
       },
     }),
-    [flushPendingSave],
+    [flushPendingSave, updateHeadingLinks, sourceTextRef],
   );
   useProvideHandle(editorSave, save);
 
@@ -530,6 +602,17 @@ export function Editor({
     onCreate: ({ editor: editorInstance }) => {
       editorRef.current = editorInstance;
     },
+    onFocus: () => updateHeadingLinks(),
+    onBlur: () => {
+      if (!pendingSaveRef.current) updateHeadingLinks();
+    },
+    onSelectionUpdate: ({ editor: editorInstance }) => {
+      const left = caretHeadingRef.current;
+      const at = headingAtCaret(editorInstance.state);
+      caretHeadingRef.current = at;
+      const hasLeft = left !== null && at !== left;
+      if (hasLeft && !pendingSaveRef.current) updateHeadingLinks();
+    },
     onUpdate: ({ transaction }) => {
       if (transaction.getMeta(NOT_AN_EDIT)) return;
       scheduleSave(null);
@@ -586,6 +669,7 @@ export function Editor({
     const isSamePage = currentPage.id === loadedPageIdRef.current;
 
     if (!isSamePage) {
+      updateHeadingLinks();
       void flushPendingSave();
       hold(false);
       setSourceMode(false);
@@ -599,6 +683,7 @@ export function Editor({
         setSourceContent(currentPage.content);
         const { from, to } = editor.state.selection;
         showMarkdown(editor, currentPage.content);
+        headingsRef.current = headingTexts(editor.state.doc);
         const size = editor.state.doc.content.size;
         editor.commands.setTextSelection({
           from: Math.min(from, size),
@@ -619,6 +704,7 @@ export function Editor({
     editor.view.updateState(EditorState.create({ doc, plugins }));
     undoHistoryRef.current = {};
     showMarkdown(editor, currentPage.content);
+    headingsRef.current = headingTexts(editor.state.doc);
 
     const linked = headingToShowRef.current;
     headingToShowRef.current = null;
@@ -659,6 +745,7 @@ export function Editor({
     tabsRef,
     hold,
     discardPendingSave,
+    updateHeadingLinks,
     showHeading,
   ]);
 
@@ -666,7 +753,10 @@ export function Editor({
     scrollContainerRef.current?.scrollTo(0, 0);
   }, []);
 
-  const flushOnUnmountRef = useLatest(flushPendingSave);
+  const flushOnUnmountRef = useLatest(() => {
+    updateHeadingLinks();
+    return flushPendingSave();
+  });
   useEffect(
     () => () => {
       void flushOnUnmountRef.current();
@@ -721,6 +811,7 @@ export function Editor({
     if (!editor) return;
     const container = scrollContainerRef.current;
     if (!sourceMode) {
+      updateHeadingLinks();
       const md = getMarkdown(editor);
       sourceSwitchRef.current = {
         anchors: editorAnchors(editor, container),
@@ -739,7 +830,14 @@ export function Editor({
       showMarkdown(editor, sourceContent);
       setSourceMode(false);
     }
-  }, [editor, sourceMode, sourceContent, getMarkdown, showMarkdown]);
+  }, [
+    editor,
+    sourceMode,
+    sourceContent,
+    getMarkdown,
+    showMarkdown,
+    updateHeadingLinks,
+  ]);
 
   useLayoutEffect(() => {
     const switched = sourceSwitchRef.current;
@@ -752,12 +850,13 @@ export function Editor({
       return undefined;
     }
     if (!editor) return undefined;
+    updateHeadingLinks();
     const frame = requestAnimationFrame(() => {
       if (!editor.view?.dom?.isConnected) return;
       showInEditor(editor, scrollContainerRef.current, switched.anchors);
     });
     return () => cancelAnimationFrame(frame);
-  }, [sourceMode, editor]);
+  }, [sourceMode, editor, updateHeadingLinks]);
 
   const restore = useCallback(
     (markdown: string) => {

@@ -62,6 +62,13 @@ async function paste(app: AetherApp, target: string, text: unknown) {
   }, text);
 }
 
+async function renameHeading(app: AetherApp, from: string, to: string) {
+  await heading(app, from).click();
+  await app.page.keyboard.press("End");
+  for (const _ of from) await app.page.keyboard.press("Backspace");
+  await app.page.keyboard.type(to);
+}
+
 test("a link with a heading opens the page at that heading", async ({
   app,
 }) => {
@@ -132,6 +139,88 @@ test("a copied heading link works in the same page, another folder, and the sour
   );
 });
 
+test("links follow a renamed heading once the caret leaves it", async ({
+  app,
+}) => {
+  await app.seed({
+    "Docs/Guide.md": GUIDE,
+    "Home.md":
+      "# Home\n\n[Usage](Docs/Guide.md#usage) and [how to](Docs/Guide.md#usage)\n",
+  });
+  await openPage(app, "Docs/Guide", "Guide");
+  await renameHeading(app, "Usage", "Inst");
+  await expect.poll(() => app.file("Docs/Guide.md")).toContain("\n## Inst\n");
+  expect(await app.calls("rename_headings")).toEqual([]);
+
+  await app.page.keyboard.type("all");
+  await app.page.keyboard.press("ArrowDown");
+  await expect
+    .poll(() => app.file("Home.md"))
+    .toBe(
+      "# Home\n\n[Install](Docs/Guide.md#install) and [how to](Docs/Guide.md#install)\n",
+    );
+  await expect
+    .poll(() => app.file("Docs/Guide.md"))
+    .toContain("[Jump](#install)");
+});
+
+test("links survive a heading that is emptied, left, and retyped", async ({
+  app,
+}) => {
+  await app.seed({
+    "Docs/Guide.md": GUIDE,
+    "Home.md": "# Home\n\n[how to](Docs/Guide.md#usage)\n",
+  });
+  await openPage(app, "Docs/Guide", "Guide");
+  await renameHeading(app, "Usage", "");
+  await app.page.keyboard.press("ArrowDown");
+  await expect.poll(() => app.file("Docs/Guide.md")).not.toContain("## Usage");
+  await app.page.keyboard.press("ArrowUp");
+  await app.page.keyboard.type("Install");
+  await app.page.keyboard.press("ArrowDown");
+  await expect
+    .poll(() => app.file("Home.md"))
+    .toBe("# Home\n\n[how to](Docs/Guide.md#install)\n");
+});
+
+test("a heading renamed right before another page opens still updates its links", async ({
+  app,
+}) => {
+  await app.seed({
+    "Docs/Guide.md": GUIDE,
+    "Home.md": "# Home\n\n[how to](Docs/Guide.md#usage)\n",
+  });
+  await openPage(app, "Docs/Guide", "Guide");
+  await renameHeading(app, "Usage", "Install");
+  await openPage(app, "Home", "Home");
+  await expect(app.editor.getByText("how to")).toHaveAttribute(
+    "href",
+    "Docs/Guide.md#install",
+  );
+  expect(await app.file("Docs/Guide.md")).toContain("[Jump](#install)");
+});
+
+test("a heading renamed in the source view updates its links when the page is left", async ({
+  app,
+}) => {
+  await app.seed({
+    "Docs/Guide.md": GUIDE,
+    "Home.md": "# Home\n\n[how to](Docs/Guide.md#usage)\n",
+  });
+  await openPage(app, "Docs/Guide", "Guide");
+  await app.page.keyboard.press("ControlOrMeta+Shift+m");
+  await app.page
+    .locator("[data-editor-scroll] textarea")
+    .fill(GUIDE.replace("## Usage", "## Install"));
+  await openPage(app, "Home", "Home");
+  await expect
+    .poll(() => app.file("Home.md"))
+    .toBe("# Home\n\n[how to](Docs/Guide.md#install)\n");
+  await expect
+    .poll(() => app.file("Docs/Guide.md"))
+    .toContain("[Jump](#install)");
+});
+
 test("an image that loads above a linked heading does not push it away", async ({
   app,
 }) => {
@@ -162,4 +251,22 @@ test("an image that loads above a linked heading does not push it away", async (
     )
     .toBe(true);
   await expectAtTop(app, "Setup");
+});
+
+test("undoing a heading rename brings its links back", async ({ app }) => {
+  const home = "# Home\n\n[how to](Docs/Guide.md#usage)\n";
+  await app.seed({ "Docs/Guide.md": GUIDE, "Home.md": home });
+  await openPage(app, "Docs/Guide", "Guide");
+  await renameHeading(app, "Usage", "Install");
+  await app.page.keyboard.press("ArrowDown");
+  await expect.poll(() => app.file("Home.md")).toContain("#install");
+  await expect(async () => {
+    await app.page.keyboard.press("ControlOrMeta+z");
+    await expect(heading(app, "Usage")).toBeVisible({ timeout: 200 });
+  }).toPass();
+  await app.page.keyboard.press("ArrowDown");
+  await expect.poll(() => app.file("Home.md")).toBe(home);
+  await expect
+    .poll(() => app.file("Docs/Guide.md"))
+    .toContain("[Jump](#usage)");
 });
