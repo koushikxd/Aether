@@ -138,6 +138,7 @@ pub(crate) async fn page_path(id: String, state: State<'_, AppState>) -> Result<
 #[tauri::command]
 pub(crate) async fn create_page(
     parent_id: Option<String>,
+    title: Option<String>,
     state: State<'_, AppState>,
 ) -> Result<Page, String> {
     let root = state.require_workspace()?;
@@ -149,8 +150,11 @@ pub(crate) async fn create_page(
         .default_page_name
         .clone();
     let page = with_git(&state, move || {
-        let (parent, template) = (parent_id.as_deref(), template.as_deref());
-        pages::create_from_template(&root, &ignored, parent, template)
+        let parent = parent_id.as_deref();
+        match title {
+            Some(title) => pages::create_titled(&root, &ignored, parent, &title),
+            None => pages::create_from_template(&root, &ignored, parent, template.as_deref()),
+        }
     })
     .await??;
     state.index_page(&page);

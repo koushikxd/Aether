@@ -647,6 +647,7 @@ impl Importer<'_> {
                 let level = name[1..].parse().unwrap_or(1);
                 format!("{} {}", "#".repeat(level), self.inline(page, el).trim())
             }
+            "hr" if in_list_item(el) => "***".to_string(),
             "hr" => "---".to_string(),
             "pre" => {
                 let language = el
@@ -1060,6 +1061,13 @@ fn flush(inline: &mut String, out: &mut Vec<Block>) {
         out.push(Block::other(text.to_string()));
     }
     inline.clear();
+}
+
+fn in_list_item(el: ElementRef) -> bool {
+    el.ancestors()
+        .filter_map(ElementRef::wrap)
+        .find(|parent| parent.value().name() != "div")
+        .is_some_and(|parent| parent.value().name() == "li")
 }
 
 fn list_kind(el: ElementRef) -> Option<&'static str> {

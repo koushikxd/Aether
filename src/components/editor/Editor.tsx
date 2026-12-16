@@ -12,7 +12,7 @@ import {
   EditorContent,
   type Editor as TiptapEditor,
 } from "@tiptap/react";
-import type { Content } from "@tiptap/core";
+import type { Content, EditorEvents, Range } from "@tiptap/core";
 import type { MarkdownManager } from "@tiptap/markdown";
 import { closeHistory, undoDepth } from "@tiptap/pm/history";
 import { EditorState } from "@tiptap/pm/state";
@@ -411,6 +411,49 @@ export function Editor({
     });
   }, [pagesCtxRef, insertPageLink]);
 
+  const linkNewPage = useCallback(
+    async (title: string, range: Range) => {
+      const editorInstance = editorRef.current;
+      const parentId = loadedPageIdRef.current;
+      const ctx = pagesCtxRef.current;
+      if (!editorInstance || !parentId || !ctx) return;
+      editorInstance
+        .chain()
+        .focus()
+        .command(({ tr, state }) => {
+          tr.replaceWith(range.from, range.to, state.schema.text(title));
+          return true;
+        })
+        .run();
+
+      let { from } = range;
+      let to = from + title.length;
+      const followEdits = ({
+        transaction,
+        appendedTransactions,
+      }: EditorEvents["transaction"]) => {
+        for (const { mapping } of [transaction, ...appendedTransactions]) {
+          from = mapping.map(from, 1);
+          to = mapping.map(to, -1);
+        }
+      };
+      editorInstance.on("transaction", followEdits);
+      await ctx.createLinkedSubPage(parentId, title, (id) => {
+        const fromId = loadedPageIdRef.current;
+        if (!fromId || parentOf(id) !== fromId || from >= to) return;
+        const { tr, schema } = editorInstance.state;
+        const href = pageHref(fromId, id);
+        editorInstance.view.dispatch(
+          tr
+            .addMark(from, to, schema.marks.link.create({ href }))
+            .removeStoredMark(schema.marks.link),
+        );
+      });
+      editorInstance.off("transaction", followEdits);
+    },
+    [pagesCtxRef],
+  );
+
   const slash: SlashCommandOptions = {
     onBlockMath: popups.addBlockMath,
     onInlineMath: popups.addInlineMath,
@@ -421,11 +464,12 @@ export function Editor({
 
   const extensions = useEditorExtensions({
     slash,
-    pages: () => pagesCtxRef.current?.pages ?? [],
+    pages: () => pagesCtxRef.current?.pages ?? null,
     hrefTo: (id) => {
       const fromId = loadedPageIdRef.current;
       return fromId ? pageHref(fromId, id) : null;
     },
+    onNewPage: (title, range) => void linkNewPage(title, range),
     onEditMath: popups.editMath,
     isLoading: () => isLoadingRef.current,
     isFileAsset: (href) => {
@@ -979,6 +1023,9 @@ export function Editor({
                       onLink={popups.openLink}
                       onImage={pasteImage}
                       onLinkPage={(page) => insertPageLink(page.id, page.title)}
+                      onLinkNewPage={(title) =>
+                        void linkNewPage(title, editor.state.selection)
+                      }
                     />
                   ) : (
                     <>

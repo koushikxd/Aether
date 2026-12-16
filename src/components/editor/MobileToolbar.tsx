@@ -33,7 +33,8 @@ import {
   type SlashCommandOptions,
 } from "./SlashCommand";
 import { MARKS } from "./SelectionToolbar";
-import { pagesTitled } from "./PageLinkSuggestion";
+import { newPageNamed, pagesTitled } from "./PageLinkSuggestion";
+import { NewPageLabel } from "./PageLinkSuggestionList";
 import {
   blockAt,
   currentBlockType,
@@ -94,9 +95,11 @@ function ToolButton({
 
 function LinkPagePanel({
   onPick,
+  onNewPage,
   onClose,
 }: {
   onPick: (page: PageMetadata) => void;
+  onNewPage: (title: string) => void;
   onClose: () => void;
 }) {
   const { pages } = usePagesData();
@@ -104,6 +107,7 @@ function LinkPagePanel({
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => input.current?.focus(), []);
   const matches = pagesTitled(pages, query);
+  const newPage = newPageNamed(matches, query);
   return (
     <div className="flex flex-col">
       <div className="p-2">
@@ -119,7 +123,7 @@ function LinkPagePanel({
           }}
         />
       </div>
-      {matches.length === 0 ? (
+      {matches.length === 0 && !newPage ? (
         <p className="px-4 pb-3 text-sm text-text-muted">
           No pages match "{query}".
         </p>
@@ -150,6 +154,16 @@ function LinkPagePanel({
               </button>
             );
           })}
+          {newPage && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => onNewPage(newPage.newTitle)}
+              className={ROW_CLASS}
+            >
+              <NewPageLabel title={newPage.newTitle} />
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -162,6 +176,7 @@ interface MobileToolbarProps {
   onLink: () => void;
   onImage: (file: File) => void;
   onLinkPage: (page: PageMetadata) => void;
+  onLinkNewPage: (title: string) => void;
 }
 
 export function MobileToolbar({
@@ -170,6 +185,7 @@ export function MobileToolbar({
   onLink,
   onImage,
   onLinkPage,
+  onLinkNewPage,
 }: MobileToolbarProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const imageInput = useRef<HTMLInputElement>(null);
@@ -325,6 +341,10 @@ export function MobileToolbar({
                 onPick={(page) => {
                   setPanel(null);
                   onLinkPage(page);
+                }}
+                onNewPage={(title) => {
+                  setPanel(null);
+                  onLinkNewPage(title);
                 }}
                 onClose={() => toggle("linkPage")}
               />

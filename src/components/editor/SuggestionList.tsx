@@ -58,9 +58,8 @@ export function SuggestionList<T>({
         return true;
       }
       if (event.key === "Enter") {
-        if (items[selectedIndex]) {
-          command(items[selectedIndex]);
-        }
+        if (!items[selectedIndex]) return false;
+        command(items[selectedIndex]);
         return true;
       }
       return false;

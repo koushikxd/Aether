@@ -342,6 +342,16 @@ fn create_with_content(
     )
 }
 
+pub fn create_titled(
+    root: &Path,
+    ignored: &[String],
+    parent: Option<&str>,
+    title: &str,
+) -> Result<Page, PageError> {
+    let heading = text::escape_markdown(title);
+    create(root, ignored, parent, &heading, "", &nothing_forbidden)
+}
+
 pub fn create_from_template(
     root: &Path,
     ignored: &[String],

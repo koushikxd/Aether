@@ -223,7 +223,10 @@ test("@ searches pages and inserts the relative link desktop writes", async ({
   await expect(search).toBeFocused();
   await search.fill("mob");
   const results = app.page.getByRole("menu", { name: "Pages to link" });
-  await expect(results.getByRole("menuitem")).toHaveText(["Mobile App"]);
+  await expect(results.getByRole("menuitem")).toHaveText([
+    "Mobile App",
+    'New sub-page "mob"',
+  ]);
 
   await results.getByRole("menuitem", { name: "Mobile App" }).tap();
   await expect(results).toBeHidden();
@@ -232,6 +235,30 @@ test("@ searches pages and inserts the relative link desktop writes", async ({
   await expect
     .poll(() => app.savedMarkdown("Inbox"))
     .toContain("First line see [Mobile App](Projects/Mobile%20App.md) now");
+});
+
+test("@ creates a sub-page with the searched name and links it", async ({
+  app,
+}) => {
+  await openInbox(app);
+  await tapInto(app, "First line");
+  await app.page.keyboard.type(" see ");
+  await button(app, "Link to page").tap();
+  await app.page
+    .getByRole("searchbox", { name: "Link to page" })
+    .fill("Road map");
+  const results = app.page.getByRole("menu", { name: "Pages to link" });
+  await expect(results.getByRole("menuitem")).toHaveText([
+    'New sub-page "Road map"',
+  ]);
+  await results.getByRole("menuitem").tap();
+  await expect(app.editor).toBeFocused();
+  await app.page.keyboard.type(" now");
+  await expect
+    .poll(() => app.savedMarkdown("Inbox"))
+    .toContain("First line see [Road map](Inbox/Road%20map.md) now");
+  expect(await app.file("Inbox/Road map.md")).toBe("# Road map\n");
+  await expect(app.editor.locator("h1").first()).toHaveText("Inbox");
 });
 
 test("Link to page tells same-title pages apart by their parent", async ({
@@ -247,7 +274,7 @@ test("Link to page tells same-title pages apart by their parent", async ({
     .getByRole("searchbox", { name: "Link to page" })
     .fill("meeting");
   const results = app.page.getByRole("menu", { name: "Pages to link" });
-  await expect(results.getByRole("menuitem")).toHaveCount(2);
+  await expect(results.getByRole("menuitem")).toHaveCount(3);
   await expect(
     results.getByRole("menuitem", { name: "Meeting notes Projects" }),
   ).toBeVisible();

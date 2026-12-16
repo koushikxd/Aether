@@ -384,6 +384,7 @@ fn create_page_under_a_parent_page_creates_its_sub_page_folder() {
 
     let created = run(crate::commands::pages::create_page(
         Some("a/Page".to_string()),
+        None,
         workspace.state(),
     ))
     .expect("create_page");
@@ -400,15 +401,24 @@ fn create_page_under_a_parent_page_creates_its_sub_page_folder() {
 #[test]
 fn create_page_writes_a_title_only_for_a_custom_name_template() {
     let workspace = TestWorkspace::new();
-    run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
+    run(crate::commands::pages::create_page(
+        None,
+        None,
+        workspace.state(),
+    ))
+    .expect("create_page");
     workspace
         .state()
         .settings
         .write()
         .expect("settings")
         .default_page_name = Some("Meeting".to_string());
-    let named =
-        run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
+    let named = run(crate::commands::pages::create_page(
+        None,
+        None,
+        workspace.state(),
+    ))
+    .expect("create_page");
 
     workspace.save_artifact("create_page_writes_a_title_only_for_a_custom_name_template");
     assert_eq!(workspace.read("Untitled.md"), "");
@@ -520,6 +530,7 @@ fn new_sub_pages_of_a_page_named_like_a_hidden_folder_are_refused() {
 
     let created = run(crate::commands::pages::create_page(
         Some("Folder/build".to_string()),
+        None,
         workspace.state(),
     ));
 
@@ -1898,6 +1909,28 @@ https://docs.google.com/spreadsheets/d/11Abk_a_ELP/edit?usp=sharing
 }
 
 #[test]
+fn notion_import_writes_a_divider_in_a_list_item_the_way_the_editor_does() {
+    let workspace = TestWorkspace::new();
+    let out = tempfile::TempDir::new().expect("zip dir");
+    let zip = out.path().join("export.zip");
+    let body = r#"<ul class="bulleted-list"><li>One<hr id="a"/></li><li>Two<div class="indented"><hr id="b"/></div></li></ul><hr id="c"/><p>After</p>"#;
+    write_zip(
+        &zip,
+        &[(
+            format!("Page {NOTION_PAGE_ID}.html"),
+            notion_page("Page", body).into_bytes(),
+        )],
+    );
+
+    import_notion(&workspace, &[zip]);
+
+    assert_eq!(
+        workspace.read("Page.md"),
+        "# Page\n\n- One\n  ***\n- Two\n  ***\n\n---\n\nAfter"
+    );
+}
+
+#[test]
 fn notion_import_explains_that_page_icons_and_covers_are_not_imported() {
     let workspace = TestWorkspace::new();
     let out = tempfile::TempDir::new().expect("zip dir");
@@ -2167,8 +2200,12 @@ fn retitling_a_page_to_a_plain_folder_name_does_not_adopt_the_folder() {
     let created =
         crate::pages::import_file(workspace.root(), &[], &source.path().join("Imported.md"))
             .expect("import");
-    let untitled =
-        run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
+    let untitled = run(crate::commands::pages::create_page(
+        None,
+        None,
+        workspace.state(),
+    ))
+    .expect("create_page");
     let moved = run(crate::commands::pages::move_page(
         workspace.handle().clone(),
         "Loose".to_string(),
@@ -2670,8 +2707,12 @@ fn a_new_page_from_a_name_template_keeps_its_name_on_the_first_save() {
         .write()
         .expect("settings")
         .default_page_name = Some("{date}".to_string());
-    let created =
-        run(crate::commands::pages::create_page(None, workspace.state())).expect("create_page");
+    let created = run(crate::commands::pages::create_page(
+        None,
+        None,
+        workspace.state(),
+    ))
+    .expect("create_page");
     let saved = save(&workspace, &created.id, &created.content).expect("save_page");
 
     workspace.save_artifact("a_new_page_from_a_name_template_keeps_its_name_on_the_first_save");
@@ -3447,6 +3488,7 @@ fn new_pages_are_named_the_way_the_shared_contract_the_fake_backend_checks_says(
     struct Case {
         files: std::collections::BTreeMap<String, String>,
         parent: Option<String>,
+        title: Option<String>,
         result: serde_json::Value,
     }
     let cases: Vec<Case> =
@@ -3457,13 +3499,13 @@ fn new_pages_are_named_the_way_the_shared_contract_the_fake_backend_checks_says(
             workspace.write(rel, content);
         }
         let ignored = crate::settings::ignored_dirs(workspace.root());
-        let result = match crate::pages::create_from_template(
-            workspace.root(),
-            &ignored,
-            case.parent.as_deref(),
-            None,
-        ) {
-            Ok(page) => serde_json::json!({ "id": page.id }),
+        let (root, parent) = (workspace.root(), case.parent.as_deref());
+        let created = match &case.title {
+            Some(title) => crate::pages::create_titled(root, &ignored, parent, title),
+            None => crate::pages::create_from_template(root, &ignored, parent, None),
+        };
+        let result = match created {
+            Ok(page) => serde_json::json!({ "id": page.id, "title": page.title }),
             Err(e) => serde_json::json!({ "error": e.to_string() }),
         };
         assert_eq!(result, case.result, "creating in {:?}", case.parent);

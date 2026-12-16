@@ -3,6 +3,7 @@ import type { Extensions, JSONContent } from "@tiptap/core";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extension-placeholder";
+import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
 import { Link } from "@tiptap/extension-link";
 import { TaskList } from "@tiptap/extension-task-list";
 import { TaskItem } from "@tiptap/extension-task-item";
@@ -121,6 +122,14 @@ const AetherLink = Link.extend({
   },
 });
 
+const Divider = HorizontalRule.extend({
+  renderMarkdown(_node, _h, ctx) {
+    const inList =
+      ctx.parentType === "listItem" || ctx.parentType === "taskItem";
+    return inList ? "***" : "---";
+  },
+});
+
 const AetherTable = Table.extend({
   renderMarkdown(node, h) {
     return renderTableToMarkdown(node, h).replace(/^\n|\n$/g, "");
@@ -131,6 +140,7 @@ export interface EditorExtensionOptions {
   slash: SlashCommandOptions;
   pages: PageLinkSuggestionOptions["pages"];
   hrefTo: PageLinkSuggestionOptions["hrefTo"];
+  onNewPage: PageLinkSuggestionOptions["onNewPage"];
   onEditMath: (pos: number) => void;
   isLoading: () => boolean;
   isFileAsset: (href: string) => boolean;
@@ -145,6 +155,7 @@ function editorExtensions({
   slash,
   pages,
   hrefTo,
+  onNewPage,
   onEditMath,
   isLoading,
   isFileAsset,
@@ -153,8 +164,10 @@ function editorExtensions({
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
       codeBlock: false,
+      horizontalRule: false,
       link: false,
     }),
+    Divider,
     codeBlock(isLoading),
     Title,
     Placeholder.configure({ placeholder: "Start writing..." }),
@@ -186,7 +199,7 @@ function editorExtensions({
     SlashCommand.configure(slash),
     BlockShortcuts,
     Wikilink,
-    PageLinkSuggestion.configure({ pages, hrefTo }),
+    PageLinkSuggestion.configure({ pages, hrefTo, onNewPage }),
     AetherBlockMath.configure({
       katexOptions: {
         throwOnError: false,

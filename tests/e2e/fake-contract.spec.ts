@@ -51,12 +51,12 @@ test("the fake backend names new pages the way the Rust core does", async ({
 
   const created = await app.page.evaluate(
     (cases) =>
-      cases.map(({ files, parent }) => {
+      cases.map(({ files, parent, title }) => {
         const fake = window.aetherFake;
         if (!fake) throw new Error("Fake backend missing");
         for (const path of Object.keys(fake.files)) delete fake.files[path];
         Object.assign(fake.files, files);
-        return fake.createUntitled(parent);
+        return fake.createPage(parent, title);
       }),
     newPageNames,
   );
