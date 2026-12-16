@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { Page, PageInfo, PageMetadata } from "../types/page";
+import type { HeadingRename } from "../types/generated/HeadingRename";
 import type { SubPageCounts } from "../types/generated/SubPageCounts";
 import type { SearchResult } from "../types/generated/SearchResult";
 import type { Backlinks } from "../types/generated/Backlinks";
@@ -68,6 +69,14 @@ export async function readPageVersion(
 
 export async function savePage(id: string, content: string): Promise<Page> {
   return invoke("save_page", { id, content });
+}
+
+export async function renameHeadings(
+  id: string,
+  renamed: HeadingRename[],
+  ownLinks: boolean,
+): Promise<void> {
+  return invoke("rename_headings", { id, renamed, ownLinks });
 }
 
 export async function deletePage(id: string): Promise<string | null> {

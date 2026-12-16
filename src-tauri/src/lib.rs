@@ -219,6 +219,7 @@ pub fn run() {
             commands::pages::read_page_version,
             commands::pages::page_path,
             commands::pages::save_page,
+            commands::pages::rename_headings,
             commands::pages::delete_page,
             commands::pages::list_archived_pages,
             commands::pages::restore_archived_page,

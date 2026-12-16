@@ -5,6 +5,7 @@ use crate::pages::archive::{self, ArchivedPage};
 use crate::pages::backlinks::Backlinks;
 use crate::pages::versions::{self, PageVersions};
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
+use crate::relink::HeadingRename;
 use crate::search::SearchResult;
 use crate::state::AppState;
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
@@ -188,7 +189,7 @@ pub(crate) async fn save_page<R: Runtime>(
         state.reindex_moved(&root, &saved.renamed.moved);
         state.follow_moves(&saved.renamed.moves);
     }
-    report_stale_links(&app, &saved.renamed);
+    report_stale_links(&app, &saved.renamed.stale_links);
     Ok(saved.page)
 }
 
@@ -214,13 +215,31 @@ pub(crate) async fn move_page<R: Runtime>(
     .await??;
     state.reindex_moved(&root, &renamed.moved);
     state.follow_moves(&renamed.moves);
-    report_stale_links(&app, &renamed);
+    report_stale_links(&app, &renamed.stale_links);
     Ok(new_id)
 }
 
-fn report_stale_links<R: Runtime>(app: &AppHandle<R>, renamed: &pages::Renamed) {
-    if !renamed.stale_links.is_empty() {
-        let _ = app.emit("links-not-updated", &renamed.stale_links);
+#[tauri::command]
+pub(crate) async fn rename_headings<R: Runtime>(
+    app: AppHandle<R>,
+    id: String,
+    renamed: Vec<HeadingRename>,
+    own_links: bool,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    let root = state.require_workspace()?;
+    let ignored = state.ignored_dirs();
+    let stale = with_git(&state, move || {
+        pages::rename_headings(&root, &ignored, &id, &renamed, own_links)
+    })
+    .await??;
+    report_stale_links(&app, &stale);
+    Ok(())
+}
+
+fn report_stale_links<R: Runtime>(app: &AppHandle<R>, stale: &[String]) {
+    if !stale.is_empty() {
+        let _ = app.emit("links-not-updated", stale);
     }
 }
 
