@@ -1,5 +1,22 @@
 # Changelog
 
+## [1.5.0](https://github.com/koushikxd/Aether/compare/v1.4.0...v1.5.0) (2026-12-16)
+
+
+### Features
+
+* **editor:** link to a heading inside a page ([#100](https://github.com/koushikxd/Aether/issues/100)) ([ac18a98](https://github.com/koushikxd/Aether/commit/ac18a984bdf0b59a83cf69c0f503057dcdbee70a))
+* **editor:** list the pages that link to the open page ([#97](https://github.com/koushikxd/Aether/issues/97)) ([bd8628c](https://github.com/koushikxd/Aether/commit/bd8628c574421c6a1b2dfcb7e7e4cb4a3a4c008d))
+* **editor:** open the slash menu anywhere in a line and create a page from the [[ menu ([#99](https://github.com/koushikxd/Aether/issues/99)) ([fbe97aa](https://github.com/koushikxd/Aether/commit/fbe97aa8adc0118c4c55ad69562bfd47aaaaacae))
+* **editor:** show a page's older versions and restore one ([#98](https://github.com/koushikxd/Aether/issues/98)) ([c1c1281](https://github.com/koushikxd/Aether/commit/c1c12812cb781a2e30b2f3ee6c3a1eeda9bd580f))
+* **editor:** show an outline of the page's headings that jumps to a section ([#96](https://github.com/koushikxd/Aether/issues/96)) ([15c0c1a](https://github.com/koushikxd/Aether/commit/15c0c1a9f13f83f87384d185a78fb317a33414ff))
+* **sidebar:** keep deleted pages in an archive and bring them back with Cmd+Z ([#87](https://github.com/koushikxd/Aether/issues/87)) ([26ae9ed](https://github.com/koushikxd/Aether/commit/26ae9ed00a92ea1a451fbaf9998a5fe5df135370))
+
+
+### Bug Fixes
+
+* **editor:** drop the top breadcrumb's hover menu and tidy the tab strip ([#82](https://github.com/koushikxd/Aether/issues/82)) ([9b82a80](https://github.com/koushikxd/Aether/commit/9b82a80cbe360bdac1eb1f9d63ce33fd2812160f))
+
 ## [1.4.0](https://github.com/koushikxd/Aether/compare/v1.3.1...v1.4.0) (2026-12-07)
 
 
