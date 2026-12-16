@@ -60,6 +60,7 @@ function VersionText({ pageId, markdown, onLeave }: VersionTextProps) {
     },
     pages: () => [],
     hrefTo: () => null,
+    onNewPage: nothing,
     onEditMath: nothing,
     isLoading: () => false,
     isFileAsset: (href) => !!location && isFileAsset(href, location),

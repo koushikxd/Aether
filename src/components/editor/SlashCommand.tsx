@@ -1,5 +1,6 @@
 import { Extension } from "@tiptap/core";
-import { PluginKey } from "@tiptap/pm/state";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import { PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Suggestion } from "@tiptap/suggestion";
 import type { Editor as TiptapEditor } from "@tiptap/core";
 import type { ComponentType } from "react";
@@ -14,10 +15,11 @@ import {
   PaperclipIcon,
 } from "../icons";
 import { isAndroid } from "../../lib/platform";
-import { BLOCK_TYPES } from "./blocks";
+import { BLOCK_TYPES, leaveLineWithText } from "./blocks";
 import { suggestionPopup } from "./popups";
 import { SlashCommandList } from "./SlashCommandList";
 import { inCodeBlock } from "./inCodeBlock";
+import { pageLinkSuggestionPluginKey } from "./PageLinkSuggestion";
 
 export interface SlashCommandOptions {
   onBlockMath: () => void;
@@ -32,16 +34,25 @@ export interface SlashCommandItem {
   description: string;
   icon: ComponentType<{ className?: string }>;
   aliases: string[];
+  ownBlock?: true;
   run: (editor: TiptapEditor, options: SlashCommandOptions) => void;
 }
 
 const ALL_COMMANDS: SlashCommandItem[] = [
   ...BLOCK_TYPES.map(
-    ({ label, description, icon, aliases, apply }): SlashCommandItem => ({
+    ({
       label,
       description,
       icon,
       aliases,
+      ownBlock,
+      apply,
+    }): SlashCommandItem => ({
+      label,
+      description,
+      icon,
+      aliases,
+      ownBlock,
       run: (editor) => {
         apply(editor.chain().focus()).run();
       },
@@ -52,6 +63,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     description: "Mermaid diagram block",
     icon: WorkflowIcon,
     aliases: ["mermaid", "diagram", "flowchart", "chart"],
+    ownBlock: true,
     run: (editor) => {
       editor.chain().focus().setCodeBlock({ language: "mermaid" }).run();
     },
@@ -61,6 +73,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     description: "Display math block",
     icon: BlockMathIcon,
     aliases: ["math", "equation"],
+    ownBlock: true,
     run: (_editor, options) => options.onBlockMath(),
   },
   {
@@ -75,6 +88,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     description: "Visual divider",
     icon: SeparatorIcon,
     aliases: ["divider", "separator", "hr", "line"],
+    ownBlock: true,
     run: (editor) => {
       editor.chain().focus().setHorizontalRule().run();
     },
@@ -84,6 +98,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     description: "Attach a file",
     icon: PaperclipIcon,
     aliases: ["attachment", "attach", "pdf", "upload"],
+    ownBlock: true,
     run: (_editor, options) => options.onFile(),
   },
   {
@@ -91,6 +106,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     description: "Insert from file",
     icon: ImageIcon,
     aliases: ["picture", "photo", "img"],
+    ownBlock: true,
     run: (_editor, options) => options.onImage(),
   },
   {
@@ -98,6 +114,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     description: "Insert a 3×3 table",
     icon: TableIcon,
     aliases: ["grid"],
+    ownBlock: true,
     run: (editor) => {
       editor
         .chain()
@@ -111,6 +128,7 @@ const ALL_COMMANDS: SlashCommandItem[] = [
     description: "New page inside this one",
     icon: PageIcon,
     aliases: ["page", "subpage", "child"],
+    ownBlock: true,
     run: (_editor, options) => options.onSubPage(),
   },
   {
@@ -132,6 +150,17 @@ const slashCommandPluginKey = new PluginKey("slashCommand");
 
 const none = () => {};
 
+const isSuggesting = (key: PluginKey, state: EditorState): boolean =>
+  key.getState(state)?.active === true;
+
+function startsWord(doc: PMNode, pos: number): boolean {
+  const $pos = doc.resolve(pos);
+  const before = $pos.parent.textBetween(0, $pos.parentOffset, null, (leaf) =>
+    leaf.type.name === "hardBreak" ? "\n" : "\ufffc",
+  );
+  return /(?:^|\s)$/.test(before);
+}
+
 export const SlashCommand = Extension.create<SlashCommandOptions>({
   name: "slashCommand",
 
@@ -152,11 +181,21 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         char: "/",
         pluginKey: slashCommandPluginKey,
         allowSpaces: false,
-        startOfLine: true,
+        allowedPrefixes: null,
 
-        allow: ({ editor }) => {
-          return !inCodeBlock(editor);
+        allow: ({ editor, state, range }) => {
+          const { code } = state.schema.marks;
+          return (
+            !inCodeBlock(editor) &&
+            !state.doc.rangeHasMark(range.from, range.to, code) &&
+            !isSuggesting(pageLinkSuggestionPluginKey, editor.state) &&
+            startsWord(state.doc, range.from)
+          );
         },
+
+        shouldShow: ({ editor, transaction }) =>
+          transaction.docChanged ||
+          isSuggesting(slashCommandPluginKey, editor.state),
 
         items: ({ query }) => {
           const q = query.toLowerCase();
@@ -170,6 +209,7 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
 
         command: ({ editor, range, props: item }) => {
           editor.chain().focus().deleteRange(range).run();
+          if (item.ownBlock) leaveLineWithText(editor);
           item.run(editor, this.options);
         },
 

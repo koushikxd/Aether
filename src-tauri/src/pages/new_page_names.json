@@ -3,7 +3,8 @@
     "files": {},
     "parent": null,
     "result": {
-      "id": "Untitled"
+      "id": "Untitled",
+      "title": "Untitled"
     }
   },
   {
@@ -12,7 +13,8 @@
     },
     "parent": null,
     "result": {
-      "id": "Untitled-1"
+      "id": "Untitled-1",
+      "title": "Untitled"
     }
   },
   {
@@ -22,7 +24,8 @@
     },
     "parent": null,
     "result": {
-      "id": "Untitled-2"
+      "id": "Untitled-2",
+      "title": "Untitled"
     }
   },
   {
@@ -32,7 +35,8 @@
     },
     "parent": "Plan",
     "result": {
-      "id": "Plan/Untitled-1"
+      "id": "Plan/Untitled-1",
+      "title": "Untitled"
     }
   },
   {
@@ -41,7 +45,8 @@
     },
     "parent": null,
     "result": {
-      "id": "Untitled-1"
+      "id": "Untitled-1",
+      "title": "Untitled"
     }
   },
   {
@@ -51,6 +56,40 @@
     "parent": "Plan/assets",
     "result": {
       "error": "The sidebar hides pages in a folder named \"assets\". Rename the page first."
+    }
+  },
+  {
+    "files": {
+      "Plan.md": "# Plan\n"
+    },
+    "parent": "Plan",
+    "title": "Road map",
+    "result": {
+      "id": "Plan/Road map",
+      "title": "Road map"
+    }
+  },
+  {
+    "files": {
+      "Plan.md": "# Plan\n",
+      "Plan/Road map.md": "# Road map\n"
+    },
+    "parent": "Plan",
+    "title": "Road map",
+    "result": {
+      "id": "Plan/Road map-1",
+      "title": "Road map"
+    }
+  },
+  {
+    "files": {
+      "Plan.md": "# Plan\n"
+    },
+    "parent": "Plan",
+    "title": "Q3/Q4: a *rough* [v2] plan",
+    "result": {
+      "id": "Plan/Q3-Q4- a --rough-- -[v2-] plan",
+      "title": "Q3/Q4: a *rough* [v2] plan"
     }
   }
 ]

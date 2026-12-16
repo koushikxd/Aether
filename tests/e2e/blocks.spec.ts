@@ -72,6 +72,27 @@ test("toggle from the slash menu opens, closes, and round-trips", async ({
   await expect.poll(() => app.savedMarkdown(PAGE)).toBe(expected);
 });
 
+test("a toggle picked in a bullet with nested bullets is still there after reopening", async ({
+  app,
+}) => {
+  await app.seed({ "Note.md": "# Note\n\n- One\n  - Kid\n- Two\n\nEnd\n" });
+  await app.open("Note");
+  await app.typeAtEnd("One", " /toggle");
+  await app.page.keyboard.press("Enter");
+  await expect(app.editor.locator("li summary")).toHaveText("One ");
+  await expect.poll(() => app.savedMarkdown("Note")).toContain("<details>");
+  const saved = await app.savedMarkdown("Note");
+
+  await app.reload();
+  await app.open("Note");
+  await expect(app.editor.locator("li summary")).toHaveText("One ");
+  await expect(app.editor.locator("li li")).toHaveText("Kid");
+  await app.typeAtEnd("End", " edited");
+  await expect
+    .poll(() => app.savedMarkdown("Note"))
+    .toBe(saved?.replace(/End$/, "End edited"));
+});
+
 test("hand-written callouts, quotes, toggles, marks, images and files save unchanged", async ({
   app,
 }) => {

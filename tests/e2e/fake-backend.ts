@@ -84,9 +84,10 @@ export interface FakeBackend {
   pressBack: () => boolean;
   listPages: () => PageMetadata[];
   readSettingsFile: () => Settings | null;
-  createUntitled: (
+  createPage: (
     parentId: string | null,
-  ) => { id: string } | { error: string };
+    title?: string,
+  ) => { id: string; title: string } | { error: string };
 }
 
 declare global {
@@ -677,10 +678,13 @@ function createPage(args: Args): Page {
   if (hidden) {
     throw `The sidebar hides pages in a folder named "${hidden}". Rename the page first.`;
   }
-  const base = folder ? `${folder}/Untitled` : "Untitled";
+  const title = optStr(args, "title");
+  const content = title === null ? "" : `# ${escapeMarkdownText(title)}\n`;
+  const leaf = sanitizeFilename(extractTitle(content));
+  const base = folder ? `${folder}/${leaf}` : leaf;
   let id = base;
   for (let n = 1; nameTaken(id); n += 1) id = `${base}-${n}`;
-  writeFile(`${id}.md`, "");
+  writeFile(`${id}.md`, content);
   updateCreated((times) => times.set(id, times.get(id) ?? clock));
   return page(id);
 }
@@ -958,9 +962,10 @@ const listPages = () => pageIds().map(metadata);
 
 const fake: FakeBackend = {
   listPages,
-  createUntitled: (parentId) => {
+  createPage: (parentId, newTitle) => {
     try {
-      return { id: createPage({ parentId }).id };
+      const { id, title } = createPage({ parentId, title: newTitle });
+      return { id, title };
     } catch (error) {
       return { error: String(error) };
     }

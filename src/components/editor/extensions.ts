@@ -3,7 +3,9 @@ import type { Extensions, JSONContent } from "@tiptap/core";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import { StarterKit } from "@tiptap/starter-kit";
 import { Placeholder } from "@tiptap/extension-placeholder";
+import { HorizontalRule } from "@tiptap/extension-horizontal-rule";
 import { Link } from "@tiptap/extension-link";
+import { OrderedList } from "@tiptap/extension-ordered-list";
 import { TaskList } from "@tiptap/extension-task-list";
 import { TaskItem } from "@tiptap/extension-task-item";
 import {
@@ -11,7 +13,7 @@ import {
   Table,
   TableKit,
 } from "@tiptap/extension-table";
-import { Markdown } from "@tiptap/markdown";
+import { Markdown, type MarkdownManager } from "@tiptap/markdown";
 import { CodeBlockLowlight } from "@tiptap/extension-code-block-lowlight";
 import { Color } from "@tiptap/extension-text-style";
 import { lowlight } from "./lowlight";
@@ -85,9 +87,29 @@ function hasTextEncoder(
   );
 }
 
+const EMPTY_FIRST_ITEM = /^( {0,3}(?:[-*+]|\d{1,9}[.)]))([ \t]+)(?=\n|$)/;
+
+function readEmptyFirstItems({ instance }: MarkdownManager) {
+  instance.use({
+    tokenizer: {
+      list(src) {
+        const [line, marker, spaces] = EMPTY_FIRST_ITEM.exec(src) ?? [];
+        if (!line || !marker || !spaces) return false;
+        const token = instance.Tokenizer.prototype.list.call(
+          this,
+          marker + src.slice(line.length),
+        );
+        if (token) token.raw = src.slice(0, token.raw.length + spaces.length);
+        return token;
+      },
+    },
+  });
+}
+
 const AetherMarkdown = Markdown.extend({
   onBeforeCreate(event) {
     this.parent?.(event);
+    readEmptyFirstItems(this.storage.manager);
     const manager: unknown = this.storage.manager;
     if (!hasTextEncoder(manager)) return;
     const encode = manager.encodeTextForMarkdown.bind(manager);
@@ -121,6 +143,72 @@ const AetherLink = Link.extend({
   },
 });
 
+const Divider = HorizontalRule.extend({
+  renderMarkdown(_node, _h, ctx) {
+    const inList =
+      ctx.parentType === "listItem" || ctx.parentType === "taskItem";
+    return inList ? "***" : "---";
+  },
+});
+
+const NUMBER_MARKER = /^\d{1,9}[.)](?: {1,4}(?=\S)|[ \t]*$)/;
+const NUMBERED_HASH = /^\d{1,9}[.)] +#{1,6}\s/;
+
+function isIndentedToItsNumbers(src: string): boolean {
+  let width = 0;
+  let blankLines = 0;
+  for (const line of src.split("\n")) {
+    if (!line.trim()) {
+      blankLines += 1;
+      continue;
+    }
+    const marker = NUMBER_MARKER.exec(line)?.[0];
+    if (marker !== undefined) {
+      if (blankLines > 1 || NUMBERED_HASH.test(line)) return false;
+      width = marker === line ? marker.trimEnd().length + 1 : marker.length;
+    } else if (width === 0) {
+      return false;
+    } else if (!line.startsWith(" ".repeat(width))) {
+      if (/^\s/.test(line)) return false;
+      if (blankLines > 0) return true;
+    }
+    blankLines = 0;
+  }
+  return width > 0;
+}
+
+const numberedListTokenizer = OrderedList.config.markdownTokenizer;
+
+const NumberedList = OrderedList.extend({
+  markdownTokenizer: numberedListTokenizer && {
+    ...numberedListTokenizer,
+    tokenize: (src, tokens, lexer) =>
+      isIndentedToItsNumbers(src)
+        ? undefined
+        : numberedListTokenizer.tokenize(src, tokens, lexer),
+  },
+  parseMarkdown(token, h) {
+    const list = this.parent?.(token, h) ?? [];
+    if (Array.isArray(list)) return list;
+    return { ...list, content: h.parseChildren(token.items ?? []) };
+  },
+});
+
+const toDoListTokenizer = TaskList.config.markdownTokenizer;
+
+const ToDoList = TaskList.extend({
+  markdownTokenizer: toDoListTokenizer && {
+    ...toDoListTokenizer,
+    tokenize: (src, tokens, lexer) =>
+      toDoListTokenizer.tokenize(src, tokens, {
+        ...lexer,
+        isParagraphContinuation: (line) =>
+          !line.startsWith("|") &&
+          lexer.isParagraphContinuation?.(line) === true,
+      }),
+  },
+});
+
 const AetherTable = Table.extend({
   renderMarkdown(node, h) {
     return renderTableToMarkdown(node, h).replace(/^\n|\n$/g, "");
@@ -131,6 +219,7 @@ export interface EditorExtensionOptions {
   slash: SlashCommandOptions;
   pages: PageLinkSuggestionOptions["pages"];
   hrefTo: PageLinkSuggestionOptions["hrefTo"];
+  onNewPage: PageLinkSuggestionOptions["onNewPage"];
   onEditMath: (pos: number) => void;
   isLoading: () => boolean;
   isFileAsset: (href: string) => boolean;
@@ -145,6 +234,7 @@ function editorExtensions({
   slash,
   pages,
   hrefTo,
+  onNewPage,
   onEditMath,
   isLoading,
   isFileAsset,
@@ -153,8 +243,12 @@ function editorExtensions({
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
       codeBlock: false,
+      horizontalRule: false,
       link: false,
+      orderedList: false,
     }),
+    Divider,
+    NumberedList,
     codeBlock(isLoading),
     Title,
     Placeholder.configure({ placeholder: "Start writing..." }),
@@ -173,7 +267,7 @@ function editorExtensions({
     MarkHighlight,
     ColorTextStyle,
     Color,
-    TaskList,
+    ToDoList,
     TaskItem.configure({ nested: true }),
     AetherTable.configure({
       resizable: false,
@@ -186,7 +280,7 @@ function editorExtensions({
     SlashCommand.configure(slash),
     BlockShortcuts,
     Wikilink,
-    PageLinkSuggestion.configure({ pages, hrefTo }),
+    PageLinkSuggestion.configure({ pages, hrefTo, onNewPage }),
     AetherBlockMath.configure({
       katexOptions: {
         throwOnError: false,

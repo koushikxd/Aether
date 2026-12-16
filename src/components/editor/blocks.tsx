@@ -35,6 +35,7 @@ export interface BlockType {
   isActive: (state: EditorState) => boolean;
   apply: (chain: ChainedCommands) => ChainedCommands;
   slashOnly?: true;
+  ownBlock?: true;
 }
 
 function heading(
@@ -108,6 +109,7 @@ export const BLOCK_TYPES: BlockType[] = [
     aliases: ["fenced", "pre"],
     isActive: (state) => isActive(state, "codeBlock"),
     apply: (chain) => chain.toggleCodeBlock(),
+    ownBlock: true,
   },
   {
     label: "Callout",
@@ -368,6 +370,25 @@ export function insertBlockBelow(editor: Editor, block: Block, text = "") {
   );
   view.dispatch(tr);
   view.focus();
+}
+
+export function leaveLineWithText(editor: Editor) {
+  const { state, view, schema } = editor;
+  const { $from } = state.selection;
+  if ($from.parent.content.size === 0) return;
+  const { paragraph } = schema.nodes;
+  let line = 0;
+  for (let depth = 1; depth <= $from.depth; depth += 1) {
+    const after = $from.indexAfter(depth - 1);
+    if ($from.node(depth - 1).canReplaceWith(after, after, paragraph)) {
+      line = depth;
+    }
+    if ($from.node(depth).type.name === "table") break;
+  }
+  if (line === 0) return;
+  const at = $from.after(line);
+  const tr = state.tr.insert(at, paragraph.create());
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, at + 1)));
 }
 
 export const BlockShortcuts = Extension.create({

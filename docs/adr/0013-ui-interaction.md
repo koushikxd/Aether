@@ -163,6 +163,16 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src/components/editor/popups.ts`
 
 - In src/components/editor/popups.ts, suggestionPopup's onUpdate ignores updates while props.loading is true. Each keystroke first reports an empty list while items load; positioned at that empty list's height, the popup would never flip above the text near the bottom of the window, so the last list is kept until items arrive.
+- In src/components/editor/popups.ts, Escape that closes a suggestion menu stops propagating. The app's Escape shortcut moves focus from the editor to the page list, so without this one press closed the menu and took the caret out of the line.
+
+## `src/components/editor/SlashCommand.tsx`
+
+- The slash menu opens only when a typed edit puts the caret after `/`, not when the caret moves next to one already in the text. Now that `/` works after any space, text such as `Run /tmp` would otherwise open the menu each time the caret passed it, and Enter would pick an item.
+- In src/components/editor/SuggestionList.tsx, Enter falls through to the editor when the menu has no row to pick, so a line ending in `/etc` still breaks.
+
+## `src/components/editor/PageLinkSuggestion.tsx`
+
+- pagesTitled puts exact title matches first. The list is cut to a few rows, so an exact match further down would be hidden and the menu would offer to create a second page with the same title.
 
 ## `src/components/layout/Home.tsx`
 

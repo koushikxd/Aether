@@ -90,8 +90,14 @@ export async function cleanArchive(days: number): Promise<void> {
   return invoke("clean_archive", { days });
 }
 
-export async function createPage(parentId?: string): Promise<Page> {
-  return invoke("create_page", { parentId: parentId ?? null });
+export async function createPage(
+  parentId?: string,
+  title?: string,
+): Promise<Page> {
+  return invoke("create_page", {
+    parentId: parentId ?? null,
+    title: title ?? null,
+  });
 }
 
 export async function movePage(id: string, parentId: string): Promise<string> {

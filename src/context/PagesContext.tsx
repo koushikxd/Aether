@@ -87,6 +87,11 @@ interface PagesActionsContextValue {
     parentId: string,
     onCreated?: (id: string) => void,
   ) => Promise<boolean>;
+  createLinkedSubPage: (
+    parentId: string,
+    title: string,
+    onCreated: (id: string) => void,
+  ) => Promise<boolean>;
   consumePendingNewPage: (id: string) => boolean;
   savePage: (
     content: string,
@@ -314,6 +319,16 @@ export function PagesProvider({ children }: { children: ReactNode }) {
         await openCreated(page, true, onCreated);
       }),
     [mutate, openCreated],
+  );
+
+  const createLinkedSubPage = useCallback(
+    (parentId: string, title: string, onCreated: (id: string) => void) =>
+      mutate("Could not create the page. Try again.", async (current) => {
+        const page = await pagesService.createPage(current(parentId), title);
+        onCreated(page.id);
+        await refreshPages();
+      }),
+    [mutate, refreshPages],
   );
 
   const createPage = useCallback(
@@ -711,6 +726,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       closePage,
       createPage,
       createSubPage,
+      createLinkedSubPage,
       consumePendingNewPage,
       savePage,
       deletePages,
@@ -734,6 +750,7 @@ export function PagesProvider({ children }: { children: ReactNode }) {
       closePage,
       createPage,
       createSubPage,
+      createLinkedSubPage,
       consumePendingNewPage,
       savePage,
       deletePages,

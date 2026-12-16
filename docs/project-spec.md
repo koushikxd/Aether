@@ -46,7 +46,7 @@ With no page open, the editor area shows the home view: New page, Search pages, 
 ## Sub-pages
 
 - A page can hold sub-pages: `Page.md` plus a `Page/` folder next to it. The sidebar shows them as one node.
-- Create one with the "+" on a row, "New sub-page" in the row menu, `Cmd+Shift+N`, the "New sub-page" command, or the "Sub-page" slash command.
+- Create one with the "+" on a row, "New sub-page" in the row menu, `Cmd+Shift+N`, the "New sub-page" command, the "Sub-page" slash command, or `[[` with the new page's name.
 - A page's file stays where it is when the page gains or loses sub-pages. When its last sub-page is deleted or moved away, the empty `Page/` folder is removed.
 - `Cmd+Z` brings back the last deleted page with everything under it: sub-pages, other files, pins, sidebar order, created dates, and private marks. It opens again if it was open. Pages deleted together come back together, and each further `Cmd+Z` brings back the delete before. In the editor, typing done after the delete is undone first. If another page took the name, the page comes back with a `-1`, `-2` suffix. This works until Aether closes or another workspace opens; after that, restore the page from the archive. Not on a phone, which has the archive only.
 - A deleted page goes to the archive, with everything under it. It stays there for 7 days, or the time picked in Settings, Archive, then Aether deletes it for good: when a workspace opens, and once an hour while Aether runs. The archive is on the device that deleted the page. It is never committed, synced, exported, or searched.
@@ -64,13 +64,13 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - WYSIWYG editing (TipTap) that saves as markdown. Saving is automatic.
 - Every page starts with a title: an H1 as the first block, after any frontmatter. An empty title shows "Untitled" in grey and is left out of the file, so a page without a heading opens and saves unchanged. Backspace and deleting everything leave the title in place.
 - Markdown source mode toggles with `Cmd+Shift+M`.
-- Slash menu (`/`): text, headings 1 to 4, bullet, numbered and to-do lists, quote, code block, callout, toggle, Mermaid diagram, block and inline math, horizontal rule, file, image, table, sub-page, link to page (types `[[`).
+- Slash menu (`/`): text, headings 1 to 4, bullet, numbered and to-do lists, quote, code block, callout, toggle, Mermaid diagram, block and inline math, horizontal rule, file, image, table, sub-page, link to page (types `[[`). It opens at the start of a line or after a space, not inside a word, a URL, a path such as `and/or`, or code. Mid-line, a block type such as a heading changes the whole line and keeps its text, inline math and link to page go in at the cursor, and an item that needs its own block (code block, Mermaid diagram, block math, horizontal rule, file, image, table, sub-page) goes below the line. `Esc` closes the menu and leaves the typed `/`.
 - Selecting text shows a toolbar: turn into another block type, bold, italic and other marks, text color, and link.
 - A handle next to each block opens a menu to turn it into another type, duplicate it (`Cmd+D` in the editor), or delete it.
 - Highlight and text color are stored as inline HTML (`<mark>`, `<span style="color: ...">`) so other markdown apps keep them.
 - Code blocks have syntax highlighting. Mermaid blocks render as diagrams. KaTeX renders math.
 - SVG code blocks show a preview with an Edit toggle.
-- Links to pages: type `[[` to pick a page with autocomplete. It inserts a relative markdown link, which renames and moves keep up to date. Pages that share a title show their parent pages under it. A link that shows the page's title gets the new title when the page is renamed; a link with its own words keeps them. `[[wikilinks]]` already in a page still open the page they name.
+- Links to pages: type `[[` to pick a page with autocomplete. It inserts a relative markdown link, which renames and moves keep up to date. Pages that share a title show their parent pages under it. Below the matches, New sub-page "Name" creates a page with the typed name under the open page and links it, without leaving the line; it is not offered when a page already has exactly that title. A link that shows the page's title gets the new title when the page is renamed; a link with its own words keeps them. `[[wikilinks]]` already in a page still open the page they name.
 - A line holding only a link to a page shows as a page block: a page icon and the title. A click anywhere on it opens the page. The markdown stays a plain link.
 - Images can be pasted, dropped in, and resized. Other files show as file cards.
 - Copying from the formatted view puts the selected text on the clipboard as it reads, without markdown syntax. Copying from the Markdown source gives markdown. Pasting back into Aether keeps the formatting.
@@ -174,7 +174,7 @@ The three-dots button opens a sheet titled with the page's name, in three groups
   - Turn into: converts the current block.
   - Add image: pick an image file, which is added as a pasted image is.
   - Undo and Redo.
-  - "@" (Link to page): search page titles and insert a relative link to the page, the link desktop writes. Pages that share a title show their parent pages beside it.
+  - "@" (Link to page): search page titles and insert a relative link to the page, the link desktop writes. Pages that share a title show their parent pages beside it. As with `[[`, a name no page has offers New sub-page "Name".
   - Indent and Outdent, for list and task items.
   - Delete block.
   - Close keyboard, pinned at the right end.

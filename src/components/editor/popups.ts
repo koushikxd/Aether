@@ -83,6 +83,7 @@ export function suggestionPopup<Item>(
       },
       onKeyDown: (props) => {
         if (props.event.key === "Escape") {
+          props.event.stopPropagation();
           popup?.hide();
           return true;
         }
