@@ -101,6 +101,7 @@ test("naming a new sub-page names its link in the parent too", async ({
   await app.open("Index");
   await app.slash("Intro", "sub-page");
   await expect(app.editor.locator("h1")).toHaveText("");
+  await app.editor.locator("h1").click();
   await app.page.keyboard.type("Colors [v2] && Motion");
   await app.row("Index").click();
 
