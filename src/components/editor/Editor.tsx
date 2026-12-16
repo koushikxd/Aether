@@ -170,6 +170,9 @@ export function Editor({
   const editorRef = useRef<TiptapEditor | null>(null);
   const undoHistoryRef = useRef({});
   const loadedPageIdRef = useRef<string | null>(null);
+  const headingToShowRef = useRef<{ pageId: string; slug: string } | null>(
+    null,
+  );
   const heldRef = useRef(false);
   const [held, setHeld] = useState(false);
   const heldWaitersRef = useRef<(() => void)[]>([]);
@@ -534,7 +537,8 @@ export function Editor({
     return {
       pages: ctx.pages,
       fromId: currentPageIdRef.current,
-      open: (id, inNewTab) => {
+      open: (id, inNewTab, slug) => {
+        headingToShowRef.current = slug ? { pageId: id, slug } : null;
         if (inNewTab && tabsRef.current) {
           tabsRef.current.openInNewTab(id);
         } else {
@@ -543,10 +547,13 @@ export function Editor({
       },
     };
   }, [currentPageIdRef, pagesCtxRef, tabsRef]);
-  useLinkClicks(editor, linkTargets);
-
   const find = useFindReplace(editor, currentPage?.id ?? null);
   const outline = usePageOutline(editor, scrollContainerRef);
+  const showHeading = useCallback(
+    (slug: string) => outline?.showHeading(slug) ?? false,
+    [outline],
+  );
+  useLinkClicks(editor, linkTargets, showHeading);
 
   useEffect(() => {
     if (!currentPage || !editor) {
@@ -590,7 +597,11 @@ export function Editor({
     undoHistoryRef.current = {};
     showMarkdown(editor, currentPage.content);
 
-    const scrollTop = tabsRef.current?.takeScrollRestore(loadingPageId) ?? 0;
+    const linked = headingToShowRef.current;
+    headingToShowRef.current = null;
+    const slug = linked?.pageId === loadingPageId ? linked.slug : null;
+    const restored = tabsRef.current?.takeScrollRestore(loadingPageId) ?? 0;
+    const scrollTop = slug ? 0 : restored;
     scrollContainerRef.current?.scrollTo(0, scrollTop);
 
     requestAnimationFrame(() => {
@@ -599,6 +610,7 @@ export function Editor({
       }
 
       scrollContainerRef.current?.scrollTo(0, scrollTop);
+      if (slug) showHeading(slug);
 
       if (consumePendingNewPage?.(loadingPageId)) {
         if (!focusAndSelectTitle(editor)) {
@@ -624,6 +636,7 @@ export function Editor({
     tabsRef,
     hold,
     discardPendingSave,
+    showHeading,
   ]);
 
   useEffect(() => {

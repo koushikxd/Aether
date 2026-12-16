@@ -82,6 +82,11 @@ export function linkedPageId(href: string, pageId: string): string | null {
   return path?.endsWith(".md") ? path.slice(0, -3) : null;
 }
 
+export function linkedHeading(href: string): string | null {
+  const at = href.indexOf("#");
+  return at === -1 ? null : decode(href.slice(at + 1)) || null;
+}
+
 export function assetUrl(workspace: string, path: string): string {
   const sep = workspace.includes("\\") ? "\\" : "/";
   const root = workspace.replace(/[\\/]+$/, "");
