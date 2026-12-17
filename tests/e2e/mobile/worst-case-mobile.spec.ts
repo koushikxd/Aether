@@ -143,7 +143,6 @@ test("a long commit author email wraps inside its Settings card", async ({
   const row = app.page.getByRole("button", { name: /^Commit author/ });
   await expect(row).toContainText(EMAIL);
   await expectNoOverflow(row);
-  await settle(app);
 });
 
 test("a sub-page of a private page with a long name explains Make public inside the sheet", async ({

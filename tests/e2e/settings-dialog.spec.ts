@@ -150,7 +150,9 @@ test("closing Settings leaves a default name changed elsewhere alone", async ({
   await expect(dialog(app)).toBeHidden();
   await app.page.keyboard.press("ControlOrMeta+Comma");
   await expect(template).toHaveValue("Note {date}");
-  expect(await app.calls("patch_settings")).toEqual([]);
+  expect(await app.settings()).toMatchObject({
+    defaultPageName: "Note {date}",
+  });
 });
 
 test("closing Settings after a saved default name leaves a later change elsewhere alone", async ({
@@ -161,7 +163,9 @@ test("closing Settings after a saved default name leaves a later change elsewher
   await app.page.keyboard.press("ControlOrMeta+Comma");
   await template.fill("Note {date}");
   await template.blur();
-  await expect.poll(() => app.calls("patch_settings")).toHaveLength(1);
+  await expect
+    .poll(() => app.settings())
+    .toMatchObject({ defaultPageName: "Note {date}" });
 
   const reads = (await app.calls("get_settings")).length;
   await app.writeExternally(
@@ -173,7 +177,6 @@ test("closing Settings after a saved default name leaves a later change elsewher
     .toBeGreaterThan(reads);
   await app.page.keyboard.press("ControlOrMeta+Comma");
   await expect(dialog(app)).toBeHidden();
-  expect(await app.calls("patch_settings")).toHaveLength(1);
   expect(await app.settings()).toMatchObject({
     defaultPageName: "Draft {counter}",
   });

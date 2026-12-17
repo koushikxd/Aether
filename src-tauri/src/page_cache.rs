@@ -135,7 +135,7 @@ mod tests {
         let text = std::fs::read_to_string(file(data.path())).expect("read");
         std::fs::write(
             file(data.path()),
-            text.replace("\"version\":2", "\"version\":1"),
+            text.replace(&format!("\"version\":{VERSION}"), "\"version\":0"),
         )
         .expect("rewrite");
 

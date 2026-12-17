@@ -71,7 +71,7 @@ test("the page history lists older versions and shows the picked one read-only",
 
   await app.page.keyboard.press("Escape");
   await expect(dialog(app)).toHaveCount(0);
-  expect(await app.calls("save_page")).toEqual([]);
+  expect(await app.file("Plan.md")).toBe(NOW);
 });
 
 test("restoring an older version saves it, and undo brings the current text back", async ({

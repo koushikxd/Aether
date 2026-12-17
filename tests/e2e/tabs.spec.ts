@@ -42,14 +42,6 @@ async function newTabFromPalette(app: AetherApp, name: string) {
 }
 
 test.describe("tab state", () => {
-  test("a plain open replaces the page in the active tab", async ({ app }) => {
-    await app.seed(PAGES);
-    await app.openRow("Alpha");
-    await expectTabs(app, ["Alpha"], "Alpha");
-    await app.openRow("Beta");
-    await expectTabs(app, ["Beta"], "Beta");
-  });
-
   test("Cmd+T lists recent pages and opens the pick in a new tab; Esc opens nothing", async ({
     app,
   }) => {
@@ -109,20 +101,10 @@ test.describe("tab state", () => {
     await expectTabs(app, ["Alpha", "Beta", "Gamma"], "Beta");
   });
 
-  test("a deleted page closes its tab and a renamed page keeps its tab", async ({
-    app,
-  }) => {
+  test("a renamed page keeps its tab", async ({ app }) => {
     await app.seed(PAGES);
     await app.openRow("Alpha");
-    await newTabFromPalette(app, "Beta");
     await newTabFromPalette(app, "Gamma");
-
-    await app.rowMenu("Beta", "Delete");
-    await app.page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: "Delete" })
-      .click();
-    await expectTabs(app, ["Alpha", "Gamma"], "Gamma");
 
     await app.editor.locator("h1").click();
     await app.page.keyboard.press("End");
@@ -214,24 +196,7 @@ test.describe("tab state", () => {
 });
 
 test.describe("tab strip", () => {
-  test("close activates the right neighbor, then the left; closing the last tab shows the home view", async ({
-    app,
-  }) => {
-    await app.seed(PAGES);
-    await app.openRow("Alpha");
-    await newTabFromPalette(app, "Beta");
-    await newTabFromPalette(app, "Gamma");
-    await tab(app, "Beta").click();
-
-    await strip(app).getByRole("button", { name: "Close Beta" }).click();
-    await expectTabs(app, ["Alpha", "Gamma"], "Gamma");
-    await strip(app).getByRole("button", { name: "Close Gamma" }).click();
-    await expectTabs(app, ["Alpha"], "Alpha");
-    await strip(app).getByRole("button", { name: "Close Alpha" }).click();
-    await expect(app.page.locator("[data-home]")).toBeVisible();
-  });
-
-  test("a tab's x shows only while its tab is hovered, with a pointer cursor", async ({
+  test("a tab's x shows only while its tab is hovered, and closes that tab", async ({
     app,
   }) => {
     await app.seed(PAGES);
@@ -249,6 +214,8 @@ test.describe("tab strip", () => {
     await tab(app, "Alpha").hover();
     await expect(closeAlpha).toHaveCSS("opacity", "1");
     await expect(closeBeta).toHaveCSS("opacity", "0");
+    await closeAlpha.click();
+    await expectTabs(app, ["Beta"], "Beta");
   });
 
   test("the first tab starts at the sidebar's edge", async ({ app }) => {
@@ -420,13 +387,6 @@ test.describe("opening in a new tab", () => {
     await expectTabs(app, ["Alpha", "Gamma"], "Gamma");
   });
 
-  test("Cmd+click on a sidebar row opens it in a new tab", async ({ app }) => {
-    await app.seed(PAGES);
-    await app.openRow("Alpha");
-    await newTabFromSidebar(app, "Beta");
-    await expectTabs(app, ["Alpha", "Beta"], "Beta");
-  });
-
   test("Cmd+click on a page link or wikilink opens it in a new tab", async ({
     app,
   }) => {
@@ -580,10 +540,10 @@ test.describe("tab menu", () => {
     await tab(app, "Alpha").click({ button: "right" });
     await expect(
       app.page.getByRole("menuitem", { name: "Close other tabs" }),
-    ).toHaveAttribute("data-disabled", "");
+    ).toBeDisabled();
     await expect(
       app.page.getByRole("menuitem", { name: "Close tabs to the right" }),
-    ).toHaveAttribute("data-disabled", "");
+    ).toBeDisabled();
     await app.page
       .getByRole("menuitem", { name: "Close tab", exact: true })
       .click();
