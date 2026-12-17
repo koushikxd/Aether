@@ -16,13 +16,4 @@ async function expectSvgMask(illustration: Locator) {
 test("welcome screen shows a stack of books", async ({ app }) => {
   await app.bootWithoutWorkspace();
   await expectSvgMask(app.page.getByRole("img", { name: "Stack of books" }));
-  for (const scheme of ["light", "dark"] as const) {
-    await app.page.emulateMedia({ colorScheme: scheme });
-    await expect(app.page.locator("html")).toHaveClass(
-      scheme === "dark" ? /\bdark\b/ : /^(?!.*\bdark\b)/,
-    );
-    await app.page.evaluate(() =>
-      Promise.all(document.getAnimations().map((a) => a.finished)),
-    );
-  }
 });

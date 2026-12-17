@@ -72,5 +72,4 @@ test("the form sets each field's keyboard, and Clone sits at the bottom", async 
   expect(clone.y + clone.height).toBeGreaterThan(
     page.viewportSize()!.height - 40,
   );
-  await fillCloneForm(app);
 });

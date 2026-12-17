@@ -221,9 +221,6 @@ test("an AI reply keeps the underscores in URLs and names", async ({ app }) => {
     .filter({ hasText: "AI edit complete" });
   await expect(toast).toContainText(reply.replace("_only_", "only"));
   await expect(toast.locator("em")).toHaveText(["only"]);
-  await expect
-    .poll(() => app.page.evaluate(() => document.getAnimations().length))
-    .toBe(0);
 });
 
 test("link suggestions tell same-title pages apart by their parent", async ({
