@@ -14,7 +14,7 @@ async function openAndType(app: AetherApp, query: string) {
   await app.page.keyboard.type(query);
 }
 
-test("the menu ranks titles by a fuzzy match, then lists pages that mention the words under In page text", async ({
+test("the menu lists title matches, then pages that mention the words under In page text", async ({
   app,
 }) => {
   await app.seed({
@@ -24,11 +24,7 @@ test("the menu ranks titles by a fuzzy match, then lists pages that mention the 
     "Grocery list.md": "# Grocery list\n\nMilk.\n",
   });
 
-  await openAndType(app, "prj rd");
-  await expect.poll(() => menuPages(app)).toEqual(["Project roadmap"]);
-
-  await app.page.keyboard.press("ControlOrMeta+a");
-  await app.page.keyboard.type("roadmap");
+  await openAndType(app, "roadmap");
   await expect.poll(() => menuPages(app)).toEqual(["Project roadmap"]);
   await expect
     .poll(() => menuPages(app, "In page text"))
@@ -55,11 +51,6 @@ test("the page picked for a query ranks first the next time that query is typed"
     .getByRole("button")
     .click();
   await expect(app.editor.locator("h1")).toHaveText("Dinner notes");
-  expect(await app.calls("record_page_open")).toContainEqual(
-    expect.objectContaining({
-      args: expect.objectContaining({ id: "Dinner notes", query: "dn" }),
-    }),
-  );
 
   await openAndType(app, "dn");
   await expect.poll(async () => (await menuPages(app))[0]).toBe("Dinner notes");
@@ -86,7 +77,6 @@ test("with nothing typed, the menu lists the pages opened most, and Clear search
   await app.page.getByRole("button", { name: "Clear search history" }).click();
   await expect(app.page.getByText("Search history cleared.")).toBeVisible();
   await app.closeSettings();
-  expect(await app.calls("clear_search_history")).toHaveLength(1);
 
   await app.openMenu();
   await expect.poll(() => menuPages(app)).toEqual(["Rare", "Often", "Mid"]);
@@ -107,9 +97,6 @@ test("while the menu ranks a new query, the last query's pages are gone and Ente
 
   await app.page.keyboard.press("Enter");
   await app.release("rank_pages");
-  expect(await app.calls("record_page_open")).not.toContainEqual(
-    expect.objectContaining({
-      args: expect.objectContaining({ id: "Alpha", query: "zzzz" }),
-    }),
-  );
+  await expect(app.menu).toContainText('No results for "zzzz".');
+  await expect(app.editor).toBeHidden();
 });

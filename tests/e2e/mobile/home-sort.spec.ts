@@ -41,7 +41,7 @@ test("home sorts pages and pinned pages from their headers, collapses them, and 
     .toEqual(["Apple", "banana", "Cherry"]);
 });
 
-test("search from home lists fuzzy title matches first, then pages that mention the words", async ({
+test("search from home lists fuzzy title matches first, then pages that mention the words, and ranks the page picked for a query first", async ({
   app,
 }) => {
   await app.seed({
@@ -66,14 +66,23 @@ test("search from home lists fuzzy title matches first, then pages that mention 
       expect.stringContaining("Prototype review"),
     ]);
 
-  await results.getByRole("button").first().tap();
-  await expect(app.editor.locator("h1").first()).toHaveText("Project roadmap");
-  expect(await app.calls("record_page_open")).toContainEqual(
-    expect.objectContaining({
-      args: expect.objectContaining({
-        id: "Project roadmap",
-        query: "roadmap",
-      }),
-    }),
-  );
+  await search.fill("pro");
+  await expect
+    .poll(() => results.getByRole("button").allTextContents())
+    .toEqual([
+      expect.stringContaining("Project roadmap"),
+      expect.stringContaining("Prototype review"),
+    ]);
+  await results.getByRole("button").last().tap();
+  await expect(app.editor.locator("h1").first()).toHaveText("Prototype review");
+  await app.page.getByRole("button", { name: "Back" }).tap();
+
+  await search.fill("");
+  await search.fill("pro");
+  await expect
+    .poll(() => results.getByRole("button").allTextContents())
+    .toEqual([
+      expect.stringContaining("Prototype review"),
+      expect.stringContaining("Project roadmap"),
+    ]);
 });

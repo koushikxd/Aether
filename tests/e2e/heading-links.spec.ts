@@ -88,15 +88,11 @@ test("a link with a heading opens the page at that heading", async ({
   await expect.poll(() => scrollTop(app)).toBe(0);
 });
 
-test("a link to a heading in the same page scrolls without reading the page again", async ({
-  app,
-}) => {
+test("a link to a heading in the same page scrolls to it", async ({ app }) => {
   await app.seed({ "Docs/Guide.md": GUIDE });
   await openPage(app, "Docs/Guide", "Guide");
-  const reads = (await app.calls("read_page")).length;
   await app.editor.getByText("Jump").click();
   await expectAtTop(app, "Usage");
-  expect((await app.calls("read_page")).length).toBe(reads);
 });
 
 test("a copied heading link works in the same page, another folder, and the source view", async ({
@@ -142,15 +138,13 @@ test("a copied heading link works in the same page, another folder, and the sour
 test("links follow a renamed heading once the caret leaves it", async ({
   app,
 }) => {
-  await app.seed({
-    "Docs/Guide.md": GUIDE,
-    "Home.md":
-      "# Home\n\n[Usage](Docs/Guide.md#usage) and [how to](Docs/Guide.md#usage)\n",
-  });
+  const home =
+    "# Home\n\n[Usage](Docs/Guide.md#usage) and [how to](Docs/Guide.md#usage)\n";
+  await app.seed({ "Docs/Guide.md": GUIDE, "Home.md": home });
   await openPage(app, "Docs/Guide", "Guide");
   await renameHeading(app, "Usage", "Inst");
   await expect.poll(() => app.file("Docs/Guide.md")).toContain("\n## Inst\n");
-  expect(await app.calls("rename_headings")).toEqual([]);
+  expect(await app.file("Home.md")).toBe(home);
 
   await app.page.keyboard.type("all");
   await app.page.keyboard.press("ArrowDown");

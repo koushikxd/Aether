@@ -57,7 +57,7 @@ test("a page whose edits could not be saved is not moved, and keeps the edits", 
   await app.page.keyboard.press("Enter");
 
   await expect(app.page.getByText(/The disk is full/).first()).toBeVisible();
-  expect(await app.calls("move_page")).toEqual([]);
+  expect(await app.fileList()).toEqual(["Projects.md", "Trip.md"]);
   await expect(app.editor).toContainText("Day one and two");
 });
 

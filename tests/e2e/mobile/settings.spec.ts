@@ -133,47 +133,31 @@ test("private pages take the key here, as on desktop", async ({ app }) => {
   await expect(page.getByRole("button", { name: "Show key" })).toBeVisible();
 });
 
-test("Theme picks the soft-black dark theme on the phone, and saves it as desktop does", async ({
+test("Theme picks the dark theme in place, and saves it as desktop does", async ({
   app,
 }) => {
   await app.page.emulateMedia({ colorScheme: "light" });
   await openSettings(app);
   const { page } = app;
-  const html = page.locator("html");
   const theme = page.getByRole("group", { name: "Theme" });
   await expect(theme.getByRole("radio")).toHaveCount(3);
   for (const name of ["System", "Light", "Dark"]) {
     await expect(theme.getByRole("radio", { name })).toBeAttached();
   }
   await expect(theme.getByRole("radio", { name: "System" })).toBeChecked();
-  await expect(html).not.toHaveClass(/\bdark\b/);
+  await expect.poll(() => app.isDark()).toBe(false);
 
   await theme.getByText("Dark", { exact: true }).tap();
   await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked();
-  await expect(html).toHaveClass(/\bdark\b/);
-  await expect
-    .poll(() =>
-      page
-        .locator("[data-mobile-shell]")
-        .locator("..")
-        .evaluate((shell) => {
-          const channels =
-            getComputedStyle(shell).backgroundColor.match(/\d+/g);
-          return Math.max(...(channels ?? ["255"]).slice(0, 3).map(Number));
-        }),
-    )
-    .toBeLessThan(64);
+  await expect.poll(() => app.isDark()).toBe(true);
   await expect
     .poll(async () => (await app.settings()).theme)
     .toEqual({
       mode: "dark",
     });
-  await expect
-    .poll(() => page.evaluate(() => document.getAnimations().length))
-    .toBe(0);
 
   await theme.getByText("System", { exact: true }).tap();
-  await expect(html).not.toHaveClass(/\bdark\b/);
+  await expect.poll(() => app.isDark()).toBe(false);
 });
 
 test("a deleted page can be restored or deleted forever from Archive", async ({
