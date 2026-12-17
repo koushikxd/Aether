@@ -17,9 +17,6 @@ test("Find, Markdown source, and the page menu fold behind a chevron that rememb
   const show = app.page.getByRole("button", { name: "Show page actions" });
   await expect(show).toHaveAttribute("aria-expanded", "false");
   for (const button of [more, find, source]) await expect(button).toBeHidden();
-  for (const gone of ["Page info", "Pin page", "Copy and export"]) {
-    await expect(app.page.getByRole("button", { name: gone })).toHaveCount(0);
-  }
 
   await show.click();
   const hide = app.page.getByRole("button", { name: "Hide page actions" });

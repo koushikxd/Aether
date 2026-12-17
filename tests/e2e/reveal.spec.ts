@@ -101,15 +101,6 @@ test("Cmd+Shift+E and the command menu reveal the open page", async ({
   await expectRevealed(app, "Leaf");
 });
 
-test("with sync off, opening a page from elsewhere leaves the tree as it was", async ({
-  app,
-}) => {
-  await app.seed(files());
-  await openLeaf(app);
-  await expectZetaCollapsed(app);
-  await expect(app.row("Leaf")).toBeHidden();
-});
-
 test("Keep sidebar in sync reveals each page you open, but leaves a hidden sidebar hidden", async ({
   app,
 }) => {

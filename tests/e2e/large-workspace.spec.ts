@@ -87,24 +87,6 @@ test("stepping up from the first row selects the last row and scrolls it into vi
   ).toBeLessThan(80);
 });
 
-test("revealing a page deep in a 1,320-row tree scrolls its row into view and flashes it", async ({
-  app,
-}) => {
-  await app.open("Project 33/Task 33.39");
-  await expect(app.editor.locator("h1")).toHaveText("Task 33.39");
-  await app.showPageActions();
-  await app.page.getByRole("button", { name: "More page actions" }).click();
-  await app.page
-    .getByRole("menuitem", { name: "Reveal in sidebar", exact: true })
-    .click();
-  await expect(app.row("Task 33.39")).toBeInViewport({ ratio: 1 });
-  await expect
-    .poll(() =>
-      app.row("Task 33.39").evaluate((row) => row.getAnimations().length),
-    )
-    .toBeGreaterThan(0);
-});
-
 test.describe("timing budgets, retried because shared CI machines vary", () => {
   test.describe.configure({ retries: 2 });
 

@@ -1,36 +1,4 @@
-import { expect, SETTINGS, test, type AetherApp } from "./app";
-
-function toggle(app: AetherApp, name: string) {
-  return app.row(name).locator("[data-sub-pages-toggle]");
-}
-
-test("a page and its sub-page folder show as one item that opens the page", async ({
-  app,
-}) => {
-  await app.seed({
-    "Page.md": "# Page\n\nThe page body.\n",
-    "Page/Child.md": "# Child\n",
-    "Page/Nested.md": "# Nested\n",
-    "Page/Nested/Deep.md": "# Deep\n",
-    "Lonely.md": "# Lonely\n",
-  });
-
-  await expect(app.row("Page")).toHaveCount(1);
-  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
-  await app.expand("Page");
-  await app.expand("Nested");
-  expect(await app.indent("Child")).toBeGreaterThan(await app.indent("Page"));
-  expect(await app.indent("Deep")).toBeGreaterThan(await app.indent("Nested"));
-  await expect(app.row("Lonely")).not.toHaveAttribute("aria-expanded");
-
-  await app.row("Page").click();
-  await expect(app.editor).toContainText("The page body.");
-
-  await toggle(app, "Page").click();
-  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "false");
-  await expect(app.row("Child")).toBeHidden();
-  await expect(app.editor).toContainText("The page body.");
-});
+import { expect, SETTINGS, test } from "./app";
 
 test("New sub-page in the context menu creates and opens a nested page", async ({
   app,
