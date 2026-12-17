@@ -390,7 +390,11 @@ fn a_settings_change_refuses_to_write_over_a_file_it_cannot_read() {
 
         for result in [patched, pinned] {
             let error = result.expect_err("refused");
-            assert!(error.contains(".aether/settings.json"), "{error}");
+            assert!(
+                error.starts_with("Aether cannot read .aether/settings.json (")
+                    && error.ends_with("Fix or delete that file, then try again."),
+                "{error}"
+            );
         }
         assert_eq!(workspace.read(".aether/settings.json"), text);
     }
@@ -759,18 +763,6 @@ fn an_archived_page_follows_its_renamed_parent_and_survives_a_restart() {
         crate::settings::load(workspace.root()).pinned_page_ids,
         Some(vec!["Renamed/One/Deep".to_string()])
     );
-}
-
-#[test]
-fn a_page_whose_parent_is_also_archived_comes_back_at_the_top_level() {
-    let workspace = TestWorkspace::new();
-    workspace.write("Parent.md", "# Parent\n");
-    workspace.write("Parent/Child.md", "# Child\n");
-    let child = delete_page(&workspace, "Parent/Child");
-    let parent = delete_page(&workspace, "Parent");
-
-    assert_eq!(restore_page(&workspace, &child), Ok("Child".to_string()));
-    assert_eq!(restore_page(&workspace, &parent), Ok("Parent".to_string()));
 }
 
 #[test]

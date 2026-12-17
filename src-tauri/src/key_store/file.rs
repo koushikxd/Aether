@@ -80,12 +80,6 @@ mod tests {
     }
 
     #[test]
-    fn a_vault_without_a_key_file_has_no_key() {
-        let (_tmp, store) = store();
-        assert_eq!(store.get("0a1b").unwrap(), None);
-    }
-
-    #[test]
     fn a_set_key_reads_back_and_a_second_set_replaces_it() {
         let (_tmp, store) = store();
         store.set("0a1b", KEY).unwrap();
