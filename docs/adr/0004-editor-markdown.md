@@ -60,6 +60,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 - `clipboardText` puts plain text on the clipboard, not markdown, because other apps show the syntax as is. Markdown comes from the Markdown source, or from Copy as Markdown.
 - `handlePaste` leaves HTML with `data-pm-slice`, which the editor itself copied, to ProseMirror. The plain text beside it no longer holds the formatting.
+- `handlePaste` does not turn markdown into blocks when the caret is in a code block. ProseMirror then pastes the plain text, so a list or heading pasted into code stays code.
 - `allowLineCut` cancels `beforecut`, because WebKit does not fire `cut` for an empty selection otherwise.
 
 ## `src/components/editor/FileCard.tsx`
