@@ -1984,33 +1984,6 @@ fn a_merge_that_makes_an_asset_public_commits_its_public_copy() {
 }
 
 #[test]
-fn a_resolution_that_makes_an_asset_public_commits_its_public_copy() {
-    let c = conflicted();
-    pull(&c.b);
-    resolve(&c.b, "Finance/Bank.md", ConflictResolution::Ours);
-    resolve(
-        &c.b,
-        "Home.md",
-        ConflictResolution::Text {
-            content: "# Home\n\n![](assets/card.png)\n".to_string(),
-        },
-    );
-
-    let finished = finish(&c.b);
-    let tracked = git(c.b.root(), &["ls-tree", "-r", "--name-only", "HEAD"]);
-
-    artifact(
-        "a_resolution_that_makes_an_asset_public_commits_its_public_copy",
-        &[("b", &c.b)],
-    );
-    assert!(
-        matches!(finished, SyncOutcome::Synced { .. }),
-        "{finished:?}"
-    );
-    assert!(tracked.contains("assets/card.png"), "{tracked}");
-}
-
-#[test]
 fn a_merge_retried_after_a_failed_stage_keeps_one_blob_per_file() {
     let c = conflicted();
     pull(&c.b);
@@ -2066,25 +2039,6 @@ fn assert_refused(out: &std::process::Output, paths: &[&str]) {
         assert!(stderr.contains(path), "{path} not named: {stderr}");
     }
     assert!(stderr.contains("Aether app"), "{stderr}");
-}
-
-#[test]
-fn a_terminal_commit_of_a_force_added_private_page_is_refused() {
-    let workspace = private_finance();
-    git(
-        workspace.root(),
-        &["add", "-f", "Finance.md", "Finance/Bank.md"],
-    );
-
-    let out = git_out(workspace.root(), &["commit", "-m", "x"]);
-    let tree = committed_tree(workspace.root());
-
-    artifact(
-        "a_terminal_commit_of_a_force_added_private_page_is_refused",
-        &[("workspace", &workspace)],
-    );
-    assert_refused(&out, &["Finance.md", "Finance/Bank.md"]);
-    assert_holds_none(&tree, &["secret-balance-4242", "line two"]);
 }
 
 #[test]

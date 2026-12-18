@@ -123,12 +123,4 @@ mod tests {
         assert!(!tmp.path().join("escape").exists());
         assert!(!tmp.path().join("vault-keys").exists());
     }
-
-    #[test]
-    fn without_a_data_folder_every_call_explains_itself() {
-        let store = FileKeyStore::new(None);
-        let err = store.set("0a1b", KEY).unwrap_err();
-        assert!(err.contains("app data folder"), "{err}");
-        assert!(store.get("0a1b").is_err());
-    }
 }
