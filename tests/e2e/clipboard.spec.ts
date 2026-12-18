@@ -114,6 +114,28 @@ test("pasting what was copied in the app keeps its formatting", async ({
   await expect.poll(() => app.savedMarkdown("Other")).toBe(`# Note\n\n${body}`);
 });
 
+test("markdown pasted inside a code block stays inside it as text", async ({
+  app,
+}) => {
+  await openNote(app, "```\nstart\n```");
+  await app.caretAtEnd("start");
+  const pasted = "Audit:\n\n- **one**\n- two";
+  await app.editor.evaluate((root, text) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    root.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: data, bubbles: true }),
+    );
+  }, pasted);
+
+  await expect
+    .poll(async () => {
+      const saved = (await app.savedMarkdown("Note")) ?? "";
+      return [saved.includes(pasted), saved.replace(pasted, "")];
+    })
+    .toEqual([true, "# Note\n\n```\nstart\n```"]);
+});
+
 test("a pasted file card opens only files in the workspace's assets", async ({
   app,
 }) => {

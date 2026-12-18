@@ -167,6 +167,7 @@ export function handlePaste(
 
   const text = data.getData("text/plain");
   if (!text || !MARKDOWN.test(text) || !editor) return false;
+  if (editor.state.selection.$from.parent.type.spec.code) return false;
   try {
     const content = parse(text);
     if (!content) return false;
