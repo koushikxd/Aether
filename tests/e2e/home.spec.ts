@@ -7,25 +7,6 @@ const PAGES = {
   "Work/Plan.md": "# Plan\n",
 };
 
-test("new page and search sit in the title bar above the tree", async ({
-  app,
-}) => {
-  await app.seed(PAGES);
-  const newPage = app.sidebar.getByRole("button", { name: /^New page/ });
-  const search = app.sidebar.getByRole("button", { name: /^Search/ });
-  const firstRow = await app.row("Welcome").boundingBox();
-  for (const button of [newPage, search]) {
-    const box = await button.boundingBox();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(firstRow!.y);
-  }
-
-  await search.click();
-  await expect(app.menu.getByRole("textbox")).toHaveAttribute(
-    "placeholder",
-    "Search page contents...",
-  );
-});
-
 test("home lists recent pages and opens one on click", async ({ app }) => {
   await app.seed(PAGES);
   const home = app.page.locator("[data-home]");

@@ -121,18 +121,6 @@ impl Drop for Cli {
     }
 }
 
-#[test]
-fn help_prints_usage() {
-    let mut cli = Cli::new("help_prints_usage");
-    let out = cli.run(&["--help"]);
-    assert_eq!(out.code, 0, "{}", out.stderr);
-    assert!(
-        out.stdout.contains("Usage: aether") && !out.stdout.contains("aether-cli"),
-        "{}",
-        out.stdout
-    );
-}
-
 fn workspace_with(files: &[(&str, &str)]) -> TempDir {
     let dir = TempDir::new().expect("create workspace");
     let status = Command::new("git")

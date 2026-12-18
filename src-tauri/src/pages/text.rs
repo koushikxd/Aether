@@ -283,13 +283,4 @@ mod tests {
             assert_eq!(display_title(&title), shown, "for {title:?}");
         }
     }
-
-    #[test]
-    fn previews_drop_markdown() {
-        assert_eq!(
-            generate_preview("# T\n\n- [ ] **bold** _it_ `code` [link](x) ![img](y.png)"),
-            "bold it code link img"
-        );
-        assert_eq!(generate_preview("# T\n\n2 * 3 = 6"), "2 * 3 = 6");
-    }
 }

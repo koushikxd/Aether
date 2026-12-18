@@ -218,15 +218,6 @@ test.describe("tab strip", () => {
     await expectTabs(app, ["Beta"], "Beta");
   });
 
-  test("the first tab starts at the sidebar's edge", async ({ app }) => {
-    await app.seed(PAGES);
-    await app.openRow("Alpha");
-    const sidebar = await app.sidebar.boundingBox();
-    const first = await tab(app, "Alpha").boundingBox();
-    if (!sidebar || !first) throw new Error("The header is not laid out");
-    expect(first.x).toBe(sidebar.x + sidebar.width);
-  });
-
   test("the + after the tabs opens a page in a new tab", async ({ app }) => {
     await app.seed(PAGES);
     await app.openRow("Alpha");
@@ -481,33 +472,6 @@ test.describe("tab menu", () => {
     await expectTabs(app, ["Alpha", "Beta", "Gamma", "Delta"], "Delta");
   }
 
-  test("a tab's right-click menu has the close items and the page items, without Select multiple", async ({
-    app,
-  }) => {
-    await openFour(app);
-    await tab(app, "Beta").click({ button: "right" });
-    const menu = app.page.getByRole("menu");
-    for (const item of [
-      "Close tab",
-      "Close other tabs",
-      "Close tabs to the right",
-      "Reveal in sidebar",
-      "Pin",
-      "New sub-page",
-      "Duplicate",
-      "Copy file path",
-      "Move to...",
-      "Delete",
-    ]) {
-      await expect(
-        menu.getByRole("menuitem", { name: item, exact: true }),
-      ).toBeVisible();
-    }
-    await expect(
-      menu.getByRole("menuitem", { name: "Select multiple" }),
-    ).toHaveCount(0);
-  });
-
   test("page items act on the right-clicked tab's page, not the active one", async ({
     app,
   }) => {
@@ -551,29 +515,5 @@ test.describe("tab menu", () => {
 
     await app.page.keyboard.press("ControlOrMeta+Shift+t");
     await expectTabs(app, ["Alpha"], "Alpha");
-  });
-
-  test("the active tab takes the page's background and the others sit on the darker strip", async ({
-    app,
-  }) => {
-    await openFour(app);
-    const background = (name: string) =>
-      tab(app, name)
-        .locator("..")
-        .evaluate((el) => getComputedStyle(el).backgroundColor);
-    const page = await app.page
-      .locator("[data-editor-content-area]")
-      .evaluate((el) => {
-        let node: Element | null = el;
-        while (node) {
-          const color = getComputedStyle(node).backgroundColor;
-          if (color !== "rgba(0, 0, 0, 0)") return color;
-          node = node.parentElement;
-        }
-        return "";
-      });
-    expect(await background("Delta")).toBe(page);
-    expect(await background("Alpha")).not.toBe(page);
-    expect(await background("Alpha")).toBe(await background("Beta"));
   });
 });

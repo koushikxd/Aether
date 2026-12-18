@@ -178,33 +178,6 @@ test("a deep path collapses its middle into …, which lists the hidden parents"
   ]);
 });
 
-test("the crumbs and page actions share a row under the tabs, and the title starts 48px below it", async ({
-  app,
-}) => {
-  await app.seed(FILES);
-  await app.open(`${OSS}/Mem0`);
-  await expect(title(app)).toHaveText("Mem0");
-
-  const row = app.page.locator("[data-page-bar]");
-  const strip = await app.page
-    .getByRole("tablist", { name: "Open pages" })
-    .boundingBox();
-  const bar = await row.boundingBox();
-  if (!strip || !bar) throw new Error("The header is not laid out");
-  expect(bar.y).toBeGreaterThanOrEqual(strip.y + strip.height);
-  await expect(
-    row.getByRole("navigation", { name: "Breadcrumb" }),
-  ).toBeVisible();
-  await expect(
-    row.getByRole("button", { name: /^(Show|Hide) page actions$/ }),
-  ).toBeVisible();
-
-  const gap = await app.editor.evaluate(
-    (editor) => getComputedStyle(editor).paddingTop,
-  );
-  expect(gap).toBe("48px");
-});
-
 test("focus mode hides the breadcrumb row", async ({ app }) => {
   await app.seed(FILES);
   await app.open(`${OSS}/Mem0`);

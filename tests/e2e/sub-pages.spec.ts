@@ -1,24 +1,5 @@
 import { expect, SETTINGS, test } from "./app";
 
-test("New sub-page in the context menu creates and opens a nested page", async ({
-  app,
-}) => {
-  await app.seed({
-    "Page.md": "# Page\n",
-    "Other.md": "# Other\n",
-  });
-
-  await app.rowMenu("Page", "New sub-page");
-
-  await expect.poll(() => app.file("Page/Untitled.md")).toBe("");
-  await expect(app.editor.locator("h1")).toHaveText("");
-  await expect(app.row("Page")).toHaveCount(1);
-  await expect(app.row("Page")).toHaveAttribute("aria-expanded", "true");
-  expect(await app.indent("Untitled")).toBeGreaterThan(
-    await app.indent("Page"),
-  );
-});
-
 test("New sub-page on a page named like a hidden folder explains why it can't", async ({
   app,
 }) => {

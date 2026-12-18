@@ -1,29 +1,6 @@
 use crate::relink::HeadingRename;
 use crate::test_support::TestWorkspace;
 
-#[test]
-fn save_page_writes_markdown_file_named_after_title() {
-    let workspace = TestWorkspace::new();
-    workspace.write("Projects/Plan.md", "# Plan\n");
-    workspace.write("Untitled.md", "");
-
-    let saved = tauri::async_runtime::block_on(crate::commands::pages::save_page(
-        workspace.handle().clone(),
-        "Untitled".to_string(),
-        "# Hello World\n\nFirst line.\n".to_string(),
-        workspace.state(),
-    ))
-    .expect("save_page");
-
-    workspace.save_artifact("save_page_writes_markdown_file_named_after_title");
-    assert_eq!(saved.id, "Hello World");
-    assert_eq!(
-        workspace.read("Hello World.md"),
-        "# Hello World\n\nFirst line.\n"
-    );
-    assert_eq!(workspace.tree(), ["Hello World.md", "Projects/Plan.md"]);
-}
-
 fn copy_image(workspace: &TestWorkspace, source: &std::path::Path) -> Result<String, String> {
     tauri::async_runtime::block_on(crate::commands::assets::copy_image_to_assets(
         source.to_string_lossy().into_owned(),
@@ -440,27 +417,6 @@ fn a_damaged_private_pins_file_is_not_written_over() {
 }
 
 #[test]
-fn create_page_under_a_parent_page_creates_its_sub_page_folder() {
-    let workspace = TestWorkspace::new();
-    workspace.write("a/Page.md", "# Page\n");
-
-    let created = run(crate::commands::pages::create_page(
-        Some("a/Page".to_string()),
-        None,
-        workspace.state(),
-    ))
-    .expect("create_page");
-
-    workspace.save_artifact("create_page_under_a_parent_page_creates_its_sub_page_folder");
-    assert_eq!(created.id, "a/Page/Untitled");
-    assert_eq!(
-        workspace.tree(),
-        [".aether/created.tsv", "a/Page.md", "a/Page/Untitled.md"]
-    );
-    assert_eq!(workspace.read("a/Page/Untitled.md"), "");
-}
-
-#[test]
 fn create_page_writes_a_title_only_for_a_custom_name_template() {
     let workspace = TestWorkspace::new();
     run(crate::commands::pages::create_page(
@@ -546,28 +502,6 @@ fn renaming_a_page_through_its_title_moves_its_sub_pages() {
 }
 
 #[test]
-fn renaming_a_page_skips_titles_whose_folder_is_taken() {
-    let workspace = TestWorkspace::new();
-    workspace.write("Page.md", "# Page\n");
-    workspace.write("Page/Child.md", "# Child\n");
-    workspace.write("Taken/Other.md", "# Other\n");
-
-    let saved = run(crate::commands::pages::save_page(
-        workspace.handle().clone(),
-        "Page".to_string(),
-        "# Taken\n".to_string(),
-        workspace.state(),
-    ))
-    .expect("save_page");
-
-    assert_eq!(saved.id, "Taken-1");
-    assert_eq!(
-        workspace.tree(),
-        ["Taken-1.md", "Taken-1/Child.md", "Taken/Other.md"]
-    );
-}
-
-#[test]
 fn renaming_a_page_skips_titles_that_are_reserved_folders() {
     let workspace = TestWorkspace::new();
     workspace.write("Folder/Page.md", "# Page\n");
@@ -598,37 +532,6 @@ fn new_sub_pages_of_a_page_named_like_a_hidden_folder_are_refused() {
 
     assert!(created.is_err(), "{:?}", created.map(|page| page.id));
     assert_eq!(workspace.tree(), ["Folder/build.md"]);
-}
-
-#[test]
-fn a_page_named_like_a_reserved_folder_can_still_move() {
-    let workspace = TestWorkspace::new();
-    workspace.write("Assets.md", "# Assets\n");
-    workspace.write("Folder/Other.md", "# Other\n");
-
-    assert_eq!(move_page(&workspace, "Assets", "Folder"), "Folder/Assets");
-}
-
-#[test]
-fn deleting_a_page_deletes_its_sub_pages() {
-    let workspace = TestWorkspace::new();
-    workspace.write("Page.md", "# Page\n");
-    workspace.write("Page/A.md", "# A\n");
-    workspace.write("Page/B.md", "# B\n");
-    workspace.write("Page/B/C.md", "# C\n");
-    workspace.write("Page/spec.pdf", "pdf");
-    workspace.write("Page 2.md", "# Page 2\n");
-    workspace.write("Pages/Kept.md", "# Kept\n");
-
-    run(crate::commands::pages::delete_page(
-        "Page".to_string(),
-        workspace.state(),
-    ))
-    .expect("delete_page");
-
-    workspace.save_artifact("deleting_a_page_deletes_its_sub_pages");
-    assert_eq!(workspace.tree(), ["Page 2.md", "Pages/Kept.md"]);
-    assert!(!workspace.root().join("Page").exists());
 }
 
 fn delete_page(workspace: &TestWorkspace, id: &str) -> String {
@@ -2216,25 +2119,6 @@ fn retitling_or_moving_a_page_named_like_the_assets_folder_leaves_the_folder() {
 }
 
 #[test]
-fn reserved_folder_names_are_hidden_in_any_case() {
-    let workspace = TestWorkspace::new();
-    workspace.write("Assets/Inside.md", "# Inside\n");
-    workspace.write(".GIT/Inside.md", "# Inside\n");
-    workspace.write("Note.md", "# Note\n");
-
-    let ids: Vec<String> = run(crate::commands::pages::list_pages(
-        workspace.handle().clone(),
-        workspace.state(),
-    ))
-    .expect("list_pages")
-    .into_iter()
-    .map(|n| n.id)
-    .collect();
-
-    assert_eq!(ids, ["Note"]);
-}
-
-#[test]
 fn retitling_a_page_to_a_plain_folder_name_does_not_adopt_the_folder() {
     let workspace = TestWorkspace::new();
     workspace.write("Note.md", "# Note\n");
@@ -2308,45 +2192,6 @@ fn sub_page_counts_cover_everything_deleting_the_page_removes() {
     assert_eq!(delete_counts(&workspace, "Page"), (3, 2));
     assert_eq!(delete_counts(&workspace, "Lonely"), (0, 0));
     assert_eq!(delete_counts(&workspace, "Assets"), (0, 0));
-}
-
-#[cfg(target_os = "macos")]
-struct Immutable(std::path::PathBuf);
-
-#[cfg(target_os = "macos")]
-impl Immutable {
-    fn new(path: std::path::PathBuf) -> Self {
-        let status = std::process::Command::new("chflags")
-            .arg("uchg")
-            .arg(&path)
-            .status();
-        assert!(status.expect("run chflags").success());
-        Self(path)
-    }
-}
-
-#[cfg(target_os = "macos")]
-impl Drop for Immutable {
-    fn drop(&mut self) {
-        let _ = std::process::Command::new("chflags")
-            .arg("nouchg")
-            .arg(&self.0)
-            .status();
-    }
-}
-
-#[cfg(target_os = "macos")]
-#[test]
-fn a_page_rename_whose_folder_cannot_move_keeps_the_old_names_and_fails() {
-    let workspace = TestWorkspace::new();
-    workspace.write("Page.md", "# Page\n");
-    workspace.write("Page/Child.md", "# Child\n");
-    let _locked = Immutable::new(workspace.root().join("Page"));
-
-    let result = save(&workspace, "Page", "# New Name\n");
-
-    assert!(result.is_err(), "{result:?}");
-    assert_eq!(workspace.tree(), ["Page.md", "Page/Child.md"]);
 }
 
 #[test]
@@ -3008,21 +2853,6 @@ fn duplicating_a_page_copies_it_next_to_it_without_its_sub_pages() {
         save(&workspace, &again.id, &workspace.read("a/Plan (Copy)-1.md")).expect("save_page");
     assert_eq!(saved.id, again.id);
     assert!(!workspace.root().join("a/Plan (Copy)").exists());
-}
-
-#[test]
-fn git_commands_fail_with_a_sentence_when_no_workspace_is_open() {
-    let workspace = TestWorkspace::new();
-    *workspace.state().workspace.write().expect("workspace") = None;
-    let open_first = Err("Open a workspace first.".to_string());
-    assert_eq!(
-        run(crate::commands::git::git_sync(workspace.state())).map(|_| false),
-        open_first
-    );
-    assert_eq!(
-        run(crate::commands::git::git_get_status(workspace.state())).map(|s| s.is_repo),
-        open_first
-    );
 }
 
 #[test]

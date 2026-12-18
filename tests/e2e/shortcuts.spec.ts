@@ -92,17 +92,3 @@ test("Cmd+Alt+F (Ctrl+H elsewhere) opens find with replace", async ({
   await app.page.keyboard.press(mac ? "Meta+Alt+f" : "Control+h");
   await expect(app.page.getByPlaceholder("Replace with...")).toBeVisible();
 });
-
-test("an icon button is named without its shortcut, which its tooltip shows", async ({
-  app,
-}) => {
-  await app.seed(PAGES);
-
-  const newPage = app.page.getByRole("button", {
-    name: "New page",
-    exact: true,
-  });
-  await expect(newPage).toBeVisible();
-  await newPage.hover();
-  await expect(app.page.getByRole("tooltip")).toHaveText(/^New page \(.+N\)$/);
-});

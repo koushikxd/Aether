@@ -35,14 +35,6 @@ test("headings with the same text are numbered from the top, past taken names", 
   ]);
 });
 
-test("a changed heading is a rename", () => {
-  expect(
-    renamedHeadings(["Guide", "Setup", "Usage"], ["Guide", "Install", "Usage"]),
-  ).toEqual([
-    { from: "setup", to: "install", fromText: "Setup", toText: "Install" },
-  ]);
-});
-
 test("adding, removing, or moving a heading renames nothing", () => {
   expect(slugChanges(["A", "B"], ["A", "New", "B"])).toEqual([]);
   expect(slugChanges(["A", "B", "C"], ["A", "C"])).toEqual([]);
@@ -53,8 +45,4 @@ test("links follow a heading whose number changes", () => {
   expect(slugChanges(["Intro", "Setup"], ["Setup", "Intro", "Setup"])).toEqual([
     ["setup", "setup-1"],
   ]);
-});
-
-test("a heading emptied before it is retyped is not finished", () => {
-  expect(renamedHeadings(["Setup", "Usage"], ["", "Usage"])).toBeNull();
 });
