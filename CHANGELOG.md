@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/koushikxd/Aether/compare/v1.5.0...v1.5.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **editor:** keep markdown pasted into a code block inside it ([#102](https://github.com/koushikxd/Aether/issues/102)) ([7baf6de](https://github.com/koushikxd/Aether/commit/7baf6de39de5427683e5b3e87d1de6cdd813fafc))
+
 ## [1.5.0](https://github.com/koushikxd/Aether/compare/v1.4.0...v1.5.0) (2026-12-16)
 
 
