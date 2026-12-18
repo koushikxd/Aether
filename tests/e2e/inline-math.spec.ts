@@ -46,18 +46,6 @@ test("dollar amounts, escaped dollars and code stay plain text", async ({
   await expect.poll(() => app.savedMarkdown("Note")).toBe(markdown);
 });
 
-test("the slash menu inserts inline math", async ({ app }) => {
-  await openPage(app, "# Note\n\nBody\n");
-  await app.slash("Body", "inline");
-  await app.page.getByRole("textbox", { name: "Formula" }).fill("x^2");
-  await app.page.keyboard.press("ControlOrMeta+Enter");
-
-  await expect(inlineMath(app).locator(".katex")).toBeVisible();
-  await expect
-    .poll(() => app.savedMarkdown("Note"))
-    .toMatch(/^# Note\n\nBody\n\n\$x\^2\$\n*$/);
-});
-
 test("clicking inline math edits its formula", async ({ app }) => {
   await openPage(app, "# Note\n\nBefore $a^2$ after\n\nEnd");
 

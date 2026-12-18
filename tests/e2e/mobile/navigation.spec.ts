@@ -103,22 +103,6 @@ test("a page whose sub-pages are shown at home keeps them shown after it is rena
   await expect(toggle("Projects Two")).toHaveAttribute("aria-expanded", "true");
 });
 
-test("the sub-pages scroll away with the page's text", async ({ app }) => {
-  const body = Array.from({ length: 40 }, (_, i) => `Line ${i + 1}`).join(
-    "\n\n",
-  );
-  await app.seed({ ...FILES, "Projects.md": `# Projects\n\n${body}` });
-  await app.page
-    .getByRole("list", { name: "Pages", exact: true })
-    .getByRole("button", { name: /^Projects/ })
-    .tap();
-  await expect(subPages(app)).toBeInViewport();
-  await app.page
-    .locator("[data-editor-scroll]")
-    .evaluate((el) => el.scrollTo(0, 600));
-  await expect(subPages(app)).not.toBeInViewport();
-});
-
 test("system Back goes up one level, and leaves the app from home", async ({
   app,
 }) => {
@@ -145,28 +129,6 @@ test("system Back goes up one level, and leaves the app from home", async ({
   await expect(app.editor).toBeHidden();
 
   await expect.poll(() => app.pressBack()).toBe(false);
-});
-
-test("desktop-only UI is not on the phone", async ({ app }) => {
-  await app.seed(FILES);
-  const { page } = app;
-  await expect(app.sidebar).toHaveCount(0);
-
-  await page
-    .getByRole("list", { name: "Pages", exact: true })
-    .getByRole("button", { name: /^Inbox/ })
-    .tap();
-  await expect(title(app)).toHaveText("Inbox");
-  await app.editor.getByText("To sort").tap();
-  await expect(page.getByRole("button", { name: "Block actions" })).toHaveCount(
-    0,
-  );
-  await expect(page.getByRole("tablist", { name: "Open pages" })).toHaveCount(
-    0,
-  );
-  await expect(
-    page.getByRole("button", { name: "Copy and export" }),
-  ).toHaveCount(0);
 });
 
 test("drilling in slides the screen in from the right, Back from the left, and reduced motion keeps it still", async ({

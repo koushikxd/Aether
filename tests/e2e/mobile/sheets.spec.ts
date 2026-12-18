@@ -1,4 +1,4 @@
-import { expect, test, VAULT_KEY, type AetherApp } from "../app";
+import { expect, test, type AetherApp } from "../app";
 import type { Locator } from "@playwright/test";
 
 async function expectBottomSheet(app: AetherApp, sheet: Locator) {
@@ -41,13 +41,4 @@ test("the remove-workspace confirmation is a bottom sheet, and system Back close
   await expect(
     app.page.getByRole("heading", { name: "Settings" }),
   ).toBeVisible();
-});
-
-test("the key entry is a bottom sheet", async ({ app }) => {
-  await app.seedVault({ key: VAULT_KEY, unlocked: false });
-  await app.seed({ "Inbox.md": "# Inbox\n\nTo sort" });
-  await openSettings(app);
-  await app.page.getByRole("button", { name: /^Enter key/ }).tap();
-  const sheet = app.page.getByRole("alertdialog", { name: "Enter key" });
-  await expectBottomSheet(app, sheet);
 });

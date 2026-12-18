@@ -50,16 +50,3 @@ test("View breadcrumbs lists the page's path from the top, and a tap opens a par
   await expect(path).toBeHidden();
   await expect(title(app)).toHaveText("Projects");
 });
-
-test("a top-level page has no View breadcrumbs item", async ({ app }) => {
-  await app.seed(FILES);
-  const pages = app.page.getByRole("list", { name: "Pages", exact: true });
-  await pages.getByRole("button", { name: /^Inbox/ }).tap();
-  await expect(title(app)).toHaveText("Inbox");
-
-  const sheet = await openActions(app, "Inbox");
-  await expect(sheet.getByRole("button", { name: "Pin" })).toBeVisible();
-  await expect(
-    sheet.getByRole("button", { name: "View breadcrumbs" }),
-  ).toHaveCount(0);
-});

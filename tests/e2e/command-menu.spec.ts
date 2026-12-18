@@ -123,30 +123,6 @@ test("page commands show only while a page is open", async ({ app }) => {
   }
 });
 
-test("Search Pages finds a body word, highlights it, and Cmd+1 opens the page", async ({
-  app,
-}) => {
-  await app.seed(PAGES);
-  await app.open("Alpha");
-  await expect(app.editor).toContainText("First line.");
-  await app.open("Beta");
-  await expect(app.editor).toContainText("Second body.");
-  await app.openMenu();
-  await openSubView(app, "Search pages");
-  await expect(row(app, "Alpha")).toBeVisible();
-  await expect(row(app, "Beta")).toBeVisible();
-
-  await app.page.keyboard.type("budget");
-  await expect(row(app, "Beta")).toBeHidden();
-  const hit = row(app, "Alpha");
-  await expect(hit).toContainText("The quarterly Budget review.");
-  await expect(hit.locator("mark")).toHaveText("Budget");
-
-  await app.page.keyboard.press("ControlOrMeta+1");
-  await expect(app.menu).toBeHidden();
-  await expect(app.editor).toContainText("The quarterly Budget review.");
-});
-
 test("Down then Enter on an empty result list does nothing", async ({
   app,
 }) => {

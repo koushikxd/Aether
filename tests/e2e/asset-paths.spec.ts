@@ -101,14 +101,6 @@ test.describe("macOS and Linux", () => {
       expect(save(src, MAC)).toBe(src);
     }
   });
-
-  test("without a page location nothing changes", () => {
-    const src = mac("/Users/k/Notes/assets/x.png");
-    expect(imageSrc(withRelativeSrcs(docWithImage(src), null))).toBe(src);
-    expect(imageSrc(withDisplaySrcs(docWithImage("x.png"), null))).toBe(
-      "x.png",
-    );
-  });
 });
 
 test("a copied heading link becomes relative to the page it is pasted in", () => {

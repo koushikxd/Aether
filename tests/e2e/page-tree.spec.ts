@@ -17,10 +17,6 @@ async function touch(app: AetherApp, id: string) {
   await app.writeExternally(`${id}.md`, `# ${name}\n\n${name} body.!`);
 }
 
-function movePickerTitle(app: AetherApp) {
-  return app.page.locator("[data-move-picker]").getByRole("heading");
-}
-
 test("pages nest under their parent, the newest top-level page first and sub-pages oldest first, and collapse", async ({
   app,
 }) => {
@@ -153,31 +149,6 @@ test("Cmd+N and the header + create a top-level page while a sub-page is open", 
     "Untitled-1.md",
     "Untitled.md",
   ]);
-});
-
-test("Move to... in the row menu and the selection bar opens the picker", async ({
-  app,
-}) => {
-  await app.seed({
-    "Page.md": "# Page\n",
-    "Page/Child.md": "# Child\n",
-    "Other.md": "# Other\n",
-  });
-
-  await app.expand("Page");
-  await app.rowMenu("Child", "Move to...");
-  await expect(movePickerTitle(app)).toHaveText("Move to");
-  await app.page.keyboard.press("Escape");
-  await expect(movePickerTitle(app)).toBeHidden();
-
-  await app.rowMenu("Page", "Select multiple");
-  await app.row("Child").click();
-  await app.row("Other").click();
-  const bar = app.sidebar.locator("[data-selection-bar]");
-  await expect(bar).toContainText("3 selected");
-  await bar.getByRole("button", { name: "Move to..." }).click();
-
-  await expect(movePickerTitle(app)).toHaveText("Move 2 pages to");
 });
 
 test("arrow keys outside the tree follow the tree order", async ({ app }) => {

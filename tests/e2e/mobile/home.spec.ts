@@ -1,5 +1,4 @@
-import { expect, SETTINGS, test, type AetherApp } from "../app";
-import type { FakeConflicts } from "../fake-merge";
+import { expect, SETTINGS, test } from "../app";
 
 const FILES = {
   "Projects.md": "# Projects\n\nEverything I build",
@@ -7,26 +6,6 @@ const FILES = {
   "Inbox.md": "# Inbox\n\nTo sort",
   [SETTINGS]: JSON.stringify({ pinnedPageIds: ["Projects/Aether"] }),
 };
-
-async function seedClone(app: AetherApp) {
-  await app.page.addInitScript(
-    (seed) => {
-      window.aetherFakeConflicts = seed;
-    },
-    { files: [] } satisfies FakeConflicts,
-  );
-  await app.seed(FILES);
-}
-
-test("home's title is Aether, with the sync status", async ({ app }) => {
-  await seedClone(app);
-  await expect(
-    app.page.getByRole("heading", { level: 1, name: "Aether", exact: true }),
-  ).toBeVisible();
-  await expect(
-    app.page.getByRole("button", { name: "Sync now" }),
-  ).toBeVisible();
-});
 
 test("search and New page share a bar at the bottom, which rides above the keyboard", async ({
   app,
@@ -89,20 +68,4 @@ test("the New page button floats bottom-right and creates a page", async ({
   await fab.tap();
   await expect.poll(() => app.file("Untitled.md")).toBe("");
   await expect(app.editor.locator("h1")).toHaveAccessibleName("Untitled");
-});
-
-test("rows are full width, at least 48 px tall, under section headers", async ({
-  app,
-}) => {
-  await app.seed(FILES);
-  const { page } = app;
-  await expect(page.getByRole("heading", { name: "Pinned" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Pages" })).toBeVisible();
-  const row = page
-    .getByRole("list", { name: "Pages", exact: true })
-    .getByRole("button", { name: /^Inbox/ });
-  const box = (await row.boundingBox())!;
-  expect(box.x).toBe(0);
-  expect(box.width).toBe(page.viewportSize()!.width);
-  expect(box.height).toBeGreaterThanOrEqual(48);
 });

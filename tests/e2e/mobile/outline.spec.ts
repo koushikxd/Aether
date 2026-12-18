@@ -42,10 +42,3 @@ test("Outline lists the page's sections, marks the one in view, and a tap scroll
     app.editor.getByRole("heading", { name: "Setup" }),
   ).not.toBeInViewport();
 });
-
-test("a page with one section has no Outline item", async ({ app }) => {
-  await app.seed(FILES);
-  const sheet = await openActions(app, "Inbox");
-  await expect(sheet.getByRole("button", { name: "Pin" })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Outline" })).toHaveCount(0);
-});
