@@ -36,6 +36,10 @@ Do not bump any version by hand. Desktop's `tauri.conf.json` reads its version f
 
 The landing page (`site/index.html`) links each Windows and Linux download to the Latest release's asset whose name ends in `x64-setup.exe`, `.AppImage`, `.deb`, or `.rpm`, and the Android button to the newest Android release's `android_arm64.apk`. If the bundle names change, update the `data-suffix` attributes there. Until a release is published, its buttons open the Releases page. Mac visitors get no download button: they get the command for `site/install.sh`, which builds the asset name `Aether_<version>_<aarch64|x64>.dmg` from the Latest release's tag.
 
+## DMG window
+
+The macOS `.dmg` opens on a designed window: `src-tauri/dmg/background.html`, rendered to a Retina TIFF by `bun scripts/dmg-background.ts` (needs ImageMagick). Edit the HTML, rerun the script, and commit both. The window size and icon positions are under `bundle.macOS.dmg` in `tauri.conf.json`; keep them in step with the HTML. Check the result by building a `.dmg` locally (`bun tauri build --bundles dmg`) and opening it in both light and dark appearance.
+
 ## Android signing
 
 The `android` job in the release workflow builds an arm64 APK, signs it, and uploads it to the Android release as `Aether_<version>_android_arm64.apk`. Android derives `versionCode` from the version as `major * 1000000 + minor * 1000 + patch`, so every release-please bump raises it; keep minor and patch below 1000. Android's version started at 1.1.0, the last release that shipped both apps, and must never go below it: a phone refuses an update with a lower `versionCode`.
