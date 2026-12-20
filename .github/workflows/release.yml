@@ -107,13 +107,16 @@ jobs:
 
       # Uploads into the draft release-please created. The release body also
       # becomes the notes in latest.json, which the in-app update toast shows.
-      # A dry run has no tag, so the action only builds.
+      # A dry run has no tag, so the action only builds. The bundler skips the
+      # Finder script that lays out the DMG window when CI is set, unless
+      # TAURI_BUNDLER_DMG_IGNORE_CI is true.
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_BUNDLER_DMG_IGNORE_CI: true
         with:
           tagName: ${{ needs.release-please.outputs.desktop_tag }}
           releaseBody: ${{ needs.release-please.outputs.desktop_notes }}

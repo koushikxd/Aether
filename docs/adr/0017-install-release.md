@@ -35,3 +35,8 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `.github/workflows/release.yml`
 
 - Running the release workflow by hand is a dry run of both apps' release builds, started before merging a release PR, instead of a build on every PR. Release builds take macOS, Windows, Linux, and Android runners, too slow and costly per PR. PR CI keeps the cheaper Windows clippy job. A dry run runs in its own concurrency group, so it never queues against a real release and can never cancel one waiting behind it.
+
+## `src-tauri/dmg/background.html`
+
+- The DMG window's background is dark to match the app icon and the landing page, but Finder draws the icon names below the app and the Applications folder itself, in black or white depending on the macOS version and appearance, and a DMG cannot choose. So each name sits on a mid-grey plate (`#737373`) that keeps both black and white text readable. The plates line up with `appPosition` and `applicationFolderPosition` in `tauri.conf.json`; move them together.
+- The release workflow sets `TAURI_BUNDLER_DMG_IGNORE_CI`, because with `CI` set the bundler skips the Finder script that applies the background and icon positions, and the DMG opens as a plain window.
