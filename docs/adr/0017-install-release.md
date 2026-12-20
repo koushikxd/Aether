@@ -35,6 +35,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `.github/workflows/release.yml`
 
 - Running the release workflow by hand is a dry run of both apps' release builds, started before merging a release PR, instead of a build on every PR. Release builds take macOS, Windows, Linux, and Android runners, too slow and costly per PR. PR CI keeps the cheaper Windows clippy job. A dry run runs in its own concurrency group, so it never queues against a real release and can never cancel one waiting behind it.
+- The `desktop` and `android` jobs check out the release's tag, not the commit that started the run. release-please releases every release PR merged by the time it runs, so when both PRs merge seconds apart, the first run releases both, and building its own commit put 1.5.0 builds into the desktop v1.6.0 release. A dry run has no tag, and an empty `ref` checks out the run's own commit.
 
 ## `src-tauri/dmg/background.html`
 
