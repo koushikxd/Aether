@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.0](https://github.com/koushikxd/Aether/compare/v1.5.0...v1.6.0) (2026-12-20)
+
+
+### Features
+
+* **release:** open the macOS installer on a designed window ([#106](https://github.com/koushikxd/Aether/issues/106)) ([6163594](https://github.com/koushikxd/Aether/commit/61635944fa6edfceed9ad80ce9a3a64af0ff76ce))
+
+
+### Bug Fixes
+
+* **editor:** keep markdown pasted into a code block inside it ([#102](https://github.com/koushikxd/Aether/issues/102)) ([7baf6de](https://github.com/koushikxd/Aether/commit/7baf6de39de5427683e5b3e87d1de6cdd813fafc))
+
 ## [1.5.0](https://github.com/koushikxd/Aether/compare/v1.4.0...v1.5.0) (2026-12-16)
 
 
