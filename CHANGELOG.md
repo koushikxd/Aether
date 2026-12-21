@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.7.0](https://github.com/koushikxd/Aether/compare/v1.6.0...v1.7.0) (2026-12-21)
+
+
+### Features
+
+* **settings:** check for updates every hour and when Aether comes back to the front ([#110](https://github.com/koushikxd/Aether/issues/110)) ([2cf79c9](https://github.com/koushikxd/Aether/commit/2cf79c97d15ba88f2abd41f6462318db9b2133d0))
+* **ui:** rank Search pages by use, like the command menu ([#111](https://github.com/koushikxd/Aether/issues/111)) ([b3b612d](https://github.com/koushikxd/Aether/commit/b3b612d6111c9d37915a3db507fb5c0d6f9266de))
+
+
+### Bug Fixes
+
+* **release:** build each release from its own tag so the desktop updater offers it ([#107](https://github.com/koushikxd/Aether/issues/107)) ([011e4e8](https://github.com/koushikxd/Aether/commit/011e4e8c7e28b6a68c784079a20a95b2c50c2c5c))
+
 ## [1.6.0](https://github.com/koushikxd/Aether/compare/v1.5.0...v1.6.0) (2026-12-20)
 
 
