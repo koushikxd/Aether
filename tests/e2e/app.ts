@@ -207,6 +207,12 @@ export class AetherApp {
     }, path);
   }
 
+  async publishUpdate(update: unknown) {
+    await this.page.evaluate((available) => {
+      if (window.aetherFake) window.aetherFake.availableUpdate = available;
+    }, update);
+  }
+
   async hold(cmd: string) {
     await this.page.evaluate((name) => window.aetherFake?.hold(name), cmd);
   }

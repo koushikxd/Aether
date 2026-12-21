@@ -70,6 +70,7 @@ export interface FakeBackend {
   calls: FakeCall[];
   unhandled: string[];
   pickedFile: string | string[] | null;
+  availableUpdate: unknown;
   finishNotionImport: ((files: FakeFiles, summary: unknown) => void) | null;
   hold: (cmd: string) => void;
   release: (cmd: string) => void;
@@ -1020,6 +1021,7 @@ const fake: FakeBackend = {
   calls,
   unhandled,
   pickedFile: null,
+  availableUpdate: null,
   finishNotionImport: null,
   hold: (cmd) => {
     held.set(cmd, held.get(cmd) ?? []);
@@ -1224,7 +1226,7 @@ const handlers: Record<string, Handler> = {
       ? btoa(files[path])
       : Promise.reject(`Could not read ${path}`);
   },
-  "plugin:updater|check": () => null,
+  "plugin:updater|check": () => fake.availableUpdate,
   "plugin:updater|download": () => 2,
   "plugin:updater|install": () => null,
   "plugin:process|restart": () => null,

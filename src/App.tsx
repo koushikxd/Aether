@@ -30,7 +30,7 @@ import type { SubView } from "./components/actions/actions";
 import { useShortcutKeys } from "./components/actions/useShortcutKeys";
 import { pageList } from "./components/pages/pageList";
 import { PreviewApp } from "./components/preview/PreviewApp";
-import { showUpdateToast } from "./components/settings/UpdateToast";
+import { checkForUpdatesInBackground } from "./components/settings/UpdateToast";
 import { showApkUpdateToast } from "./components/mobile/apkUpdate";
 import { isAndroid, isMac, isWindows } from "./lib/platform";
 import { shortcutHint } from "./lib/shortcuts";
@@ -255,10 +255,8 @@ function App() {
 
   useEffect(() => {
     if (isPreview) return undefined;
-    const timer = setTimeout(
-      () => (isAndroid ? showApkUpdateToast() : showUpdateToast()),
-      3000,
-    );
+    if (!isAndroid) return checkForUpdatesInBackground();
+    const timer = setTimeout(showApkUpdateToast, 3000);
     return () => clearTimeout(timer);
   }, [isPreview]);
 
