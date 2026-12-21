@@ -7,17 +7,40 @@ import {
 } from "@tauri-apps/plugin-updater";
 import { editorSave } from "../../context/editorSave";
 
-export async function showUpdateToast(): Promise<
-  "update" | "no-update" | "offline" | "error"
-> {
+const BACKGROUND_CHECK_INTERVAL_MS = 60 * 60_000;
+const STARTUP_CHECK_DELAY_MS = 3000;
+
+let offeredVersion: string | null = null;
+
+function checkInBackground() {
+  void showUpdateToast("background");
+}
+
+export function checkForUpdatesInBackground(): () => void {
+  const startup = setTimeout(checkInBackground, STARTUP_CHECK_DELAY_MS);
+  const hourly = setInterval(checkInBackground, BACKGROUND_CHECK_INTERVAL_MS);
+  window.addEventListener("focus", checkInBackground);
+  return () => {
+    clearTimeout(startup);
+    clearInterval(hourly);
+    window.removeEventListener("focus", checkInBackground);
+  };
+}
+
+export async function showUpdateToast(
+  trigger: "manual" | "background" = "manual",
+): Promise<"update" | "no-update" | "offline" | "error"> {
   try {
     const update = await checkForUpdate();
     if (update) {
-      toast(<UpdateToast update={update} />, {
-        id: "update-toast",
-        duration: Infinity,
-        closeButton: true,
-      });
+      if (trigger === "manual" || update.version !== offeredVersion) {
+        offeredVersion = update.version;
+        toast(<UpdateToast update={update} />, {
+          id: "update-toast",
+          duration: Infinity,
+          closeButton: true,
+        });
+      }
       return "update";
     }
     return "no-update";

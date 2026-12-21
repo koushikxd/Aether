@@ -37,6 +37,10 @@ Each entry was a comment in the code. It names the file and the function, compon
 - Running the release workflow by hand is a dry run of both apps' release builds, started before merging a release PR, instead of a build on every PR. Release builds take macOS, Windows, Linux, and Android runners, too slow and costly per PR. PR CI keeps the cheaper Windows clippy job. A dry run runs in its own concurrency group, so it never queues against a real release and can never cancel one waiting behind it.
 - The `desktop` and `android` jobs check out the release's tag, not the commit that started the run. release-please releases every release PR merged by the time it runs, so when both PRs merge seconds apart, the first run releases both, and building its own commit put 1.5.0 builds into the desktop v1.6.0 release. A dry run has no tag, and an empty `ref` checks out the run's own commit.
 
+## `src/components/settings/UpdateToast.tsx`
+
+- `checkForUpdatesInBackground` checks at launch, every hour, and on every window focus, so a release shows up without a relaunch even when Aether stays open for days. Focus covers waking from sleep and coming back from another app, which a timer alone would miss, and a check is one small download of `latest.json`. A background check offers each version once per session: a closed toast stays closed, and the toast on screen is never replaced while it installs. Check for updates in Settings always shows it.
+
 ## `src-tauri/dmg/background.html`
 
 - The DMG window's background is dark to match the app icon and the landing page, but Finder draws the icon names below the app and the Applications folder itself, in black or white depending on the macOS version and appearance, and a DMG cannot choose. So each name sits on a mid-grey plate (`#737373`) that keeps both black and white text readable. The plates line up with `appPosition` and `applicationFolderPosition` in `tauri.conf.json`; move them together.

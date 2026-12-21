@@ -38,6 +38,48 @@ test("Update now installs the update and restarts Aether", async ({ app }) => {
   await expect(app.page.getByText("Restart Aether to use it")).toHaveCount(0);
 });
 
+test("a release published while Aether is open shows the update toast within the hour", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.page.clock.runFor(3000);
+  await app.publishUpdate(UPDATE);
+
+  await app.page.clock.runFor(60 * 60_000);
+
+  await expect(updateToast(app)).toBeVisible();
+});
+
+test("coming back to Aether shows a release published while it was in the background", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.page.clock.runFor(3000);
+  await app.publishUpdate(UPDATE);
+
+  await app.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+
+  await expect(updateToast(app)).toBeVisible();
+});
+
+test("a closed update toast stays closed when Aether checks again", async ({
+  app,
+}) => {
+  await app.page.clock.install();
+  await app.seed({ "Home.md": "# Home\n" });
+  await app.publishUpdate(UPDATE);
+  await app.page.clock.runFor(3000);
+  await updateToast(app).getByRole("button", { name: "Close toast" }).click();
+  await expect(updateToast(app)).toHaveCount(0);
+
+  await app.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await app.page.clock.runFor(60 * 60_000);
+
+  await expect(updateToast(app)).toHaveCount(0);
+});
+
 test("an update downloaded while a page asks which version to keep installs and restarts only after the choice", async ({
   app,
 }) => {

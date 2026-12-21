@@ -134,7 +134,7 @@ The search field above the tabs (`/` focuses it) finds a section by its name, it
 - Integrations: AI providers, the CLI tool, and the agent skill.
 - Appearance: light, dark, or system theme with custom colors, typography (font, size, bold weight, line height), page width, and text direction (including right to left). Reset appearance shows whenever any appearance setting (fonts, layout, zoom, sidebar width, colors) differs from its default, and unsets them all.
 - Archive: the deleted pages, newest first, with where each was, its number of sub-pages, and when it will be deleted for good. Restore puts a page back under its parent, or under the nearest parent that still exists, with a `-1`, `-2` suffix if the name is taken. Delete forever and Empty archive ask first. "Keep deleted pages for" sets the time: 1, 7, 14, 30, or 90 days. It is saved in the workspace, so it syncs; a shorter time takes effect at the next cleaning.
-- About: Check for updates. A new version, found here or at launch, shows a toast. Update now installs it and restarts Aether, after saving pending edits. If a page is asking which version to keep, the restart waits for that choice.
+- About: Check for updates. Aether also checks on its own at launch, every hour, and when its window comes back to the front. A new version shows a toast. One you close stays closed until you check here, or until a newer version comes out. Update now installs it and restarts Aether, after saving pending edits. If a page is asking which version to keep, the restart waits for that choice.
 
 ## Window
 
