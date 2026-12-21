@@ -53,7 +53,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - When the command menu closes while Settings is open, CommandPalette refocuses the element inside the open Settings dialog that opened it, because the editor behind Settings cannot take focus. It does so only while focus is still on the body: Radix runs `onCloseAutoFocus` in a timeout after the menu unmounts, and a key pressed before then (`/` to search Settings) may already have moved focus.
 - CommandPalette calls onFocusAway only when focus is on the document body after closing, so an action that took focus itself, such as Edit with AI, keeps it.
 - CommandPalette disables Radix's own Escape handling and lets its input handle Esc, because Radix learns which layer is on top one render late, so an Esc right after opening could reach and close Settings instead of the menu.
-- CommandPalette shows "No recent pages yet." when no rows match an empty query, because only the Recent Pages and Search Pages views, which both list recent pages for an empty query, can be empty then.
+- CommandPalette shows "No recent pages yet." when no rows match an empty query, because only the Recent Pages and Search Pages views, which list recent or most opened pages for an empty query, can be empty then.
 - CommandPalette takes a page's initial with Array.from(title)[0], splitting by code point rather than UTF-16 unit, so a title that starts with an emoji shows the whole emoji instead of half a surrogate pair.
 
 ## `src/components/editor/BlockHandle.tsx`

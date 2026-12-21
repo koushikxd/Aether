@@ -95,7 +95,7 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 - The menu learns. Pinned pages and pages you open often and recently rank higher, and the page you picked for a query ranks first the next time you type that query or the start of it. With nothing typed, the menu lists the pages you open most. Settings, Workspace, "Clear search history" forgets this. The history stays on this device and the CLI does not use it.
 - Sub-views: Search pages, Recent pages, Theme, Edit with AI, and Copy and export (copy as Markdown, plain text, or HTML, print as PDF, export Markdown, zip, or HTML). `Cmd+1` to `Cmd+9` run a row in a sub-view.
 - Command names use sentence case, and a command's name in the menu is the same as in the shortcut lists.
-- Search matches the typed words in order, with the last word as a prefix. Title hits rank first. Results show the matching line with the match highlighted.
+- Search pages ranks like the menu: fuzzy title matches ranked by use first, then every page whose text matches, with the matching line highlighted. Text search matches the typed words in order, with the last word as a prefix. With nothing typed, it lists the pages you open most.
 - Recent pages are kept per workspace and follow moves, renames, and deletes. Back and forward move through the active tab's history for the current session.
 - `Cmd+Enter` on a page opens it in a new tab.
 

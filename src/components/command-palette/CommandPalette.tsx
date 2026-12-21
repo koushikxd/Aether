@@ -88,7 +88,7 @@ export function CommandPalette({
     view === "search" || view === "root" ? query : "",
   );
   const ranked = useRankedPages(
-    view === "root",
+    view === "root" || view === "search",
     query,
     query.trim() ? TITLE_MATCHES : MOST_OPENED,
   );
@@ -159,7 +159,8 @@ export function CommandPalette({
     const group = (pages: PageHit[], name = "Pages", highlighted = false) =>
       pages.length > 0 ? [{ name, pages, highlighted }] : [];
     switch (view) {
-      case "root": {
+      case "root":
+      case "search": {
         if (!lower) {
           return group(
             ranked && ranked.length > 0
@@ -173,7 +174,7 @@ export function CommandPalette({
           search?.query === query.trim()
             ? search.results
                 .filter((page) => !shown.has(page.id))
-                .slice(0, TEXT_MATCHES)
+                .slice(0, view === "root" ? TEXT_MATCHES : undefined)
             : [];
         return [...group(titled), ...group(inText, "In page text", true)];
       }
@@ -182,12 +183,6 @@ export function CommandPalette({
           recentPages.filter((page) =>
             page.title.toLowerCase().includes(lower),
           ),
-        );
-      case "search":
-        return group(
-          lower ? (search?.results ?? []) : recentPages.slice(0, 9),
-          "Pages",
-          true,
         );
       default:
         return [];
@@ -331,7 +326,7 @@ export function CommandPalette({
                     : newTab
                       ? "Open a page in a new tab..."
                       : view === "search"
-                        ? "Search page contents..."
+                        ? "Search pages..."
                         : "Type to filter..."
                 }
                 autoComplete="off"

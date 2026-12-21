@@ -100,3 +100,32 @@ test("while the menu ranks a new query, the last query's pages are gone and Ente
   await expect(app.menu).toContainText('No results for "zzzz".');
   await expect(app.editor).toBeHidden();
 });
+
+test("Search pages ranks titles like the menu, then lists pages that mention the words", async ({
+  app,
+}) => {
+  await app.seed({
+    "Daily notes.md": "# Daily notes\n",
+    "Design notes.md": "# Design notes\n",
+    "Dinner notes.md": "# Dinner notes\n",
+    "Grocery list.md": "# Grocery list\n\nBuy dn tape.\n",
+  });
+  const searchPages = async (query: string) => {
+    await app.page.keyboard.press("ControlOrMeta+Shift+f");
+    await app.page.keyboard.type(query);
+  };
+
+  await searchPages("dn");
+  await expect.poll(async () => (await menuPages(app))[0]).toBe("Daily notes");
+  await expect
+    .poll(() => menuPages(app, "In page text"))
+    .toEqual(["Grocery list"]);
+  await app.menu
+    .locator("[data-menu-page='Dinner notes']")
+    .getByRole("button")
+    .click();
+  await expect(app.editor.locator("h1")).toHaveText("Dinner notes");
+
+  await searchPages("dn");
+  await expect.poll(async () => (await menuPages(app))[0]).toBe("Dinner notes");
+});
