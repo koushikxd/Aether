@@ -6,7 +6,7 @@ const PAGES = {
 };
 
 function searchInput(app: AetherApp) {
-  return app.menu.getByPlaceholder("Search page contents...");
+  return app.menu.getByPlaceholder("Search pages...");
 }
 
 function linkEditor(app: AetherApp) {
