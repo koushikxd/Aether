@@ -1127,6 +1127,65 @@ fn search_pages(workspace: &TestWorkspace, query: &str) -> Vec<crate::search::Se
     .expect("search_pages")
 }
 
+fn find_pages(
+    workspace: &TestWorkspace,
+    query: &str,
+    limit: usize,
+) -> Vec<crate::pages::find::FoundPage> {
+    run(crate::commands::pages::find_pages(
+        workspace.handle().clone(),
+        query.to_string(),
+        limit,
+        workspace.state(),
+    ))
+    .expect("find_pages")
+}
+
+fn found_ids(found: &[crate::pages::find::FoundPage]) -> Vec<&str> {
+    found.iter().map(|page| page.id.as_str()).collect()
+}
+
+#[test]
+fn find_lists_titles_with_the_words_then_text_with_them_then_similar_titles() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Japan.md", "# Japan\n\nHitachi seaside park\n");
+    workspace.write("2025.md", "# 2025\n\n- [ ] go to **japan**\n");
+    workspace.write("Jam and pancakes.md", "# Jam and pancakes\n\nFlour\n");
+    workspace.write("Groceries.md", "# Groceries\n\nMilk\n");
+    index_workspace(&workspace);
+
+    let found = find_pages(&workspace, "Japan", 10);
+
+    assert_eq!(found_ids(&found), ["Japan", "2025", "Jam and pancakes"]);
+    let snippets: Vec<Option<&str>> = found.iter().map(|p| p.snippet.as_deref()).collect();
+    assert_eq!(snippets, [None, Some("go to japan"), None]);
+    assert_eq!(
+        found_ids(&find_pages(&workspace, "Japan", 2)),
+        ["Japan", "2025"]
+    );
+}
+
+#[test]
+fn find_puts_the_page_picked_for_a_query_first() {
+    let workspace = TestWorkspace::new();
+    workspace.write("Dinner notes.md", "# Dinner notes\n");
+    workspace.write("Tape.md", "# Tape\n\nBuy dn tape\n");
+    index_workspace(&workspace);
+    assert_eq!(found_ids(&find_pages(&workspace, "dn", 10))[0], "Tape");
+
+    run(crate::commands::pages::record_page_open(
+        workspace.handle().clone(),
+        "Dinner notes".to_string(),
+        Some("dn".to_string()),
+    ))
+    .expect("record_page_open");
+
+    assert_eq!(
+        found_ids(&find_pages(&workspace, "dn", 10)),
+        ["Dinner notes", "Tape"]
+    );
+}
+
 #[test]
 fn search_shows_the_title_the_page_list_shows_after_a_save() {
     let workspace = TestWorkspace::new();

@@ -5,10 +5,6 @@ const PAGES = {
   "Beta.md": "# Beta\n\nThe quarterly Budget review.\n",
 };
 
-function searchInput(app: AetherApp) {
-  return app.menu.getByPlaceholder("Search pages...");
-}
-
 function linkEditor(app: AetherApp) {
   return app.page.getByRole("textbox", { name: "Link URL" });
 }
@@ -19,18 +15,13 @@ async function focusEditor(app: AetherApp) {
   await expect(app.editor).toBeFocused();
 }
 
-test("Cmd+Shift+F opens Search Pages, and Enter on a body match opens the page", async ({
+test("Cmd+Shift+F opens the command menu, and Enter on a body match opens the page", async ({
   app,
 }) => {
   await app.seed(PAGES);
 
   await app.page.keyboard.press("ControlOrMeta+Shift+f");
-  await expect(searchInput(app)).toBeFocused();
-
-  await app.page.keyboard.press("Escape");
-  await expect(app.menu.getByPlaceholder(/type a command/)).toBeVisible();
-  await app.page.keyboard.press("ControlOrMeta+Shift+f");
-  await expect(searchInput(app)).toBeFocused();
+  await expect(app.menu.getByRole("textbox")).toBeFocused();
 
   await app.page.keyboard.type("budget");
   const rows = app.menu.getByRole("button");

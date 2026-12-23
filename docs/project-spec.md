@@ -13,11 +13,11 @@ Aether is an offline-first app for markdown pages on macOS, Windows, and Linux, 
 
 ## Home
 
-With no page open, the editor area shows the home view: New page, Search pages, and the five most recently modified pages, newest first, with how long ago each changed. A sub-page shows its parent's path. Click a page to open it; `Cmd+click` opens it in a new tab.
+With no page open, the editor area shows the home view: New page, Search pages (opens the command menu), and the five most recently modified pages, newest first, with how long ago each changed. A sub-page shows its parent's path. Click a page to open it; `Cmd+click` opens it in a new tab.
 
 ## Sidebar
 
-- The sidebar has no title row. Its top row shares the title bar with the window controls and holds Search (opens Search pages) and "+" (new top-level page).
+- The sidebar has no title row. Its top row shares the title bar with the window controls and holds Search (opens the command menu) and "+" (new top-level page).
 - The sidebar is a page tree under a "Pages" header. Sub-pages sit under their page, which expands and collapses. The sidebar draws only the rows near the viewport, so a workspace of 10,000 pages scrolls as fast as one of ten.
 - Manual order (the default): at the top level, pages the user has not placed come first, newest created first, then the pages the user placed, in the order they were put. A new page shows at the top. Under a page, the placed sub-pages come first, then the rest, oldest created first, so a new sub-page shows at the bottom.
 - The sort button on the Pages header orders the top level by Manual, Name, Created, or Last edited, with A to Z or Z to A for Name and Oldest or Newest first for dates. Sub-pages keep Manual order. With a sort other than Manual, dragging a top-level page onto another nests it but cannot reorder the top level; sub-pages still reorder.
@@ -90,12 +90,15 @@ Pages open in tabs shown in the editor header. A plain open replaces the active 
 
 ## Command menu and search
 
-- `Cmd+K` opens the command menu: new page or sub-page, back and forward, parent page, pin, edit with AI, duplicate, move to, delete, copy and export, git commit and sync, focus mode, source mode, open the workspace folder, shortcuts, settings, theme.
-- Typing in the menu lists up to 10 pages whose title fuzzy-matches the words ("prj rd" finds "Project roadmap"), then up to 5 more pages whose text has the words, under "In page text".
-- The menu learns. Pinned pages and pages you open often and recently rank higher, and the page you picked for a query ranks first the next time you type that query or the start of it. With nothing typed, the menu lists the pages you open most. Settings, Workspace, "Clear search history" forgets this. The history stays on this device and the CLI does not use it.
-- Sub-views: Search pages, Recent pages, Theme, Edit with AI, and Copy and export (copy as Markdown, plain text, or HTML, print as PDF, export Markdown, zip, or HTML). `Cmd+1` to `Cmd+9` run a row in a sub-view.
+- `Cmd+K` opens the command menu, the one place to search and to run a command. `Cmd+Shift+F` and `Cmd+Shift+O` open the same menu.
+- Typing searches page titles and page text at once, in one list of up to 50 pages: titles that hold every typed word, then pages whose text matches, then titles that are only similar ("prj rd" finds "Project roadmap"). Each row shows the page's parent and when it was edited, and a text match shows the matching line with the typed words in bold. Text search matches the typed words in order, with the last word as a prefix; when no page matches that way, it finds the typed text anywhere, also inside a word.
+- A preview of the selected page shows on the right, for the row under the pointer or picked with the arrow keys. It shows the start of a long page, and is left out when the window is too narrow for it. With a command selected there is nothing to preview, so the list takes the full width.
+- `Enter` opens the selected page and `Cmd+Enter` opens it in a new tab. The bottom of the menu lists these keys.
+- With nothing typed, the menu lists the pages you opened last, without the open one, then every command. So `Cmd+K`, `Enter` switches back to the previous page.
+- Commands: new page or sub-page, back and forward, parent page, pin, edit with AI, duplicate, move to, delete, copy and export, git commit and sync, focus mode, source mode, open the workspace folder, shortcuts, settings, theme. Commands whose name contains the typed text show under the pages, or above them when a name starts with it.
+- The menu learns. Pinned pages and pages you open often and recently rank higher among title matches, and the page you picked for a query ranks first the next time you type that query or the start of it. Settings, Workspace, "Clear search history" forgets this. The history stays on this device and the CLI does not use it.
+- Sub-views: Theme, Edit with AI, and Copy and export (copy as Markdown, plain text, or HTML, print as PDF, export Markdown, zip, or HTML). `Cmd+1` to `Cmd+9` run a row in a sub-view.
 - Command names use sentence case, and a command's name in the menu is the same as in the shortcut lists.
-- Search pages ranks like the menu: fuzzy title matches ranked by use first, then every page whose text matches, with the matching line highlighted. Text search matches the typed words in order, with the last word as a prefix. With nothing typed, it lists the pages you open most.
 - Recent pages are kept per workspace and follow moves, renames, and deletes. Back and forward move through the active tab's history for the current session.
 - `Cmd+Enter` on a page opens it in a new tab.
 
@@ -214,10 +217,9 @@ The `aether` CLI and the agent request mailbox, the agent skill, Notion import, 
 
 | Shortcut                                    | Action                                                          |
 | ------------------------------------------- | --------------------------------------------------------------- |
-| `Cmd+K`                                     | Command menu                                                    |
+| `Cmd+K`                                     | Search and command menu                                         |
 | `Cmd+1` to `Cmd+9`                          | Run a row in a menu sub-view (while the menu is open)           |
-| `Cmd+Shift+F`                               | Search pages                                                    |
-| `Cmd+Shift+O`                               | Recent pages                                                    |
+| `Cmd+Shift+F` / `Cmd+Shift+O`               | The same menu                                                   |
 | `Cmd+[` / `Cmd+]`                           | Back / Forward in the active tab                                |
 | `Cmd+T`                                     | Open a page in a new tab                                        |
 | `Cmd+Shift+T`                               | Reopen closed tab                                               |

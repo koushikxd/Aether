@@ -146,8 +146,6 @@ interface CommandItemProps {
   shortcut?: string;
   subView?: boolean;
   icon?: ReactNode;
-  iconText?: string;
-  variant?: "page" | "command";
   isSelected?: boolean;
   onClick?: () => void;
 }
@@ -158,8 +156,6 @@ export function CommandItem({
   shortcut,
   subView,
   icon,
-  iconText,
-  variant = "command",
   isSelected = false,
   onClick,
 }: CommandItemProps) {
@@ -174,21 +170,9 @@ export function CommandItem({
       )}
     >
       <div className="flex items-center gap-3 min-w-0">
-        {(icon || iconText) && (
-          <div
-            className={cn(
-              "shrink-0 flex items-center justify-center text-text-muted",
-              variant === "page" &&
-                "w-9 h-9 rounded-md bg-bg-emphasis flex items-center justify-center",
-            )}
-          >
-            {iconText ? (
-              <span className="text-xl text-text-muted font-serif">
-                {iconText}
-              </span>
-            ) : (
-              icon
-            )}
+        {icon && (
+          <div className="shrink-0 flex items-center justify-center text-text-muted">
+            {icon}
           </div>
         )}
         <div className="flex flex-col min-w-0">

@@ -128,7 +128,7 @@ export function Sidebar({ onOpenSettings, onOpenSearch }: SidebarProps) {
               variant="ghost"
               onClick={onOpenSearch}
               title="Search pages"
-              shortcut={shortcutHint("searchPages")}
+              shortcut={shortcutHint("commandMenu")}
               className="titlebar-no-drag"
             >
               <SearchIcon className="w-4.5 h-4.5 stroke-[1.5]" />

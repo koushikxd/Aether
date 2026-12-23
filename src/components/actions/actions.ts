@@ -2,8 +2,6 @@ import type { ReactNode } from "react";
 import { shortcutDescription, type ShortcutId } from "../../lib/shortcuts";
 
 export const SUB_VIEWS = {
-  search: shortcutDescription("searchPages"),
-  recent: shortcutDescription("recentPages"),
   theme: "Theme",
   ai: "Edit with AI",
   copy: shortcutDescription("copyExportMenu"),

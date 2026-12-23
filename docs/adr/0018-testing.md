@@ -35,7 +35,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/tests.rs`
 
-- The search tests in src-tauri/src/tests.rs use the `search` helper, which queries the Tantivy index directly, rather than the search_pages command, because the command's substring fallback would hide a miss by the index.
+- The search tests in src-tauri/src/tests.rs use the `search` helper, which queries the Tantivy index directly, rather than the search_pages command, because the command's search inside words would hide a miss by the phrase query.
 - The Notion import goldens in tests/fixtures/notion/expected/ are shared: the Rust test assert_imported_fixture checks the importer writes them byte for byte, and the E2E spec notion-import.spec.ts checks the editor saves them back unchanged. Together they prove imported pages round-trip through the editor.
 - The macOS-only Immutable guard in src-tauri/src/tests.rs runs `chflags nouchg` on drop, because a path left with the user-immutable flag cannot be removed and the temporary workspace would fail to clean up.
 
@@ -113,7 +113,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 - metadata() in tests/e2e/fake-backend.ts gives a bare page the modified time of the newest file under its folder, because the fake stores only files. Rust uses the folder's own mtime.
 - struct() in tests/e2e/fake-backend.ts checks an object the way serde parses a struct: a missing field takes its default and an unknown field is ignored. The fake's settings validation uses it so it accepts and rejects the same files Rust does.
 - hasFolder in tests/e2e/fake-backend.ts treats a folder as existing only while some file is under it, so an emptied sub-page folder disappears by itself. Rust removes such folders explicitly.
-- searchPages in tests/e2e/fake-backend.ts is a case-insensitive substring match per line, with the first matching line as preview. It does not copy Tantivy phrase matching, which the Rust tests cover; E2E specs test only how the app shows results.
+- searchPages in tests/e2e/fake-backend.ts is a case-insensitive substring match per line, with the first matching line as preview, its markdown stripped. findPages there joins it with the fake's title ranking in the order of `pages::find`. It does not copy Tantivy phrase matching, which the Rust tests cover; E2E specs test only how the app shows results.
 - pageCreated in tests/e2e/fake-backend.ts is 2026-03-15 12:00 UTC, so a formatted creation date is March 15 in nearly every time zone and screenshots match across machines. (UTC+12 and beyond would roll to March 16.)
 - GitContext in src/context/GitContext.tsx fetches every 60 s while the workspace has a remote. Only the merge and vault fakes give the fake workspace a remote, and the fake git_fetch in tests/e2e/fake-backend.ts returns git::fetch's success GitResult.
 - remove_workspace in tests/e2e/fake-backend.ts always succeeds. Rust refuses while changes are unpushed, and a spec that needs that refusal injects it with app.fail.

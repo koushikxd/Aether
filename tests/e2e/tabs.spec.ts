@@ -51,7 +51,7 @@ test.describe("tab state", () => {
 
     await app.page.keyboard.press("ControlOrMeta+t");
     await expect(app.menu.getByRole("textbox")).toBeFocused();
-    await expect(app.menu.getByRole("button")).toHaveText([/Beta/, /Alpha/]);
+    await expect(app.menu.getByRole("button")).toHaveText([/Alpha/]);
     await app.page.keyboard.press("Escape");
     await expect(app.menu).toBeHidden();
     await expect(app.editor).toBeFocused();
@@ -311,7 +311,8 @@ test.describe("tab shortcuts", () => {
     await app.seed(PAGES);
     await app.openRow("Alpha");
     await newTabFromPalette(app, "Beta");
-    await app.page.keyboard.press("ControlOrMeta+Shift+o");
+    await tab(app, "Alpha").click();
+    await app.page.keyboard.press("ControlOrMeta+t");
     await expect(app.menu.getByRole("textbox")).toBeFocused();
     await app.page.keyboard.press("ControlOrMeta+1");
     await expect(app.menu).toBeHidden();

@@ -34,6 +34,7 @@ pub struct Titled<'a> {
     pub id: &'a str,
     pub title: &'a str,
     pub preview: &'a str,
+    pub modified: i64,
     pub pinned: bool,
 }
 
@@ -80,6 +81,10 @@ impl History {
         visits.count as f64 * sampled / visits.recent.len() as f64
     }
 
+    pub fn picked(&self, query: &str, id: &str) -> bool {
+        self.picks(&normalized(query), id) > 0
+    }
+
     fn picks(&self, query: &str, id: &str) -> u32 {
         self.queries
             .range(query.to_string()..)
@@ -111,6 +116,23 @@ impl History {
     }
 
     pub fn rank(&self, pages: &[Titled], query: &str, now: i64, limit: usize) -> Vec<RankedPage> {
+        self.best(pages, query, now, limit)
+            .into_iter()
+            .map(|page| RankedPage {
+                id: page.id.to_string(),
+                title: page.title.to_string(),
+                preview: page.preview.to_string(),
+            })
+            .collect()
+    }
+
+    pub fn best<'p, 'a>(
+        &self,
+        pages: &'p [Titled<'a>],
+        query: &str,
+        now: i64,
+        limit: usize,
+    ) -> Vec<&'p Titled<'a>> {
         let query = normalized(query);
         let frecency = |id: &str| {
             let f = self.frecency(id, now);
@@ -145,11 +167,7 @@ impl History {
         scored
             .into_iter()
             .take(limit)
-            .map(|(_, page)| RankedPage {
-                id: page.id.to_string(),
-                title: page.title.to_string(),
-                preview: page.preview.to_string(),
-            })
+            .map(|(_, page)| page)
             .collect()
     }
 }
@@ -189,6 +207,7 @@ mod tests {
                 id: title,
                 title,
                 preview: "",
+                modified: 0,
                 pinned: false,
             })
             .collect()

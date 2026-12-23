@@ -43,18 +43,25 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src/components/command-palette/CommandPalette.tsx`
 
-- highlight in src/components/command-palette/CommandPalette.tsx sorts query words longest first before joining them into one regex alternation, because the alternation takes the first word that matches, so "pages" must win over "pa" where both match.
-- When CommandPalette opens in Recent Pages (Cmd+Shift+O) and the first recent page is the open one, it preselects the second row, so pressing Enter switches back to the previous page.
+- highlight in src/components/command-palette/FoundPageRow.tsx sorts query words longest first before joining them into one regex alternation, because the alternation takes the first word that matches, so "pages" must win over "pa" where both match.
+- The menu is one list with no Search pages or Recent pages view: titles and text are searched together, so the user never picks where to search first. Cmd+Shift+F and Cmd+Shift+O open the same menu, so old habits still work.
+- With nothing typed, CommandPalette leaves the open page out of the recent pages, so Cmd+K then Enter switches back to the previous page.
+- Commands come before pages only when a command's name starts with the typed text, because someone typing "new" wants New page, while a word inside a command's name is more often a search.
+- useFoundPages does not debounce, against the rule in AGENTS.md: a search takes 2 to 19 ms at 10,000 pages, off the UI thread, and the 150 ms wait it replaced was most of the delay for a word that matched. It keeps the last results on screen until the new ones arrive, so the list does not blink.
+- Enter on a page row does nothing while the results are for an earlier query, because the row under the selection is about to change. Commands filter in the same render, so they run at once.
+- Rows are selected on mouse move, and only when the pointer's screen position changed, because a list that changes under a still pointer also fires mouse events and would steal the selection from the first result.
+- The list takes the full width while a command is selected, because an empty preview column looked broken and previewing a page that is not selected would mislead. FoundPageRow caps the matching line at the width it has beside the preview (`58cqw` less the row's padding and icon), so it wraps the same either way and rows never move up or down when the preview comes and goes.
+- PagePreview waits 60 ms on a row before it reads the page, so running down the list with the arrow keys does not read and render every page passed. It renders at most the first 6,000 characters, so a very long page does not stall the menu.
+- The preview is `inert`, so Tab and clicks never leave the menu's input, and its editor has `role: "document"`, because a read-only editor is not a text box to a screen reader.
 - CommandPalette remembers the element that had focus when it opened (openerRef) so it can give focus back to it when the menu closes over Settings.
 - CommandPalette focuses its input when it opens and again whenever the view changes, because clicking a row to enter a sub-view moves focus off the input; `view` is a deliberate dependency of that effect.
-- In CommandPalette's handleKeyDown, Cmd+1-9 in a sub-view runs the row in that slot and stops the event, so App and Settings (whose settingsTab shortcut binds Cmd+1-6 to tabs) do not also handle it.
+- In CommandPalette's handleKeyDown, Cmd+1-9 in a sub-view or in new tab mode runs the row in that slot and stops the event, so App and Settings (whose settingsTab shortcut binds Cmd+1-6 to tabs) do not also handle it.
 - CommandPalette renders as a Radix dialog so it stacks over the Settings dialog: Escape, focus and clicks go to the menu while it is open and return to Settings when it closes.
 - CommandPalette restores focus in Radix's onCloseAutoFocus, because only then is the menu's focus trap gone; focusing earlier would be pulled back into the menu.
 - When the command menu closes while Settings is open, CommandPalette refocuses the element inside the open Settings dialog that opened it, because the editor behind Settings cannot take focus. It does so only while focus is still on the body: Radix runs `onCloseAutoFocus` in a timeout after the menu unmounts, and a key pressed before then (`/` to search Settings) may already have moved focus.
 - CommandPalette calls onFocusAway only when focus is on the document body after closing, so an action that took focus itself, such as Edit with AI, keeps it.
 - CommandPalette disables Radix's own Escape handling and lets its input handle Esc, because Radix learns which layer is on top one render late, so an Esc right after opening could reach and close Settings instead of the menu.
-- CommandPalette shows "No recent pages yet." when no rows match an empty query, because only the Recent Pages and Search Pages views, which list recent or most opened pages for an empty query, can be empty then.
-- CommandPalette takes a page's initial with Array.from(title)[0], splitting by code point rather than UTF-16 unit, so a title that starts with an emoji shows the whole emoji instead of half a surrogate pair.
+- CommandPalette shows "No recent pages yet." when no rows match an empty query, because only new tab mode, which lists recent pages and no commands, can be empty then.
 
 ## `src/components/editor/BlockHandle.tsx`
 
@@ -322,7 +329,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `tests/e2e/command-menu.spec.ts`
 
-- Settings uses Cmd+`<digit>` to switch tabs, and the command menu uses Cmd+1 to run its first visible row. When the menu is open over Settings, the menu takes the key and Settings keeps its tab, as tests/e2e/command-menu.spec.ts checks.
+- Settings uses Cmd+`<digit>` to switch tabs, and the command menu's sub-views use Cmd+1 to run their first visible row. When the menu is open over Settings, the menu takes the key and Settings keeps its tab, as tests/e2e/command-menu.spec.ts checks.
 
 ## `tests/e2e/mobile/worst-case-mobile.spec.ts`
 

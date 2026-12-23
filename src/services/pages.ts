@@ -7,6 +7,7 @@ import type { Backlinks } from "../types/generated/Backlinks";
 import type { PageVersion } from "../types/generated/PageVersion";
 import type { PageVersions } from "../types/generated/PageVersions";
 import type { ArchivedPage } from "../types/generated/ArchivedPage";
+import type { FoundPage } from "../types/generated/FoundPage";
 import type { RankedPage } from "../types/generated/RankedPage";
 import type { MainWindowStart } from "../types/generated/MainWindowStart";
 
@@ -18,6 +19,7 @@ export type {
   SubPageCounts,
   SearchResult,
   RankedPage,
+  FoundPage,
 };
 
 export async function getWorkspace(): Promise<string | null> {
@@ -127,6 +129,13 @@ export async function subPageCounts(id: string): Promise<SubPageCounts> {
 
 export async function searchPages(query: string): Promise<SearchResult[]> {
   return invoke("search_pages", { query });
+}
+
+export async function findPages(
+  query: string,
+  limit: number,
+): Promise<FoundPage[]> {
+  return invoke("find_pages", { query, limit });
 }
 
 export async function rebuildSearchIndex(): Promise<void> {

@@ -55,7 +55,7 @@ test("a menu opened right after the last one closed keeps the focus", async ({
   await expect(app.menu.getByRole("textbox")).toBeFocused();
 });
 
-test("Cmd+Shift+O preselects the previous page, so Enter switches back to it", async ({
+test("with nothing typed the previous page comes first, so Cmd+Shift+O then Enter switches back to it", async ({
   app,
 }) => {
   await app.seed(PAGES);
@@ -63,9 +63,7 @@ test("Cmd+Shift+O preselects the previous page, so Enter switches back to it", a
   await app.openRow("Beta");
 
   await app.page.keyboard.press("ControlOrMeta+Shift+o");
-  await expect(
-    app.menu.getByText("Recent pages", { exact: true }),
-  ).toBeVisible();
+  await expect(app.menu.getByRole("textbox")).toBeFocused();
   await app.page.keyboard.press("Enter");
   await expect(app.menu).toBeHidden();
   await expect(app.editor).toContainText("Alpha body.");
@@ -74,9 +72,6 @@ test("Cmd+Shift+O preselects the previous page, so Enter switches back to it", a
   await expect(app.menu.getByRole("textbox")).toBeFocused();
   await app.page.keyboard.press("Enter");
   await expect(app.editor).toContainText("Beta body.");
-
-  await app.openMenu();
-  await expect(shortcutOf(app, "Recent pages")).toHaveText(/O$/);
 });
 
 test("recent pages are listed newest first and survive a reload", async ({
@@ -87,11 +82,14 @@ test("recent pages are listed newest first and survive a reload", async ({
   await app.openRow("Gamma");
   await app.openRow("Alpha");
 
+  await app.openRow("Beta");
+
   await app.reload();
   await app.openMenu();
-  await app.menu.getByRole("textbox").fill("Recent pages");
-  await app.page.keyboard.press("Enter");
-  await expect(app.menu.getByRole("button")).toHaveText([/Alpha/, /Gamma/]);
+  await expect(app.menu.locator("[data-menu-page]")).toHaveText([
+    /Alpha/,
+    /Gamma/,
+  ]);
 });
 
 test("a page moved after it was opened stays in recent pages", async ({
@@ -103,10 +101,13 @@ test("a page moved after it was opened stays in recent pages", async ({
   await app.drag("Alpha", "Box");
   await expect.poll(() => app.file("Box/Alpha.md")).toBeDefined();
 
+  await app.openRow("Beta");
+
   await app.openMenu();
-  await app.menu.getByRole("textbox").fill("Recent pages");
-  await app.page.keyboard.press("Enter");
-  await expect(app.menu.getByRole("button")).toHaveText([/Gamma/, /Alpha/]);
+  await expect(app.menu.locator("[data-menu-page]")).toHaveText([
+    /Gamma/,
+    /Alpha/,
+  ]);
 });
 
 test("Cmd+[ and Cmd+] move back and forward through opened pages", async ({

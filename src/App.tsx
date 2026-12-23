@@ -66,14 +66,17 @@ function AppContent() {
   const [paletteKey, setPaletteKey] = useState(0);
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const openPaletteIn = useCallback(
-    (subView: SubView, newTab = false) => {
+    (subView: SubView) => {
       setPaletteView(subView);
-      setPaletteNewTab(newTab);
       setPaletteKey((k) => k + 1);
       openPalette();
     },
     [openPalette],
   );
+  const openPaletteForNewTab = useCallback(() => {
+    setPaletteNewTab(true);
+    openPalette();
+  }, [openPalette]);
   const [sidebarVisible, setSidebarVisible] = useState(true);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
@@ -126,6 +129,7 @@ function AppContent() {
     paletteOpen,
     openPalette,
     openPaletteIn,
+    openPaletteForNewTab,
     inSettings: view === "settings",
     toggleSettings,
     closeSettings,
@@ -184,10 +188,7 @@ function AppContent() {
           }}
           className={`relative transition-all duration-500 ease-out overflow-hidden ${!sidebarShown ? "opacity-0 -translate-x-4 pointer-events-none" : "opacity-100 translate-x-0"}`}
         >
-          <Sidebar
-            onOpenSettings={toggleSettings}
-            onOpenSearch={actions.searchPages.run}
-          />
+          <Sidebar onOpenSettings={toggleSettings} onOpenSearch={openPalette} />
           {sidebarShown && <SidebarResizeHandle />}
         </div>
         {!focusMode && (
@@ -207,7 +208,7 @@ function AppContent() {
             onNewTab={actions.newTab.run}
           />
         ) : (
-          <Home onOpenSearch={actions.searchPages.run} />
+          <Home onOpenSearch={openPalette} />
         )}
       </div>
       <SettingsDialog open={view === "settings"} onClose={closeSettings} />

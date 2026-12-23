@@ -160,16 +160,20 @@ fn measure(pages: usize) -> Vec<(String, f64)> {
         "search index build",
         once(|| crate::search::open(&state().search_index, &root, &[]).unwrap()),
     );
-    record(
-        "search_pages \"roadm\"",
-        time(|| {
-            block_on(crate::commands::pages::search_pages(
-                "roadm".into(),
-                state(),
-            ))
-            .unwrap()
-        }),
-    );
+    for query in ["r", "roadm", "review budget", "oadma", "zzqx"] {
+        record(
+            &format!("find_pages \"{query}\""),
+            time(|| {
+                block_on(crate::commands::pages::find_pages(
+                    workspace.handle().clone(),
+                    query.into(),
+                    50,
+                    state(),
+                ))
+                .unwrap()
+            }),
+        );
+    }
     results
 }
 

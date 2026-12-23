@@ -187,6 +187,26 @@ pub(crate) fn plain_line(line: &str) -> String {
         .replace("]]", "")
 }
 
+pub fn line_around(line: &str, query: &str, max: usize) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    if chars.len() <= max {
+        return line.to_string();
+    }
+    let lower = line.to_lowercase();
+    let at = lower
+        .find(&query.to_lowercase())
+        .map_or(0, |byte| lower[..byte].chars().count());
+    let start = at.saturating_sub(max / 4).min(chars.len() - max);
+    let mut out: String = chars[start..start + max].iter().collect();
+    if start > 0 {
+        out.insert_str(0, "...");
+    }
+    if start + max < chars.len() {
+        out.push_str("...");
+    }
+    out
+}
+
 pub fn escape_markdown(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut before = None;

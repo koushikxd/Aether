@@ -28,12 +28,10 @@ import {
   GitCommitIcon,
   KeyboardIcon,
   MarkdownIcon,
-  PageIcon,
   PanelLeftIcon,
   PencilIcon,
   PinIcon,
   RefreshCwIcon,
-  SearchIcon,
   SettingsIcon,
   SwatchIcon,
   TrashIcon,
@@ -51,7 +49,8 @@ export interface AppUi {
   navigation: PageNavigation;
   paletteOpen: boolean;
   openPalette: () => void;
-  openPaletteIn: (view: SubView, newTab?: boolean) => void;
+  openPaletteIn: (view: SubView) => void;
+  openPaletteForNewTab: () => void;
   inSettings: boolean;
   toggleSettings: () => void;
   closeSettings: () => void;
@@ -190,18 +189,6 @@ export function useAppActions(ui: AppUi): AppActions {
   const { sourceMode, ...editor } = editorActions(hasPage);
 
   return {
-    searchPages: {
-      ...named("searchPages"),
-      icon: icon(SearchIcon),
-      opens: "search",
-      run: () => ui.openPaletteIn("search"),
-    },
-    recentPages: {
-      ...named("recentPages"),
-      icon: icon(PageIcon),
-      opens: "recent",
-      run: () => ui.openPaletteIn("recent"),
-    },
     newPage: {
       ...named("newPage"),
       icon: icon(AddPageIcon),
@@ -260,7 +247,7 @@ export function useAppActions(ui: AppUi): AppActions {
     },
     pinPage: {
       label: isPinned ? "Unpin page" : "Pin page",
-      icon: <PinIcon className="w-5 h-5 stroke-[1.3]" />,
+      icon: <PinIcon className="w-5 h-5 -m-px stroke-[1.3]" />,
       enabled: hasPage,
       run: () => {
         if (!pageId) return false;
@@ -461,7 +448,7 @@ export function useAppActions(ui: AppUi): AppActions {
       shortcut: "newTab",
       scope: "main",
       takesKey: notInMenu,
-      run: () => ui.openPaletteIn("search", true),
+      run: ui.openPaletteForNewTab,
     },
     toggleSidebar: { shortcut: "toggleSidebar", run: ui.toggleSidebar },
     reloadPage: { shortcut: "reloadPage", run: () => void reloadCurrentPage() },

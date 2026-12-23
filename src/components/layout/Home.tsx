@@ -48,7 +48,7 @@ export function Home({ onOpenSearch }: HomeProps) {
               <Row
                 icon={SearchIcon}
                 label="Search pages"
-                hint={shortcutHint("searchPages")}
+                hint={shortcutHint("commandMenu")}
                 onClick={onOpenSearch}
               />
             )}
