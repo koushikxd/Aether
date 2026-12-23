@@ -6,10 +6,15 @@ Each entry was a comment in the code. It names the file and the function, compon
 
 ## `src-tauri/src/pages.rs`
 
-- `pages::search` uses the Tantivy index first and falls back to a substring search over every page when the index finds nothing or fails, because the substring search also finds parts of words inside a word, which the index does not.
+- `pages::search` reads the files (`substring_search`) only with no index, as in the CLI, or when the index fails. It used to reread every page whenever the index found nothing, which took 230 to 325 ms at 10,000 pages for each keystroke of a half-remembered word.
 - `pages::substring_search` matches content line by line and uses the matching line as the preview, which is sound because a search query is a single line of input, so any content match lies on one line.
 
 ## `src-tauri/src/search.rs`
+
+- `SearchIndex::find` scans the stored text (`containing`) when the phrase query finds nothing, because Tantivy matches from the start of a word and a user may type the middle of one. The scan reads memory, not files.
+- `containing` builds excerpts only for the pages it returns, because building them for all 10,000 matching pages made one search take 155 ms instead of about 14 ms.
+- The document store is not compressed (`Compressor::None`), because the scan would decompress every block on each keystroke. The cost is memory: the index holds each page's text at full size.
+- Snippets come from the line with its markdown stripped, unless the match is only in the markdown itself (a link's address), where the raw line is shown so the match can be seen.
 
 - `SearchIndex::tokens` in search.rs always uses the content field's tokenizer, which is correct only because title and content are both TEXT fields with the same default tokenizer. Changing one field's tokenizer would require tokenizing per field.
 - `SearchIndex::search` builds a Tantivy `PhrasePrefixQuery` so the query words must appear in order and the last word may be partial, which makes a single word a pure prefix match. Titles are searched first, then content hits fill the remaining slots.

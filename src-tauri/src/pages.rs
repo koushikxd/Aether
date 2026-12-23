@@ -711,8 +711,8 @@ pub fn search(
     if query.is_empty() {
         return Vec::new();
     }
-    match index.map(|index| index.search(query, limit)) {
-        Some(Ok(results)) if !results.is_empty() => {
+    match index.map(|index| index.find(query, limit)) {
+        Some(Ok(results)) => {
             return results
                 .into_iter()
                 .map(|r| SearchResult {
@@ -721,7 +721,7 @@ pub fn search(
                 })
                 .collect()
         }
-        Some(Ok(_)) | None => {}
+        None => {}
         Some(Err(e)) => eprintln!("Search index failed, searching the files instead: {e}"),
     }
     substring_search(root, ignored, query, limit)

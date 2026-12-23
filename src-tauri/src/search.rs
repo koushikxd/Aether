@@ -1,8 +1,10 @@
-use crate::pages::text::{extract_title, generate_preview, plain_spaces};
+use crate::pages::text::{extract_title, generate_preview, line_around, plain_line, plain_spaces};
 use crate::paths;
 use crate::relink::Moved;
 use anyhow::Result;
+use regex::RegexBuilder;
 use serde::{Deserialize, Serialize};
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Mutex, RwLock};
@@ -10,8 +12,11 @@ use tantivy::collector::TopDocs;
 use tantivy::query::PhrasePrefixQuery;
 use tantivy::schema::*;
 use tantivy::snippet::SnippetGenerator;
+use tantivy::store::Compressor;
 use tantivy::tokenizer::TokenStream;
-use tantivy::{doc, Index, IndexReader, IndexWriter, ReloadPolicy, Score};
+use tantivy::{doc, Index, IndexReader, IndexSettings, IndexWriter, ReloadPolicy, Score};
+
+const SNIPPET_CHARS: usize = 150;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
@@ -42,7 +47,13 @@ impl SearchIndex {
         let modified_field = schema_builder.add_i64_field("modified", INDEXED | STORED);
         let schema = schema_builder.build();
 
-        let index = Index::create_in_ram(schema);
+        let index = Index::builder()
+            .schema(schema)
+            .settings(IndexSettings {
+                docstore_compression: Compressor::None,
+                ..Default::default()
+            })
+            .create_in_ram()?;
 
         let reader = index
             .reader_builder()
@@ -121,6 +132,66 @@ impl SearchIndex {
         Ok(tokens)
     }
 
+    fn stored<'a>(&self, doc: &'a TantivyDocument, field: Field) -> &'a str {
+        doc.get_first(field).and_then(|v| v.as_str()).unwrap_or("")
+    }
+
+    fn modified(&self, doc: &TantivyDocument) -> i64 {
+        doc.get_first(self.modified_field)
+            .and_then(|v| v.as_i64())
+            .unwrap_or(0)
+    }
+
+    pub fn find(&self, query: &str, limit: usize) -> Result<Vec<SearchResult>> {
+        let found = self.search(query, limit)?;
+        if found.is_empty() {
+            self.containing(query, limit)
+        } else {
+            Ok(found)
+        }
+    }
+
+    fn containing(&self, query: &str, limit: usize) -> Result<Vec<SearchResult>> {
+        let finder = RegexBuilder::new(&regex::escape(query))
+            .case_insensitive(true)
+            .build()?;
+        let mut hits = Vec::new();
+        for segment in self.reader.searcher().segment_readers() {
+            let store = segment.get_store_reader(1)?;
+            for doc in store.iter::<TantivyDocument>(segment.alive_bitset()) {
+                let doc = doc?;
+                if let Some(hit) = finder.find(self.stored(&doc, self.content_field)) {
+                    let at = hit.start();
+                    let in_title = finder.is_match(self.stored(&doc, self.title_field));
+                    hits.push((in_title, self.modified(&doc), at, doc));
+                }
+            }
+        }
+        hits.sort_by_key(|(in_title, modified, ..)| Reverse((*in_title, *modified)));
+        hits.truncate(limit);
+        Ok(hits
+            .into_iter()
+            .map(|(in_title, modified, at, doc)| {
+                let content = self.stored(&doc, self.content_field);
+                let start = content[..at].rfind('\n').map_or(0, |end| end + 1);
+                let line = content[start..].lines().next().unwrap_or("");
+                let plain = plain_line(line);
+                let shown = if finder.is_match(&plain) {
+                    &plain
+                } else {
+                    line.trim()
+                };
+                SearchResult {
+                    id: self.stored(&doc, self.id_field).to_string(),
+                    title: self.stored(&doc, self.title_field).to_string(),
+                    preview: line_around(shown, query, SNIPPET_CHARS),
+                    modified,
+                    score: if in_title { 2.0 } else { 1.0 },
+                }
+            })
+            .collect())
+    }
+
     pub fn search(&self, query_str: &str, limit: usize) -> Result<Vec<SearchResult>> {
         let searcher = self.reader.searcher();
         let words = self.tokens(query_str)?;
@@ -150,27 +221,7 @@ impl SearchIndex {
         for (score, doc_address) in top_docs {
             let doc: TantivyDocument = searcher.doc(doc_address)?;
 
-            let id = doc
-                .get_first(self.id_field)
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-
-            let title = doc
-                .get_first(self.title_field)
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-
-            let content = doc
-                .get_first(self.content_field)
-                .and_then(|v| v.as_str())
-                .unwrap_or("");
-
-            let modified = doc
-                .get_first(self.modified_field)
-                .and_then(|v| v.as_i64())
-                .unwrap_or(0);
+            let content = self.stored(&doc, self.content_field);
 
             let full_words = &words[..words.len() - 1];
             let line = content
@@ -184,15 +235,25 @@ impl SearchIndex {
                     })
                 })
                 .unwrap_or(content);
-            let terms: BTreeMap<String, Score> = self
-                .tokens(line)?
-                .into_iter()
-                .filter(|token| words.contains(token) || token.starts_with(partial.as_str()))
-                .map(|token| (token, 1.0))
-                .collect();
+            let matching = |text: &str| -> Result<BTreeMap<String, Score>> {
+                Ok(self
+                    .tokens(text)?
+                    .into_iter()
+                    .filter(|token| words.contains(token) || token.starts_with(partial.as_str()))
+                    .map(|token| (token, 1.0))
+                    .collect())
+            };
+            let plain = plain_line(line);
+            let mut terms = matching(&plain)?;
+            let mut shown = plain.as_str();
+            if terms.is_empty() {
+                terms = matching(line)?;
+                shown = line;
+            }
             let tokenizer = self.index.tokenizer_for_field(self.content_field)?;
             let snippet =
-                SnippetGenerator::new(terms, tokenizer, self.content_field, 150).snippet(line);
+                SnippetGenerator::new(terms, tokenizer, self.content_field, SNIPPET_CHARS)
+                    .snippet(shown);
             let preview = if snippet.is_empty() {
                 generate_preview(content)
             } else {
@@ -200,10 +261,10 @@ impl SearchIndex {
             };
 
             results.push(SearchResult {
-                id,
-                title,
+                id: self.stored(&doc, self.id_field).to_string(),
+                title: self.stored(&doc, self.title_field).to_string(),
                 preview,
-                modified,
+                modified: self.modified(&doc),
                 score,
             });
         }

@@ -362,34 +362,19 @@ fn list(workspace: &Workspace, under: Option<&str>) -> Result<Report, Failure> {
     Ok(Report { json, text })
 }
 
-fn snippet(line: &str, query: &str) -> String {
-    const MAX: usize = 200;
-    let chars: Vec<char> = line.chars().collect();
-    if chars.len() <= MAX {
-        return line.to_string();
-    }
-    let lower = line.to_lowercase();
-    let at = lower
-        .find(&query.to_lowercase())
-        .map_or(0, |byte| lower[..byte].chars().count());
-    let start = at.saturating_sub(MAX / 4).min(chars.len() - MAX);
-    let mut out: String = chars[start..start + MAX].iter().collect();
-    if start > 0 {
-        out.insert_str(0, "...");
-    }
-    if start + MAX < chars.len() {
-        out.push_str("...");
-    }
-    out
-}
-
 fn search(workspace: &Workspace, query: &str, limit: usize) -> Report {
     let mut results = pages::search(&workspace.root, &workspace.ignored, None, query, usize::MAX);
     results.retain(|r| !workspace.is_private(&r.id));
     results.truncate(limit);
     let results: Vec<_> = results
         .into_iter()
-        .map(|r| (r.id, r.title, snippet(&r.preview, query)))
+        .map(|r| {
+            (
+                r.id,
+                r.title,
+                pages::text::line_around(&r.preview, query, 200),
+            )
+        })
         .collect();
     let text = results
         .iter()
