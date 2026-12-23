@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/koushikxd/Aether/compare/v1.7.0...v1.8.0) (2026-12-23)
+
+
+### Features
+
+* **ui:** search titles and page text in one Cmd+K list with a preview ([#112](https://github.com/koushikxd/Aether/issues/112)) ([f22407e](https://github.com/koushikxd/Aether/commit/f22407e2739be92dde25bb9b28aac2a5078e722e))
+
 ## [1.7.0](https://github.com/koushikxd/Aether/compare/v1.6.0...v1.7.0) (2026-12-21)
 
 
