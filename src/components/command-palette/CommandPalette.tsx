@@ -5,52 +5,34 @@ import {
   useRef,
   useMemo,
   type KeyboardEvent,
-  type ReactNode,
+  type MouseEvent,
 } from "react";
 import * as DialogPrimitive from "@radix-ui/react-alert-dialog";
 import { usePages } from "../../context/PagesContext";
 import { useTabs } from "../../context/TabsContext";
-import { usePageSearch } from "../pages/usePageSearch";
-import { useRankedPages } from "../pages/useRankedPages";
 import { CommandItem } from "../ui";
 import { digitKeys, matchesShortcut, shortcutKeys } from "../../lib/shortcuts";
+import { mod } from "../../lib/platform";
 import type { PageNavigation } from "../../context/usePageNavigation";
+import type { FoundPage } from "../../services/pages";
 import { SUB_VIEWS, type AppAction, type SubView } from "../actions/actions";
+import { FoundPageRow } from "./FoundPageRow";
+import { PagePreview } from "./PagePreview";
+import { useFoundPages } from "./useFoundPages";
 
 type View = "root" | SubView;
 
-const TITLE_MATCHES = 10;
-const TEXT_MATCHES = 5;
-const MOST_OPENED = 5;
+const MOST_FOUND = 50;
+const RECENT_SHOWN = 9;
+const OPEN_IN_NEW_TAB = `${mod} ↵`;
 
-interface PageHit {
-  id: string;
-  title: string;
-  preview: string;
-}
+type Row =
+  | { kind: "command"; id: string; action: AppAction }
+  | { kind: "page"; id: string; page: FoundPage };
 
-interface PageGroup {
+interface RowGroup {
   name: string;
-  pages: PageHit[];
-  highlighted: boolean;
-}
-
-function highlight(text: string, query: string): ReactNode {
-  const words = query
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (words.length === 0) return text;
-  words.sort((a, b) => b.length - a.length);
-  return text.split(new RegExp(`(${words.join("|")})`, "gi")).map((part, i) =>
-    i % 2 === 1 ? (
-      <mark key={i} className="bg-transparent text-text font-semibold">
-        {part}
-      </mark>
-    ) : (
-      part
-    ),
-  );
+  rows: Row[];
 }
 
 interface CommandPaletteProps {
@@ -75,26 +57,16 @@ export function CommandPalette({
   const { selectPage, notePick, currentPage } = usePages();
   const { openInNewTab } = useTabs();
   const { recentPages } = navigation;
-  const startIndex =
-    initialView === "recent" &&
-    recentPages.length > 1 &&
-    recentPages[0].id === currentPage?.id
-      ? 1
-      : 0;
   const [view, setView] = useState<View>(initialView ?? "root");
   const [query, setQuery] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(startIndex);
-  const search = usePageSearch(
-    view === "search" || view === "root" ? query : "",
-  );
-  const ranked = useRankedPages(
-    view === "root" || view === "search",
-    query,
-    query.trim() ? TITLE_MATCHES : MOST_OPENED,
-  );
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const typed = query.trim();
+  const found = useFoundPages(view === "root" ? typed : "", MOST_FOUND);
+  const upToDate = view !== "root" || !typed || found?.query === typed;
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
 
   const openView = useCallback((next: View) => {
     setView(next);
@@ -103,24 +75,14 @@ export function CommandPalette({
   }, []);
 
   const openPage = useCallback(
-    (id: string, inNewTab = newTab) => {
-      const typed = query.trim();
-      if (typed && view !== "recent") notePick(id, typed);
-      if (inNewTab) openInNewTab(id);
+    (id: string, inNewTab: boolean) => {
+      if (typed) notePick(id, typed);
+      if (inNewTab || newTab) openInNewTab(id);
       else void selectPage(id);
       onOpenPage();
       onClose();
     },
-    [
-      query,
-      view,
-      notePick,
-      newTab,
-      openInNewTab,
-      selectPage,
-      onOpenPage,
-      onClose,
-    ],
+    [typed, notePick, newTab, openInNewTab, selectPage, onOpenPage, onClose],
   );
 
   const runAction = useCallback(
@@ -135,121 +97,117 @@ export function CommandPalette({
     [openView, onClose],
   );
 
-  const viewActions = useMemo(
-    () =>
-      Object.entries(actions).filter(
-        ([, action]) =>
-          action.label &&
-          action.enabled !== false &&
-          (action.view ?? "root") === view,
-      ),
-    [actions, view],
-  );
-
-  const visibleCommands = useMemo(() => {
-    const lower = query.trim().toLowerCase();
-    if (!lower) return viewActions;
-    return viewActions.filter(([, action]) =>
-      action.label?.toLowerCase().includes(lower),
+  const commands = useMemo<RowGroup>(() => {
+    const lower = typed.toLowerCase();
+    const rows = Object.entries(actions).flatMap(([id, action]): Row[] =>
+      !newTab &&
+      action.label?.toLowerCase().includes(lower) &&
+      action.enabled !== false &&
+      (action.view ?? "root") === view
+        ? [{ kind: "command", id, action }]
+        : [],
     );
-  }, [viewActions, query]);
+    return { name: "Actions", rows };
+  }, [actions, view, typed, newTab]);
 
-  const pageGroups = useMemo<PageGroup[]>(() => {
-    const lower = query.trim().toLowerCase();
-    const group = (pages: PageHit[], name = "Pages", highlighted = false) =>
-      pages.length > 0 ? [{ name, pages, highlighted }] : [];
-    switch (view) {
-      case "root":
-      case "search": {
-        if (!lower) {
-          return group(
-            ranked && ranked.length > 0
-              ? ranked
-              : recentPages.slice(0, MOST_OPENED),
-          );
-        }
-        const titled = ranked ?? [];
-        const shown = new Set(titled.map((page) => page.id));
-        const inText =
-          search?.query === query.trim()
-            ? search.results
-                .filter((page) => !shown.has(page.id))
-                .slice(0, view === "root" ? TEXT_MATCHES : undefined)
-            : [];
-        return [...group(titled), ...group(inText, "In page text", true)];
-      }
-      case "recent":
-        return group(
-          recentPages.filter((page) =>
-            page.title.toLowerCase().includes(lower),
-          ),
-        );
-      default:
-        return [];
-    }
-  }, [view, query, ranked, recentPages, search]);
+  const pages = useMemo<RowGroup>(() => {
+    if (view !== "root") return { name: "", rows: [] };
+    const shown: FoundPage[] = typed
+      ? (found?.pages ?? [])
+      : recentPages
+          .filter((page) => page.id !== currentPage?.id)
+          .slice(0, RECENT_SHOWN)
+          .map(({ id, title, modified }) => ({
+            id,
+            title,
+            modified,
+            snippet: null,
+          }));
+    const count = shown.length < MOST_FOUND ? shown.length : `${MOST_FOUND}+`;
+    return {
+      name: typed ? `Search results (${count})` : "Recent",
+      rows: shown.map((page) => ({ kind: "page", id: page.id, page })),
+    };
+  }, [view, typed, found, recentPages, currentPage?.id]);
 
-  const visiblePages = useMemo(
-    () => pageGroups.flatMap((group) => group.pages),
-    [pageGroups],
-  );
-
-  const rowCount = visibleCommands.length + visiblePages.length;
+  const groups = useMemo(() => {
+    const lower = typed.toLowerCase();
+    const namesCommand =
+      lower !== "" &&
+      commands.rows.some(
+        (row) =>
+          row.kind === "command" &&
+          row.action.label?.toLowerCase().startsWith(lower),
+      );
+    const ordered = namesCommand ? [commands, pages] : [pages, commands];
+    return ordered.filter((group) => group.rows.length > 0);
+  }, [commands, pages, typed]);
+  const rows = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
+  const selected = rows[selectedIndex];
 
   const runRow = useCallback(
-    (index: number, inNewTab?: boolean) => {
-      if (index < visibleCommands.length) {
-        void runAction(visibleCommands[index][1]);
-        return;
-      }
-      const page = visiblePages[index - visibleCommands.length];
-      if (page) openPage(page.id, inNewTab);
+    (row: Row | undefined, inNewTab = false) => {
+      if (row?.kind === "command") void runAction(row.action);
+      if (row?.kind === "page") openPage(row.page.id, inNewTab);
     },
-    [visibleCommands, visiblePages, openPage, runAction],
+    [openPage, runAction],
   );
+
+  const runShownRow = useCallback(
+    (row: Row | undefined, inNewTab?: boolean) => {
+      if (upToDate || row?.kind === "command") runRow(row, inNewTab);
+    },
+    [upToDate, runRow],
+  );
+
+  const moveTo = useCallback((index: number) => {
+    setSelectedIndex(index);
+    listRef.current
+      ?.querySelector(`[data-index="${index}"]`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, []);
+
+  const selectUnderPointer = (event: MouseEvent, index: number) => {
+    const at = { x: event.screenX, y: event.screenY };
+    const last = pointerRef.current;
+    pointerRef.current = at;
+    if (last && (last.x !== at.x || last.y !== at.y)) setSelectedIndex(index);
+  };
 
   useEffect(() => {
     inputRef.current?.focus();
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- view is a deliberate refocus trigger
   }, [view]);
 
-  useEffect(() => {
-    if (listRef.current) {
-      const selectedItem = listRef.current.querySelector(
-        `[data-index="${selectedIndex}"]`,
-      );
-      selectedItem?.scrollIntoView({ block: "center", behavior: "smooth" });
-    }
-  }, [selectedIndex]);
-
+  const numbered = view !== "root" || newTab;
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
-      if (view !== "root" && matchesShortcut(e, "menuRow")) {
+      if (numbered && matchesShortcut(e, "menuRow")) {
         e.preventDefault();
         e.stopPropagation();
-        runRow(Number(e.key) - 1);
+        runShownRow(rows[Number(e.key) - 1]);
         return;
       }
       switch (e.key) {
         case "ArrowDown":
           e.preventDefault();
           e.stopPropagation();
-          setSelectedIndex((i) => Math.max(0, Math.min(i + 1, rowCount - 1)));
+          moveTo(Math.max(0, Math.min(selectedIndex + 1, rows.length - 1)));
           break;
         case "ArrowUp":
           e.preventDefault();
           e.stopPropagation();
-          setSelectedIndex((i) => Math.max(i - 1, 0));
+          moveTo(Math.max(selectedIndex - 1, 0));
           break;
         case "Enter":
           e.preventDefault();
           e.stopPropagation();
-          runRow(selectedIndex, e.metaKey || e.ctrlKey || undefined);
+          runShownRow(rows[selectedIndex], e.metaKey || e.ctrlKey);
           break;
         case "Escape":
           e.preventDefault();
           e.stopPropagation();
-          if (view === "root" || newTab) onClose();
+          if (view === "root") onClose();
           else openView("root");
           break;
         case "Backspace":
@@ -261,14 +219,32 @@ export function CommandPalette({
           break;
       }
     },
-    [view, query, rowCount, selectedIndex, runRow, onClose, openView, newTab],
+    [
+      numbered,
+      view,
+      query,
+      rows,
+      selectedIndex,
+      moveTo,
+      runShownRow,
+      onClose,
+      openView,
+    ],
   );
 
-  const commandsCount = visibleCommands.length;
   const shortcutFor = (index: number, own?: string) => {
-    if (view === "root") return own;
+    if (!numbered) return own;
     return index < 9 ? digitKeys(index + 1) : undefined;
   };
+
+  const hints = [
+    ["↑↓", "Navigate"],
+    ["↵", selected?.kind === "page" ? "Open" : "Select"],
+    ...(selected?.kind === "page" && !newTab
+      ? [[OPEN_IN_NEW_TAB, "Open in new tab"]]
+      : []),
+    ["Esc", view === "root" ? "Close" : "Back"],
+  ];
 
   return (
     <DialogPrimitive.Root open onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -300,7 +276,10 @@ export function CommandPalette({
               }
             }}
             onEscapeKeyDown={(e) => e.preventDefault()}
-            className="relative w-full h-full max-h-108 max-w-2xl bg-bg rounded-xl shadow-2xl overflow-hidden border border-border animate-slide-down flex flex-col pointer-events-auto focus:outline-none"
+            onMouseDown={(e) => {
+              if (e.target !== inputRef.current) e.preventDefault();
+            }}
+            className="@container relative w-full h-full max-h-118.75 max-w-187.5 bg-bg rounded-xl shadow-2xl overflow-hidden border border-border animate-slide-down flex flex-col pointer-events-auto focus:outline-none"
           >
             <DialogPrimitive.Title className="sr-only">
               Command menu
@@ -318,16 +297,15 @@ export function CommandPalette({
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setSelectedIndex(0);
+                  if (listRef.current) listRef.current.scrollTop = 0;
                 }}
                 onKeyDown={handleKeyDown}
                 placeholder={
-                  view === "root"
-                    ? "Search pages or type a command..."
-                    : newTab
-                      ? "Open a page in a new tab..."
-                      : view === "search"
-                        ? "Search pages..."
-                        : "Type to filter..."
+                  newTab
+                    ? "Open a page in a new tab..."
+                    : view === "root"
+                      ? "Search pages or type a command..."
+                      : "Type to filter..."
                 }
                 autoComplete="off"
                 autoCorrect="off"
@@ -337,100 +315,87 @@ export function CommandPalette({
               />
             </div>
 
-            <div ref={listRef} className="overflow-y-auto h-full p-2.5 flex-1">
-              {rowCount === 0 ? (
-                <div className="text-sm font-medium opacity-50 text-text-muted p-2 [overflow-wrap:anywhere]">
-                  {search?.error
-                    ? search.error
-                    : query.trim()
-                      ? `No results for "${query.trim()}".`
+            <div className="flex-1 min-h-0 flex">
+              <div
+                ref={listRef}
+                className="flex-1 min-w-0 overflow-y-auto overscroll-contain p-2.5"
+              >
+                {found?.error && typed && view === "root" && (
+                  <p role="alert" className="text-sm text-text-muted p-2.5">
+                    {found.error}
+                  </p>
+                )}
+                {rows.length === 0 && upToDate && !found?.error && (
+                  <div className="text-sm font-medium opacity-50 text-text-muted p-2 [overflow-wrap:anywhere]">
+                    {typed
+                      ? `No results for "${typed}".`
                       : "No recent pages yet."}
+                  </div>
+                )}
+                {groups.map((group) => (
+                  <section
+                    key={group === pages ? "pages" : "actions"}
+                    aria-label={group.name}
+                    className="space-y-0.5 mb-4 last:mb-0"
+                  >
+                    {view === "root" && (
+                      <div className="text-xs font-medium text-text-muted px-3 py-1.5 tabular-nums">
+                        {group.name}
+                      </div>
+                    )}
+                    {group.rows.map((row) => {
+                      const index = rows.indexOf(row);
+                      const isSelected = index === selectedIndex;
+                      return (
+                        <div
+                          key={row.id}
+                          data-index={index}
+                          data-menu-page={
+                            row.kind === "page" ? row.id : undefined
+                          }
+                          data-selected={isSelected || undefined}
+                          className="scroll-mt-9 scroll-mb-2.5"
+                          onMouseMove={(e) => selectUnderPointer(e, index)}
+                        >
+                          {row.kind === "page" ? (
+                            <FoundPageRow
+                              page={row.page}
+                              query={typed}
+                              shortcut={shortcutFor(index)}
+                              isSelected={isSelected}
+                              onClick={(e) =>
+                                runRow(row, e.metaKey || e.ctrlKey)
+                              }
+                            />
+                          ) : (
+                            <CommandItem
+                              label={row.action.label ?? ""}
+                              shortcut={shortcutFor(
+                                index,
+                                row.action.shortcut &&
+                                  shortcutKeys(row.action.shortcut),
+                              )}
+                              subView={!!row.action.opens}
+                              icon={row.action.icon}
+                              isSelected={isSelected}
+                              onClick={() => runRow(row)}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
+                  </section>
+                ))}
+              </div>
+              {selected?.kind === "page" && (
+                <div className="hidden @2xl:block w-[42%] shrink-0 py-2.5 pr-2.5">
+                  <PagePreview id={selected.page.id} />
                 </div>
-              ) : (
-                <>
-                  {visibleCommands.length > 0 && (
-                    <div className="space-y-0.5 mb-5">
-                      {view === "root" && (
-                        <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
-                          Commands
-                        </div>
-                      )}
-                      {visibleCommands.map(([id, action], i) => (
-                        <div key={id} data-index={i}>
-                          <CommandItem
-                            label={action.label ?? ""}
-                            shortcut={shortcutFor(
-                              i,
-                              action.shortcut && shortcutKeys(action.shortcut),
-                            )}
-                            subView={!!action.opens}
-                            icon={action.icon}
-                            isSelected={selectedIndex === i}
-                            onClick={() => void runAction(action)}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {pageGroups.map((group, g) => {
-                    const before = pageGroups
-                      .slice(0, g)
-                      .reduce((n, prev) => n + prev.pages.length, 0);
-                    return (
-                      <section
-                        key={group.name}
-                        aria-label={group.name}
-                        className="space-y-0.5 mb-5 last:mb-0"
-                      >
-                        {(view === "root" || g > 0) && (
-                          <div className="text-sm font-medium text-text-muted px-2.5 py-1.5">
-                            {group.name}
-                          </div>
-                        )}
-                        {group.pages.map((page, i) => {
-                          const title = page.title;
-                          const firstLetter = (
-                            Array.from(title)[0] ?? ""
-                          ).toUpperCase();
-                          const cleanSubtitle = page.preview.trim();
-                          const index = commandsCount + before + i;
-                          return (
-                            <div
-                              key={page.id}
-                              data-index={index}
-                              data-menu-page={page.id}
-                            >
-                              <CommandItem
-                                label={title}
-                                subtitle={
-                                  cleanSubtitle &&
-                                  (group.highlighted
-                                    ? highlight(cleanSubtitle, query.trim())
-                                    : cleanSubtitle)
-                                }
-                                shortcut={shortcutFor(index)}
-                                iconText={firstLetter}
-                                variant="page"
-                                isSelected={selectedIndex === index}
-                                onClick={() => openPage(page.id)}
-                              />
-                            </div>
-                          );
-                        })}
-                      </section>
-                    );
-                  })}
-                </>
               )}
             </div>
 
             <div className="flex-none border-t border-border px-4.5 py-2 flex items-center gap-4 text-xs text-text-muted">
-              {[
-                ["↑↓", "Navigate"],
-                ["↵", "Select"],
-                ["Esc", view === "root" ? "Close" : "Back"],
-              ].map(([key, action]) => (
+              {hints.map(([key, action]) => (
                 <span key={action} className="flex items-center gap-1.5">
                   <kbd className="px-1.5 py-0.5 rounded-md bg-bg-muted">
                     {key}

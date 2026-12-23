@@ -72,10 +72,9 @@ The CLI works with the app closed. It cannot see private pages, and it hands com
 
 | Shortcut          | Action                 |
 | ----------------- | ---------------------- |
-| `Cmd+K`           | Command menu           |
+| `Cmd+K`           | Search and commands    |
 | `Cmd+N`           | New page               |
 | `Cmd+Shift+N`     | New sub-page           |
-| `Cmd+Shift+F`     | Search pages           |
 | `Cmd+T`           | Open a page in a tab   |
 | `Cmd+Shift+M`     | Toggle markdown source |
 | `Cmd+Shift+Enter` | Focus mode             |

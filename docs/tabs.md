@@ -10,16 +10,16 @@ Aether opens pages in tabs, like a browser. Each tab shows one page and keeps it
 - A page has at most one tab. Opening a page that already has a tab switches to that tab.
 - These open the page in a new tab, placed right after the active tab:
   - `Cmd+T`, or the + after the last tab, then pick a page.
-  - `Cmd+Enter` on a page in the command menu (root, Search Pages, or Recent Pages).
+  - `Cmd+Enter` on a page in the command menu.
   - `Cmd+click` on a sidebar page row, a link to a page or sub-page in the editor, or a wikilink.
   - Every create action: `Cmd+N`, `Cmd+Shift+N`, the sidebar + button, New Page in the command menu, a row's + or New sub-page, Duplicate (`Cmd+D` or the menu item), and the Sub-page slash command. The slash command inserts the link first, then opens the sub-page.
 - With no tabs open (first launch, or a workspace with no pages), the first page you open creates a tab.
 
 ### `Cmd+T`
 
-`Cmd+T` opens the command menu in Search Pages, in "new tab" mode. The placeholder reads "Open a page in a new tab...".
+`Cmd+T` opens the command menu in "new tab" mode, which lists pages and no commands. The placeholder reads "Open a page in a new tab...".
 
-- With an empty query, the list shows the 9 most recent pages. Typing searches page contents as in Search Pages.
+- With an empty query, the list shows the 9 most recent pages, without the open one. Typing searches titles and page text as `Cmd+K` does.
 - `Enter`, a click, or `Cmd+1` to `Cmd+9` opens the page in a new tab, or switches to its tab if it has one.
 - `Esc` closes the menu and opens nothing.
 
@@ -28,7 +28,7 @@ Aether opens pages in tabs, like a browser. Each tab shows one page and keeps it
 - `Cmd+[` and `Cmd+]` move through the active tab's own history. A new tab starts with an empty history.
 - Back and forward skip pages that were deleted, and pages that are open in another tab.
 - History lasts for the session. It is not restored after a restart or by `Cmd+Shift+T`.
-- Recent Pages (`Cmd+Shift+O`) stays one list for the whole workspace, across tabs.
+- The recent pages in the command menu stay one list for the whole workspace, across tabs.
 
 ### Closing and reopening
 
@@ -81,7 +81,7 @@ Open tabs, their order, and the active tab are saved per workspace and restored 
 | `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous tab, wrapping around               |
 | `Cmd+[` / `Cmd+]`             | Back / forward in the active tab                   |
 
-While the command menu is open, `Cmd+1` to `Cmd+9` run its rows instead, and `Cmd+T`, `Cmd+Shift+T`, `Ctrl+Tab`, and `Ctrl+Shift+Tab` are off. In Settings, `Cmd+1` to `Cmd+6` switch settings sections.
+While the command menu is open, `Cmd+1` to `Cmd+9` run its rows in "new tab" mode and in sub-views, and `Cmd+T`, `Cmd+Shift+T`, `Ctrl+Tab`, and `Ctrl+Shift+Tab` are off. In Settings, `Cmd+1` to `Cmd+6` switch settings sections.
 
 ## Implementation
 

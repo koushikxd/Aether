@@ -39,7 +39,7 @@ test("Esc and Backspace in an empty input go back from a sub-view to root", asyn
 
   await app.page.keyboard.press("Escape");
   await expect(app.menu).toBeVisible();
-  await expect(row(app, "Search pages")).toBeVisible();
+  await expect(row(app, "New page")).toBeVisible();
   await expect(row(app, "Light")).toBeHidden();
 
   await openSubView(app, "Theme");
@@ -48,7 +48,7 @@ test("Esc and Backspace in an empty input go back from a sub-view to root", asyn
   await app.page.keyboard.press("Backspace");
   await expect(row(app, "Light")).toBeVisible();
   await app.page.keyboard.press("Backspace");
-  await expect(row(app, "Search pages")).toBeVisible();
+  await expect(row(app, "New page")).toBeVisible();
   await expect(row(app, "Light")).toBeHidden();
 });
 
@@ -130,7 +130,6 @@ test("Down then Enter on an empty result list does nothing", async ({
   app.page.on("pageerror", (err) => errors.push(err));
   await app.seed(PAGES);
   await app.openMenu();
-  await openSubView(app, "Search pages");
   await app.page.keyboard.type("zzzz");
   await expect(app.menu).toContainText('No results for "zzzz".');
 

@@ -22,7 +22,15 @@ const digits = (from: number, to: number): KeyCombo[] =>
   }));
 
 const SHORTCUTS = {
-  commandMenu: { description: "Command menu", keys: [{ mod: true, key: "k" }] },
+  commandMenu: {
+    description: "Search and command menu",
+    keys: [
+      { mod: true, key: "k" },
+      { mod: true, shift: true, key: "f" },
+      { mod: true, shift: true, key: "o" },
+    ],
+    caps: [mod, "K"],
+  },
   menuRow: {
     description: "Run a row in a menu sub-view",
     keys: digits(1, 9),
@@ -52,14 +60,6 @@ const SHORTCUTS = {
   reopenTab: {
     description: "Reopen closed tab",
     keys: [{ mod: true, shift: true, key: "t" }],
-  },
-  searchPages: {
-    description: "Search pages",
-    keys: [{ mod: true, shift: true, key: "f" }],
-  },
-  recentPages: {
-    description: "Recent pages",
-    keys: [{ mod: true, shift: true, key: "o" }],
   },
   goBack: { description: "Go back", keys: [{ mod: true, key: "[" }] },
   goForward: { description: "Go forward", keys: [{ mod: true, key: "]" }] },
@@ -281,8 +281,6 @@ export const shortcutCategories: ShortcutCategory[] = [
     "nextTab",
     "previousTab",
     "reopenTab",
-    "searchPages",
-    "recentPages",
     "goBack",
     "goForward",
     "goToParent",

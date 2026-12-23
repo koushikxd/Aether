@@ -141,27 +141,13 @@ test("the selection bar keeps Done in the narrowest sidebar", async ({
   }
 });
 
-test("an emoji-first title shows its whole emoji as the command menu icon", async ({
-  app,
-}) => {
-  await app.seed(worstCase());
-  await app.openMenu();
-  await app.page.keyboard.type("fox");
-
-  await expect(
-    app.menu.getByRole("button", { name: /Fox sightings/ }),
-  ).toContainText(`🦊${EMOJI}`);
-  await settled(app);
-});
-
 test("a long title keeps its command menu shortcut on one line", async ({
   app,
 }) => {
   await app.page.setViewportSize({ width: 660, height: 720 });
   await app.seed(worstCase());
-  await app.openMenu();
-  await app.page.keyboard.type("Search pages");
-  await app.page.keyboard.press("Enter");
+  await app.page.keyboard.press("ControlOrMeta+t");
+  await expect(app.menu.getByRole("textbox")).toBeFocused();
   await app.page.keyboard.type("Q3 2026 Board");
 
   const row = app.menu.getByRole("button", { name: /Q3 2026 Board Meeting/ });
