@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { EditorContent } from "@tiptap/react";
 import { toast } from "sonner";
 import { editorSave } from "../../context/editorSave";
 import { usePagesActions, usePagesData } from "../../context/PagesContext";
 import { useOptionalTabs } from "../../context/TabsContext";
 import { useTheme } from "../../context/ThemeContext";
-import { isFileAsset, withDisplaySrcs } from "../../lib/assetPaths";
 import { formatDateTime, formatRelative } from "../../lib/dates";
 import { errorMessage } from "../../lib/errors";
 import { shortcutHint } from "../../lib/shortcuts";
@@ -27,16 +26,13 @@ import {
   OpenSheetMarker,
 } from "../ui";
 import { scrollToHeading } from "./pageOutline";
-import { clipboardText } from "./clipboard";
 import { editorHandle } from "./editorHandle";
-import { useEditorExtensions } from "./extensions";
 import { useLinkClicks, type LinkTargets } from "./links";
 import { useLatest } from "./useLatest";
+import { usePageReader } from "./usePageReader";
 
 export const NO_HISTORY =
   "Turn on Git under Version Control in Settings to keep older versions.";
-
-const nothing = () => undefined;
 
 interface VersionTextProps {
   pageId: string;
@@ -45,46 +41,15 @@ interface VersionTextProps {
 }
 
 function VersionText({ pageId, markdown, onLeave }: VersionTextProps) {
-  const { pages, workspace } = usePagesData();
+  const { pages } = usePagesData();
   const { selectPage } = usePagesActions();
   const tabs = useOptionalTabs();
   const { textDirection } = useTheme();
-  const location = workspace ? { workspace, pageId } : null;
-
-  const extensions = useEditorExtensions({
-    slash: {
-      onBlockMath: nothing,
-      onInlineMath: nothing,
-      onFile: nothing,
-      onImage: nothing,
-      onSubPage: nothing,
-    },
-    pages: () => [],
-    hrefTo: () => null,
-    onNewPage: nothing,
-    onEditMath: nothing,
-    isLoading: () => false,
-    isFileAsset: (href) => !!location && isFileAsset(href, location),
-  });
-  const editor = useEditor({
-    editable: false,
-    textDirection,
-    extensions,
-    editorProps: {
-      attributes: {
-        "aria-label": "Older version",
-        class:
-          "prose prose-lg dark:prose-invert max-w-3xl mx-auto focus:outline-none px-6 pt-8 pb-12",
-      },
-      clipboardTextSerializer: clipboardText,
-    },
-    onCreate: ({ editor: created }) => {
-      const manager = created.storage.markdown?.manager;
-      created.commands.setContent(
-        manager ? withDisplaySrcs(manager.parse(markdown), location) : markdown,
-      );
-    },
-    immediatelyRender: false,
+  const editor = usePageReader({
+    pageId,
+    markdown,
+    label: "Older version",
+    className: "px-6 pt-8 pb-12",
   });
 
   const targetsRef = useLatest<LinkTargets>({
