@@ -43,7 +43,7 @@ Each entry was a comment in the code. It names the file and the function, compon
 ## `src-tauri/src/page_cache.rs`
 
 - `list_pages` reads a page's file only when its modification time (in nanoseconds) or size differs from the cached stamp, and keeps titles and previews in `page-cache.json` in the app data folder, so a new launch lists 10,000 pages in about 46 ms instead of 238 ms. A stamp is not a hash: an edit that keeps the size within the same nanosecond would show a stale title until the next change, which no editor does.
-- `AppState::last_listed` keeps the last list, and a plain save patches its entry, so `rank_pages` ranks the list in memory (0.5 ms at 10,000 pages) instead of walking the workspace per keystroke.
+- `AppState::last_listed` keeps the last list, and a plain save patches its entry, so `rank_pages` and `find_pages` rank the list in memory (0.5 ms at 10,000 pages for the titles) instead of walking the workspace per keystroke.
 
 ## `src-tauri/src/pages/backlinks.rs`
 

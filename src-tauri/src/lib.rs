@@ -230,6 +230,7 @@ pub fn run() {
             commands::pages::move_page,
             commands::pages::duplicate_page,
             commands::pages::search_pages,
+            commands::pages::find_pages,
             commands::pages::rank_pages,
             commands::pages::record_page_open,
             commands::pages::clear_search_history,

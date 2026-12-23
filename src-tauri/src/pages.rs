@@ -1,5 +1,6 @@
 pub mod archive;
 pub mod backlinks;
+pub mod find;
 mod layout;
 mod names;
 pub mod text;

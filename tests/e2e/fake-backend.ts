@@ -12,6 +12,7 @@ import type {
   Backlinks,
   RankedPage,
   SearchResult,
+  FoundPage,
   SubPageCounts,
 } from "../../src/services/pages";
 import type { BackendEvents } from "../../src/types/events";
@@ -885,11 +886,12 @@ function searchPages(args: Args): SearchResult[] {
   return Object.keys(files)
     .filter(isPageFile)
     .flatMap((path) => {
+      if (!files[path].toLowerCase().includes(query)) return [];
       const lines = stripFrontmatter(files[path]).split("\n");
       const line = lines.find((l) => l.toLowerCase().includes(query));
       if (line === undefined) return [];
       const meta = metadata(path.slice(0, -3));
-      return [{ ...meta, preview: line.trim(), score: 1 }];
+      return [{ ...meta, preview: displayTitle(line.trim()), score: 1 }];
     });
 }
 
@@ -979,6 +981,31 @@ function rankPages(args: Args): RankedPage[] {
     title,
     preview: metadata(id).preview,
   }));
+}
+
+function findPages(args: Args): FoundPage[] {
+  const query = str(args, "query").trim().toLowerCase();
+  const byTitle = rankPages(args).map(({ id, title }) => ({
+    id,
+    title,
+    snippet: null,
+    modified: metadata(id).modified,
+  }));
+  const named = byTitle.filter(
+    ({ id, title }) =>
+      picksFor(query, id) > 0 ||
+      query.split(/\s+/).every((word) => title.toLowerCase().includes(word)),
+  );
+  const byText = searchPages(args).map((hit) => ({
+    id: hit.id,
+    title: hit.title,
+    snippet: hit.preview,
+    modified: hit.modified,
+  }));
+  const seen = new Set<string>();
+  return [...named, ...byText, ...byTitle]
+    .filter(({ id }) => !seen.has(id) && seen.add(id))
+    .slice(0, Number(args.limit));
 }
 
 function recordPageOpen(args: Args): null {
@@ -1148,6 +1175,7 @@ const handlers: Record<string, Handler> = {
   save_page: savePage,
   rename_headings: renameHeadings,
   search_pages: searchPages,
+  find_pages: findPages,
   rank_pages: rankPages,
   record_page_open: recordPageOpen,
   clear_search_history: () => {

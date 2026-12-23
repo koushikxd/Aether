@@ -3,6 +3,7 @@ use super::git::{with_git, with_vault};
 use crate::history::{RankedPage, Titled};
 use crate::pages::archive::{self, ArchivedPage};
 use crate::pages::backlinks::Backlinks;
+use crate::pages::find::{self, FoundPage};
 use crate::pages::versions::{self, PageVersions};
 use crate::pages::{self, Page, PageInfo, PageMetadata, SubPageCounts};
 use crate::relink::HeadingRename;
@@ -39,6 +40,7 @@ pub(crate) async fn rank_pages<R: Runtime>(
                 id: &page.id,
                 title: &page.title,
                 preview: &page.preview,
+                modified: page.modified,
                 pinned: pins.contains(&page.id),
             })
             .collect();
@@ -320,6 +322,28 @@ pub(crate) async fn sub_page_counts(
     let root = state.require_workspace()?;
     let ignored = state.ignored_dirs();
     Ok(blocking(move || pages::sub_page_counts(&root, &ignored, &id)).await??)
+}
+
+#[tauri::command]
+pub(crate) async fn find_pages<R: Runtime>(
+    app: AppHandle<R>,
+    query: String,
+    limit: usize,
+    state: State<'_, AppState>,
+) -> Result<Vec<FoundPage>, String> {
+    let root = state.require_workspace()?;
+    let ignored = state.ignored_dirs();
+    blocking(move || {
+        let state = app.state::<AppState>();
+        let listed = state.listed(&root, &ignored);
+        let pins = state.pinned_page_ids();
+        let index = state.search_index.read().expect("search index read lock");
+        let in_text = |limit| pages::search(&root, &ignored, index.as_ref(), &query, limit);
+        let history = state.history.lock().expect("history lock");
+        let now = crate::created::now();
+        find::find(&listed, &pins, &history, in_text, &query, now, limit)
+    })
+    .await
 }
 
 #[tauri::command]

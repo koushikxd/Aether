@@ -9,6 +9,12 @@ Each entry was a comment in the code. It names the file and the function, compon
 - `pages::search` reads the files (`substring_search`) only with no index, as in the CLI, or when the index fails. It used to reread every page whenever the index found nothing, which took 230 to 325 ms at 10,000 pages for each keystroke of a half-remembered word.
 - `pages::substring_search` matches content line by line and uses the matching line as the preview, which is sound because a search query is a single line of input, so any content match lies on one line.
 
+## `src-tauri/src/pages/find.rs`
+
+- `find` puts titles holding every typed word before text matches, and titles that only fuzzy-match after them, because a fuzzy title match ("prj rd" for "Project roadmap") is a weaker sign than the typed words in a page's text.
+- A page picked before for the query counts as a title match even when its title does not hold the words, so a pick from the text matches is first the next time.
+- `find` asks the index for `limit` plus the number of title matches, because title matches also come back from the index and are dropped as duplicates.
+
 ## `src-tauri/src/search.rs`
 
 - `SearchIndex::find` scans the stored text (`containing`) when the phrase query finds nothing, because Tantivy matches from the start of a word and a user may type the middle of one. The scan reads memory, not files.
